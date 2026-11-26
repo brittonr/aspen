@@ -1,6 +1,11 @@
 //! Admission rules keep the diagnostics the shell reported before the kernel existed.
+//!
+//! Integer fields keep the shell's `u64` diagnostics: the expected messages are the ones the
+//! pre-extraction `IOValue` parser produced at `054b09732` for an endpoint whose `role-id` held
+//! each value, read with the same `parse_protocol_endpoint` path.
 
 use super::support::*;
+use crate::conversation::wire::*;
 use crate::manifest::*;
 use crate::rules::*;
 
@@ -64,4 +69,78 @@ fn counts_and_duplicates_are_bounded() {
     assert!(require_member("client", &names(&["client"]), "role").is_ok());
     let error = require_member("x", &names(&["client"]), "role").expect_err("member");
     assert_eq!(error.to_string(), "unknown role: x");
+}
+
+type Value = molten_preserves_core::model::PackedValue;
+type Integer = molten_preserves_core::model::signed::PackedInteger;
+
+const TWO_POW_200: &str = "1606938044258990275541962092341162602522202993782792835301376";
+
+/// A big-endian two's-complement integer: `lead` then `zeros` zero bytes.
+fn integer(lead: u8, zeros: usize) -> Integer {
+    let mut bytes = vec![lead];
+    bytes.extend(core::iter::repeat_n(0, zeros));
+    Integer::from_be_bytes(&bytes).expect("minimal integer")
+}
+
+/// 2^64, -1, +2^200, and -2^200 with the decimal text the shell rendered for each.
+fn out_of_range() -> [(Integer, String); 4] {
+    [
+        (integer(0x01, 8), "18446744073709551616".to_string()),
+        (Integer::from(-1i128), "-1".to_string()),
+        (integer(0x01, 25), TWO_POW_200.to_string()),
+        (integer(0xff, 25), format!("-{TWO_POW_200}")),
+    ]
+}
+
+fn endpoint_with_role_id(role_id: Value) -> Value {
+    let named = |label: &str, field: Value| molten_preserves_core::build::record(label, vec![field]);
+    molten_preserves_core::build::record("protocol-endpoint-v1", vec![
+        molten_preserves_core::build::string(molten_preserves_core::schema::PROTOCOL_ENDPOINT_SCHEMA),
+        named("protocol", molten_preserves_core::build::string(content_ref('7'))),
+        named("role", molten_preserves_core::build::string("client")),
+        named("role-id", role_id),
+        molten_preserves_core::build::record("state", Vec::new()),
+        named("checks", molten_preserves_core::build::sequence(Vec::new())),
+    ])
+}
+
+// r[verify molten.fabric_transport.no_std_protocol_session_kernel]
+#[test]
+fn out_of_range_integers_keep_the_shell_messages() {
+    for (value, text) in out_of_range() {
+        assert_eq!(decimal(&value), text);
+        let expected = format!("u64 out of range for role-id: The value {text} is out of range");
+        let error = required_u64(&Value::SignedInteger(value.clone()), "role-id").expect_err("out of range");
+        assert_eq!(error.to_string(), expected);
+        let parsed = crate::conversation::parse_protocol_endpoint(&endpoint_with_role_id(Value::SignedInteger(value)));
+        assert_eq!(parsed.expect_err("endpoint").rendered(), format!("invalid harness artifact: {expected}"));
+    }
+}
+
+#[test]
+fn non_integers_and_admitted_integers() {
+    let string = molten_preserves_core::build::string("x");
+    assert_eq!(required_u64(&string, "role-id").expect_err("string").to_string(), "expected u64 for role-id");
+    let parsed = crate::conversation::parse_protocol_endpoint(&endpoint_with_role_id(string));
+    assert_eq!(parsed.expect_err("endpoint").rendered(), "invalid harness artifact: expected u64 for role-id");
+    assert_eq!(required_u64(&molten_preserves_core::build::u64_value(u64::MAX), "role-id"), Ok(u64::MAX));
+    assert_eq!(required_u64(&molten_preserves_core::build::u64_value(0), "role-id"), Ok(0));
+}
+
+#[test]
+fn wide_integers_render_by_long_division() {
+    assert_eq!(wide_decimal(&integer(0x01, 25)), TWO_POW_200);
+    assert_eq!(wide_decimal(&integer(0xff, 25)), format!("-{TWO_POW_200}"));
+    assert_eq!(negated(&[0xff, 0x00, 0x00]), vec![0x01, 0x00, 0x00]);
+    assert_eq!(negated(&[0x80]), vec![0x80]);
+    assert_eq!(negated(&[0xff, 0xff]), vec![0x00, 0x01]);
+}
+
+// r[verify molten.fabric_transport.no_std_protocol_session_kernel]
+#[hegel::test(test_cases = 64)]
+fn long_division_matches_native_formatting(tc: hegel::TestCase) {
+    let value = tc.draw(hegel::generators::integers::<i128>());
+    assert_eq!(wide_decimal(&Integer::from(value)), value.to_string());
+    assert_eq!(decimal(&Integer::from(value)), value.to_string());
 }

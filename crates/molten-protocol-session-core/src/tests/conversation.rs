@@ -227,3 +227,58 @@ fn dependency_boundary_reports_each_chorus_marker_case_insensitively() {
         "protocol facade dependency boundary forbids ChoRus dependency marker chorus-http".to_string(),
     ]);
 }
+
+/// Gates the request-response lifecycle with its first send receipt re-signed over `authority`
+/// and `resource`; returns the forged receipt ref and the gate diagnostics.
+fn forged_send_gate(authority: Vec<String>, resource: Vec<String>) -> (String, Vec<String>) {
+    let lifecycle = request_response_lifecycle(&ScriptProjector).expect("lifecycle");
+    let receipt = &lifecycle.operations[0].receipt;
+    let forged = operation_receipt_value(&OperationReceiptValueInput {
+        operation: &receipt.operation,
+        decision: &receipt.decision,
+        protocol_ref: &receipt.protocol_ref,
+        session_id: &receipt.session_id,
+        role: &receipt.role,
+        prior_state_ref: &receipt.prior_state_ref,
+        message_ref: receipt.message_ref.as_deref(),
+        next_state_ref: receipt.next_state_ref.as_deref(),
+        sequence: receipt.sequence,
+        authority_refs: &authority,
+        resource_refs: &resource,
+        carrier_refs: &receipt.carrier_refs,
+        diagnostics: &[],
+    })
+    .expect("forged receipt");
+    let mut input = gate_input(&lifecycle);
+    input.operation_receipts[0] = forged.clone();
+    let gate = gate_protocol_session_lifecycle(input, &ScriptProjector).expect("gate");
+    assert_eq!(gate.decision == "pass", gate.diagnostics.is_empty());
+    (molten_preserves_core::build::canonical_hash(&forged), gate.diagnostics)
+}
+
+/// Each refusal of the send rerun's evidence split, as the shell reported it; the unforged
+/// receipt reruns cleanly.
+// r[verify molten.fabric_transport.no_std_protocol_session_kernel]
+#[test]
+fn forged_send_gate_refs_fail_the_rerun() {
+    let (authority, resource) = (synthetic_ref("authority"), synthetic_ref("resource-run"));
+    let cases = [
+        (vec![authority.clone(); 3], vec![resource.clone()], "protocol message evidence is missing gate refs"),
+        (
+            vec![content_ref('f')],
+            vec![resource.clone()],
+            "protocol message evidence authority suffix mismatch",
+        ),
+        (
+            vec![authority.clone()],
+            vec![content_ref('f')],
+            "protocol message evidence resource suffix mismatch",
+        ),
+    ];
+    for (authority_refs, resource_refs, refusal) in cases {
+        let (forged_ref, diagnostics) = forged_send_gate(authority_refs, resource_refs);
+        let expected = format!("protocol operation {forged_ref} replay failed: invalid harness artifact: {refusal}");
+        assert!(diagnostics.contains(&expected), "{diagnostics:?}");
+    }
+    assert_eq!(forged_send_gate(vec![authority], vec![resource]).1, Vec::<String>::new());
+}

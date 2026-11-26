@@ -60,9 +60,13 @@ fn protocol_session_gate_denies_ambiguous_branch_replay() {
     assert!(gate.diagnostics.iter().any(|diagnostic| diagnostic.contains("ambiguous")));
 }
 
+/// The choice/offer endpoint encoding and its gate keep the refs the pre-extraction shell produced
+/// at `054b09732`.
+// r[verify molten.fabric_transport.no_std_protocol_session_kernel]
 #[test]
 fn protocol_session_gate_accepts_generated_branch_offer_trace() {
     let install = branch_gate_install();
+    assert_eq!(install.receipt_ref, "blake3:629c6fceb46161bed51761f189d0f3d2c28d446c04e83067e292405136272f62");
     let client =
         start_protocol_session(&install, "client", "session:branch-gate", auth(), resources()).expect("client state");
     let server =
@@ -126,6 +130,7 @@ fn protocol_session_gate_accepts_generated_branch_offer_trace() {
     let expected_terminal_roles = 2;
     assert_eq!(gate.decision, "pass");
     assert_eq!(gate.final_state_count, expected_terminal_roles);
+    assert_eq!(gate.receipt_ref, "blake3:ad117cd5f598c03b51b214271e48cff3d31d1d42d1437c49d18f7b44523529c1");
 }
 
 /// Installs a client-decided left/right branch protocol with one client-to-server message per

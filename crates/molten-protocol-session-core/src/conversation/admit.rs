@@ -185,14 +185,3 @@ fn parse_payloads(value: &Value) -> Result<Vec<crate::manifest::ProtocolPayload>
     }
     Ok(payloads)
 }
-
-/// The decimal text of a canonical integer, as the shell's out-of-range diagnostic renders it.
-pub(crate) fn decimal(integer: &molten_preserves_core::model::signed::PackedInteger) -> String {
-    if let Some(value) = integer.to_i128() {
-        return value.to_string();
-    }
-    if let Some(value) = integer.to_u128() {
-        return value.to_string();
-    }
-    globals::wide_decimal(integer)
-}

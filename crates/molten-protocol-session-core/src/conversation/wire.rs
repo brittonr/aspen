@@ -142,11 +142,60 @@ pub(crate) fn required_u64(value: &Value, label: &str) -> Result<u64> {
         return Err(ProtocolError::artifact(format!("expected u64 for {label}")));
     };
     integer.to_u64().ok_or_else(|| {
-        ProtocolError::artifact(format!(
-            "u64 out of range for {label}: The value {} is out of range",
-            super::admit::decimal(integer)
-        ))
+        ProtocolError::artifact(format!("u64 out of range for {label}: The value {} is out of range", decimal(integer)))
     })
+}
+
+/// The decimal text of a canonical integer, as the shell's out-of-range diagnostic renders it.
+pub(crate) fn decimal(integer: &molten_preserves_core::model::signed::PackedInteger) -> String {
+    if let Some(value) = integer.to_i128() {
+        return value.to_string();
+    }
+    if let Some(value) = integer.to_u128() {
+        return value.to_string();
+    }
+    wide_decimal(integer)
+}
+
+/// The decimal text of an integer wider than 128 bits, by long division of its magnitude.
+pub(crate) fn wide_decimal(integer: &molten_preserves_core::model::signed::PackedInteger) -> String {
+    let bytes = integer.as_be_bytes();
+    let is_negative = integer.is_negative();
+    let mut magnitude = if is_negative { negated(bytes) } else { bytes.to_vec() };
+    let mut digits = Vec::with_capacity(bytes.len().saturating_mul(3));
+    for _digit in 0..bytes.len().saturating_mul(3).saturating_add(1) {
+        if magnitude.iter().all(|byte| *byte == 0) {
+            break;
+        }
+        let mut remainder = 0u16;
+        for byte in &mut magnitude {
+            // `remainder < 10`, so `current < 2560` and `current / 10 < 256`: the low byte is exact.
+            let current = (remainder << 8) | u16::from(*byte);
+            *byte = (current / 10).to_le_bytes()[0];
+            remainder = current % 10;
+        }
+        digits.push(char::from(b'0' + remainder.to_le_bytes()[0]));
+    }
+    if digits.is_empty() {
+        digits.push('0');
+    }
+    if is_negative {
+        digits.push('-');
+    }
+    digits.iter().rev().collect()
+}
+
+/// The two's-complement negation of big-endian `bytes`.
+pub(crate) fn negated(bytes: &[u8]) -> Vec<u8> {
+    let mut negated = bytes.iter().map(|byte| !byte).collect::<Vec<_>>();
+    for byte in negated.iter_mut().rev() {
+        let (sum, carry) = byte.overflowing_add(1);
+        *byte = sum;
+        if !carry {
+            break;
+        }
+    }
+    negated
 }
 
 pub(crate) fn required_ref(value: &Value, label: &str) -> Result<String> {
