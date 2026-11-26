@@ -286,7 +286,7 @@ impl PendingTurn {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum TurnAction {
+pub enum TurnAction {
     Send(RuntimeMessage),
     Observe(RuntimeObserver),
     Assert(RuntimeAssertion),

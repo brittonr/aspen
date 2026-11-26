@@ -1,19 +1,6 @@
+pub use molten_dataspace_core::turn::RuntimeFacetState;
+
 use super::*;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum RuntimeFacetState {
-    Running,
-    Stopped,
-}
-
-impl RuntimeFacetState {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Running => "running",
-            Self::Stopped => "stopped",
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RuntimeFacet {

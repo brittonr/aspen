@@ -131,21 +131,6 @@ pub struct PromisePipelineResult {
     pub receipt: RuntimePredicateReceipt,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuntimePromiseUseKind {
-    ResolvedValue,
-    PipelineForward,
-}
-
-impl RuntimePromiseUseKind {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::ResolvedValue => "resolved-value",
-            Self::PipelineForward => "pipeline-forward",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimePromiseUseState {
     pub source: RuntimePromiseState,

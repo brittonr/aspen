@@ -33,39 +33,15 @@ const PATTERN_VALUE_REF_INDEX: usize = 1;
 const PATTERN_BINDING_INDEX: usize = 0;
 const MAX_PATTERN_BINDING_BYTES: usize = 128;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PredicateDecision {
-    Pass,
-    Deny,
-}
+pub use molten_dataspace_core::predicates::PredicateDecision;
+pub use molten_dataspace_core::predicates::RuntimeActormapTransactionOutcome;
+pub use molten_dataspace_core::predicates::RuntimeObjectAuthorityKind;
+pub use molten_dataspace_core::predicates::RuntimePromiseStatus;
+pub use molten_dataspace_core::predicates::RuntimePromiseUseKind;
+pub use molten_dataspace_core::predicates::RuntimeReferenceCallMode;
+pub use molten_dataspace_core::predicates::RuntimeReferenceKind;
+pub use molten_dataspace_core::predicates::TurnOutcome;
 
-impl PredicateDecision {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Pass => "pass",
-            Self::Deny => "deny",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TurnOutcome {
-    Committed,
-    RolledBack,
-    Denied,
-    Failed,
-}
-
-impl TurnOutcome {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Committed => "committed",
-            Self::RolledBack => "rolled-back",
-            Self::Denied => "denied",
-            Self::Failed => "failed",
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RuntimePattern {
@@ -246,31 +222,6 @@ pub struct PatternMatchResult {
 pub struct ObserveDeliveryResult {
     pub delivered_assertion_refs: Vec<String>,
     pub receipt: RuntimePredicateReceipt,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuntimePromiseStatus {
-    Pending,
-    Resolved,
-    Broken,
-    Cancelled,
-    TimedOut,
-}
-
-impl RuntimePromiseStatus {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Pending => "pending",
-            Self::Resolved => "resolved",
-            Self::Broken => "broken",
-            Self::Cancelled => "cancelled",
-            Self::TimedOut => "timed-out",
-        }
-    }
-
-    fn is_terminal(self) -> bool {
-        !matches!(self, Self::Pending)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

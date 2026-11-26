@@ -1,3 +1,5 @@
+pub use molten_dataspace_core::turn::RuntimeEffect;
+
 type AdmissionDecision = super::AdmissionDecision;
 type AdmissionRequest = super::AdmissionRequest;
 type IoValue = super::IoValue;
@@ -87,21 +89,6 @@ pub enum RuntimeEvent {
         cause: super::causality::RuntimeTurnCause,
         event_refs: Vec<String>,
     },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RuntimeEffect {
-    Clock,
-    Random,
-}
-
-impl RuntimeEffect {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            RuntimeEffect::Clock => "clock",
-            RuntimeEffect::Random => "random",
-        }
-    }
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.runtime_values]

@@ -43,15 +43,6 @@
     }
 
     #[test]
-    fn contract_selection_records_static_nickel_and_reviewed_steel() {
-        let nickel = super::nickel_contract_decision("static-policy", b"{ allowed = true }");
-        let steel = super::steel_contract_decision("dynamic-review", b"(lambda (x) x)");
-        assert_eq!(nickel.backend, super::ContractBackend::NickelStatic);
-        assert_eq!(steel.backend, super::ContractBackend::SteelReviewed);
-        assert_ne!(nickel.contract_ref, steel.contract_ref);
-    }
-
-    #[test]
     fn basalt_request_requires_verified_authority() {
         let request = super::BasaltRequest {
             contract_id: "contract:send".to_string(),

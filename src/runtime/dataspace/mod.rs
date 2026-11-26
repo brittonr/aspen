@@ -158,45 +158,55 @@ impl LocalAdapter {
         self.observe_pattern(actor, RuntimePattern::from_observe_value(pattern)?)
     }
 
-    #[cfg_attr(
-        any(feature = "profiler", feature = "profiler-disabled"),
-        flux_profiler::timed("molten_dataspace_route_envelope")
-    )]
-    pub fn route_envelope(&self, envelope: &Envelope) -> Result<Vec<LocalDelivery>> {
-        let subject_ref = envelope.subject.value_ref();
+    /// Route an envelope to every registered actor with a matching subscription. Each actor
+    /// receives at most one delivery, recorded with the first subscription that matched.
+    pub fn route(&self, envelope: &Envelope) -> Result<LocalRoute> {
         let boundary = envelope.boundary()?;
-        let mut deliveries = Vec::with_capacity(self.subscriptions.len());
+        let mut matches = Vec::with_capacity(self.subscriptions.len());
         for (actor, subscriptions) in &self.subscriptions {
             for subscription in subscriptions {
                 // r[impl molten.preserves_boundary_codegen.pattern_routing]
                 if subscription.pattern.matches_value(&envelope.subject)?.0 {
-                    tracing::event!(
-                        tracing::Level::DEBUG,
-                        adapter = "local-dataspace",
-                        actor = actor.as_str(),
-                        pattern_ref = subscription.pattern_ref.as_str(),
-                        subject_ref = subject_ref,
-                        "runtime adapter pattern matched"
-                    );
-                    deliveries.push(LocalDelivery {
-                        actor: ActorId::parse(actor.clone())?,
-                        boundary: boundary.clone(),
+                    matches.push(LocalRouteMatch {
+                        delivery: LocalDelivery {
+                            actor: ActorId::parse(actor.clone())?,
+                            boundary: boundary.clone(),
+                        },
+                        pattern_ref: subscription.pattern_ref.clone(),
                     });
                     break;
                 }
             }
         }
-        tracing::event!(
-            tracing::Level::DEBUG,
-            adapter = "local-dataspace",
-            decision = "route",
-            subject_ref = subject_ref,
-            deliveries = deliveries.len(),
-            "runtime adapter decision"
-        );
-        Ok(deliveries)
+        Ok(LocalRoute {
+            subject_ref: envelope.subject.value_ref().to_string(),
+            matches,
+        })
     }
 }
+
+/// One delivery chosen by `LocalAdapter::route`, with the subscription pattern that matched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalRouteMatch {
+    pub delivery: LocalDelivery,
+    pub pattern_ref: String,
+}
+
+/// The deliveries of one routed envelope, in actor order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalRoute {
+    pub subject_ref: String,
+    pub matches: Vec<LocalRouteMatch>,
+}
+
+impl LocalRoute {
+    pub fn into_deliveries(self) -> Vec<LocalDelivery> {
+        self.matches.into_iter().map(|route_match| route_match.delivery).collect()
+    }
+}
+
+mod routing;
+pub use routing::LocalAdapterRouting;
 
 pub mod cache;
 

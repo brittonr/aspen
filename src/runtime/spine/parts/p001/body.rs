@@ -200,17 +200,3 @@ impl ReceiptIndex {
         self.entries.get(key).map(String::as_str)
     }
 }
-
-pub fn integration_evidence(
-    config: &[u8],
-    local_route: &[u8],
-    remote_bridge: &[u8],
-    policy: &[u8],
-) -> IntegrationEvidence {
-    IntegrationEvidence {
-        config_ref: crate::preserves_rail::content_ref_from_bytes(config),
-        local_route_ref: crate::preserves_rail::content_ref_from_bytes(local_route),
-        remote_bridge_ref: crate::preserves_rail::content_ref_from_bytes(remote_bridge),
-        policy_ref: crate::preserves_rail::content_ref_from_bytes(policy),
-    }
-}

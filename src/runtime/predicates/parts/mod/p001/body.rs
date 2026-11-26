@@ -22,21 +22,6 @@ pub struct RevocationCleanupResult {
     pub receipt: RuntimePredicateReceipt,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuntimeActormapTransactionOutcome {
-    Committed,
-    RolledBack,
-}
-
-impl RuntimeActormapTransactionOutcome {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Committed => "committed",
-            Self::RolledBack => "rolled-back",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeActormapTransactionState {
     pub outcome: RuntimeActormapTransactionOutcome,
@@ -72,36 +57,6 @@ pub struct ActormapTransactionResult {
     pub receipt: RuntimePredicateReceipt,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuntimeReferenceKind {
-    Near,
-    Far,
-}
-
-impl RuntimeReferenceKind {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Near => "near",
-            Self::Far => "far",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuntimeReferenceCallMode {
-    Synchronous,
-    Asynchronous,
-}
-
-impl RuntimeReferenceCallMode {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Synchronous => "synchronous",
-            Self::Asynchronous => "asynchronous",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeNearFarRefState {
     pub reference_ref: String,
@@ -133,37 +88,6 @@ impl RuntimeNearFarRefState {
 pub struct NearFarRefsResult {
     pub is_allowed: bool,
     pub receipt: RuntimePredicateReceipt,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuntimeObjectAuthorityKind {
-    Filesystem,
-    Network,
-    Clock,
-    Process,
-    Dataspace,
-    Store,
-    Blob,
-    Consensus,
-    Choreography,
-    HostResource,
-}
-
-impl RuntimeObjectAuthorityKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Filesystem => "filesystem",
-            Self::Network => "network",
-            Self::Clock => "clock",
-            Self::Process => "process",
-            Self::Dataspace => "dataspace",
-            Self::Store => "store",
-            Self::Blob => "blob",
-            Self::Consensus => "consensus",
-            Self::Choreography => "choreography",
-            Self::HostResource => "host-resource",
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
