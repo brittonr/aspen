@@ -7,8 +7,8 @@
   "workspaceMembers": {
     "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-protocol-core/crates/molten-core#0.1.0"
   },
-  "cargoLockHash": "603fcf8be234724cc51640f1c754cab2b2d3aaab34860f537338637b59a3eebb",
-  "inputsHash": "a9ce76fc2655d809b802fed0e79038d602caccaa1141e1654f9d383db452b31b",
+  "cargoLockHash": "fe799de928d84c300e9cd45cb59ed42bddf8863b0ea0453891ea29a832c2142d",
+  "inputsHash": "c68cbdb47c0b36856d64651955e26f858ae1db5e6b5cbc5194f0678e7bd6fec7",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
@@ -146,6 +146,38 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/z1C4YVMgDGyVdQa72uPNj3UDS5cY.git"
     },
+    "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-core@0.1.0": {
+      "crateName": "executable-extent-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "git",
+        "url": "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git",
+        "rev": "025d9636f0161777710dac37b3c210ca0ad9483f",
+        "subDir": "crates/executable-extent-core",
+        "sha256": "sha256-gN8jGxgxwckXu/YyG/p2YGkQnPrsJZPfkCy5t3r3yo4="
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Pure executable-extent policy core",
+      "license": "MIT OR Apache-2.0"
+    },
     "git+https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git?rev=eb2bd3441753af97bfcb247cef7cc22d72675b62#transactional-reconciliation-core@0.1.0": {
       "crateName": "transactional-reconciliation-core",
       "version": "0.1.0",
@@ -252,7 +284,9 @@
         "type": "local",
         "path": "crates/molten-core"
       },
-      "features": [],
+      "features": [
+        "executable-extents"
+      ],
       "dependencies": [
         {
           "packageId": "git+https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-core@0.1.0",
@@ -273,6 +307,10 @@
         {
           "packageId": "git+https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git?rev=7f55597b5dc879b7601856e8d7fd0dbacaa2a498#content-identity-core@0.1.0",
           "externCrateName": "content_identity_core"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-core@0.1.0",
+          "externCrateName": "executable_extent_core"
         },
         {
           "packageId": "git+https://seed.radicle.garden/z1C4YVMgDGyVdQa72uPNj3UDS5cY.git?rev=4fe90e130f2871cf69a6febcdc70785adca98aea#schema-migration-core@0.1.0",
