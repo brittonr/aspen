@@ -1,6 +1,7 @@
 //! Replay of a local worker schedule receipt against its request, result, and the stage order,
 //! outputs and diagnostics a replay expects.
 
+use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 
 use super::*;
@@ -52,7 +53,7 @@ pub fn validate_worker_schedule_replay<V>(
 fn result_completion<V>(
     input: &JobWorkerScheduleReplayInput<'_, V>,
     result: &JobWorkerResult<V>,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl VecSink<String>,
 ) -> Result<Vec<u64>> {
     if input.schedule.result_ref.as_deref() != Some(result.result_ref.as_str()) {
         push_replay_diagnostic(diagnostics, "job worker schedule result ref does not match worker result")?;
@@ -62,7 +63,7 @@ fn result_completion<V>(
     for (index, _) in actual_stage_order.iter().enumerate() {
         push_bounded(
             &mut completed_indices,
-            usize_to_u64(index, "job worker replay completed index")?,
+            count_as_u64(index, "job worker replay completed index")?,
             MAX_JOB_NODES,
             "job worker replay completed indices",
         )?;
@@ -76,7 +77,7 @@ fn result_completion<V>(
     Ok(completed_indices)
 }
 
-fn push_replay_diagnostic(diagnostics: &mut Vec<String>, diagnostic: &str) -> Result<()> {
+fn push_replay_diagnostic(diagnostics: &mut impl VecSink<String>, diagnostic: &str) -> Result<()> {
     push_bounded(diagnostics, diagnostic.to_string(), MAX_JOB_REFS, REPLAY_DIAGNOSTICS_LABEL)
 }
 

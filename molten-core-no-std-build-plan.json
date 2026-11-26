@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std",
+  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-job-dag-core",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0"
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-job-dag-core/crates/molten-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0"
+    "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-job-dag-core/crates/molten-core#0.1.0"
   },
-  "cargoLockHash": "2f5b9fd57e96c4e0eb6fdcd7f2850a2e361ce08be31a41ed5837359f056e4c28",
-  "inputsHash": "e09cfe0575c3e3df8f2dde2540a00e18f10341840a90746d24ac6c15fc817f5c",
+  "cargoLockHash": "9ffb83768ff1f5812820dff2cae81d5252d472cb982b8dec4ceb0d68eca1b4fc",
+  "inputsHash": "dafd66f2a346806893c099dd081dedcf58a6c43d8aa2982c4e4a1d880fbf5de3",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
@@ -275,7 +275,7 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0": {
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-job-dag-core/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",

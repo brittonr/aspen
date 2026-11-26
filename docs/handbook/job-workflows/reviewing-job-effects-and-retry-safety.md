@@ -16,8 +16,8 @@ Acceptance evidence should be a short inventory with references to the actual va
 
 - [ ] Which component establishes current authority, policy, provenance, source-gate, and resource observations? Point to its decision and consuming callsite rather than only a vector of reference strings.
 - [ ] Where are handler-profile support and individual effect requests admitted? The governing contract distinguishes profile admission from request-level capability checks; neither merely naming an effect nor having a supported handler grants invocation permission.
-- [ ] Does the review acknowledge the local blob-ref preflight's narrower behavior? Its [implementation](../../../src/job/parts/dag/p013/body.rs) tests nonempty policy/provenance/effect collections and the supported profile/output mode. It does not itself dereference those values into comprehensive current admission.
-- [ ] Is the executable behavior described honestly? The [echo handler](../../../src/job/parts/dag/p014/body.rs) concatenates input bytes; it does not launch the verified executable bytes. The fixture's `elf-executable` format label is not a native execution result.
+- [ ] Does the review acknowledge the local blob-ref preflight's narrower behavior? Its [implementation](../../../crates/molten-job-dag-core/src/outcomes/payloads.rs) tests nonempty policy/provenance/effect collections and the supported profile/output mode. It does not itself dereference those values into comprehensive current admission.
+- [ ] Is the executable behavior described honestly? The [echo handler](../../../src/job/dag/blobs/handlers.rs) concatenates input bytes; it does not launch the verified executable bytes. The fixture's `elf-executable` format label is not a native execution result.
 
 A passing local fixture can support content-verification behavior without satisfying a broader remote-admission claim. Record that limit rather than silently assigning the fixture more authority.
 
@@ -38,7 +38,7 @@ A passing local fixture can support content-verification behavior without satisf
 ## Check result completeness and replay claims
 
 - [ ] Does the worker result bind the intended execution receipt, delivery log, output refs, and ordered stage receipt pairs? Compare them with independently expected run inputs, not only with one another.
-- [ ] Are stage counts independently checked? The [pairing helper](../../../src/job/parts/dag/p021/body.rs) zips admission stage order with receipt refs; it does not reject unequal lengths there. This is a source-review observation, not a reproduced bug. A claim of complete stage evidence needs another enforcing boundary or explicit comparison.
+- [ ] Are stage counts independently checked? The [pairing helper](../../../crates/molten-job-dag-core/src/delegation/records.rs) zips admission stage order with receipt refs; it does not reject unequal lengths there. This is a source-review observation, not a reproduced bug. A claim of complete stage evidence needs another enforcing boundary or explicit comparison.
 - [ ] Does recorded delivery actually exist for the envelope? A successful execution without that condition is `non-replayable`, not a recorded-worker pass.
 
 ## Worked interrupted-run decision
@@ -53,8 +53,8 @@ Accept a review only with claims matched to evidence scope. Receipts remain evid
 - [Effect manifest and handler-profile companion](../../technical/configuration/effect-manifest-and-handler-profiles.md)
 - [Governing effect admission contract](../../effect-manifest-profiles.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
-- [Blob-ref preflight and cleanup](../../../src/job/parts/dag/p013/body.rs)
+- [Blob-ref preflight](../../../crates/molten-job-dag-core/src/outcomes/payloads.rs) and [cleanup](../../../src/job/dag/blobs/handlers.rs)
 - [Worker execution and sequential output writing](../../../src/cli/workflow/job/worker.rs)
 - [Local coordination sequence](../../../src/cli/workflow/job/schedule/run.rs)
 - [Token, execution, and release boundaries](../../../src/cli/workflow/job/schedule/phase.rs)
-- [Stage-receipt pairing](../../../src/job/parts/dag/p021/body.rs)
+- [Stage-receipt pairing](../../../crates/molten-job-dag-core/src/delegation/records.rs)

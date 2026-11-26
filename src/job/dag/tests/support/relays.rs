@@ -159,3 +159,43 @@ pub(crate) fn deliver_worker_request(
         .expect("worker delivery log");
     (delivery, delivery_log)
 }
+
+/// A passing local worker schedule receipt that binds the worker receipt, result, outputs, and
+/// stage receipts.
+pub(crate) fn local_schedule_receipt(
+    fixture: &WorkerFixture,
+    request: &JobWorkerRequest,
+    worker: &JobWorkerExecution,
+) -> JobWorkerScheduleReceipt {
+    let mut refs = fixture.evidence_refs.clone();
+    refs.push(worker.receipt_ref.clone());
+    refs.push(worker.result.result_ref.clone());
+    refs.extend(worker.result.output_refs.iter().cloned());
+    for (_, receipt_ref) in &worker.result.stage_receipt_refs {
+        refs.push(receipt_ref.clone());
+    }
+    let no_diagnostics = Vec::<String>::new();
+    let schedule_value = job_worker_schedule_receipt_value(JobWorkerScheduleReceiptValueInput {
+        operation: "worker-schedule-local",
+        decision: JOB_DECISION_PASS,
+        job_ref: &fixture.installed_job.job_ref,
+        request_ref: &request.request_ref,
+        queue_key: "queue:job-worker-proof",
+        lease_key: "lock:job-worker-proof",
+        worker_session: "worker-proof",
+        coordination_report_ref: &test_ref("schedule-coordination-report"),
+        enqueue_receipt_ref: Some(&test_ref("schedule-enqueue")),
+        enqueue_duplicate_receipt_ref: Some(&test_ref("schedule-enqueue-duplicate")),
+        dequeue_receipt_ref: Some(&test_ref("schedule-dequeue")),
+        lease_receipt_ref: Some(&test_ref("schedule-lease")),
+        release_receipt_ref: Some(&test_ref("schedule-release")),
+        token_ref: Some(&test_ref("schedule-token")),
+        worker_receipt_ref: Some(&worker.receipt_ref),
+        result_ref: Some(&worker.result.result_ref),
+        diagnostics: &no_diagnostics,
+        refs: &refs,
+        checks: &[("worker-result-bound", "pass")],
+    })
+    .expect("schedule receipt value");
+    parse_job_worker_schedule_receipt_value(&schedule_value).expect("schedule receipt")
+}

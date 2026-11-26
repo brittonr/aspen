@@ -19,14 +19,16 @@ fn is_pure_kind(kind: &str) -> bool {
     matches!(kind, "map" | "filter")
 }
 
-fn has_no_boundary<V>(node: &JobNode<V>) -> bool {
+/// Whether `node` declares neither effect manifests nor policies, so fusing it crosses no
+/// effect or policy boundary.
+fn is_boundary_free_node<V>(node: &JobNode<V>) -> bool {
     node.effect_manifest_refs.is_empty() && node.policy_refs.is_empty()
 }
 
 fn is_fusion_edge_safe<V>(from: &JobNode<V>, to: &JobNode<V>, edge: &JobEdge) -> bool {
     let is_pure_pair = is_pure_kind(&from.kind) && is_pure_kind(&to.kind);
     let is_plain_stream = edge.schema_ref.is_none() && edge.materialization == "stream";
-    let is_boundary_free = has_no_boundary(from) && has_no_boundary(to);
+    let is_boundary_free = is_boundary_free_node(from) && is_boundary_free_node(to);
     is_pure_pair && is_plain_stream && is_boundary_free
 }
 

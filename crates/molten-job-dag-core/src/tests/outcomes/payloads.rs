@@ -7,7 +7,9 @@ use super::*;
 fn blob_ref_preflight_and_final_checks_reflect_flags() {
     let admitted = submission();
     let (preflight, diagnostics) = blob_ref_job_preflight(&admitted).expect("preflight");
-    assert!(diagnostics.is_empty() && preflight.has_policy && preflight.has_supported_handler);
+    assert!(diagnostics.is_empty());
+    assert!(preflight.has_policy);
+    assert!(preflight.has_supported_handler);
     let bare = BlobRefJobSubmission {
         policy_refs: Vec::new(),
         effect_manifest_refs: Vec::new(),

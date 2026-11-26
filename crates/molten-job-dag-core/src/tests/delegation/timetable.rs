@@ -142,14 +142,19 @@ fn schedule_replay_passes_when_bound() {
     assert_eq!(validate_worker_schedule_replay(unit_input), Ok(pass));
 }
 
+/// A parsed local schedule receipt that binds `request` and `result`.
+fn bound_schedule(request: &JobWorkerRequest, result: &JobWorkerResult) -> JobWorkerScheduleReceipt {
+    let refs = schedule_refs();
+    let schedule_value = job_worker_schedule_receipt_value(schedule_input(request, Some(&result.result_ref), &refs));
+    parse_job_worker_schedule_receipt_value(&schedule_value.expect("schedule")).expect("parse")
+}
+
 #[test]
-fn schedule_replay_denies_mismatches() {
+fn schedule_replay_denies_identity_mismatches() {
     let request = worker_request();
     let outputs = vec![test_ref("output")];
     let result = result_for(&request, &outputs);
-    let refs = schedule_refs();
-    let schedule_value = job_worker_schedule_receipt_value(schedule_input(&request, Some(&result.result_ref), &refs));
-    let schedule = parse_job_worker_schedule_receipt_value(&schedule_value.expect("schedule")).expect("parse");
+    let schedule = bound_schedule(&request, &result);
     let pass = JobWorkerScheduleReplayInput {
         schedule: &schedule,
         request: &request,
@@ -191,6 +196,22 @@ fn schedule_replay_denies_mismatches() {
         ..pass
     });
     assert_eq!(denial, "job worker schedule result ref does not match worker result");
+}
+
+#[test]
+fn schedule_replay_denies_expectation_mismatches() {
+    let request = worker_request();
+    let outputs = vec![test_ref("output")];
+    let result = result_for(&request, &outputs);
+    let schedule = bound_schedule(&request, &result);
+    let pass = JobWorkerScheduleReplayInput {
+        schedule: &schedule,
+        request: &request,
+        result: Some(&result),
+        expected_stage_order: &request.stage_ids,
+        expected_output_refs: &outputs,
+        expected_diagnostics: &[],
+    };
     let reversed: Vec<String> = request.stage_ids.iter().rev().cloned().collect();
     let denial = first_denial(JobWorkerScheduleReplayInput {
         expected_stage_order: &reversed,

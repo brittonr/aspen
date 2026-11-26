@@ -26,7 +26,8 @@ fn execution_receipt_pairs_stages_past_the_last_stage_receipt_with_none() {
     assert_eq!(stages[1], record("stage", vec![string("b"), optional_ref_value(None)]));
     assert_eq!(stages.len(), 3);
     let bound = record_ref_sequence(&receipt[14], "refs").expect("refs");
-    assert!(bound.contains(&admission.plan_ref) && bound.contains(&content_ref("run")));
+    assert!(bound.contains(&admission.plan_ref));
+    assert!(bound.contains(&content_ref("run")));
     let decision = refusal(job_execution_receipt_value(ExecutionReceiptValueInput {
         decision: "maybe",
         ..input
@@ -62,7 +63,8 @@ fn receipt_bindings_report_each_mismatch() {
         &mut checks,
     );
     assert!(diagnostics.is_empty());
-    assert!(checks.iter().all(|(_, status)| *status == "pass") && checks.len() == 4);
+    assert!(checks.iter().all(|(_, status)| *status == "pass"));
+    assert_eq!(checks.len(), 4);
     let denied = JobAdmissionReceipt {
         decision: "deny".into(),
         job_ref: content_ref("other"),
@@ -100,7 +102,8 @@ fn admission_readiness_reports_each_missing_condition() {
     let ready = admission_receipt(&request, "pass", &names.map(|name| (name, "pass")));
     let (mut diagnostics, mut checks) = (Vec::new(), Vec::new());
     check_admission_readiness(&ready, &mut diagnostics, &mut checks);
-    assert!(diagnostics.is_empty() && checks.iter().all(|(_, status)| *status == "pass"));
+    assert!(diagnostics.is_empty());
+    assert!(checks.iter().all(|(_, status)| *status == "pass"));
     let unready = JobAdmissionReceipt {
         authority_receipt_refs: Vec::new(),
         ..admission_receipt(&request, "deny", &[])

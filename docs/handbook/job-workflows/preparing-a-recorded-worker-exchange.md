@@ -115,7 +115,7 @@ For a worked failure, suppose the request names peer B while the execution reque
 - [Reference-execution contract](../../unison-reference-execution.md)
 - [Worker CLI declarations](../../../src/cli/workflow/job/command/worker.rs)
 - [Worker request and artifact-writing shell](../../../src/cli/workflow/job/worker.rs)
-- [Target and authority binding checks](../../../src/job/parts/dag/p016/body.rs)
+- [Target and authority binding checks](../../../src/job/dag/worker/inspection.rs)
 - [Local scheduling sequence](../../../src/cli/workflow/job/schedule/run.rs)
 - [Recorded session source owner](../../../src/remote/parts/dataspace/p010/recorded.rs)
 - [Reference lifetime and verification boundary](../../syndicate-reference-harness.md)

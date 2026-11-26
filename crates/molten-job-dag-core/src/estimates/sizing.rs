@@ -20,15 +20,15 @@ struct StageProfiles {
 fn materialization_boundary_count<V>(dag: &JobDag<V>) -> Result<u64> {
     let edge_boundaries = dag.edges.iter().filter(|edge| edge.materialization != "stream").count();
     let node_boundaries = dag.nodes.iter().filter(|node| node.kind == "materialize").count();
-    usize_to_u64(edge_boundaries.saturating_add(node_boundaries), "job profile materialization boundary count")
+    count_as_u64(edge_boundaries.saturating_add(node_boundaries), "job profile materialization boundary count")
 }
 
 fn profile_counts<V>(dag: &JobDag<V>, cache_entries: u64) -> Result<ProfileCounts> {
     Ok(ProfileCounts {
         cache_entries,
         materialization_boundaries: materialization_boundary_count(dag)?,
-        stage_count: usize_to_u64(dag.nodes.len(), "job profile stage count")?,
-        edge_count: usize_to_u64(dag.edges.len(), "job profile edge count")?,
+        stage_count: count_as_u64(dag.nodes.len(), "job profile stage count")?,
+        edge_count: count_as_u64(dag.edges.len(), "job profile edge count")?,
     })
 }
 
@@ -63,7 +63,7 @@ fn stage_profile_values(dag: &JobDag, plan: &ExecutionPlan, cache_entries: u64) 
             .find(|candidate| candidate.id == *node_id)
             .ok_or_else(|| JobDagError::rejected(format!("job profile missing node {node_id}")))?;
         let encoded_len = molten_preserves_core::writer::encode_canonical(&node.config).len();
-        let bytes = usize_to_u64(encoded_len, "job profile config bytes")?;
+        let bytes = count_as_u64(encoded_len, "job profile config bytes")?;
         config_bytes = config_bytes
             .checked_add(bytes)
             .ok_or_else(|| JobDagError::rejected("job profile estimated config bytes overflowed"))?;

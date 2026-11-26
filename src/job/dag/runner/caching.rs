@@ -49,7 +49,8 @@ fn parse_cached_stage_output(value: &super::IoValue) -> super::Result<Vec<super:
     Ok(values)
 }
 
-fn job_tool_ref() -> super::Result<String> {
+/// The tool ref every stage memo key binds: the job runner's name and `JOB_TOOL_VERSION`.
+pub(super) fn job_tool_ref() -> super::Result<String> {
     crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("job-dag-tool-v1", vec![
         crate::preserves_rail::string("molten-job-dag"),
         crate::preserves_rail::string(JOB_TOOL_VERSION),

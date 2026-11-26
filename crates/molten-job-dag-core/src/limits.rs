@@ -5,6 +5,8 @@
 //! {maximum}`), which differs from the shared `bounded` helpers' text and is embedded in receipt
 //! diagnostics.
 
+use molten_preserves_core::bounded::Count;
+
 use crate::denial::*;
 
 pub const MAX_JOB_NODES: u64 = 256;
@@ -24,13 +26,16 @@ const _: () = assert!(MAX_JOB_STAGE_VALUES >= MAX_JOB_NODES);
 const _: () = assert!(MAX_REMOTE_EXECUTION_DIAGNOSTICS > 0);
 const _: () = assert!(MAX_REMOTE_EXECUTION_DIAGNOSTICS <= MAX_JOB_CHECKS);
 
+/// `TryFromIntError`'s text, which `count_as_u64` refusals embed.
+const OUT_OF_RANGE_CONVERSION: &str = "out of range integral type conversion attempted";
+
 fn overflow(label: &str) -> JobDagError {
     JobDagError::rejected(format!("{label} count overflow"))
 }
 
 /// Deny a collection of `count` items above `maximum`.
-pub fn ensure_count_at_most(count: usize, maximum: u64, label: &str) -> Result<()> {
-    let actual = u64::try_from(count).map_err(|_| overflow(label))?;
+pub fn ensure_count_at_most(count: impl Count, maximum: u64, label: &str) -> Result<()> {
+    let actual = count.widened().ok_or_else(|| overflow(label))?;
     if actual <= maximum {
         return Ok(());
     }
@@ -38,8 +43,13 @@ pub fn ensure_count_at_most(count: usize, maximum: u64, label: &str) -> Result<(
 }
 
 /// The sum of two counts, denied on overflow or above `maximum`.
-pub fn checked_count_sum(counts: (usize, usize), maximum: u64, label: &str) -> Result<usize> {
-    let total = counts.0.checked_add(counts.1).ok_or_else(|| overflow(label))?;
+pub fn checked_count_sum(counts: (impl Count, impl Count), maximum: u64, label: &str) -> Result<u64> {
+    let total = counts
+        .0
+        .widened()
+        .zip(counts.1.widened())
+        .and_then(|(left, right)| left.checked_add(right))
+        .ok_or_else(|| overflow(label))?;
     ensure_count_at_most(total, maximum, label)?;
     Ok(total)
 }
@@ -51,7 +61,7 @@ pub fn push_bounded<T>(
     maximum: u64,
     label: &str,
 ) -> Result<()> {
-    checked_count_sum((values.item_count(), 1), maximum, label)?;
+    checked_count_sum((values.item_count(), 1_u64), maximum, label)?;
     values.push_item(value);
     Ok(())
 }
@@ -63,8 +73,8 @@ pub fn extend_cloned_bounded<T: Clone>(
     maximum: u64,
     label: &str,
 ) -> Result<()> {
-    let final_count = checked_count_sum((values.item_count(), incoming.len()), maximum, label)?;
-    values.reserve_items(final_count.saturating_sub(values.item_count()));
+    checked_count_sum((values.item_count(), incoming.len()), maximum, label)?;
+    values.reserve_items(incoming.len());
     values.extend_cloned_items(incoming);
     Ok(())
 }
@@ -77,12 +87,14 @@ pub fn insert_bounded<K: Ord, V>(
     label: &str,
 ) -> Result<Option<V>> {
     if !values.contains_key(&entry.0) {
-        checked_count_sum((values.len(), 1), maximum, label)?;
+        checked_count_sum((values.len(), 1_u64), maximum, label)?;
     }
     Ok(values.insert(entry.0, entry.1))
 }
 
-/// A host count as `u64`: `{field} out of range: {error}`.
-pub fn usize_to_u64(value: usize, field: &str) -> Result<u64> {
-    u64::try_from(value).map_err(|error| JobDagError::rejected(format!("{field} out of range: {error}")))
+/// A host or wire count as `u64`: `{field} out of range: {error}`.
+pub fn count_as_u64(value: impl Count, field: &str) -> Result<u64> {
+    value
+        .widened()
+        .ok_or_else(|| JobDagError::rejected(format!("{field} out of range: {OUT_OF_RANGE_CONVERSION}")))
 }

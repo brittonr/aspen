@@ -3,6 +3,7 @@
 //! provenance, source-gate and resource evidence are all admitted locally. Transport delivery is
 //! never authority.
 
+use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 
 use super::*;
@@ -152,7 +153,7 @@ fn remote_execution_admission_diagnostics(
 }
 
 fn push_remote_execution_fetch_diagnostics(
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl VecSink<String>,
     plan: &RemoteExecutionClosurePlan,
     input: &RemoteExecutionAdmissionInput,
 ) -> Result<()> {
@@ -173,7 +174,7 @@ fn push_remote_execution_fetch_diagnostics(
 }
 
 fn push_remote_execution_binding_diagnostics(
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl VecSink<String>,
     request: &RemoteExecutionRequest,
     input: &RemoteExecutionAdmissionInput,
 ) -> Result<()> {
@@ -191,7 +192,7 @@ fn push_remote_execution_binding_diagnostics(
 }
 
 fn push_remote_execution_evidence_diagnostics(
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl VecSink<String>,
     input: &RemoteExecutionAdmissionInput,
 ) -> Result<()> {
     if input.handler_profile_admission_ref.is_empty() {
@@ -209,7 +210,11 @@ fn push_remote_execution_evidence_diagnostics(
     Ok(())
 }
 
-fn push_remote_execution_diagnostic(diagnostics: &mut Vec<String>, reason: &str, reference: &str) -> Result<()> {
+fn push_remote_execution_diagnostic(
+    diagnostics: &mut impl VecSink<String>,
+    reason: &str,
+    reference: &str,
+) -> Result<()> {
     push_bounded(
         diagnostics,
         format!("remote execution {reason}: {reference}"),
@@ -218,7 +223,7 @@ fn push_remote_execution_diagnostic(diagnostics: &mut Vec<String>, reason: &str,
     )
 }
 
-fn push_remote_execution_static_diagnostic(diagnostics: &mut Vec<String>, reason: &str) -> Result<()> {
+fn push_remote_execution_static_diagnostic(diagnostics: &mut impl VecSink<String>, reason: &str) -> Result<()> {
     push_bounded(
         diagnostics,
         format!("remote execution {reason}"),

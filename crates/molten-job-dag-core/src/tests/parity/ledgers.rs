@@ -8,7 +8,7 @@ fn receipt(input: JobReceiptInput<'_>) -> String {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn job_and_analysis_receipts_match_base() {
+fn job_receipts_match_base() {
     let flow = flow();
     let policy = [r("parity-receipt-policy")];
     let outputs = [r("parity-receipt-output")];
@@ -58,6 +58,13 @@ fn job_and_analysis_receipts_match_base() {
         ..stage
     };
     pin("job_receipt.memo_hit", &receipt(memo));
+}
+
+#[test]
+// r[verify molten.job_dag.no_std_job_dag_kernel]
+fn deny_and_analysis_receipts_match_base() {
+    let flow = flow();
+    let request_ref = r("parity-receipt-request");
     let denied = ids(&["parity denied"]);
     let deny = JobReceiptInput {
         operation: "deny",

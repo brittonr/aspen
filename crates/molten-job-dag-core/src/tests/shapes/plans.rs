@@ -65,18 +65,17 @@ fn sinks_and_combined_policy_refs_are_sorted_and_distinct() {
 fn layered_value(edges: &[(u64, u64)], node_count: u64) -> Packed {
     let ids = (0..node_count).map(|index| format!("n{index}")).collect::<Vec<_>>();
     let nodes = ids.iter().map(|id| node(id, "map", op("identity"))).collect();
-    let edges = edges.iter().map(|(from, to)| edge(&ids[*from as usize], &ids[*to as usize])).collect();
+    let id = |index: u64| ids[usize::try_from(index).expect("generated node index")].as_str();
+    let edges = edges.iter().map(|(from, to)| edge(id(*from), id(*to))).collect();
     dag_value(nodes, edges, &[])
 }
 
 #[hegel::test(test_cases = 32)]
 fn generated_acyclic_graphs_plan_deterministically_in_dependency_order(tc: hegel::TestCase) {
     let node_count = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(8));
-    let mut edges = Vec::new();
-    for to in 1..node_count {
-        let from = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(to - 1));
-        edges.push((from, to));
-    }
+    let edges = (1..node_count)
+        .map(|to| (tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(to - 1)), to))
+        .collect::<Vec<_>>();
     let dag = parse(&layered_value(&edges, node_count)).expect("acyclic");
     let plan = execution_plan(&dag.nodes, &dag.edges, &ORACLE).expect("plan");
     assert_eq!(execution_plan(&dag.nodes, &dag.edges, &ORACLE).expect("again"), plan);

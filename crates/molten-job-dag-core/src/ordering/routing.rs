@@ -44,12 +44,12 @@ pub fn gather_inputs<V: Clone>(
         push_bounded(&mut incoming, edge, MAX_JOB_EDGES, "job incoming edges")?;
     }
     incoming.sort_by(|left, right| edge_route_key(left).cmp(&edge_route_key(right)));
-    let mut value_count = 0_usize;
+    let mut value_count = 0_u64;
     for edge in &incoming {
         let from_values = indexed_stage_outputs(outputs_by_index, &plan.node_index, &edge.from_node)?;
         value_count = checked_count_sum((value_count, from_values.len()), MAX_JOB_STAGE_VALUES, "job input values")?;
     }
-    let mut values = Vec::with_capacity(value_count);
+    let mut values = Vec::new();
     for edge in incoming {
         let from_values = indexed_stage_outputs(outputs_by_index, &plan.node_index, &edge.from_node)?;
         extend_cloned_bounded(&mut values, from_values, MAX_JOB_STAGE_VALUES, "job input values")?;

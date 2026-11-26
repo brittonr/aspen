@@ -3,32 +3,6 @@
 
 use super::*;
 
-fn passing_execution(case: &CopyCase, flow: &CopyFlow) -> (IoValue, JobExecutionLoopback) {
-    let request = job_execution_request_value(ExecutionRequestValueInput {
-        job_ref: &case.installed_job.job_ref,
-        admission_ref: &flow.admission_ref,
-        stage_ids: &flow.admission.plan.stage_order,
-        target_peer: "peer:loopback",
-        storage_profile_ref: &test_ref("storage-profile"),
-        cache_profile_ref: &test_ref("cache-profile"),
-        chunk_profile_ref: &test_ref("chunk-profile"),
-        policy_refs: &[test_ref("admit-policy")],
-        capability_refs: std::slice::from_ref(&flow.context_ref),
-        resource_refs: &[test_ref("resource-1"), test_ref("resource-2")],
-    })
-    .expect("execution request");
-    let execution = execution_loopback(ExecutionLoopbackInput {
-        target_registry: &case.target,
-        storage_root: &case.root.join("storage"),
-        cache_root: &case.root.join("cache"),
-        chunk_root: &case.root.join("chunks"),
-        admission_receipt_value: &flow.admission.receipt_value,
-        request_value: &request,
-    })
-    .expect("execution loopback");
-    (request, execution)
-}
-
 fn assert_target_run(case: &CopyCase, flow: &CopyFlow) {
     let (request, execution) = passing_execution(case, flow);
     assert_eq!(execution.decision, "pass");

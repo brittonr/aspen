@@ -18,8 +18,8 @@ pub(super) const ORACLE: KahnOracle = KahnOracle { lie: false };
 
 impl DependencyOracle for KahnOracle {
     fn topological_order(&self, edges: &[(u64, u64)], node_count: u64) -> Option<Vec<u64>> {
-        let mut order = Vec::new();
         let mut remaining = (0..node_count).collect::<Vec<_>>();
+        let mut order = Vec::with_capacity(remaining.len());
         while !remaining.is_empty() {
             let ready = remaining
                 .iter()

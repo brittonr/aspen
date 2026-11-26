@@ -141,9 +141,7 @@ fn job_worker_schedule_replay_binds_stage_order_outputs_and_request() {
         expected_output_refs: &worker.result.output_refs,
         expected_diagnostics: &empty_diagnostics,
     };
-    // The kernel's replay input is not `Copy`; its fields are, so each case copies them.
-    let pass =
-        validate_worker_schedule_replay(JobWorkerScheduleReplayInput { ..pass_input }).expect("schedule replay pass");
+    let pass = validate_worker_schedule_replay(pass_input).expect("schedule replay pass");
     assert_eq!(pass.decision, JOB_DECISION_PASS);
     assert_eq!(pass.completed_indices.len(), fixture.admission.plan.stage_order.len());
 
@@ -175,46 +173,6 @@ fn job_worker_schedule_replay_binds_stage_order_outputs_and_request() {
         },
         "request ref",
     );
-}
-
-/// A passing local worker schedule receipt that binds the worker receipt, result, outputs, and
-/// stage receipts.
-fn local_schedule_receipt(
-    fixture: &WorkerFixture,
-    request: &JobWorkerRequest,
-    worker: &JobWorkerExecution,
-) -> JobWorkerScheduleReceipt {
-    let mut refs = fixture.evidence_refs.clone();
-    refs.push(worker.receipt_ref.clone());
-    refs.push(worker.result.result_ref.clone());
-    refs.extend(worker.result.output_refs.iter().cloned());
-    for (_, receipt_ref) in &worker.result.stage_receipt_refs {
-        refs.push(receipt_ref.clone());
-    }
-    let no_diagnostics = Vec::<String>::new();
-    let schedule_value = job_worker_schedule_receipt_value(JobWorkerScheduleReceiptValueInput {
-        operation: "worker-schedule-local",
-        decision: JOB_DECISION_PASS,
-        job_ref: &fixture.installed_job.job_ref,
-        request_ref: &request.request_ref,
-        queue_key: "queue:job-worker-proof",
-        lease_key: "lock:job-worker-proof",
-        worker_session: "worker-proof",
-        coordination_report_ref: &test_ref("schedule-coordination-report"),
-        enqueue_receipt_ref: Some(&test_ref("schedule-enqueue")),
-        enqueue_duplicate_receipt_ref: Some(&test_ref("schedule-enqueue-duplicate")),
-        dequeue_receipt_ref: Some(&test_ref("schedule-dequeue")),
-        lease_receipt_ref: Some(&test_ref("schedule-lease")),
-        release_receipt_ref: Some(&test_ref("schedule-release")),
-        token_ref: Some(&test_ref("schedule-token")),
-        worker_receipt_ref: Some(&worker.receipt_ref),
-        result_ref: Some(&worker.result.result_ref),
-        diagnostics: &no_diagnostics,
-        refs: &refs,
-        checks: &[("worker-result-bound", "pass")],
-    })
-    .expect("schedule receipt value");
-    parse_job_worker_schedule_receipt_value(&schedule_value).expect("schedule receipt")
 }
 
 fn assert_replay_denied(input: JobWorkerScheduleReplayInput<'_>, expected_diagnostic: &str) {

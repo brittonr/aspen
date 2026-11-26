@@ -34,7 +34,7 @@ pub(super) fn index_graph<V>(nodes: &[JobNode<V>], edges: &[JobEdge]) -> Result<
     }
     let mut node_index = alloc::collections::BTreeMap::new();
     for (index, node) in node_ids.iter().enumerate() {
-        let position = usize_to_u64(index, "trellis node index")?;
+        let position = count_as_u64(index, "trellis node index")?;
         insert_bounded(&mut node_index, (node.clone(), position), MAX_JOB_NODES, "trellis node index")?;
     }
     let mut mapped_edges = Vec::with_capacity(edges.len());
@@ -57,7 +57,7 @@ fn node_at(node_ids: &[String], index: u64) -> Option<&String> {
 
 /// The oracle's order as node ids, refused when cyclic or when the oracle rejects its own order.
 pub(super) fn ordered_ids(mapping: &GraphIndex, oracle: &impl DependencyOracle) -> Result<Vec<String>> {
-    let node_count = usize_to_u64(mapping.node_ids.len(), "trellis node count")?;
+    let node_count = count_as_u64(mapping.node_ids.len(), "trellis node count")?;
     let Some(order_indices) = oracle.topological_order(&mapping.edges, node_count) else {
         return Err(JobDagError::rejected("trellis topo_sort rejected cyclic job dag"));
     };
