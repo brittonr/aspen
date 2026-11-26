@@ -197,7 +197,7 @@ fn group(
 }
 
 fn store(profile: &str, storage: &str) -> super::Result<molten::live_reliability::service::Durability> {
-    let mechanisms = super::mechanisms::durability::buffered(profile)?;
+    let mechanisms = super::mechanisms::experimental(profile)?;
     Ok(molten::live_reliability::service::Durability {
         profile: mechanisms.durable,
         namespace: mechanisms.namespace,

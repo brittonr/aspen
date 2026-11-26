@@ -55,4 +55,6 @@ pub use runtime::Host;
 pub use runtime::HostAdmission;
 
 #[cfg(test)]
+mod harness;
+#[cfg(test)]
 mod tests;

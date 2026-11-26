@@ -192,9 +192,11 @@ impl ReplicaDurabilityEffects for UncertaintyPorts {
 }
 
 impl ReplicaTransportEffects for UncertaintyPorts {
-    fn send<'a>(&'a mut self, envelope: &'a ReplicaMessageEnvelope) -> ReplicaTransportFuture<'a> {
-        self.sent.push(envelope.clone());
-        Box::pin(async { Ok(super::tests::test_ref("uncertainty-send")) })
+    fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
+        self.sent.extend(envelopes.iter().map(|envelope| (*envelope).clone()));
+        let results: Vec<crate::error::Result<String>> =
+            envelopes.iter().map(|_| Ok(super::tests::test_ref("uncertainty-send"))).collect();
+        Box::pin(async move { results })
     }
 }
 

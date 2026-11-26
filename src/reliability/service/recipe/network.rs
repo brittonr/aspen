@@ -109,6 +109,15 @@ pub(super) fn configuration(
         observed_tick: local.observed_tick,
         local_descriptor_ref: endpoints[&local.node_id].descriptor_ref.clone(),
         peers,
-        timeout_ms: 5000,
+        timeout_ms: transport_timeout_ms(input.tick_ms),
     })
+}
+
+/// Cap on one peer exchange.
+const MAX_TRANSPORT_TIMEOUT_MS: u64 = 5000;
+
+/// Half the minimum election timeout, capped: a send to a stopped voter then leaves the survivors
+/// room to hear the leader before they time out.
+fn transport_timeout_ms(tick_ms: u64) -> u64 {
+    MAX_TRANSPORT_TIMEOUT_MS.min(super::node::ELECTION_MIN_TICKS.saturating_mul(tick_ms) / 2)
 }

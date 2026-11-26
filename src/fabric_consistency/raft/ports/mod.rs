@@ -112,8 +112,8 @@ impl<D: ReplicaDurabilityEffects, N, T, A, C> ReplicaDurabilityEffects for Repli
 }
 
 impl<D, N: ReplicaTransportEffects, T, A, C> ReplicaTransportEffects for ReplicaPortBundle<D, N, T, A, C> {
-    fn send<'a>(&'a mut self, envelope: &'a ReplicaMessageEnvelope) -> ReplicaTransportFuture<'a> {
-        self.transport.send(envelope)
+    fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
+        self.transport.send_round(envelopes)
     }
 }
 

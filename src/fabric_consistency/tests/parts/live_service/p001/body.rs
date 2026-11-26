@@ -96,9 +96,11 @@ struct TransportPort {
 }
 
 impl ReplicaTransportEffects for TransportPort {
-    fn send<'a>(&'a mut self, _envelope: &'a ReplicaMessageEnvelope) -> ReplicaTransportFuture<'a> {
-        self.sent += 1;
-        Box::pin(async { Ok(test_ref("service-transport")) })
+    fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
+        self.sent = self.sent.saturating_add(envelopes.len());
+        let results: Vec<crate::error::Result<String>> =
+            envelopes.iter().map(|_| Ok(test_ref("service-transport"))).collect();
+        Box::pin(async move { results })
     }
 }
 

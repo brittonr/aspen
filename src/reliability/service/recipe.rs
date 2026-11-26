@@ -3,6 +3,8 @@
 mod network;
 mod node;
 #[cfg(test)]
+pub(super) use node::rebind_durable_log_records;
+#[cfg(test)]
 mod tests;
 mod validation;
 

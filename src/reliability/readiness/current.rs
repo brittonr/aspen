@@ -11,8 +11,19 @@ pub struct Node {
 
 pub fn read(root: &crate::node_state::DirectoryRoot, health_path: &str) -> crate::error::Result<Node> {
     let trust_ref = source_trust_ref(root)?;
-    let source = crate::node_daemon::admit_startup_source_gate_with_root(root)?;
+    let source = admit_source(root)?;
     read_with_admitted_source(root, health_path, &source, &trust_ref)
+}
+
+/// Full source admission authenticates the signed Nix-store output of the executing binary.
+fn admit_source(
+    root: &crate::node_state::DirectoryRoot,
+) -> crate::error::Result<crate::node_runtime::ValidatedNodeSourceGate> {
+    #[cfg(test)]
+    if let Some(source) = fixture_source::installed() {
+        return Ok(source);
+    }
+    crate::node_daemon::admit_startup_source_gate_with_root(root)
 }
 
 /// The source token authenticates an immutable signed Nix store cohort. The local trust selection
@@ -114,4 +125,23 @@ fn denied(message: &str) -> crate::error::Failure {
 fn source_trust_ref(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<String> {
     let path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
     Ok(crate::preserves_rail::content_ref_from_bytes(&root.read(&path, 16_384)?))
+}
+/// Test-only source for one thread. A unit-test binary is not the signed Nix-store output that
+/// production source admission authenticates, so the multi-host reliability harness installs the
+/// node daemon's explicit fixture source (the one its node runs started with) on the thread that
+/// serves a host. Every other readiness check still runs; production builds never compile this.
+#[cfg(test)]
+pub(crate) mod fixture_source {
+    thread_local! {
+        static SOURCE: std::cell::RefCell<Option<crate::node_runtime::ValidatedNodeSourceGate>> =
+            const { std::cell::RefCell::new(None) };
+    }
+
+    pub(crate) fn install(source: crate::node_runtime::ValidatedNodeSourceGate) {
+        SOURCE.with(|slot| *slot.borrow_mut() = Some(source));
+    }
+
+    pub(super) fn installed() -> Option<crate::node_runtime::ValidatedNodeSourceGate> {
+        SOURCE.with(|slot| slot.borrow().clone())
+    }
 }

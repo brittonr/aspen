@@ -13,7 +13,8 @@ pub(super) fn requires_durable_intent(effect: &ReplicaEffect) -> bool {
     )
 }
 
-pub(super) async fn execute_effect<P: LiveReplicaEffectPorts>(
+/// Execute one ordering-barrier effect. Sends never come here: they run as a round.
+pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
     ports: &mut P,
     effect: &ReplicaEffect,
     is_intent_required: bool,
@@ -32,7 +33,9 @@ pub(super) async fn execute_effect<P: LiveReplicaEffectPorts>(
             snapshot,
             is_suffix_retained,
         } => ports.persist_snapshot(snapshot, *is_suffix_retained, &ReplicaRetainedState::after(planned, snapshot)),
-        ReplicaEffect::Send { envelope } => ports.send(envelope).await,
+        ReplicaEffect::Send { .. } => {
+            Err(crate::error::Failure::invalid_harness("live Raft send effects execute only within a send round"))
+        }
         ReplicaEffect::ArmElectionTimer { timer_ref } => ports.arm_election_timer(timer_ref),
         ReplicaEffect::ArmHeartbeatTimer => ports.arm_heartbeat_timer(),
         ReplicaEffect::RestoreApplicationSnapshot { snapshot } => ports.restore_snapshot(snapshot),

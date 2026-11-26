@@ -7,7 +7,9 @@ mod effects;
 #[cfg(test)]
 mod intent;
 
-pub type ReplicaTransportFuture<'a> = std::pin::Pin<Box<dyn Future<Output = crate::error::Result<String>> + Send + 'a>>;
+/// One result per envelope of a send round, in the round's order.
+pub type ReplicaSendRoundFuture<'a> =
+    std::pin::Pin<Box<dyn Future<Output = Vec<crate::error::Result<String>>> + Send + 'a>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplicaEffectKind {
@@ -132,7 +134,10 @@ pub trait ReplicaDurabilityEffects {
 }
 
 pub trait ReplicaTransportEffects {
-    fn send<'a>(&'a mut self, envelope: &'a ReplicaMessageEnvelope) -> ReplicaTransportFuture<'a>;
+    /// Send one round: the consecutive `Send` effects between two ordering barriers (any other
+    /// effect). Envelopes to distinct peers go out concurrently and each peer's envelopes in their
+    /// order, so the round ends within one transport timeout however many peers fail.
+    fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a>;
 }
 
 pub trait ReplicaTimeEffects {

@@ -27,7 +27,6 @@ use crate::fabric_consistency::raft::ReplicaMessageEnvelope;
 use crate::fabric_consistency::raft::ReplicaObservation;
 use crate::fabric_consistency::raft::ReplicaRejoin;
 use crate::fabric_consistency::raft::ReplicaRole;
-use crate::fabric_consistency::raft::ReplicaTransportEffects as _;
 use crate::fabric_consistency::raft::ReplicaTransportPort;
 use crate::fabric_consistency::raft::ReplicatedEntry;
 use crate::fabric_consistency::raft::ScopedLiveReplica;

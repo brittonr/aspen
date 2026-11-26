@@ -1,0 +1,125 @@
+//! One reliability host per OS process: this test binary re-executed for its child entry, which
+//! runs the production `molten reliability service serve` path for one node root. The parent owns
+//! every child it starts and kills and reaps it on every exit path.
+
+const NODE_ROOT_ENV: &str = "MOLTEN_RELIABILITY_HARNESS_NODE_ROOT";
+const OUTCOME_ENV: &str = "MOLTEN_RELIABILITY_HARNESS_OUTCOME";
+const ENTRY: &str = "live_reliability::service::harness::process::reliability_host_process";
+const EXIT_POLL: std::time::Duration = std::time::Duration::from_millis(10);
+const OUTCOME_STOPPED: &str = "stopped";
+
+/// How a host process ended: its exit status and the result its serve call returned.
+#[derive(Debug)]
+pub(super) struct Exit {
+    pub success: bool,
+    pub outcome: String,
+}
+
+impl Exit {
+    /// A clean exit after `Host::serve` returned `Ok`, as on a local teardown.
+    pub(super) fn is_stopped(&self) -> bool {
+        self.success && self.outcome == OUTCOME_STOPPED
+    }
+}
+
+/// An owned host process; dropping it kills and reaps the child.
+pub(super) struct HostProcess {
+    child: Option<std::process::Child>,
+    outcome: std::path::PathBuf,
+}
+
+impl HostProcess {
+    /// Start one host for `node_root`; its log and serve outcome go to `run` under `label`.
+    pub(super) fn spawn(node_root: &std::path::Path, run: &std::path::Path, label: &str) -> crate::error::Result<Self> {
+        let outcome = run.join(format!("{label}.outcome"));
+        let log = std::fs::File::create(run.join(format!("{label}.log"))).map_err(crate::error::Failure::from)?;
+        let error_log = log.try_clone().map_err(crate::error::Failure::from)?;
+        let child = std::process::Command::new(std::env::current_exe().map_err(crate::error::Failure::from)?)
+            .args(["--exact", ENTRY, "--nocapture", "--test-threads", "1"])
+            .env(NODE_ROOT_ENV, node_root)
+            .env(OUTCOME_ENV, &outcome)
+            .stdin(std::process::Stdio::null())
+            .stdout(log)
+            .stderr(error_log)
+            .spawn()
+            .map_err(crate::error::Failure::from)?;
+        Ok(Self {
+            child: Some(child),
+            outcome,
+        })
+    }
+
+    pub(super) fn is_running(&mut self) -> crate::error::Result<bool> {
+        let Some(child) = self.child.as_mut() else {
+            return Ok(false);
+        };
+        Ok(child.try_wait().map_err(crate::error::Failure::from)?.is_none())
+    }
+
+    /// Wait for the host to exit on its own within `bound`; a host still running is killed and
+    /// reported as an error.
+    pub(super) fn wait_exit(&mut self, bound: std::time::Duration) -> crate::error::Result<Exit> {
+        let child = self.child.as_mut().ok_or_else(|| super::cohort::invalid("host process already reaped"))?;
+        let mut deadline = crate::fabric_time::SupervisionDeadline::after(bound)?;
+        while !deadline.is_expired()? {
+            if let Some(status) = child.try_wait().map_err(crate::error::Failure::from)? {
+                self.child = None;
+                let outcome = std::fs::read_to_string(&self.outcome).unwrap_or_default();
+                return Ok(Exit {
+                    success: status.success(),
+                    outcome,
+                });
+            }
+            std::thread::sleep(EXIT_POLL);
+        }
+        self.kill();
+        Err(super::cohort::invalid("reliability host did not exit within its bound"))
+    }
+
+    fn kill(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _killed = child.kill();
+            let _reaped = child.wait();
+        }
+    }
+}
+
+impl Drop for HostProcess {
+    fn drop(&mut self) {
+        self.kill();
+    }
+}
+
+/// Child entry: a no-op unless a parent harness started this process for one node root.
+#[test]
+fn reliability_host_process() {
+    let Some(node_root) = std::env::var_os(NODE_ROOT_ENV) else {
+        return;
+    };
+    let outcome = std::env::var_os(OUTCOME_ENV).expect("harness outcome path");
+    let result = serve(std::path::Path::new(&node_root));
+    let text = match &result {
+        Ok(()) => OUTCOME_STOPPED.to_string(),
+        Err(error) => format!("failed: {error}"),
+    };
+    std::fs::write(outcome, text).expect("harness outcome");
+    result.expect("reliability host serve");
+}
+
+/// `molten reliability service serve` for one node root, with the fixture source the node runs
+/// started with standing in for full source admission on this thread.
+fn serve(node_root: &std::path::Path) -> crate::error::Result<()> {
+    let root = crate::node_state::DirectoryRoot::open_existing(node_root)?;
+    let source = crate::node_daemon::fixture_source_gate_for_tests()?;
+    crate::live_reliability::readiness::current::fixture_source::install(source.clone());
+    let authorization = super::super::Authorization::load(&root)?;
+    authorization.require("serve")?;
+    let (configuration, group) = super::super::Configuration::load(&authorization, &source)?;
+    super::super::control::check_bootstrap(&authorization)?;
+    // One thread, so every readiness read of the host sees the installed source.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(crate::error::Failure::from)?;
+    runtime.block_on(async { configuration.assemble(authorization, source, group).await?.serve().await })
+}

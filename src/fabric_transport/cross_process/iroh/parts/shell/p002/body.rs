@@ -1,4 +1,6 @@
 
+/// One exchange on a one-shot client endpoint, released within `timeout` when it returns. A sender
+/// with a fixed client address and repeated exchanges keeps one `ClientEndpoint` instead.
 // r[impl molten.fabric_transport.cross_process_endpoint]
 // r[impl molten.fabric_transport.cross_process_session]
 pub async fn exchange_frame(
@@ -6,65 +8,10 @@ pub async fn exchange_frame(
     payload: &[u8],
     timeout: std::time::Duration,
 ) -> crate::error::Result<FrameEvidence> {
-    validate_client_input(&input, payload)?;
-    let dial_plan = admit_endpoint_import(
-        &input.profile.profile,
-        &input.protocol,
-        &input.endpoint.descriptor,
-        &input.expected,
-        input.admission,
-    )
-    .map_err(|issues| validation_error("cross-process endpoint import", &issues))?;
-    let payload_bytes = u64::try_from(payload.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process payload size does not fit u64"))?;
-    if payload_bytes == 0 || payload_bytes > dial_plan.resources.max_frame_bytes {
-        return Err(crate::error::Failure::invalid_harness(
-            "cross-process client payload exceeds the admitted frame bound",
-        ));
-    }
-    let mut session = plan_cross_process_session(&dial_plan, &input.session_ref, EndpointParticipantRole::Client)
-        .map_err(|issues| validation_error("cross-process client session plan", &issues))?;
-    session = apply_cross_process_session_command(&session, &CrossProcessSessionCommand::BeginDial {
-        observed_descriptor_ref: input.endpoint.descriptor_ref.clone(),
-        callback_generation: input.protocol.generation,
-    })
-    .map_err(|issues| validation_error("cross-process client dial plan", &issues))?
-    .next;
-
-    let alpn = input.protocol.alpn.as_bytes().to_vec();
-    let endpoint = bind_explicit_endpoint(input.bind_addr, input.capability, &alpn).await?;
-    let endpoint_addr = endpoint_addr(&dial_plan)?;
-    let network = run_client_exchange(ClientExchangeInput {
-        endpoint: &endpoint,
-        endpoint_addr,
-        alpn: &alpn,
-        session: &mut session,
-        request_ref: &input.request_ref,
-        payload,
-        generation: input.protocol.generation,
-        timeout,
-    })
-    .await;
-    endpoint.close().await;
-    let exchange = match network {
-        Ok(exchange) => exchange,
-        Err(error) => {
-            let _failed = finalize_failed_session(session, SessionTerminalClass::AdapterFailure)?;
-            return Err(error);
-        }
-    };
-    let mut evidence = finalize_successful_session(SessionCloseInput {
-        session,
-        role: EndpointParticipantRole::Client,
-        descriptor_ref: &input.endpoint.descriptor_ref,
-        session_ref: &input.session_ref,
-        request_ref: &input.request_ref,
-        remote_transport_identity_ref: &exchange.remote_transport_identity_ref,
-        frame: exchange.frame,
-    })?;
-    evidence.cleanup_evidence_ref =
-        cleanup_ref(&evidence.cleanup_evidence_ref, &input.endpoint.descriptor_ref, input.protocol.generation);
-    Ok(evidence)
+    let client = ClientEndpoint::new(input.bind_addr, input.capability.clone())?;
+    let exchanged = client.exchange_frame(input, payload, timeout).await;
+    client.release(exchanged.is_ok(), timeout).await;
+    exchanged
 }
 
 /// Test support: dial `input`'s admitted endpoint offering `alpn` and return the connection without

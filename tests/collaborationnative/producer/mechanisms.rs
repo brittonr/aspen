@@ -1,5 +1,3 @@
-pub(super) mod durability;
-
 pub(super) struct Profiles {
     pub execution: molten::fabric_execution::ExecutionProfileDescriptor,
     pub native: molten::system_extension::NativeHostProfile,
@@ -166,7 +164,7 @@ pub(super) fn bounded_transport(
     namespace: &str,
     maximum: Option<u64>,
 ) -> super::Result<molten::live_reliability::service::profiles::Experimental> {
-    let mut mechanisms = durability::buffered(namespace)?;
+    let mut mechanisms = experimental(namespace)?;
     if let Some(maximum) = maximum {
         mechanisms.transport.limits.max_frame_bytes = maximum;
         mechanisms.transport.profile_ref = definition_ref(&mechanisms.transport)?;
