@@ -1,0 +1,49 @@
+//! Target-side admission requests.
+
+use molten_preserves_core::build::*;
+
+use super::*;
+
+const ADMISSION_REQUEST_ARITY: u64 = 10;
+
+pub fn job_admission_request_value(input: AdmissionRequestValueInput<'_>) -> Result<PackedValue> {
+    validate_ref(input.job_ref, "job admission request job ref")?;
+    validate_ref(input.sync_ref, "job admission request sync ref")?;
+    validate_node_ids(input.stage_ids)?;
+    validate_non_empty(input.target_peer, "job admission target peer")?;
+    validate_refs(input.policy_refs, "job admission policy ref")?;
+    validate_refs(input.capability_refs, "job admission capability ref")?;
+    validate_refs(input.evidence_refs, "job admission evidence ref")?;
+    validate_refs(input.resource_refs, "job admission resource ref")?;
+    Ok(record("job-admission-request-v1", vec![
+        string(molten_preserves_core::schema::JOB_ADMISSION_REQUEST_SCHEMA),
+        record("job", vec![string(input.job_ref)]),
+        record("sync", vec![string(input.sync_ref)]),
+        record("stages", vec![strings_value(input.stage_ids)]),
+        record("target-peer", vec![string(input.target_peer)]),
+        record("policy", vec![sorted_refs_value(input.policy_refs)]),
+        record("capability", vec![sorted_refs_value(input.capability_refs)]),
+        record("evidence", vec![sorted_refs_value(input.evidence_refs)]),
+        record("resource", vec![sorted_refs_value(input.resource_refs)]),
+        passing_checks(&["target-side-admission", "no-execution", "full-ref-identity"]),
+    ]))
+}
+
+pub fn parse_job_admission_request_value(value: &PackedValue) -> Result<JobAdmissionRequest> {
+    let fields = top_record(value, "job-admission-request-v1", ADMISSION_REQUEST_ARITY)?;
+    require_schema(&fields[0], molten_preserves_core::schema::JOB_ADMISSION_REQUEST_SCHEMA, "job admission request")?;
+    let checks = parse_checks(&fields[9])?;
+    require_check(&checks, "no-execution", "job admission request")?;
+    Ok(JobAdmissionRequest {
+        request_ref: canonical_hash(value),
+        job_ref: record_ref(&fields[1], "job")?,
+        sync_ref: record_ref(&fields[2], "sync")?,
+        stage_ids: record_node_id_sequence(&fields[3], "stages")?,
+        target_peer: record_string(&fields[4], "target-peer")?,
+        policy_refs: record_ref_sequence(&fields[5], "policy")?,
+        capability_refs: record_ref_sequence(&fields[6], "capability")?,
+        evidence_refs: record_ref_sequence(&fields[7], "evidence")?,
+        resource_refs: record_ref_sequence(&fields[8], "resource")?,
+        value: value.clone(),
+    })
+}

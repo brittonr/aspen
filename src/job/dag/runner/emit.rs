@@ -1,0 +1,132 @@
+//! Materialize stages: the stage's inputs as one inline sequence, a typed-storage value, or a
+//! chunk-manifest object, each write recorded as an effect.
+
+const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE;
+
+const MATERIALIZE_TARGET_ARITY: usize = 3;
+
+#[derive(Debug, Clone)]
+struct MaterializeConfig {
+    kind: String,
+    namespace: Option<String>,
+    key: Option<String>,
+}
+
+fn materialize_kind(value: &super::Value<super::IoValue>) -> super::Result<String> {
+    let kind = super::fields::required_string(value, "materialize kind")?;
+    molten_job_dag_core::intake::validate_request_materialization(&kind).map_err(super::convert::denied)?;
+    Ok(kind)
+}
+
+fn materialize_config(config: &super::IoValue) -> super::Result<MaterializeConfig> {
+    if let Ok(fields) = super::fields::simple_record(config, "materialize", MATERIALIZE_TARGET_ARITY) {
+        let kind = materialize_kind(&fields[0])?;
+        return Ok(MaterializeConfig {
+            kind,
+            namespace: Some(super::fields::required_string(&fields[1], "materialize namespace")?),
+            key: Some(super::fields::required_string(&fields[2], "materialize key")?),
+        });
+    }
+    let fields = super::fields::simple_record(config, "materialize", 1)?;
+    let kind = materialize_kind(&fields[0])?;
+    Ok(MaterializeConfig {
+        kind,
+        namespace: None,
+        key: None,
+    })
+}
+
+/// The manifest-ref output of a chunk-manifest materialization.
+fn manifest_output(
+    put: &crate::chunk_store::ChunkPut,
+    effects: &mut impl crate::bounded::VecSink<String>,
+) -> super::Result<Vec<super::IoValue>> {
+    effects.push_item(crate::preserves_rail::canonical_hash(&put.receipt_value)?);
+    Ok(vec![crate::preserves_rail::record("chunk-manifest-ref", vec![
+        crate::preserves_rail::string(&put.manifest_ref),
+    ])])
+}
+
+fn unsupported_kind(kind: &str) -> super::MoltenError {
+    super::MoltenError::invalid_harness(format!("unsupported materialization kind {kind}"))
+}
+
+fn typed_storage_output(
+    node: &super::JobNode,
+    config: MaterializeConfig,
+    value: super::IoValue,
+    options: &super::JobRunOptions<'_>,
+    effects: &mut impl crate::bounded::VecSink<String>,
+) -> super::Result<Vec<super::IoValue>> {
+    let namespace = config
+        .namespace
+        .ok_or_else(|| super::MoltenError::invalid_harness("typed-storage materialization requires namespace"))?;
+    let key = config
+        .key
+        .ok_or_else(|| super::MoltenError::invalid_harness("typed-storage materialization requires key"))?;
+    let admission = crate::typed_storage::Admission::local_fixture(&format!("job:{namespace}:{key}"));
+    let put = crate::typed_storage::put_value(options.storage_root, &crate::typed_storage::PutInput {
+        namespace,
+        key,
+        schema_ref: None,
+        value,
+        producer_ref: super::fields::local_ref("job-materialize-producer", &node.id),
+        policy_refs: node.policy_refs.clone(),
+        evidence_refs: node.evidence_refs.clone(),
+        admission,
+    })?;
+    effects.push_item(crate::preserves_rail::canonical_hash(&put.receipt_value)?);
+    Ok(vec![put.typed_ref_value])
+}
+
+pub(super) fn execute_materialize(
+    node: &super::JobNode,
+    inputs: &[super::IoValue],
+    options: &super::JobRunOptions<'_>,
+    effects: &mut impl crate::bounded::VecSink<String>,
+) -> super::Result<Vec<super::IoValue>> {
+    let config = materialize_config(&node.config)?;
+    let value = crate::preserves_rail::sequence(inputs.to_vec());
+    match config.kind.as_str() {
+        "inline" => Ok(vec![value]),
+        "typed-storage" => typed_storage_output(node, config, value, options, effects),
+        "chunk-manifest" => {
+            let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+            let put = crate::chunk_store::put_bytes(
+                options.chunk_root,
+                "job-materialization",
+                &bytes,
+                DEFAULT_FIXED_V1_CHUNK_SIZE,
+            )?;
+            manifest_output(&put, effects)
+        }
+        other => Err(unsupported_kind(other)),
+    }
+}
+
+pub(super) fn execute_materialize_with_capabilities(
+    node: &super::JobNode,
+    inputs: &[super::IoValue],
+    options: &super::pipeline::CapabilityJobRunOptions<'_>,
+    effects: &mut impl crate::bounded::VecSink<String>,
+) -> super::Result<Vec<super::IoValue>> {
+    let config = materialize_config(&node.config)?;
+    let value = crate::preserves_rail::sequence(inputs.to_vec());
+    match config.kind.as_str() {
+        "inline" => Ok(vec![value]),
+        "typed-storage" => Err(super::MoltenError::invalid_harness(
+            "typed-storage job materialization requires a capability-aware typed storage adapter",
+        )),
+        "chunk-manifest" => {
+            let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+            let put = crate::chunk_store::put_bytes_with_root(
+                options.chunk_root,
+                "job-materialization",
+                &bytes,
+                DEFAULT_FIXED_V1_CHUNK_SIZE,
+            )?;
+            manifest_output(&put, effects)
+        }
+        other => Err(unsupported_kind(other)),
+    }
+}

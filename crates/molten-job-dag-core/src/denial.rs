@@ -1,0 +1,46 @@
+//! Typed refusals of the job DAG kernel.
+//!
+//! Every refusal is deterministic: it depends only on the inputs. `Display` is the message the
+//! `molten` shell reported before the kernel existed, and
+//! [`molten_preserves_core::fault::Classified`] names its shell failure class, so the shell maps a
+//! refusal back with `Failure::from_kernel`. Receipts that embed a refusal in a diagnostic render
+//! it as the shell rendered its failure, through [`JobDagError::rendered`], so their canonical
+//! bytes do not change.
+
+pub type Result<T, E = JobDagError> = core::result::Result<T, E>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum JobDagError {
+    /// A job record, graph, request, bound, or admission input breaks an admitted rule.
+    Rejected(String),
+}
+
+impl JobDagError {
+    pub fn rejected(message: impl Into<String>) -> Self {
+        Self::Rejected(message.into())
+    }
+
+    /// The refusal as the shell's invalid-harness failure renders it inside another diagnostic.
+    pub fn rendered(&self) -> String {
+        format!("{}{self}", molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX)
+    }
+}
+
+impl core::fmt::Display for JobDagError {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Rejected(message) => formatter.write_str(message),
+        }
+    }
+}
+
+/// No `source`: the message already carries any nested diagnostic, as the shell's message did.
+impl core::error::Error for JobDagError {}
+
+impl molten_preserves_core::fault::Classified for JobDagError {
+    fn failure_kind(&self) -> molten_preserves_core::fault::FailureKind {
+        match self {
+            Self::Rejected(_) => molten_preserves_core::fault::FailureKind::InvalidHarness,
+        }
+    }
+}
