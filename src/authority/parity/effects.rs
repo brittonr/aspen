@@ -1,21 +1,7 @@
 //! Effect manifest, profile, request, response, binding, handle, and admission bytes.
 
-use super::IoValue;
-use super::r;
-use super::rs;
-use crate::effects::CompoundHandlerProfileInput;
-use crate::effects::DeclaredEffect;
-use crate::effects::DynamicOperationRecordInput;
-use crate::effects::EffectHandleInput;
-use crate::effects::EffectManifestInput;
-use crate::effects::EffectProfileReplayBindingInput;
-use crate::effects::EffectRequestInput;
-use crate::effects::EffectResponseInput;
-use crate::effects::EffectScope;
-use crate::effects::HandleAttenuationInput;
-use crate::effects::HandlerBindingInput;
-use crate::effects::HandlerProfileAdmissionInput;
-use crate::effects::HandlerProfileInput;
+use super::*;
+use crate::effects::*;
 
 fn scope(actor: Option<&str>) -> EffectScope {
     EffectScope {

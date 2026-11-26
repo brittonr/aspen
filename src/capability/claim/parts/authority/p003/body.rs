@@ -1,7 +1,14 @@
-
 #[cfg(test)]
 mod tests {
+    use molten_capability_authority_core::credential::claim::CLAIM_ATTEST_ABILITY;
+    use molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND;
+    use molten_capability_authority_core::credential::claim::DECISION_DENY;
+    use molten_capability_authority_core::credential::claim::DECISION_PASS;
+    use molten_capability_authority_core::credential::claim::SELECTOR_EXACT_REF;
+    use molten_capability_authority_core::credential::claim::SELECTOR_NAMESPACE;
+
     use super::*;
+    use crate::preserves_rail::canonical_hash;
 
     fn local_ref(label: &str) -> String {
         crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
@@ -86,8 +93,7 @@ mod tests {
 
     fn admission_input() -> AdmissionInput {
         let selector = selector();
-        let selector_ref =
-            canonical_hash(&subject_selector_value(&selector).expect("selector")).expect("selector ref");
+        let selector_ref = canonical_hash(&subject_selector_value(&selector).expect("selector")).expect("selector ref");
         AdmissionInput {
             selector,
             claim: sample(selector_ref.clone()),

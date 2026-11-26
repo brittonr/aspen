@@ -8,7 +8,7 @@ mod authority;
 mod capability;
 mod effects;
 
-type IoValue = preserves::IOValue;
+use super::*;
 
 /// The canonical `blake3:` reference of `label`'s bytes.
 fn r(label: &str) -> String {

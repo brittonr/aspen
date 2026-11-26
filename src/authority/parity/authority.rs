@@ -1,14 +1,7 @@
 //! Authority identity, context, revocation, receipt, admission, live-ref, and cleanup bytes.
 
-use super::IoValue;
-use super::r;
-use super::rs;
-use crate::delegation::AuthorityAdmissionInput;
-use crate::delegation::Capability;
-use crate::delegation::ContextValueInput;
-use crate::delegation::IdentityValueInput;
-use crate::delegation::ReceiptValueInput;
-use crate::delegation::RevocationValueInput;
+use super::*;
+use crate::delegation::*;
 
 fn context(subject: &str, not_before: Option<u64>) -> IoValue {
     crate::delegation::context_value(ContextValueInput {
@@ -96,7 +89,8 @@ fn cases() -> Vec<(&'static str, IoValue)> {
         scope: "store",
         logical_time: 7,
         diagnostics: &["identity-only", "no-context"],
-    });
+    })
+    .expect("receipt value");
     let scope = crate::delegation::admit_capability_scope(&context, "read", "catalog:public", 5, &[revocation(
         "capability",
         &r("unrelated"),
@@ -137,7 +131,7 @@ fn cases() -> Vec<(&'static str, IoValue)> {
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn authority_records_keep_pre_extraction_identities() {
+fn records_keep_pre_extraction_identities() {
     super::check(cases(), EXPECTED);
 }
 

@@ -1,14 +1,12 @@
 //! Capability token, proofset, admission, UCAN, and claim-authority bytes.
 
-use super::IoValue;
-use super::r;
-use super::rs;
-use crate::capabilities_core::claim_authority as claim;
-use crate::capability_tokens::CapabilityProofset;
-use crate::capability_tokens::CapabilityRequest;
-use crate::capability_tokens::CapabilityToken;
-use crate::capability_tokens::UcanVerificationChecks;
-use crate::capability_tokens::UcanVerificationInput;
+use super::*;
+use crate::capability_tokens::*;
+
+/// The claim-authority facade, named for the records it builds.
+mod claim {
+    pub use crate::capabilities_core::claim_authority::*;
+}
 
 fn token() -> CapabilityToken {
     CapabilityToken {
@@ -202,7 +200,7 @@ fn cases() -> Vec<(&'static str, IoValue)> {
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn capability_records_keep_pre_extraction_identities() {
+fn records_keep_pre_extraction_identities() {
     super::check(cases(), EXPECTED);
 }
 

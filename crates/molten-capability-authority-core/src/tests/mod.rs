@@ -1,9 +1,9 @@
-//! Kernel tests: nominal wire admission, authority capability matching, capability-token and UCAN
-//! diagnostics, and effect validation, attenuation, and handle-request checks.
+//! Kernel tests: nominal wire admission, authority capability matching and records,
+//! capability-token, UCAN and claim records, and effect records, validation, attenuation, and
+//! handle-request checks.
 
+mod actions;
 mod authority;
-mod effects;
-mod handles;
-mod nominal;
+mod credential;
 mod support;
-mod tokens;
+mod wire;

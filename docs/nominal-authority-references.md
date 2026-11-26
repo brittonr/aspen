@@ -65,7 +65,7 @@ The provider originally skipped macro-expanded aliases. The local provider repai
 - `admit_context_refs` produces typed context/subject/delegation/revocation/key/policy/evidence fields in `AdmittedContextRefs`.
 - `admit_currentness_request` accepts explicit raw request inputs and produces typed principal/operation/current-key fields in `AdmittedCurrentnessRequest`.
 
-The real `authority_grant_currentness` path in `src/authority/parts/mod/p001/body.rs` consumes admitted principal and key values. It still has compatibility inputs and is not declared as a migrated Octet scope by this rollout. Preserves DTOs, display labels, diagnostic strings, external protocol strings, generic wrapper storage fields, and unrelated text remain outside the selected field symbols.
+The real `authority_grant_currentness` path in `crates/molten-capability-authority-core/src/delegation/admission/mod.rs` consumes admitted principal and key values. It still has compatibility inputs and is not declared as a migrated Octet scope by this rollout. Preserves DTOs, display labels, diagnostic strings, external protocol strings, generic wrapper storage fields, and unrelated text remain outside the selected field symbols.
 
 `require_session(&SessionRef) -> &SessionRef` provides Rust type separation. The provider's raw-value check does not inspect borrowed `&str`/`&String` regressions; no such coverage is claimed here. Likewise, typed enum payloads exist, but tuple-field symbol matching is not claimed without compiler proof.
 

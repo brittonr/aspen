@@ -3,6 +3,8 @@
 //! every other field.
 
 /// Implements `try_map_value` for a record whose only `V`-typed field is `value`.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! value_carrier {
     ($record:ident { $($field:ident),+ $(,)? }) => {
         impl<V> $record<V> {
@@ -19,5 +21,3 @@ macro_rules! value_carrier {
         }
     };
 }
-
-pub(crate) use value_carrier;

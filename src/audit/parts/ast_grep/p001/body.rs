@@ -8,7 +8,11 @@ fn required_surfaces() -> Vec<AuditSurface> {
     vec![
         surface("core-runtime", &["src/runtime/**/*.rs", "src/node/runtime.rs"]),
         surface("node-control", &["src/node/**/*.rs", "src/cli/ops/node/**/*.rs"]),
-        surface("effect-handlers", &["src/effects/**/*.rs", "src/resources/**/*.rs"]),
+        surface("effect-handlers", &[
+            "src/effects/**/*.rs",
+            "src/resources/**/*.rs",
+            "crates/molten-capability-authority-core/src/**/*.rs",
+        ]),
         surface("plugin-host", &["src/plugin/**/*.rs", "docs/plugin-extension-contracts/**/*.ncl"]),
         surface("sealed-repro", &["src/harness/**/*.rs", "src/cli/runtime/repro/**/*.rs"]),
         surface("iroh-transport", &["src/iroh/**/*.rs", "src/node/iroh.rs"]),

@@ -20,7 +20,8 @@
             scope: "store",
             logical_time: 0,
             diagnostics: &["identity-only"],
-        });
+        })
+        .expect("receipt value");
         assert_eq!(identity.identity_type, "principal");
         assert!(
             crate::preserves_rail::to_text(&identity.value)

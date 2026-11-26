@@ -8,18 +8,13 @@ pub mod nominal;
 mod parity;
 
 /// Converts a capability-authority kernel denial into the shell failure it always was: every
-/// kernel variant is an invalid-harness denial whose `Display` is the shell's pre-extraction
-/// message.
+/// kernel variant is classified as an invalid-harness denial whose `Display` is the shell's
+/// pre-extraction message.
 pub(crate) fn authority_kernel_failure(
-    error: molten_capability_authority_core::error::AuthorityError,
+    error: molten_capability_authority_core::denial::AuthorityError,
 ) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(error.to_string())
+    crate::error::Failure::from_kernel(error)
 }
 
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/authority/parts/mod/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/authority/parts/mod/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/authority/parts/mod/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/authority/parts/mod/p006/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/authority/parts/mod/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/authority/parts/mod/p002/body.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/authority/parts/mod/p003/body.rs"));

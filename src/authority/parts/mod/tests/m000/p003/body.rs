@@ -21,7 +21,8 @@
             scope: "scope",
             logical_time: salt,
             diagnostics: &[],
-        });
+        })
+        .expect("receipt value");
         assert!(crate::preserves_rail::to_text(&no_context_receipt).expect("receipt text").contains("fail"));
 
         let scope = format!("scope:{salt}");

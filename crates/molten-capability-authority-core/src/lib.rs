@@ -7,15 +7,17 @@
 
 //! Pure capability and authority kernel for Aspen.
 //!
-//! The crate owns capability tokens and UCAN verification receipts (`capability::tokens`), claim
-//! selectors and claim admission (`capability::claim`), authority identity, grant currentness,
-//! admission, gatekeeper live refs and revocation cleanup (`authority`), and effect manifests,
-//! handler bindings, effect handles and their attenuation (`effects`). It links no filesystem,
-//! network, clock or `preserves::IOValue` code: records are canonical packed Preserves
-//! (`molten_preserves_core::model::PackedValue`) and identities are BLAKE3 over their canonical
-//! bytes. Record types that carry their canonical value are generic over the value representation
-//! (`V`, defaulting to `PackedValue`), so the `molten` shell keeps its `IOValue` facade types as
-//! aliases. Errors are the typed [`error::AuthorityError`].
+//! The crate owns capability tokens and UCAN verification receipts (`credential::tokens`), claim
+//! selectors, claim admission and downstream claim use (`credential::claim`), authority identity,
+//! grant currentness, admission, gatekeeper live refs and revocation cleanup (`delegation`), and
+//! effect manifests, handler bindings, effect handles and their attenuation (`actions`). Each
+//! module builds and parses its canonical records, sharing the field builders and readers in
+//! `wire`. It links no filesystem, network, clock or `preserves::IOValue` code: records are
+//! canonical packed Preserves (`molten_preserves_core::model::PackedValue`) and identities are
+//! BLAKE3 over their canonical bytes. Record types that carry their canonical value are generic
+//! over the value representation (`V`, defaulting to `PackedValue`), so the `molten` shell keeps
+//! its `IOValue` facade types as aliases and converts with `try_map_value`. Errors are the typed
+//! [`denial::AuthorityError`].
 // r[impl molten.authority.no_std_capability_authority_kernel]
 
 extern crate alloc;
@@ -43,10 +45,11 @@ use crate::no_std_prelude::*;
 
 mod carrier;
 
-pub mod authority;
-pub mod capability;
-pub mod effects;
-pub mod error;
+pub mod actions;
+pub mod credential;
+pub mod delegation;
+pub mod denial;
+pub mod wire;
 
 #[cfg(test)]
 mod tests;
