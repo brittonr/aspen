@@ -49,6 +49,7 @@ pub async fn send_remote_gc_clearance_live_request(
         resource_refs: input.resource_refs,
         evidence_refs: &control_evidence,
         join_timeout_ms: input.join_timeout_ms,
+        bind_addr: None,
     })
     .await?;
     Ok(RemoteGcClearanceLiveRequestSend {
@@ -107,6 +108,7 @@ pub async fn send_remote_gc_clearance_live_response(
         resource_refs: input.resource_refs,
         evidence_refs: &control_evidence,
         join_timeout_ms: input.join_timeout_ms,
+        bind_addr: None,
     })
     .await?;
     Ok(RemoteGcClearanceLiveResponseSend {

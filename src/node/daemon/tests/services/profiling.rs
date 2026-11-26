@@ -12,6 +12,7 @@ fn live_profile_send_case()
             Some(
                 super::super::endpoints::stable_live_endpoint_secret(&state_root, &identity).expect("transport secret"),
             ),
+            None,
         )
         .await
         .expect("receiver endpoint");

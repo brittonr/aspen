@@ -117,16 +117,24 @@ pub(super) fn live_ticket_for_bound_endpoint(
     Ok(ticket)
 }
 
+/// Binds the live gossip endpoint. Without `bind_addr` it stays on `127.0.0.1` with an ephemeral
+/// port; an explicit address follows the direct-endpoint convention (one explicit unicast
+/// address, relays disabled) and must also name a fixed port, so the ticket advertises exactly it.
 pub(super) async fn live_gossip_endpoint(
     lookup: &iroh::address_lookup::memory::MemoryLookup,
     secret_key: Option<iroh::SecretKey>,
+    bind_addr: Option<std::net::SocketAddr>,
 ) -> crate::error::Result<iroh::Endpoint> {
+    let bind_addr = match bind_addr {
+        Some(address) => validate_live_bind_address(address)?,
+        None => std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)),
+    };
     let mut builder = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
         .address_lookup(lookup.clone())
         .alpns(vec![iroh_gossip::ALPN.to_vec()])
         .clear_ip_transports()
-        .bind_addr((std::net::Ipv4Addr::LOCALHOST, 0))
+        .bind_addr(bind_addr)
         .map_err(|error| {
             crate::error::Failure::invalid_harness(format!("live Iroh endpoint bind addr failed: {error}"))
         })?;
@@ -137,6 +145,27 @@ pub(super) async fn live_gossip_endpoint(
         .bind()
         .await
         .map_err(|error| crate::error::Failure::invalid_harness(format!("live Iroh endpoint bind failed: {error}")))
+}
+
+// r[impl molten.evidence_gates.flake_checks_canonical_non_circular]
+/// Accepts only one explicit unicast address with a fixed port: the unspecified (`0.0.0.0`, `::`)
+/// and multicast addresses the direct profile refuses, and port 0, which the reliability recipe
+/// refuses, are denied.
+pub fn validate_live_bind_address(address: std::net::SocketAddr) -> crate::error::Result<std::net::SocketAddr> {
+    if address.ip().is_unspecified() || address.ip().is_multicast() || address.port() == 0 {
+        return Err(crate::error::Failure::invalid_harness(format!(
+            "live Iroh bind address {address} must be one explicit unicast address with a fixed port"
+        )));
+    }
+    Ok(address)
+}
+
+/// Parses and validates a `--live-bind` value.
+pub fn parse_live_bind_address(text: &str) -> crate::error::Result<std::net::SocketAddr> {
+    let address = text.parse::<std::net::SocketAddr>().map_err(|error| {
+        crate::error::Failure::invalid_harness(format!("live Iroh bind address {text:?} is malformed: {error}"))
+    })?;
+    validate_live_bind_address(address)
 }
 
 pub(super) fn control_live_topic_id(topic: &str) -> iroh_gossip::TopicId {

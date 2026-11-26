@@ -81,6 +81,7 @@ pub(super) fn run_flow_apply(
                 transport_profile: None,
                 max_attempts: super::super::settings::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
                 join_timeout_ms: 10_000,
+                live_bind_addr: None,
             },
         ))
         .expect(input.expect_message)

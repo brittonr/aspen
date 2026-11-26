@@ -69,7 +69,7 @@ async fn attempt_control_live_send(
 ) -> crate::error::Result<std::result::Result<super::transits::ControlLiveIngressPublish, String>> {
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     lookup.add_endpoint_info(receiver_addr.clone());
-    let sender_endpoint = match super::endpoints::live_gossip_endpoint(&lookup, None).await {
+    let sender_endpoint = match super::endpoints::live_gossip_endpoint(&lookup, None, input.bind_addr).await {
         Ok(endpoint) => endpoint,
         Err(error) => return Ok(Err(format!("live Iroh sender endpoint failed: {error}"))),
     };

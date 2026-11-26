@@ -79,6 +79,8 @@ pub struct ControlLiveWorkflowBundleApplyInput<'a> {
     pub transport_profile: Option<&'a super::offers::LiveTransportProfile<'a>>,
     pub max_attempts: u64,
     pub join_timeout_ms: u64,
+    /// Explicit routable sender address for `should_send`; `None` keeps the loopback default.
+    pub live_bind_addr: Option<std::net::SocketAddr>,
 }
 
 #[derive(Debug, Clone, Copy)]

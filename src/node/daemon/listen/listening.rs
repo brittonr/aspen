@@ -48,6 +48,7 @@ pub async fn control_live_serve_listener_loopback(
         event_timeout_ms: LOOPBACK_LISTENER_TIMEOUT_MS,
         max_requests_per_tick: input.max_requests_per_tick,
         supervisor_policy_value: None,
+        bind_addr: None,
     };
     let mut listener = super::endpoints::serve_node_control_live_listener_with_topic(
         &state_root,
@@ -116,9 +117,10 @@ async fn loopback_pair(
     let receiver_endpoint = super::endpoints::live_gossip_endpoint(
         &lookup,
         Some(super::endpoints::stable_live_endpoint_secret(state_root, &identity)?),
+        None,
     )
     .await?;
-    let sender_endpoint = super::endpoints::live_gossip_endpoint(&lookup, None).await?;
+    let sender_endpoint = super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
     let ticket =
         super::endpoints::live_ticket_for_bound_endpoint(state_root, &identity, topic, &receiver_endpoint.addr())?;
     lookup.add_endpoint_info(receiver_endpoint.addr());

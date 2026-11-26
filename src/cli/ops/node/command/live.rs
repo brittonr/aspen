@@ -153,6 +153,9 @@ pub(crate) struct Apply {
     pub(crate) max_attempts: u64,
     #[arg(long, default_value_t = 10_000)]
     pub(crate) join_timeout_ms: u64,
+    /// Explicit routable `IP:PORT` the `--send` endpoint binds; the default stays `127.0.0.1`.
+    #[arg(long, requires = "send", value_parser = super::base::parse_live_bind)]
+    pub(crate) live_bind: Option<std::net::SocketAddr>,
     #[arg(long)]
     pub(crate) send_receipt_out: Option<std::path::PathBuf>,
     #[arg(long)]

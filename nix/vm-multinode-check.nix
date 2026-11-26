@@ -74,7 +74,9 @@ pkgs.testers.runNixOSTest {
     node_b.succeed(
         f"systemd-run --unit molten-live-listener --working-directory='${sourceForConfigChecks}' "
         f"${molten} node serve --state-root /var/lib/molten-cross/node-b "
-        f"--live-iroh --live-max-events 1 --live-event-timeout-ms 1800000 --max-requests-per-tick 1 "
+        # Gossip neighbor events precede the send; the listener stops at the first receive receipt.
+        f"--live-iroh --live-bind 192.168.1.2:47000 --live-max-events 16 --live-event-timeout-ms 1800000 "
+        f"--max-requests-per-tick 1 "
         f"--service-receipt-out {live}/live-service.preserves --live-ticket-out {live}/ticket.preserves "
         f"--receipt-out {live}/listener.preserves"
     )
@@ -126,6 +128,7 @@ pkgs.testers.runNixOSTest {
         --from-peer node:node-a --sequence 1 --peer-bootstrap "$peer_ref" --authority "$authority_ref" \
         --policy "$peer_ref" --resource "$authority_ref" --expected-node node:node-b \
         --expected-peer node:node-a --operation status \
+        --live-bind 192.168.1.1:47001 \
         --send-receipt-out {live}/send.preserves --receipt-out {live}/apply.preserves
     """)
     # node_b's listener exits after receiving the send and records its receive receipt.

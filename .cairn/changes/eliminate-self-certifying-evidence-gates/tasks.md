@@ -2,7 +2,7 @@
 
 - [ ] [serial] Update `src/operator/parts/dogfood/p004/body.rs` so `release-promote` validates canonical Octet and Cairn receipts and denies placeholder strings, with positive and negative unit/CLI tests. r[molten.evidence_gates.release_promote_requires_canonical_receipts]
 - [x] [serial] Remove `--claimed-decision` pass minting from `molten test nixos-vm shard-run`, move synthetic shard fixture checks out of `checks.nixos-vm-*`, and add negative tests rejecting unverified synthetic inputs. r[molten.evidence_gates.vm_shard_derived_decision_only]
-- [ ] [serial] Rename unsigned startup denial VM check in `flake.nix` accurately, wire a real multi-node VM execution check, and update `AGENTS.md` and `docs/distributed-testing.md`. r[molten.evidence_gates.flake_checks_canonical_non_circular]
+- [x] [serial] Rename unsigned startup denial VM check in `flake.nix` accurately, wire a real multi-node VM execution check, and update `AGENTS.md` and `docs/distributed-testing.md`. r[molten.evidence_gates.flake_checks_canonical_non_circular]
 - [ ] [serial] Replace self-copy `deterministic-drift-gate`, disposable `requirement-traceability-gate`, and stdout/`journalctl` `grep` gating in `flake.nix` with canonical receipt verification over real Aspen outputs. r[molten.evidence_gates.flake_checks_canonical_non_circular]
 - [x] [serial] Clean up `tests/evidence-matrix.ncl` to eliminate sequential placeholder hashes, remove 10-row aliasing of one `--ignored` test, and align all requirements mapped in `config/capability-report/capabilities.json`. r[molten.testing.evidence_matrix_native_producers]
 - [x] [parallel] Implement native execution producers for the locally runnable product capabilities in `config/capability-report/capabilities.json` (durable state recovery, effect uncertainty, cross-process transport, world replay/promotion/restore, control-plane failover) with positive/negative tamper controls. r[molten.testing.evidence_matrix_native_producers]
@@ -54,14 +54,28 @@ Commands run on leviathan after the Clippy and Octet fixes:
   - Under the runtime-only guest profile, both VMs admitted their signed binding and published identity, startup, health, control-loop and heartbeat receipts.
   - A trust selection naming another binding was denied before startup (`source binding admission denied: StaleSelection`).
   - The first run then hung: the backgrounded listener kept the driver's shell open. The listener now runs as a `systemd-run` transient unit.
-  - The rerun failed closed because node_a's send never reached node_b. Node_b's live ticket advertises only `ip:127.0.0.1:42222`, because `live_gossip_endpoint` (`src/node/parts/daemon/p025/body.rs`) binds `Ipv4Addr::LOCALHOST` with relays disabled. After its 30-minute timeout the listener recorded `events=0 transports=0`, and no `*.live-receive.receipt.preserves` exists.
-  - So the rail cannot claim cross-node transport, and the shard would deny with `vm-shard-cross-node-transport-unobserved`.
-  - The Aspen live Iroh transport is loopback-only as shipped. A routable bind address is a product networking decision outside these review fixes, so task 3 stays unchecked.
-- VM closure, measured with `nix path-info -rS` on the node toplevel `nixos-system-node-a-test`: 591 paths, 1,489,970,952 bytes (about 1.49 GB). With the full binding it was 21,713 paths and about 85.6 GB. The guest binding itself is 9 paths and 307,232,136 bytes.
+  - The second run failed closed: node_b's ticket advertised only `ip:127.0.0.1:42222`, because the live gossip endpoint bound `127.0.0.1` with relays disabled. The listener recorded `events=0 transports=0`.
+  - Fix (approved): `molten node serve --live-iroh --live-bind IP:PORT` and `molten node live-workflow-bundle-apply --send --live-bind IP:PORT`. The option is opt-in; without it the endpoint keeps `127.0.0.1` with relays disabled.
+    - Only one explicit unicast address with a fixed port is accepted. `0.0.0.0`, `::`, multicast, port 0 and malformed values are refused (`validate_live_bind_address` in `src/node/daemon/listen/endpoints.rs`).
+    - The ticket advertises exactly the bound address, and peer admission is unchanged.
+    - Tests (`src/node/daemon/tests/flows/explicitbind.rs`, 4 passed):
+      - A real listener/sender pair on `127.0.0.2` carries the send, and the ticket equals the bind.
+      - An unadmitted peer is not processed.
+      - Wildcard, multicast, port-0 and malformed addresses are refused.
+      - The default stays loopback.
+  - The rail binds node_b's listener to `192.168.1.2:47000` (`--live-max-events 16`, so gossip neighbor events precede the send) and node_a's sender to `192.168.1.1:47001`.
+  - Final run: built (`/nix/store/srwqli94…-vm-test-run-molten-nixos-vm-multinode`).
+    - The ticket advertised `ip:192.168.1.2:47000`.
+    - node_a's send receipt is `decision "pass"`, from `node:node-a` to `node:node-b`. node_b's live receive receipt is `operation "receive"`, `decision "pass"`, node `node:node-b`.
+    - `shard-run` derived `decision "pass"` and `evidence-scope "executable-vm"` with no diagnostics, binding the send and receive refs in `transport`.
+    - `aggregate` admitted the shard with `decision "pass"`.
+- VM closure (`nix path-info -rS` on the node toplevel `nixos-system-node-a-test`): 591 paths, 1,497,858,248 bytes (about 1.5 GB) on the final build. With the full binding it was 21,713 paths and about 85.6 GB. The guest binding itself is 9 paths and about 307 MB.
 - `anix build -L .#checks.x86_64-linux.dogfood-local-node`: not built. Its only blocker is `checks.nextest`: 2508 tests ran, 2507 passed and 1 timed out. The timeout is the known `blocks::semantic_store::tests::hegel_chunk_store_determinism_range_resumable_and_no_dangling` (180 s), which is outside this change. The dogfood script itself, including the new `cairn-validate` binding and the stale-source denials, did not run.
 - `cairn validate --strict` (local): `valid=true`, no issues.
 
-Tasks 1, 3 and 4 stay unchecked until `dogfood-local-node` and `nixos-vm-multinode` build on a source binding the cohort can produce.
+After the live-bind change: `aremote 'cargo clippy -p molten --all-targets -- -D warnings'` is clean, and `cargo test -p molten --lib -- explicitbind transfers machine:: pilot:: quality::` passed 79, failed 0. `cargo test -p molten --test cliharness -- dogfood nixos_vm release` passed 7, failed 0. `cargo octet check` reports `Status: clean`.
+
+Task 3 is checked. Task 1 stays unchecked until `dogfood-local-node` builds; it is blocked only by the chunk-store Hegel timeout in `checks.nextest`. Task 4 stays unchecked for the same reason: the drift and traceability gates and the `journalctl` removal are built, but the dogfood stdout gates are verified only by that build. Task 9 (final validation) is left to the integration owner.
 
 ## Verification (2026-11-26, tasks 5–6: evidence matrix and native capability producers)
 

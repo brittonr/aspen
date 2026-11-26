@@ -11,6 +11,7 @@ fn serve_live(
         max_requests_per_tick,
         live_max_events,
         live_event_timeout_ms,
+        live_bind,
         service_receipt_out,
         live_ticket_out,
         receipt_out,
@@ -29,6 +30,7 @@ fn serve_live(
         event_timeout_ms: live_event_timeout_ms,
         max_requests_per_tick,
         supervisor_policy_value,
+        bind_addr: live_bind,
     };
     let served = runtime.block_on(async {
         let bound = molten::node_daemon::bind_control_live_listener(&input).await?;

@@ -177,6 +177,7 @@ pub(super) fn build_send_input<'a>(
         resource_refs: &material.resource_refs,
         evidence_refs: &[],
         join_timeout_ms: 10_000,
+        bind_addr: None,
     }
 }
 
@@ -188,6 +189,7 @@ fn build_listener_input(root: &std::path::Path) -> super::super::requests::Contr
         event_timeout_ms: 1_000,
         max_requests_per_tick: 1,
         supervisor_policy_value: None,
+        bind_addr: None,
     }
 }
 
@@ -203,6 +205,7 @@ fn send_reaches_bounded_listener() {
             Some(
                 super::super::endpoints::stable_live_endpoint_secret(&state_root, &identity).expect("transport secret"),
             ),
+            None,
         )
         .await
         .expect("receiver endpoint");
