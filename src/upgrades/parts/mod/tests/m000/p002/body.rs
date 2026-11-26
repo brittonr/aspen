@@ -109,7 +109,8 @@
         let ledger_root = root.join("ledger");
         let store = UpgradeStore::open(&root.join("upgrades")).expect("upgrade store");
         let gate = protocol_drain_gate();
-        let gate_ref = crate::ledger::import_artifact(&ledger_root, &gate.value).expect("import gate").artifact_ref;
+        let gate_value = crate::preserves_rail::iovalue_from_packed(&gate.value).expect("gate iovalue");
+        let gate_ref = crate::ledger::import_artifact(&ledger_root, &gate_value).expect("import gate").artifact_ref;
         assert_eq!(gate_ref, gate.receipt_ref);
         let new_protocol_ref = test_ref("protocol-v2");
         let plan_value =
@@ -141,9 +142,8 @@
 
         let denied_store = UpgradeStore::open(&root.join("denied-upgrades")).expect("upgrade store");
         let denied_gate = protocol_drain_gate_with_diagnostics(vec!["stale protocol lifecycle evidence".to_string()]);
-        let denied_gate_ref = crate::ledger::import_artifact(&ledger_root, &denied_gate.value)
-            .expect("import denied gate")
-            .artifact_ref;
+        let denied_value = crate::preserves_rail::iovalue_from_packed(&denied_gate.value).expect("gate iovalue");
+        let denied_gate_ref = crate::ledger::import_artifact(&ledger_root, &denied_value).expect("import").artifact_ref;
         let denied_plan =
             protocol_drain_plan_value(&denied_gate_ref, &gate.protocol_ref, &new_protocol_ref).expect("denied plan");
         let denied_created = create_session(&denied_store, &denied_plan).expect("create denied session");
@@ -153,8 +153,8 @@
         assert!(to_text(&denied.receipt.value).expect("denied text").contains("denied with decision"));
 
         let mismatch_store = UpgradeStore::open(&root.join("mismatch-upgrades")).expect("upgrade store");
-        let gate_ref =
-            crate::ledger::import_artifact(&ledger_root, &gate.value).expect("import pass gate").artifact_ref;
+        let gate_value = crate::preserves_rail::iovalue_from_packed(&gate.value).expect("gate iovalue");
+        let gate_ref = crate::ledger::import_artifact(&ledger_root, &gate_value).expect("import pass gate").artifact_ref;
         let wrong_protocol_ref = test_ref("wrong-protocol");
         let mismatch_plan =
             protocol_drain_plan_value(&gate_ref, &wrong_protocol_ref, &new_protocol_ref).expect("mismatch plan");

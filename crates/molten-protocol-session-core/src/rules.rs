@@ -89,7 +89,7 @@ pub fn require_ref(reference: &str, label: &str) -> Result<()> {
     molten_preserves_core::identity::validate_ref(reference).map_err(|issue| {
         ProtocolError::artifact(format!(
             "expected canonical content ref for {label}, got {reference}: {}",
-            ref_issue(reference, issue)
+            ref_issue(reference, issue).rendered()
         ))
     })
 }

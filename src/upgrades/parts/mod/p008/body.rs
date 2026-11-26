@@ -58,9 +58,11 @@ fn protocol_drain_gate_from_ledger(
 ) -> std::result::Result<crate::protocol_session::ProtocolSessionGateReceipt, String> {
     let value = crate::ledger::read_artifact(ledger_root, evidence_ref)
         .map_err(|error| format!("protocol drain evidence {evidence_ref} is not readable from ledger: {error}"))?;
-    crate::protocol_session::parse_protocol_session_gate_receipt(&value).map_err(|error| {
-        format!("protocol drain evidence {evidence_ref} is not a protocol session gate receipt: {error}")
-    })
+    crate::preserves_rail::packed_from_iovalue(&value)
+        .and_then(|packed| crate::protocol_session::parse_protocol_session_gate_receipt(&packed))
+        .map_err(|error| {
+            format!("protocol drain evidence {evidence_ref} is not a protocol session gate receipt: {error}")
+        })
 }
 
 fn evaluate_upgrade_drain_readiness(input: &UpgradeDrainReadinessInput<'_>) -> Result<UpgradeDrainReadinessDecision> {

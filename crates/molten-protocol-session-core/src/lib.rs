@@ -7,16 +7,17 @@
 
 //! Pure protocol-session and sans-I/O protocol kernel.
 //!
-//! The crate owns the transport-neutral protocol model: manifest inputs and registries, the
-//! lowering of a protocol onto a registry-numbered choreography, the endpoint-local states a
-//! projection yields, the admission rules every protocol name and reference passes, payload access
-//! decisions, and the sans-I/O transition diagnostics. It links no Tokio, Iroh, Redb, Trellis,
-//! socket, clock, entropy or filesystem code.
+//! The crate owns the transport-neutral protocol model over canonical packed Preserves values:
+//! manifests and their registries, the lowering of a protocol onto a registry-numbered
+//! choreography, endpoint-local states, session states, messages, operation receipts, the
+//! endpoint transition, the lifecycle gate, typed-facade receipts, payload access, and the sans-I/O
+//! transition core. Every receipt identity is BLAKE3 over canonical packed bytes. It links no
+//! Tokio, Iroh, Redb, Trellis, socket, clock, entropy or filesystem code.
 //!
-//! Projection itself enters through the [`choreography::Projector`] port: the `molten` shell
+//! Projection enters through the [`choreography::Projector`] port: the `molten` shell
 //! (`src/protocol/`) binds it to Trellis's Verus-verified `choreography_projection`, which stays
-//! the authority for projectability. Errors are the typed [`denial::ProtocolError`]; the shell
-//! converts them to its invalid-harness `Failure` without matching on text.
+//! the authority for projectability. Errors are the typed, classified [`denial::ProtocolError`];
+//! the shell converts them with `Failure::from_kernel`, never by matching on text.
 // r[impl molten.fabric_transport.no_std_protocol_session_kernel]
 
 extern crate alloc;
@@ -43,8 +44,8 @@ mod no_std_prelude {
 use crate::no_std_prelude::*;
 
 pub mod choreography;
+pub mod conversation;
 pub mod denial;
-pub mod guard;
 pub mod manifest;
 pub mod rules;
 pub mod sansio;

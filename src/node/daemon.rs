@@ -38,6 +38,9 @@ mod attestation;
 mod attestations;
 #[path = "daemon/live/backoff.rs"]
 mod backoff;
+#[cfg(test)]
+#[path = "daemon/protocol/parity.rs"]
+mod baseline;
 #[path = "daemon/lifecycle/bootstrapping.rs"]
 mod bootstrapping;
 #[path = "daemon/vocabulary/bundling.rs"]

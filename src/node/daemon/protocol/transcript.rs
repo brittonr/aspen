@@ -173,7 +173,10 @@ pub(super) fn live_workflow_protocol_evidence(
     ))
 }
 
-pub(super) fn live_workflow_protocol_manifest_value() -> crate::error::Result<preserves::IOValue> {
+/// The live workflow protocol manifest: sender hands off the bundle and apply evidence, receiver
+/// acknowledges.
+pub(super) fn live_workflow_protocol_manifest_value() -> crate::error::Result<molten_preserves_core::model::PackedValue>
+{
     let global = crate::protocol_session::protocol_global_script_value(&[
         crate::protocol_session::ProtocolCommInput {
             from_role: "sender".to_string(),

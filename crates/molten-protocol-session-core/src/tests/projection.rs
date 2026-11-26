@@ -48,7 +48,7 @@ fn scripts_compile_to_registry_numbered_comm_chains() {
 fn compiling_an_unregistered_name_is_refused() {
     let global = ProtocolGlobal::Script(vec![comm("client", "auditor", "request", "request")]);
     let error = compile_global(&global, &registries()).expect_err("unknown role");
-    assert_eq!(error.message(), "missing comm to role registry entry auditor");
+    assert_eq!(error.to_string(), "missing comm to role registry entry auditor");
     let choice = ProtocolGlobal::Choice(ProtocolChoiceInput {
         decider: "client".to_string(),
         branches: vec![ProtocolBranchInput {
@@ -57,7 +57,7 @@ fn compiling_an_unregistered_name_is_refused() {
         }],
     });
     let error = compile_global(&choice, &registries()).expect_err("unknown branch label");
-    assert_eq!(error.message(), "missing branch label registry entry abort");
+    assert_eq!(error.to_string(), "missing branch label registry entry abort");
 }
 
 // r[verify molten.fabric_transport.no_std_protocol_session_kernel]
@@ -97,10 +97,11 @@ fn rejected_and_misshapen_projections_are_reported_not_lowered() {
     let Outcome::UnsupportedShape(error) = shaped else {
         panic!("expected an unsupported shape, got {shaped:?}");
     };
-    assert_eq!(error.to_string(), "invalid harness artifact: nested offer projection is unsupported");
+    assert_eq!(error.to_string(), "nested offer projection is unsupported");
+    assert_eq!(error.rendered(), "invalid harness artifact: nested offer projection is unsupported");
     let short = TableProjector(Some(vec![Local::End]));
     let error = project_roles(&request_response(), &registries(), &short).expect_err("endpoint count");
-    assert_eq!(error.message(), "choreography projection returned 1 endpoints for 2 roles");
+    assert_eq!(error.to_string(), "choreography projection returned 1 endpoints for 2 roles");
 }
 
 #[test]
@@ -130,7 +131,7 @@ fn offers_and_internal_choices_keep_their_linear_branches() {
     assert!(branches[1].actions.is_empty());
     let unknown_peer = send(7, 0, 0, Local::End);
     let error = local_state(&unknown_peer, &registries()).expect_err("unregistered peer id");
-    assert_eq!(error.message(), "missing local action peer registry id 7");
+    assert_eq!(error.to_string(), "missing local action peer registry id 7");
 }
 
 #[test]
@@ -139,7 +140,7 @@ fn local_states_admit_exactly_the_step_bound() {
     let bounded = local_state(&chain(MAX_PROTOCOL_STEPS), &registries()).expect("bounded state");
     assert_eq!(bounded.actions.len(), MAX_PROTOCOL_STEPS);
     let error = local_state(&chain(MAX_PROTOCOL_STEPS + 1), &registries()).expect_err("overlong state");
-    assert_eq!(error.message(), "projected local state exceeds protocol step bound");
+    assert_eq!(error.to_string(), "projected local state exceeds protocol step bound");
 }
 
 // r[verify molten.fabric_transport.no_std_protocol_session_kernel]

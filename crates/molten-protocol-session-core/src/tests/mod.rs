@@ -1,8 +1,10 @@
-//! Kernel tests driven without Trellis, Preserves values, or I/O: fixture projectors stand in for
-//! the verified projection, so these tests pin the lowering and admission rules around it.
+//! Kernel tests driven without Trellis, the `preserves` crate, or I/O: fixture projectors stand in
+//! for the verified projection, so these tests pin the lowering, admission, session, gate, and
+//! sans-I/O rules around it.
 
-mod guard;
+mod conversation;
 mod projection;
+mod release;
 mod rules;
 mod sansio;
 mod support;

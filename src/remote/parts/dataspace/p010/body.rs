@@ -94,10 +94,11 @@ pub fn semantic_payload_references(payload: &IoValue) -> Result<Vec<String>> {
     loop {
         let current = nested_body.as_ref().unwrap_or(payload);
         if current.collect_simple_record("protocol-message-v1", None).is_some() {
-            let message = crate::protocol_session::parse_protocol_message(current)?;
+            let packed = crate::preserves_rail::packed_from_iovalue(current)?;
+            let message = crate::protocol_session::parse_protocol_message(&packed)?;
             // The installed protocol/schema and evidence identify interpretation,
             // not transferred object references. Only body-or-ref is application data.
-            nested_body = Some(message.body_or_ref);
+            nested_body = Some(crate::preserves_rail::iovalue_from_packed(&message.body_or_ref)?);
             continue;
         }
         if current.collect_simple_record("job-worker-request-v1", None).is_some() {

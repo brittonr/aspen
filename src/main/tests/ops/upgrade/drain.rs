@@ -19,7 +19,8 @@ fn protocol_drain_fixture(dir: &Path) -> ProtocolDrainFixture {
     let ledger_root = dir.join("ledger");
     let lifecycle = molten::protocol_session::request_response_lifecycle().expect("protocol lifecycle");
     let gate = protocol_gate_for_lifecycle(&lifecycle);
-    let gate_ref = molten::ledger::import_artifact(&ledger_root, &gate.value)
+    let gate_value = molten::preserves_rail::iovalue_from_packed(&gate.value).expect("gate iovalue");
+    let gate_ref = molten::ledger::import_artifact(&ledger_root, &gate_value)
         .expect("import protocol gate")
         .artifact_ref;
     ProtocolDrainFixture {

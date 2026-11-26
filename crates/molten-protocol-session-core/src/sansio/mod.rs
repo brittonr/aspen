@@ -1,8 +1,14 @@
 //! The sans-I/O protocol core: a protocol state, one incoming event, and explicit authority,
 //! policy, replay, and resource facts decide the next transition without performing effects.
 
+pub mod decide;
+pub mod effects;
 pub mod model;
 pub mod screen;
+
+pub use decide::evaluate_transition;
+pub use effects::drain_shell_outputs_after_gates;
+pub use effects::replay_fixture_value;
 
 pub const DECISION_PASS: &str = "pass";
 pub const DECISION_DENY: &str = "deny";
