@@ -8,8 +8,8 @@
     "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
     "molten-release-policy": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-release-policy#0.1.0"
   },
-  "cargoLockHash": "243d35d94326cde4d2f138d8ab1a995c091bb3d99c16a648472a41c7b6a5a1c8",
-  "inputsHash": "cbed6337e7b739aa705811fa5d3657d937d42096509c8f5185577e5832c239be",
+  "cargoLockHash": "605010694242a648d6246d7c22976b1c457f218df618feb5efcb524655bd80b7",
+  "inputsHash": "6c3bda5c136080c4322c034319400485d9f1e5a6c3457383bcd8090902b70834",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -854,6 +854,15 @@
         "lib"
       ],
       "crateBin": [],
+      "crateTests": [
+        {
+          "name": "hegel_properties",
+          "path": "tests/hegel_properties/main.rs",
+          "requiredFeatures": [
+            "std"
+          ]
+        }
+      ],
       "links": null,
       "license": "AGPL-3.0-or-later"
     },

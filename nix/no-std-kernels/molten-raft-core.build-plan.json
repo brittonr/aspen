@@ -8,8 +8,8 @@
     "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
     "molten-raft-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-raft-core#0.1.0"
   },
-  "cargoLockHash": "243d35d94326cde4d2f138d8ab1a995c091bb3d99c16a648472a41c7b6a5a1c8",
-  "inputsHash": "9cc55d2625f9e534ae73356e482899f6d0478fce26cb1dd82ab79e0dd8142eec",
+  "cargoLockHash": "605010694242a648d6246d7c22976b1c457f218df618feb5efcb524655bd80b7",
+  "inputsHash": "64710916e9eb3d844bcc4dfef72dd06c74f17d20c01279b5d101e4f7f51548dd",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
@@ -297,6 +297,15 @@
         "lib"
       ],
       "crateBin": [],
+      "crateTests": [
+        {
+          "name": "hegel_properties",
+          "path": "tests/hegel_properties/main.rs",
+          "requiredFeatures": [
+            "std"
+          ]
+        }
+      ],
       "links": null,
       "license": "AGPL-3.0-or-later"
     },

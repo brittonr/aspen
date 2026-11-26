@@ -1,4 +1,7 @@
 const REQUIRED_PRODUCTION_DEPENDENCIES: [&str; 3] = ["cap-fs-ext", "cap-std", "molten-core"];
+/// Optional `no_std` kernels whose typed errors `Failure` converts from
+/// (`crates/molten-node-host/src/error/convert.rs`).
+const ADMITTED_KERNEL_DEPENDENCIES: [&str; 1] = ["molten-preserves-core"];
 
 fn production_dependencies(source: &str) -> Result<std::collections::BTreeSet<String>, String> {
     let manifest = source.parse::<toml::Table>().map_err(|error| error.to_string())?;
@@ -14,7 +17,9 @@ fn validate_production_dependencies(source: &str) -> Result<(), Vec<String>> {
     let required = REQUIRED_PRODUCTION_DEPENDENCIES.into_iter().collect::<std::collections::BTreeSet<_>>();
     let mut diagnostics = dependencies
         .iter()
-        .filter(|dependency| !required.contains(dependency.as_str()))
+        .filter(|dependency| {
+            !required.contains(dependency.as_str()) && !ADMITTED_KERNEL_DEPENDENCIES.contains(&dependency.as_str())
+        })
         .map(|dependency| format!("forbidden node-host dependency: {dependency}"))
         .collect::<Vec<_>>();
     diagnostics.extend(
@@ -30,12 +35,18 @@ fn validate_production_dependencies(source: &str) -> Result<(), Vec<String>> {
     }
 }
 
+// Fixtures are embedded at compile time: hermetic test runners (the Nix `nextest` check) execute
+// the prebuilt binary outside the compile-time manifest directory, so a runtime path read would not
+// resolve.
 fn fixture_source(name: &str) -> std::io::Result<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/node-host-boundary")
-        .join(name)
-        .join("Cargo.toml");
-    std::fs::read_to_string(path)
+    let source = match name {
+        "positive" => include_str!("fixtures/node-host-boundary/positive/Cargo.toml"),
+        "invalid-host" => include_str!("fixtures/node-host-boundary/invalid-host/Cargo.toml"),
+        "invalid-missing-core" => include_str!("fixtures/node-host-boundary/invalid-missing-core/Cargo.toml"),
+        "malformed" => include_str!("fixtures/node-host-boundary/malformed/Cargo.toml"),
+        other => return Err(std::io::Error::other(format!("unknown node-host boundary fixture: {other}"))),
+    };
+    Ok(source.to_string())
 }
 
 fn require_denial(result: Result<(), Vec<String>>) -> std::io::Result<Vec<String>> {
