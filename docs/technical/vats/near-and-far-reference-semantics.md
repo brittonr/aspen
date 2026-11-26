@@ -14,7 +14,7 @@ These are capability semantics. Knowing an actor name or endpoint is not an ambi
 
 The [vat descriptor implementation](../../../src/runtime/vat/parts/mod/p000/body.rs) defines `VatObjectRef` with `vat_id`, `object_id`, `kind`, and `authority_refs`. Its constructor sorts and deduplicates authority references. Its `value` method emits a `vat-object-ref-v1` record, and `object_ref` hashes that canonical value. Thus descriptor identity includes the represented authority list; it is not a Rust address or a hash of debug formatting.
 
-That construction is not itself full admission. A content-addressed description can represent an invalid or unusable attempted call. The separate [near/far validator](../../../src/runtime/predicates/parts/mod/p005/body.rs) checks a canonical reference, nonempty caller and target vat identifiers, and `is_live`. It then examines reference kind and call mode:
+That construction is not itself full admission. A content-addressed description can represent an invalid or unusable attempted call. The separate [near/far validator](../../../crates/molten-dataspace-core/src/predicates/refs.rs) checks a canonical reference, nonempty caller and target vat identifiers, and `is_live`. It then examines reference kind and call mode:
 
 | Supplied reference situation | Local predicate behavior |
 |---|---|
@@ -30,7 +30,7 @@ Other input-shape checks still apply. In particular, “no locality violation”
 
 ## Lifetime is independent of descriptor stability
 
-A canonical descriptor can retain identical bytes after its session becomes unusable. The [distributed lifetime validator](../../../src/runtime/predicates/parts/mod/p004/body.rs) makes this explicit through session liveness, pending and failed call sets, attempted uses, and optional admitted handoff.
+A canonical descriptor can retain identical bytes after its session becomes unusable. The [distributed lifetime validator](../../../crates/molten-dataspace-core/src/predicates/refs.rs) makes this explicit through session liveness, pending and failed call sets, attempted uses, and optional admitted handoff.
 
 Without a live session or admitted handoff, every reported pending call must appear in the failed set. An attempt to use the stale far descriptor is denied whenever the session is not live. An admitted handoff requires a replacement reference, and attempted uses must be confined to that replacement. A live session combined with either handoff admission or a replacement is rejected by this model.
 
@@ -56,7 +56,7 @@ Neither same-vat admission nor a lifetime receipt grants general invocation auth
 - [Architecture: vat/object layer](../../architecture.md#vatobject-layer-goblins-inspired)
 - [Addressable actor runtime](../../addressable-actor-runtime.md)
 - [Canonical object descriptors](../../../src/runtime/vat/parts/mod/p000/body.rs)
-- [Near/far admission validator](../../../src/runtime/predicates/parts/mod/p005/body.rs)
-- [Distributed reference lifetime validator](../../../src/runtime/predicates/parts/mod/p004/body.rs)
+- [Near/far admission validator](../../../crates/molten-dataspace-core/src/predicates/refs.rs)
+- [Distributed reference lifetime validator](../../../crates/molten-dataspace-core/src/predicates/refs.rs)
 - [Near/far fixture construction](../../../src/runtime/vat/parts/mod/p001/body.rs)
 - [Distributed reference fixture construction](../../../src/runtime/vat/parts/mod/p002/body.rs)

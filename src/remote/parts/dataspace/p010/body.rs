@@ -56,7 +56,9 @@ impl IntroducedReferences {
 pub fn references_in_value(value: &crate::runtime::RuntimeValue) -> Vec<String> {
     // Invalid typed carriers cannot establish introductions. Delivery parsing
     // reports their schema error; the pure derivation remains fail-closed.
-    semantic_payload_references(value.as_iovalue()).unwrap_or_default()
+    crate::runtime::runtime_value_iovalue(value)
+        .and_then(|payload| semantic_payload_references(&payload))
+        .unwrap_or_default()
 }
 
 /// The canonical content references named in canonical text.

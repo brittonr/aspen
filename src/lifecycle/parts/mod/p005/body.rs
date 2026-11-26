@@ -63,7 +63,7 @@ pub fn service_lifecycle_assertion(
         validate_content_ref(reference)?;
     }
     validate_refs("evidence", evidence_refs)?;
-    RuntimeValue::new(record("lifecycle-service-assertion-v1", vec![
+    crate::runtime::runtime_value(&record("lifecycle-service-assertion-v1", vec![
         string(crate::preserves_rail::LIFECYCLE_SERVICE_ASSERTION_SCHEMA),
         record("service", vec![string(service_id)]),
         record("kind", vec![string(kind.as_str())]),

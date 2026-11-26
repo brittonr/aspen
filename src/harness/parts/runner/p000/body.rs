@@ -90,8 +90,8 @@ fn prepare_suite_run(suite: &super::schema::Suite) -> Result<SuiteRunMaterial> {
         policy_gate: super::schema::policy_gate_value(&suite.policy)?,
         capability_gate: super::schema::capability_gate_value(&suite.capabilities)?,
         budget_gate: super::schema::budget_gate_value(&suite.budget)?,
-        policy_ref: crate::preserves_rail::canonical_hash(&super::schema::policy_value(&suite.policy))?,
-        capability_ref: crate::preserves_rail::canonical_hash(&super::schema::capabilities_value(&suite.capabilities))?,
+        policy_ref: crate::preserves_rail::canonical_hash(&super::schema::policy_value(&suite.policy)?)?,
+        capability_ref: crate::preserves_rail::canonical_hash(&super::schema::capabilities_value(&suite.capabilities)?)?,
         budget_ref: crate::preserves_rail::canonical_hash(&super::schema::budget_limits_value(&suite.budget))?,
         budget,
     })
@@ -111,7 +111,7 @@ fn collect_trace(
     material: &SuiteRunMaterial,
 ) -> Result<RunTrace> {
     let mut state = super::core::RuntimeState::new(suite.seed);
-    let initial_state_hash = crate::preserves_rail::canonical_hash(&super::schema::snapshot_value(&state.snapshot()))?;
+    let initial_state_hash = crate::preserves_rail::canonical_hash(&super::schema::snapshot_value(&state.snapshot())?)?;
     let mut observations = Vec::with_capacity(suite.steps.len());
     let mut effect_log = Vec::new();
     let mut total_events = 0u64;
@@ -142,7 +142,7 @@ fn collect_trace(
     check_replay_consumed(replay_effect_log, replay_effect_index)?;
     Ok(RunTrace {
         initial_state_hash,
-        final_state_hash: crate::preserves_rail::canonical_hash(&super::schema::snapshot_value(&state.snapshot()))?,
+        final_state_hash: crate::preserves_rail::canonical_hash(&super::schema::snapshot_value(&state.snapshot())?)?,
         observations,
         effect_log,
         total_events,
@@ -168,8 +168,8 @@ struct StepOutcome {
 
 fn run_step(input: StepRunInput<'_>) -> Result<StepOutcome> {
     let before_state_hash =
-        crate::preserves_rail::canonical_hash(&super::schema::snapshot_value(&input.state.snapshot()))?;
-    let step_ref = crate::preserves_rail::canonical_hash(&super::schema::step_value(input.step))?;
+        crate::preserves_rail::canonical_hash(&super::schema::snapshot_value(&input.state.snapshot())?)?;
+    let step_ref = crate::preserves_rail::canonical_hash(&super::schema::step_value(input.step)?)?;
     let admission = admission_step(input.suite, input.step, input.material, input.step_index, &step_ref)?;
     let execution = actor_execution_events(ActorExecutionInput {
         suite: input.suite,
@@ -199,7 +199,7 @@ fn run_step(input: StepRunInput<'_>) -> Result<StepOutcome> {
         &boundary_runtime_events,
     )?);
     let after_state_hash =
-        crate::preserves_rail::canonical_hash(&super::schema::snapshot_value(&input.state.snapshot()))?;
+        crate::preserves_rail::canonical_hash(&super::schema::snapshot_value(&input.state.snapshot())?)?;
     events.push(turn_journal_value(TurnJournalInput {
         index: input.step_index,
         step_ref: &step_ref,
@@ -237,7 +237,7 @@ fn admission_step<'a>(
     let request = super::core::AdmissionRequest::from_step(step);
     let authority = super::schema::admission_authority_evidence(&suite.capabilities, &request)?;
     let decision = suite.policy.decide_with_capabilities(&suite.capabilities, &request);
-    let event = super::schema::admission_decision_event_value_with_authority(&request, &authority, &decision);
+    let event = super::schema::admission_decision_event_value_with_authority(&request, &authority, &decision)?;
     let context = super::schema::HostcallEvidenceContext {
         sequence: step_index,
         suite_ref: &material.suite_ref,

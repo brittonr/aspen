@@ -1,6 +1,6 @@
 //! Shell routing for the local dataspace adapter: the pure route plus its tracing events.
 
-type Envelope = super::Envelope;
+type Envelope = crate::runtime::Envelope;
 type LocalDelivery = super::LocalDelivery;
 type Result<T> = crate::error::Result<T>;
 

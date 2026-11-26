@@ -7,6 +7,8 @@ use molten_core::world_commit::SnapshotProfileRef;
 use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_commit::WorldRootRef;
 use molten_core::world_snapshot::*;
+use molten_preserves_core::build;
+use molten_preserves_core::model::PackedValue;
 use preserves::IOValue;
 use preserves::ValueImpl;
 
@@ -19,7 +21,7 @@ pub const MAX_LOCAL_LOGICAL_IMAGE_BYTES: u64 = 16 * 1_048_576;
 
 pub struct LogicalRuntimeImage {
     pub snapshot: RuntimeSnapshot,
-    pub history: Vec<IOValue>,
+    pub history: Vec<PackedValue>,
     pub unresolved_effects: Vec<crate::runtime::RuntimeEvent>,
     pub policy_ref: String,
 }
@@ -110,13 +112,12 @@ fn measure_local_logical_cohort() -> Result<SnapshotCohort> {
 impl LogicalRuntimeImage {
     pub fn canonical_bytes(&self) -> Result<Vec<u8>> {
         self.validate()?;
-        let bytes =
-            crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("runtime-spine-image-v1", vec![
-                self.snapshot.to_value(),
-                crate::preserves_rail::sequence(self.history.clone()),
-                effects(&self.unresolved_effects),
-                crate::preserves_rail::string(&self.policy_ref),
-            ]))?;
+        let bytes = molten_preserves_core::writer::encode_canonical(&build::record("runtime-spine-image-v1", vec![
+            self.snapshot.to_value(),
+            build::sequence(self.history.clone()),
+            effects(&self.unresolved_effects),
+            build::string(&self.policy_ref),
+        ]));
         if bytes.len() as u64 > MAX_LOCAL_LOGICAL_IMAGE_BYTES {
             return Err(Failure::invalid_harness("runtime image exceeds byte bound"));
         }
@@ -132,7 +133,11 @@ impl LogicalRuntimeImage {
         let snapshot_value = crate::preserves_rail::value_to_iovalue(&f[0]);
         let image = Self {
             snapshot: RuntimeSnapshot::from_canonical_bytes(&crate::preserves_rail::canonical_bytes(&snapshot_value)?)?,
-            history: parse_values(&f[1])?,
+            history: parse_values(&f[1])?
+                .as_slice()
+                .iter()
+                .map(crate::preserves_rail::packed_from_iovalue)
+                .collect::<Result<Vec<_>>>()?,
             unresolved_effects: parse_values(&f[2])?.as_slice().iter().map(parse_effect).collect::<Result<Vec<_>>>()?,
             policy_ref: crate::preserves_rail::required_string_field(&f[3], "image policy")?,
         };
@@ -153,7 +158,7 @@ impl LogicalRuntimeImage {
             let crate::runtime::RuntimeEvent::EffectRequest { sequence, .. } = event else {
                 return Err(Failure::invalid_harness("unresolved runtime effect is not a request"));
             };
-            parse_effect(&event.to_value())?;
+            parse_effect(&crate::preserves_rail::iovalue_from_packed(&event.to_value())?)?;
             if *sequence >= self.snapshot.effect_sequence || previous.is_some_and(|prior| prior >= *sequence) {
                 return Err(Failure::invalid_harness("unresolved effect sequence is crossed or non-normalized"));
             }
@@ -173,43 +178,41 @@ impl LogicalRuntimeImage {
                     projections.insert(*kind, self.canonical_bytes()?);
                     continue;
                 }
-                SnapshotComponentKind::Artifact => crate::preserves_rail::sequence(
+                SnapshotComponentKind::Artifact => build::sequence(
                     cohort
                         .facts
                         .iter()
                         .filter(|fact| fact.kind == CohortFactKind::RuntimeBuild)
-                        .map(|fact| crate::preserves_rail::string(&fact.identity))
+                        .map(|fact| build::string(&fact.identity))
                         .collect(),
                 ),
-                SnapshotComponentKind::Schema => {
-                    crate::preserves_rail::string("runtime-snapshot-v1/runtime-spine-image-v1")
+                SnapshotComponentKind::Schema => build::string("runtime-snapshot-v1/runtime-spine-image-v1"),
+                SnapshotComponentKind::Tasks => {
+                    build::sequence(self.snapshot.facets.values().map(|facet| facet.to_value()).collect())
                 }
-                SnapshotComponentKind::Tasks => crate::preserves_rail::sequence(
-                    self.snapshot.facets.values().map(|facet| facet.to_value()).collect(),
-                ),
-                SnapshotComponentKind::History => crate::preserves_rail::sequence(self.history.clone()),
-                SnapshotComponentKind::Effects => crate::preserves_rail::record("effects", vec![
-                    crate::preserves_rail::u64_value(self.snapshot.effect_sequence),
+                SnapshotComponentKind::History => build::sequence(self.history.clone()),
+                SnapshotComponentKind::Effects => build::record("effects", vec![
+                    build::u64_value(self.snapshot.effect_sequence),
                     effects(&self.unresolved_effects),
                 ]),
-                SnapshotComponentKind::Scheduler => crate::preserves_rail::sequence(
-                    self.snapshot.messages.iter().map(|message| message.to_value()).collect(),
-                ),
-                SnapshotComponentKind::Time => crate::preserves_rail::u64_value(self.snapshot.logical_time),
-                SnapshotComponentKind::Entropy => crate::preserves_rail::u64_value(self.snapshot.rng_state),
-                SnapshotComponentKind::RuntimeProfile => crate::preserves_rail::record("profile", vec![
-                    crate::preserves_rail::string(local_logical_profile_ref()?),
-                    crate::preserves_rail::string(cohort.cohort_ref.as_str()),
+                SnapshotComponentKind::Scheduler => {
+                    build::sequence(self.snapshot.messages.iter().map(|message| message.to_value()).collect())
+                }
+                SnapshotComponentKind::Time => build::u64_value(self.snapshot.logical_time),
+                SnapshotComponentKind::Entropy => build::u64_value(self.snapshot.rng_state),
+                SnapshotComponentKind::RuntimeProfile => build::record("profile", vec![
+                    build::string(local_logical_profile_ref()?),
+                    build::string(cohort.cohort_ref.as_str()),
                 ]),
-                SnapshotComponentKind::Policy => crate::preserves_rail::string(&self.policy_ref),
+                SnapshotComponentKind::Policy => build::string(&self.policy_ref),
                 _ => return Err(Failure::invalid_harness("unsupported runtime image component")),
             };
             projections.insert(
                 *kind,
-                crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-                    "runtime-spine-component-v1",
-                    vec![crate::preserves_rail::string(kind.as_str()), value],
-                ))?,
+                molten_preserves_core::writer::encode_canonical(&build::record("runtime-spine-component-v1", vec![
+                    build::string(kind.as_str()),
+                    value,
+                ])),
             );
         }
         Ok(projections)
@@ -251,8 +254,8 @@ pub(super) fn image_descriptor(
     })
 }
 
-fn effects(events: &[crate::runtime::RuntimeEvent]) -> IOValue {
-    crate::preserves_rail::sequence(events.iter().map(|event| event.to_value()).collect())
+fn effects(events: &[crate::runtime::RuntimeEvent]) -> PackedValue {
+    build::sequence(events.iter().map(|event| event.to_value()).collect())
 }
 
 fn parse_values(value: &preserves::Value<IOValue>) -> Result<Vec<IOValue>> {

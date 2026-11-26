@@ -1,0 +1,60 @@
+//! Ref-set helpers the predicate validators share.
+
+use alloc::collections::BTreeSet;
+
+pub(crate) fn is_canonical_ref(reference: &str) -> bool {
+    molten_preserves_core::identity::validate_ref(reference).is_ok()
+}
+
+pub(crate) fn string_set(refs: &[String]) -> BTreeSet<&str> {
+    refs.iter().map(String::as_str).collect()
+}
+
+pub(crate) fn is_subset(left: &BTreeSet<&str>, right: &BTreeSet<&str>) -> bool {
+    left.iter().all(|item| right.contains(item))
+}
+
+pub(crate) fn has_set_intersection(left: &BTreeSet<&str>, right: &BTreeSet<&str>) -> bool {
+    left.iter().any(|item| right.contains(item))
+}
+
+pub(crate) fn set_intersection<'a>(left: &BTreeSet<&'a str>, right: &BTreeSet<&'a str>) -> BTreeSet<&'a str> {
+    left.iter().filter(|item| right.contains(*item)).copied().collect()
+}
+
+/// Whether any of `refs` is in `revoked_refs`.
+pub(crate) fn has_revoked_intersection(revoked_refs: &BTreeSet<&str>, refs: &[String]) -> bool {
+    refs.iter().any(|reference| revoked_refs.contains(reference.as_str()))
+}
+
+/// `{label}-{field}-ref-noncanonical` per non-canonical ref, and `{label}-{field}-refs-not-sorted-
+/// unique` when the refs are not strictly increasing.
+pub(crate) fn validate_sorted_content_refs(refs: &[String], label: &str, field: &str) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(refs.len() + 1);
+    for reference in refs {
+        if !is_canonical_ref(reference) {
+            diagnostics.push(format!("{label}-{field}-ref-noncanonical"));
+        }
+    }
+    let mut sorted_refs = refs.to_vec();
+    sorted_refs.sort();
+    sorted_refs.dedup();
+    if sorted_refs != refs {
+        diagnostics.push(format!("{label}-{field}-refs-not-sorted-unique"));
+    }
+    diagnostics
+}
+
+/// Pushes `diagnostic` when `reference` is not a canonical ref.
+pub(crate) fn require_canonical(diagnostics: &mut Vec<String>, reference: &str, diagnostic: &str) {
+    if !is_canonical_ref(reference) {
+        diagnostics.push(diagnostic.to_string());
+    }
+}
+
+/// Sorts and deduplicates the diagnostics a validator raised.
+pub(crate) fn normalized(mut diagnostics: Vec<String>) -> Vec<String> {
+    diagnostics.sort();
+    diagnostics.dedup();
+    diagnostics
+}

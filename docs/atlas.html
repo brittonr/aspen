@@ -28,7 +28,7 @@ summary{cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%
 </ul>
 <h3>Messages</h3><ul>
 <li class="edge" tabindex="0"><code>runtime</code> → <code>effects</code>: typed effect request and terminal observation<button type="button" class="pin" aria-pressed="false">pin</button><div class="payload" role="note"><strong>Payload</strong> <code>EffectRequest / EffectResponse</code>: <code>request_ref</code>, <code>effect_id</code>, <code>operation</code>, <code>handler_profile</code>, <code>capability_refs</code>, <code>decision</code>, <code>output_ref</code> — <code>src/effects/parts/mod/p000/body.rs</code></div></li>
-<li class="edge" tabindex="0"><code>dataspaces</code> → <code>runtime</code>: assertion or retraction turn plan<button type="button" class="pin" aria-pressed="false">pin</button><div class="payload" role="note"><strong>Payload</strong> <code>PendingTurn</code>: <code>actions</code>, <code>events</code>, <code>actor</code>, <code>cause</code> — <code>src/runtime/turn/mod.rs</code></div></li>
+<li class="edge" tabindex="0"><code>dataspaces</code> → <code>runtime</code>: assertion or retraction turn plan<button type="button" class="pin" aria-pressed="false">pin</button><div class="payload" role="note"><strong>Payload</strong> <code>PendingTurn</code>: <code>actions</code>, <code>events</code>, <code>actor</code>, <code>cause</code> — <code>crates/molten-dataspace-core/src/turn/mod.rs</code></div></li>
 </ul>
 <h3>Questions</h3><ul>
 <li><strong>open</strong> Which runtime transitions are replay-visible for the selected profile? <a href="world-replay-capsules.md">ref</a></li>

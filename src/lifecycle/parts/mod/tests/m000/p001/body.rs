@@ -7,12 +7,12 @@
         for index in 0..=(salt % 2) {
             state.apply_step(&crate::runtime::RuntimeStep::Assert {
                 actor: actor.clone(),
-                value: crate::runtime::RuntimeValue::string(format!("service.ready.{index}")).expect("runtime value"),
+                value: crate::runtime::RuntimeValue::string(format!("service.ready.{index}")),
             });
         }
-        let _first = state.cleanup_actor_scope(&actor).expect("first cleanup");
+        let _first = state.cleanup_actor_scope(&actor);
         let before_second = state.snapshot();
-        let second = state.cleanup_actor_scope(&actor).expect("second cleanup");
+        let second = state.cleanup_actor_scope(&actor);
         let after_second = state.snapshot();
         assert_eq!(before_second, after_second);
         assert!(second.assertion_refs.is_empty());

@@ -7,3 +7,24 @@
 - [ ] [depends:extract-no-std-preserves-packed-kernel] [parallel] Extract `crates/molten-coordination-core` (`#![no_std]` + `alloc`) from `src/coordination/` and the pure transition core of `src/raft/control/`, leaving Redb storage in `src/raft/control/`. r[molten.coordination.no_std_coordination_and_registry_kernel]
 - [ ] [serial] Register all five crates in `Cargo.toml`, `[workspace.metadata.octet]`, `.config/nextest.toml`, `flake.nix` (`no_std` compile gates + tests), and `build-plan.json`, verifying canonical packed byte parity across existing suites. r[molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels] r[molten.authority.no_std_capability_authority_kernel] r[molten.fabric_transport.no_std_protocol_session_kernel] r[molten.coordination.no_std_coordination_and_registry_kernel]
 - [ ] [serial] Update `docs/architecture.md` and `docs/modularity-boundaries.md`, then run focused suites, Clippy, workspace Octet, Nix checks, and strict Cairn validation. r[molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels] r[molten.authority.no_std_capability_authority_kernel] r[molten.fabric_transport.no_std_protocol_session_kernel] r[molten.coordination.no_std_coordination_and_registry_kernel]
+
+## Verification (2026-11-26, molten-dataspace-core)
+
+Task 1 stays unchecked: the strict Octet source gate still reports 571 unique findings inside `crates/molten-dataspace-core` (432 `non_trait_imports`, 107 `path_segment_repetition`, 12 `borrowed_argument_types`, 6 `renamed_imports`, 5 `underscore_in_module_filename`, 3 `module_file_count`, 3 `unbounded_collection_growth`, 2 `fallible_int_fallback`, 1 `sentinel_fallback`). Everything else below passes. Tasks 6 and 7 stay unchecked; the crate is registered (root `Cargo.toml`, `.config/nextest.toml`, `flake.nix` owned crates + `noStdKernels` + `molten-dataspace-core-no-std`, `license-policy.tsv`, `scripts/no-std-kernel-plans.sh`, the `core-runtime` audit surface, `Cargo.lock`, all unit2nix plans).
+
+Commands (leviathan via `aremote`/`anix`, worktree root):
+- `cargo check --workspace --all-targets`: clean.
+- `cargo test -p molten-dataspace-core`: 100 passed.
+- `cargo test -p molten-node-host --test nodehostboundary`: 5 passed (`molten-dataspace-core` admitted in `ADMITTED_KERNEL_DEPENDENCIES`).
+- `cargo test -p molten --lib -- engine::dataspace engine::logic runtime:: harness testbed:: meshspace::recorded world_replay remote federation lifecycle capability_qualification audit`: 354 passed, 0 failed (`engine::logic` matches 0 tests: the predicates moved to the kernel).
+- `cargo test -p molten --lib -- engine::`: 50 passed (includes the two parity tests).
+- `cargo test -p molten --test fabricboundarycompat --test worldsnapshot --test cliharness`: 5, 15 and 55 passed (13 ignored), 0 failed.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `anix build -L .#checks.x86_64-linux.molten-dataspace-core-no-std .#checks.x86_64-linux.license-boundary`: both built.
+- `scripts/no-std-kernel-plans.sh --check`: exit 0. `python3 scripts/generate-atlas.py <atlas.json> --check`: ok.
+- `cairn validate --strict`: valid.
+- `cargo octet check`: zero findings in root files either agent touched; 571 kernel findings as above.
+
+Parity evidence: `src/runtime/parity.rs` (`engine::parity::vat_fixture_refs_match_the_pre_extraction_capture`, `vat_fixture_refs_are_distinct_canonical_refs`) asserts the twelve vat-fixture refs captured on the pre-extraction commit `05bd8e440`; the kernel's `src/tests.rs`, `src/tests/goldens.rs` and `src/tests/predicate_parity.rs` assert the other 73 captured refs and both hashed error texts; `src/runtime/values.rs` asserts IOValue bridge bytes/refs equal the rail's.
+
+Root callers changed (callers convert at the boundary; canonical bytes unchanged): `src/runtime/{mod,admission,bridge,config,dataspace/*,envelope/*,execution,vat p001/p002/p004,values,parity}.rs`; `src/harness/schema/trace/{events,calls}.rs`, `src/harness/schema/{checks/crossing,gates/{covenant,evaluator,rules},grants/{grants,proofs,warrant},model/fields}.rs`, `src/harness/parts/{runner/p000..p002,gate/p004}`; `src/capability_qualification/products/world/{runtime,restore,replay,replay/history,replay/ports}.rs`; `src/world_snapshot/local/{profile,runtime,runtime/readback}.rs` (`LogicalRuntimeImage.history` is now `Vec<PackedValue>`); `src/federation/lifecycle/status.rs`, `src/federation/parts/mod/{p000,p002}`; `src/remote/parts/dataspace/{p002,p006,p007,p010/body,p010/recorded,p011}`; `src/lifecycle/parts/mod/{p001,p005,p006}`; `src/service/parts/runtime/p002`; `src/authority/parts/mod/{p000,p001}`; `src/cli/runtime/worldsnapshot.rs`; their tests and `tests/{parts/cliharness/p026,worldsnapshot/fixture}.rs`; `crates/molten-node-host/{Cargo.toml,src/error/convert.rs,tests/nodehostboundary.rs}`. Docs: `docs/technical/{dataspaces,vats}/*`, `docs/deferred-decisions.md`, `docs/atlas.{ncl,md,html}` now link into the kernel.

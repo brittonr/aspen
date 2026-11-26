@@ -212,11 +212,11 @@ pub fn cleanup_for_revocation(
             if !is_effective || !is_assertion_bound_kind {
                 return true;
             }
-            let value = assertion.value.as_iovalue();
-            let Some(record) = value.collect_simple_record("authority-bound-assertion", Some(2)) else {
+            let Some(record) = assertion.value.as_packed().symbol_record_fields("authority-bound-assertion", 2) else {
                 return true;
             };
-            let Ok(authority_ref) = record_string(&record[0], "authority") else {
+            let Ok(authority_ref) = molten_preserves_core::view::record_string_field(&record[0], "authority", "authority")
+            else {
                 return true;
             };
             authority_ref != revocation.target_ref

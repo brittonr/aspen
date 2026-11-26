@@ -7,10 +7,21 @@
 
 //! Pure runtime dataspace kernel for Aspen.
 //!
-//! The crate owns the runtime vocabulary the `molten` shell (`src/runtime/`) re-exports: boundary
-//! errors, turn causes, facet states, predicate decisions and the spine contract records. It links
-//! no Tokio, Redb, Iroh, Syndicate, clock, entropy, filesystem or network code; text rendering,
-//! tracing and the Syndicate reference harness stay in the shell.
+//! The crate owns the runtime spine the `molten` shell (`src/runtime/`) re-exports:
+//!
+//! - `value`: `RuntimeValue`, a canonical packed Preserves value with its bytes and identity;
+//! - `turn`: steps, staged turn actions, committed records, events and closed turn causes;
+//! - `dataspace`: the dataspace state machine (turn commit and rollback, facets, recorded clock and
+//!   random effects, snapshot restore and strict decode, service demand, local routing);
+//! - `predicates`: bounded predicates with canonical receipts;
+//! - `envelope`: envelopes and their checked actor, capability and evidence wrappers;
+//! - `spine`: contract selection, Basalt UCAN authority receipts and policy gates;
+//! - `admission`: capability admission bound to `RuntimeValue`;
+//! - `boundary` and `error`: typed denials the shell maps back to its `Failure`.
+//!
+//! It links no Tokio, Redb, Iroh, Syndicate, clock, entropy, filesystem or network code. Canonical
+//! bytes and BLAKE3 identities are byte-identical to the shell's before extraction. Text
+//! rendering, tracing, the Syndicate reference harness and the vat fixtures stay in the shell.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 
 extern crate alloc;
@@ -36,8 +47,16 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod admission;
 pub mod boundary;
 pub mod dataspace;
+pub mod envelope;
+pub mod error;
+mod packed;
 pub mod predicates;
 pub mod spine;
 pub mod turn;
+pub mod value;
+
+#[cfg(test)]
+mod tests;

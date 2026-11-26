@@ -102,7 +102,7 @@ fn validated_step_ref(
     step: &crate::harness::nucleus::CoreStep,
     observation: &super::observed::Observation,
 ) -> crate::error::Result<String> {
-    let step_ref = crate::preserves_rail::canonical_hash(&super::events::step_value(step))?;
+    let step_ref = crate::preserves_rail::canonical_hash(&super::events::step_value(step)?)?;
     if observation.step_ref != step_ref {
         return Err(crate::error::Failure::invalid_harness(format!(
             "hostcall step ref mismatch at observation {position}"

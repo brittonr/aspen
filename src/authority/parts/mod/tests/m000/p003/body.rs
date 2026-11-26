@@ -63,11 +63,10 @@
         .expect("revocation");
         let assertion = RuntimeAssertion {
             actor: "authority".to_string(),
-            value: RuntimeValue::new(record("authority-bound-assertion", vec![
+            value: crate::runtime::runtime_value(&record("authority-bound-assertion", vec![
                 record("authority", vec![string(&context.context_ref)]),
                 record("value", vec![string("x")]),
-            ]))
-            .expect("assertion value"),
+            ])).expect("assertion value"),
             facet: None,
         };
         let (remaining, _) = cleanup_for_revocation(&[assertion], &revocation, salt).expect("cleanup");

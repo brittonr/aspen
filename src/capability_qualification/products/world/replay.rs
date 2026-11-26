@@ -119,10 +119,8 @@ fn closure_objects(
     let mut objects = recording
         .inputs
         .values()
-        .map(|input| -> crate::error::Result<(String, Vec<u8>)> {
-            Ok((input.step_ref()?, crate::preserves_rail::canonical_bytes(&input.to_value())?))
-        })
-        .collect::<crate::error::Result<std::collections::BTreeMap<_, _>>>()?;
+        .map(|input| (input.step_ref(), molten_preserves_core::writer::encode_canonical(&input.to_value())))
+        .collect::<std::collections::BTreeMap<_, _>>();
     let profile_bytes =
         crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("logical-runtime-profile-v1", vec![
             crate::preserves_rail::string(crate::world_snapshot::LOCAL_LOGICAL_RUNTIME_PROFILE),

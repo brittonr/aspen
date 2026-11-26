@@ -242,25 +242,25 @@ fn runtime_events_for_step(input: RuntimeStepInput<'_>) -> Result<Vec<preserves:
             turn.clone(),
             step.primary_actor(),
             admission_decision.reason(),
-        )?;
+        );
         let after = state.snapshot();
-        let mut events = vec![receipt.value];
-        events.extend(runtime_events.iter().map(super::schema::event_value));
+        let mut events = vec![predicate_receipt_value(&receipt.value)?];
+        events.extend(event_values(&runtime_events)?);
         events.extend(step_predicate_receipts(step, &before, &after)?);
         return Ok(events);
     }
 
     let Some(replay_effect_log) = replay_effect_log else {
         if !is_dataspace_turn(step) {
-            let events = state.apply_step(step).iter().map(super::schema::event_value).collect();
+            let events = event_values(&state.apply_step(step))?;
             return with_time_random_handler_receipt(step, step_index, events);
         }
         let before = state.snapshot();
         let turn = state.begin_turn(step);
         let (runtime_events, receipt) = state.commit_turn_with_predicate_receipt(turn)?;
         let after = state.snapshot();
-        let mut events = vec![receipt.value];
-        events.extend(runtime_events.iter().map(super::schema::event_value));
+        let mut events = vec![predicate_receipt_value(&receipt.value)?];
+        events.extend(event_values(&runtime_events)?);
         events.extend(step_predicate_receipts(step, &before, &after)?);
         return with_time_random_handler_receipt(step, step_index, events);
     };

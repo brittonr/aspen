@@ -795,6 +795,7 @@
           "molten"
           "molten-composition-core"
           "molten-core"
+          "molten-dataspace-core"
           "molten-fastpath-core"
           "molten-node-host"
           "molten-preserves-core"
@@ -1019,6 +1020,23 @@
             linkedAllowlist = [ ];
             compileProbeModule = "src/judgment.rs";
             sourceProbeModule = "src/vocabulary.rs";
+          };
+          # r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
+          "molten-dataspace-core" = {
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-preserves-core"
+              "molten-runtime-admission-core"
+              "serde"
+              "serde_core"
+            ];
+            compileProbeModule = "src/value.rs";
+            sourceProbeModule = "src/dataspace/turns.rs";
           };
           "molten-fastpath-core" = {
             linkedAllowlist = [ ];
@@ -3384,6 +3402,7 @@
             # Full molten-core unit/property tests under the default std feature set.
             molten-core-tests = ws.test.check."molten-core";
             molten-composition-core-no-std = noStdKernelCheck "molten-composition-core";
+            molten-dataspace-core-no-std = noStdKernelCheck "molten-dataspace-core";
             molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";
             molten-preserves-core-no-std = noStdKernelCheck "molten-preserves-core";
             molten-raft-core-no-std = noStdKernelCheck "molten-raft-core";

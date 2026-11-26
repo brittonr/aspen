@@ -5,20 +5,16 @@ type ContentRef = crate::runtime::ContentRef;
 type EnvelopeInput = crate::runtime::EnvelopeInput;
 type EvidenceRef = crate::runtime::EvidenceRef;
 
-const RECORDED_EFFECT_TEST_SEED: u64 = 7;
-const RECORDED_CLOCK_VALUE: u64 = 42;
-const RECORDED_RANDOM_VALUE: u64 = 3;
-const RECORDED_RANDOM_UPPER: u64 = 10;
 const THROTTLE_MAX_FANOUT: usize = 1;
 
 #[test]
 fn local_routes_matching_envelope_subject() {
-    let subject = Value::string("service.ready").expect("subject");
+    let subject = Value::string("service.ready");
     let envelope = Envelope::new(EnvelopeInput {
         sender: ActorId::parse("actor:producer").expect("sender"),
         subject: subject.clone(),
-        body: Value::string("ready").expect("body"),
-        blob_refs: vec![ContentRef::parse(crate::preserves_rail::content_ref_from_bytes(b"payload")).expect("blob")],
+        body: Value::string("ready"),
+        blob_refs: vec![ContentRef::parse(&crate::preserves_rail::content_ref_from_bytes(b"payload")).expect("blob")],
         capabilities: vec![Capability::parse("send:service.ready").expect("capability")],
         evidence_refs: vec![
             EvidenceRef::parse(crate::preserves_rail::content_ref_from_bytes(b"route-evidence")).expect("evidence"),
@@ -33,7 +29,7 @@ fn local_routes_matching_envelope_subject() {
     assert_eq!(deliveries.len(), 1);
     assert_eq!(deliveries[0].actor.as_str(), "actor:consumer");
     assert_eq!(deliveries[0].boundary.subject_ref, subject.value_ref());
-    assert_eq!(deliveries[0].boundary.envelope_ref, envelope.canonical_hash().expect("envelope ref"));
+    assert_eq!(deliveries[0].boundary.envelope_ref, envelope.canonical_hash());
 }
 
 #[test]
@@ -41,11 +37,11 @@ fn local_adapter_routes_wildcard_patterns_and_rejects_unsupported_bindings() {
     // r[verify molten.preserves_boundary_codegen.pattern_ast]
     // r[verify molten.preserves_boundary_codegen.pattern_routing]
     // r[verify molten.preserves_boundary_codegen.fixture_corpus]
-    let subject = Value::string("service.ready").expect("subject");
+    let subject = Value::string("service.ready");
     let envelope = Envelope::new(EnvelopeInput {
         sender: ActorId::parse("actor:producer").expect("sender"),
         subject: subject.clone(),
-        body: Value::string("ready").expect("body"),
+        body: Value::string("ready"),
         blob_refs: Vec::new(),
         capabilities: Vec::new(),
         evidence_refs: Vec::new(),
@@ -66,8 +62,7 @@ fn local_adapter_routes_wildcard_patterns_and_rejects_unsupported_bindings() {
     let unsupported = adapter
         .observe_pattern(ActorId::parse("actor:bad-consumer").expect("bad consumer"), RuntimePattern::wildcard(""));
     assert!(unsupported.is_err());
-    let denied = crate::runtime::evaluate_pattern_match(&RuntimePattern::wildcard(""), &subject)
-        .expect("pattern denial receipt");
+    let denied = crate::runtime::evaluate_pattern_match(&RuntimePattern::wildcard(""), &subject);
     assert!(!denied.is_match);
     assert_eq!(denied.receipt.decision, PredicateDecision::Deny);
     assert!(denied.receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("binding must not be empty")));
@@ -76,8 +71,8 @@ fn local_adapter_routes_wildcard_patterns_and_rejects_unsupported_bindings() {
 #[test]
 fn local_state_routes_pattern_observe_for_current_future_and_retractions() {
     // r[verify molten.preserves_boundary_codegen.pattern_routing]
-    let ready = Value::string("service.ready").expect("ready value");
-    let pattern_value = Value::new(RuntimePattern::exact(ready.clone()).to_value()).expect("pattern value");
+    let ready = Value::string("service.ready");
+    let pattern_value = Value::new(RuntimePattern::exact(ready.clone()).to_value());
     let mut state = RuntimeState::new(1);
     state.apply_step(&Step::Assert {
         actor: "owner-a".into(),
@@ -132,8 +127,8 @@ fn syndicate_reference_harness_matches_molten_observe_lifecycle() {
     // r[verify molten.syndicate_dataspace.parity_receipts]
     // r[verify molten.syndicate_dataspace.fixture_parity]
     // r[verify molten.syndicate_dataspace.trace_evidence]
-    let ready = Value::string("service.ready").expect("ready value");
-    let exact_pattern = Value::new(RuntimePattern::exact(ready.clone()).to_value()).expect("pattern value");
+    let ready = Value::string("service.ready");
+    let exact_pattern = Value::new(RuntimePattern::exact(ready.clone()).to_value());
     let steps = vec![
         Step::Assert {
             actor: "owner-a".into(),
@@ -166,7 +161,7 @@ fn syndicate_reference_harness_matches_molten_observe_lifecycle() {
 fn syndicate_reference_harness_denies_missing_molten_authority() {
     // r[verify molten.syndicate_dataspace.cap_attenuation]
     // r[verify molten.syndicate_dataspace.fixture_parity]
-    let privileged = Value::string("service.privileged").expect("privileged value");
+    let privileged = Value::string("service.privileged");
     let steps = vec![Step::Assert {
         actor: "owner-a".into(),
         value: privileged,
@@ -185,8 +180,8 @@ fn syndicate_reference_harness_denies_missing_molten_authority() {
 #[test]
 fn syndicate_flow_control_throttles_fanout_deterministically() {
     // r[verify molten.syndicate_dataspace.flow_control_receipts]
-    let ready = Value::string("service.ready").expect("ready value");
-    let wildcard = Value::new(RuntimePattern::wildcard("subject").to_value()).expect("wildcard value");
+    let ready = Value::string("service.ready");
+    let wildcard = Value::new(RuntimePattern::wildcard("subject").to_value());
     let steps = vec![
         Step::Observe {
             actor: "observer-a".into(),
@@ -225,7 +220,7 @@ fn syndicate_flow_control_throttles_fanout_deterministically() {
 #[test]
 fn syndicate_cleanup_retracts_owned_assertions_and_observers() {
     // r[verify molten.syndicate_dataspace.facet_cleanup]
-    let ready = Value::string("service.ready").expect("ready value");
+    let ready = Value::string("service.ready");
     let mut harness = ReferenceHarness::new();
     harness
         .apply_step(&Step::Assert {
@@ -265,11 +260,12 @@ fn syndicate_empty_trace_remains_diagnostic_only() {
 
 #[test]
 fn values_and_events_expose_stable_content_refs() {
-    let value = Value::string("service.ready").expect("runtime value");
+    let value = Value::string("service.ready");
     crate::preserves_rail::validate_content_ref(value.value_ref()).expect("value ref shape");
     assert_eq!(
         value.value_ref(),
-        crate::preserves_rail::canonical_hash(value.as_iovalue()).expect("canonical value ref")
+        crate::preserves_rail::canonical_hash(&crate::runtime::runtime_value_iovalue(&value).expect("iovalue"))
+            .expect("canonical value ref")
     );
 
     let message = Message {
@@ -277,7 +273,7 @@ fn values_and_events_expose_stable_content_refs() {
         to: "consumer".to_string(),
         body: value.clone(),
     };
-    crate::preserves_rail::validate_content_ref(&message.message_ref().expect("message ref"))
+    crate::preserves_rail::validate_content_ref(&message.message_ref())
         .expect("message ref shape");
     let mut state = RuntimeState::new(7);
     state.apply_step(&Step::Send {
@@ -285,7 +281,7 @@ fn values_and_events_expose_stable_content_refs() {
         to: "consumer".to_string(),
         body: value.clone(),
     });
-    let snapshot_ref = state.snapshot().snapshot_ref().expect("snapshot ref");
+    let snapshot_ref = state.snapshot().snapshot_ref();
     crate::preserves_rail::validate_content_ref(&snapshot_ref).expect("snapshot ref shape");
 
     let event = Event::MessageDelivered {
@@ -293,7 +289,7 @@ fn values_and_events_expose_stable_content_refs() {
         to: "consumer".to_string(),
         body: value,
     };
-    let event_ref = event.event_ref().expect("event ref");
+    let event_ref = event.event_ref();
     crate::preserves_rail::validate_content_ref(&event_ref).expect("event ref shape");
-    assert_eq!(event_ref, event.event_ref().expect("event ref stable"));
+    assert_eq!(event_ref, event.event_ref());
 }

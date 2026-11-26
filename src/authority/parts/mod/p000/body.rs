@@ -28,8 +28,6 @@ fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
 }
 
 type RuntimeAssertion = crate::runtime::RuntimeAssertion;
-#[cfg(test)]
-type RuntimeValue = crate::runtime::RuntimeValue;
 
 const AUTHORITY_DEFAULT_GRANT_EPOCH: u64 = 0;
 const AUTHORITY_CURRENTNESS_DIAGNOSTIC_CAPACITY: usize = 8;

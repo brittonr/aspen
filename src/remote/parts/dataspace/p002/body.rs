@@ -2,7 +2,7 @@
 pub fn apply_delivered_envelope(state: &mut RuntimeState, envelope: &Envelope) -> Result<Vec<RuntimeEvent>> {
     validate_envelope_identity(envelope)?;
     let actor = remote_actor_id(envelope);
-    let payload = RuntimeValue::new(envelope.payload.clone())?;
+    let payload = crate::runtime::runtime_value(&envelope.payload)?;
     let step = remote_operation_step(envelope, &actor, payload)?;
     Ok(state.apply_step(&step))
 }
@@ -236,7 +236,7 @@ pub fn gate_receipt_value(
 
 pub fn two_peer_service_ready_harness(root: &Path, evidence: DeliveryEvidence) -> Result<TwoPeerHarness> {
     let payload = record("service-ready", vec![string("db")]);
-    let pattern = service_ready_subscription_pattern()?;
+    let pattern = service_ready_subscription_pattern();
     let mut peer_b = RuntimeState::new(1);
     peer_b.apply_step(&RuntimeStep::Observe {
         actor: "consumer".to_owned(),

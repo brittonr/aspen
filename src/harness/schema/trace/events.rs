@@ -1,24 +1,26 @@
-pub fn step_value(step: &crate::harness::nucleus::CoreStep) -> preserves::IOValue {
-    match step {
+type Result<T> = crate::error::Result<T>;
+
+/// The `IOValue` a harness trace embeds for a runtime value.
+fn embedded(value: &crate::harness::nucleus::RuntimeValue) -> Result<preserves::IOValue> {
+    crate::runtime::runtime_value_iovalue(value)
+}
+
+pub fn step_value(step: &crate::harness::nucleus::CoreStep) -> Result<preserves::IOValue> {
+    Ok(match step {
         crate::harness::nucleus::CoreStep::Send { from, to, body } => crate::preserves_rail::record("send", vec![
             crate::preserves_rail::string(from),
             crate::preserves_rail::string(to),
-            body.as_iovalue().clone(),
+            embedded(body)?,
         ]),
         crate::harness::nucleus::CoreStep::Observe { actor, pattern } => {
-            crate::preserves_rail::record("observe", vec![
-                crate::preserves_rail::string(actor),
-                pattern.as_iovalue().clone(),
-            ])
+            crate::preserves_rail::record("observe", vec![crate::preserves_rail::string(actor), embedded(pattern)?])
         }
-        crate::harness::nucleus::CoreStep::Assert { actor, value } => crate::preserves_rail::record("assert", vec![
-            crate::preserves_rail::string(actor),
-            value.as_iovalue().clone(),
-        ]),
-        crate::harness::nucleus::CoreStep::Retract { actor, value } => crate::preserves_rail::record("retract", vec![
-            crate::preserves_rail::string(actor),
-            value.as_iovalue().clone(),
-        ]),
+        crate::harness::nucleus::CoreStep::Assert { actor, value } => {
+            crate::preserves_rail::record("assert", vec![crate::preserves_rail::string(actor), embedded(value)?])
+        }
+        crate::harness::nucleus::CoreStep::Retract { actor, value } => {
+            crate::preserves_rail::record("retract", vec![crate::preserves_rail::string(actor), embedded(value)?])
+        }
         crate::harness::nucleus::CoreStep::Clock { actor } => {
             crate::preserves_rail::record("clock", vec![crate::preserves_rail::string(actor)])
         }
@@ -26,28 +28,28 @@ pub fn step_value(step: &crate::harness::nucleus::CoreStep) -> preserves::IOValu
             crate::preserves_rail::string(actor),
             crate::preserves_rail::u64_value(*upper),
         ]),
-    }
+    })
 }
 
-pub fn event_value(event: &crate::harness::nucleus::CoreEvent) -> preserves::IOValue {
-    match event {
+pub fn event_value(event: &crate::harness::nucleus::CoreEvent) -> Result<preserves::IOValue> {
+    Ok(match event {
         crate::harness::nucleus::CoreEvent::MessageDelivered { from, to, body } => {
-            texts_record("message-delivered", &[from, to], Some(body.as_iovalue()))
+            texts_record("message-delivered", &[from, to], Some(embedded(body)?))
         }
         crate::harness::nucleus::CoreEvent::ObserveRegistered { actor, pattern } => {
-            texts_record("observe-registered", &[actor], Some(pattern.as_iovalue()))
+            texts_record("observe-registered", &[actor], Some(embedded(pattern)?))
         }
         crate::harness::nucleus::CoreEvent::AssertionObserved { observer, owner, value } => {
-            texts_record("assertion-observed", &[observer, owner], Some(value.as_iovalue()))
+            texts_record("assertion-observed", &[observer, owner], Some(embedded(value)?))
         }
         crate::harness::nucleus::CoreEvent::AssertionCommitted { actor, value } => {
-            texts_record("assertion-committed", &[actor], Some(value.as_iovalue()))
+            texts_record("assertion-committed", &[actor], Some(embedded(value)?))
         }
         crate::harness::nucleus::CoreEvent::AssertionRetracted { actor, value } => {
-            texts_record("assertion-retracted", &[actor], Some(value.as_iovalue()))
+            texts_record("assertion-retracted", &[actor], Some(embedded(value)?))
         }
         crate::harness::nucleus::CoreEvent::AssertionRetractionObserved { observer, owner, value } => {
-            texts_record("assertion-retraction-observed", &[observer, owner], Some(value.as_iovalue()))
+            texts_record("assertion-retraction-observed", &[observer, owner], Some(embedded(value)?))
         }
         crate::harness::nucleus::CoreEvent::FacetCreated {
             facet_id,
@@ -78,7 +80,7 @@ pub fn event_value(event: &crate::harness::nucleus::CoreEvent) -> preserves::IOV
             crate::preserves_rail::record("effect-response", fields)
         }
         crate::harness::nucleus::CoreEvent::AdmissionDecision { request, decision } => {
-            admission_decision_event_value(request, decision)
+            admission_decision_event_value(request, decision)?
         }
         crate::harness::nucleus::CoreEvent::TurnRolledBack { actor, reason } => {
             texts_record("turn-rolled-back", &[actor, reason], None)
@@ -86,16 +88,16 @@ pub fn event_value(event: &crate::harness::nucleus::CoreEvent) -> preserves::IOV
         crate::harness::nucleus::CoreEvent::TurnCommitted { actor, cause, .. } => {
             crate::preserves_rail::record("turn-committed", vec![
                 crate::preserves_rail::string(actor),
-                cause.to_value(),
+                crate::preserves_rail::iovalue_from_packed(&cause.to_value())?,
             ])
         }
-    }
+    })
 }
 
 /// Record of string fields in order, optionally followed by one embedded value.
-fn texts_record(label: &'static str, texts: &[&str], tail: Option<&preserves::IOValue>) -> preserves::IOValue {
+fn texts_record(label: &'static str, texts: &[&str], tail: Option<preserves::IOValue>) -> preserves::IOValue {
     // `chain` reports an exact size hint, so `collect` allocates the field vector once.
-    let fields = texts.iter().map(crate::preserves_rail::string).chain(tail.cloned()).collect();
+    let fields = texts.iter().map(crate::preserves_rail::string).chain(tail).collect();
     crate::preserves_rail::record(label, fields)
 }
 
@@ -117,31 +119,31 @@ fn effect_fields(
 fn admission_decision_event_value(
     request: &crate::harness::nucleus::AdmissionRequest,
     decision: &crate::runtime::AdmissionDecision,
-) -> preserves::IOValue {
-    crate::preserves_rail::record("admission-decision-v1", vec![
+) -> Result<preserves::IOValue> {
+    Ok(crate::preserves_rail::record("admission-decision-v1", vec![
         crate::preserves_rail::string(crate::preserves_rail::RUNTIME_ADMISSION_DECISION_SCHEMA),
-        admission_request_value(request),
+        admission_request_value(request)?,
         crate::preserves_rail::record("decision", vec![
             crate::preserves_rail::string(decision.status()),
             crate::preserves_rail::string(decision.reason()),
         ]),
-    ])
+    ]))
 }
 
 pub fn admission_decision_event_value_with_authority(
     request: &crate::harness::nucleus::AdmissionRequest,
     authority: &super::observed::AdmissionAuthorityEvidence,
     decision: &crate::runtime::AdmissionDecision,
-) -> preserves::IOValue {
-    crate::preserves_rail::record("admission-decision-v1", vec![
+) -> Result<preserves::IOValue> {
+    Ok(crate::preserves_rail::record("admission-decision-v1", vec![
         crate::preserves_rail::string(crate::preserves_rail::RUNTIME_ADMISSION_DECISION_SCHEMA),
-        admission_request_value(request),
+        admission_request_value(request)?,
         admission_authority_value(authority),
         crate::preserves_rail::record("decision", vec![
             crate::preserves_rail::string(decision.status()),
             crate::preserves_rail::string(decision.reason()),
         ]),
-    ])
+    ]))
 }
 
 pub(super) fn admission_authority_value(authority: &super::observed::AdmissionAuthorityEvidence) -> preserves::IOValue {
@@ -171,14 +173,16 @@ fn authority_ref_sequence(label: &'static str, refs: &[String]) -> preserves::IO
     )])
 }
 
-pub(super) fn admission_request_value(request: &crate::harness::nucleus::AdmissionRequest) -> preserves::IOValue {
-    crate::preserves_rail::record("request", vec![
+pub(super) fn admission_request_value(
+    request: &crate::harness::nucleus::AdmissionRequest,
+) -> Result<preserves::IOValue> {
+    Ok(crate::preserves_rail::record("request", vec![
         crate::preserves_rail::string(&request.actor),
         crate::preserves_rail::string(request.action.as_str()),
         optional_string_value(request.target.as_deref()),
-        optional_runtime_value(request.value.as_ref()),
+        optional_runtime_value(request.value.as_ref())?,
         optional_u64_value(request.upper),
-    ])
+    ]))
 }
 
 pub(super) fn optional_string_value(value: Option<&str>) -> preserves::IOValue {
@@ -188,11 +192,11 @@ pub(super) fn optional_string_value(value: Option<&str>) -> preserves::IOValue {
     )
 }
 
-fn optional_runtime_value(value: Option<&crate::harness::nucleus::RuntimeValue>) -> preserves::IOValue {
-    value.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![value.as_iovalue().clone()]),
-    )
+fn optional_runtime_value(value: Option<&crate::harness::nucleus::RuntimeValue>) -> Result<preserves::IOValue> {
+    Ok(match value {
+        None => crate::preserves_rail::record("none", Vec::new()),
+        Some(value) => crate::preserves_rail::record("some", vec![embedded(value)?]),
+    })
 }
 
 fn optional_u64_value(value: Option<u64>) -> preserves::IOValue {
@@ -202,31 +206,31 @@ fn optional_u64_value(value: Option<u64>) -> preserves::IOValue {
     )
 }
 
-pub fn snapshot_value(snapshot: &crate::harness::nucleus::RuntimeSnapshot) -> preserves::IOValue {
-    crate::preserves_rail::record("runtime-state-v1", vec![
+pub fn snapshot_value(snapshot: &crate::harness::nucleus::RuntimeSnapshot) -> Result<preserves::IOValue> {
+    Ok(crate::preserves_rail::record("runtime-state-v1", vec![
         crate::preserves_rail::u64_value(snapshot.logical_time),
         crate::preserves_rail::u64_value(snapshot.rng_state),
         crate::preserves_rail::u64_value(snapshot.effect_sequence),
         tuple_set("messages", &snapshot.messages, |message| {
-            crate::preserves_rail::record("message", vec![
+            Ok(crate::preserves_rail::record("message", vec![
                 crate::preserves_rail::string(&message.from),
                 crate::preserves_rail::string(&message.to),
-                message.body.as_iovalue().clone(),
-            ])
-        }),
+                embedded(&message.body)?,
+            ]))
+        })?,
         tuple_set("assertions", &snapshot.assertions, |assertion| {
-            crate::preserves_rail::record("assertion", vec![
+            Ok(crate::preserves_rail::record("assertion", vec![
                 crate::preserves_rail::string(&assertion.actor),
-                assertion.value.as_iovalue().clone(),
-            ])
-        }),
+                embedded(&assertion.value)?,
+            ]))
+        })?,
         tuple_set("observers", &snapshot.observers, |observer| {
-            crate::preserves_rail::record("observer", vec![
+            Ok(crate::preserves_rail::record("observer", vec![
                 crate::preserves_rail::string(&observer.actor),
-                observer.pattern.as_iovalue().clone(),
-            ])
-        }),
-    ])
+                embedded(&observer.pattern)?,
+            ]))
+        })?,
+    ]))
 }
 
 pub fn observation_value(
@@ -255,11 +259,16 @@ pub fn observation_value(
     ]))
 }
 
-fn tuple_set<T, F>(label: &'static str, values: &std::collections::BTreeSet<T>, mut render: F) -> preserves::IOValue
-where F: FnMut(&T) -> preserves::IOValue {
-    crate::preserves_rail::record(label, vec![crate::preserves_rail::sequence(
-        values.iter().map(&mut render).collect(),
-    )])
+fn tuple_set<T, F>(
+    label: &'static str,
+    values: &std::collections::BTreeSet<T>,
+    render: F,
+) -> Result<preserves::IOValue>
+where
+    F: FnMut(&T) -> Result<preserves::IOValue>,
+{
+    let rendered = values.iter().map(render).collect::<Result<Vec<_>>>()?;
+    Ok(crate::preserves_rail::record(label, vec![crate::preserves_rail::sequence(rendered)]))
 }
 
 fn effect_name(effect: &crate::harness::nucleus::CoreEffect) -> &'static str {

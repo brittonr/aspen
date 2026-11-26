@@ -58,31 +58,38 @@ fn cleanup_removed_anything(cleanup: &RuntimeScopeCleanup) -> bool {
 }
 
 fn pending_turn_value(turn: &PendingTurn) -> Result<IoValue> {
-    let mut actions = Vec::with_capacity(turn.actions.len());
-    for action in &turn.actions {
-        actions.push(turn_action_value(action));
+    let mut actions = Vec::with_capacity(turn.actions().len());
+    for action in turn.actions() {
+        actions.push(turn_action_value(action)?);
     }
     Ok(record("runtime-pending-turn-v1", vec![sequence(actions)]))
 }
 
 fn pending_action_refs(turn: &PendingTurn) -> Result<Vec<String>> {
-    let mut refs = Vec::with_capacity(turn.actions.len());
-    for action in &turn.actions {
-        refs.push(canonical_hash(&turn_action_value(action))?);
+    let mut refs = Vec::with_capacity(turn.actions().len());
+    for action in turn.actions() {
+        refs.push(canonical_hash(&turn_action_value(action)?)?);
     }
     refs.sort();
     Ok(refs)
 }
 
-fn turn_action_value(action: &TurnAction) -> IoValue {
+/// `<{label} record>` around a kernel record, in the shell's `IOValue` form.
+fn wrapped_kernel_record(label: &'static str, value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
+    Ok(record(label, vec![crate::preserves_rail::iovalue_from_packed(value)?]))
+}
+
+fn turn_action_value(action: &TurnAction) -> Result<IoValue> {
     match action {
-        TurnAction::Send(message) => record("runtime-turn-action-send-v1", vec![message.to_value()]),
-        TurnAction::Observe(observer) => record("runtime-turn-action-observe-v1", vec![observer.to_value()]),
-        TurnAction::Assert(assertion) => record("runtime-turn-action-assert-v1", vec![assertion.to_value()]),
-        TurnAction::Retract(assertion) => record("runtime-turn-action-retract-v1", vec![assertion.to_value()]),
-        TurnAction::RemoveObserver(observer) => record("runtime-turn-action-remove-observer-v1", vec![observer.to_value()]),
-        TurnAction::FacetCreate(facet) => record("runtime-turn-action-facet-create-v1", vec![facet.to_value()]),
-        TurnAction::FacetStop(facet_id) => record("runtime-turn-action-facet-stop-v1", vec![string(facet_id)]),
+        TurnAction::Send(message) => wrapped_kernel_record("runtime-turn-action-send-v1", &message.to_value()),
+        TurnAction::Observe(observer) => wrapped_kernel_record("runtime-turn-action-observe-v1", &observer.to_value()),
+        TurnAction::Assert(assertion) => wrapped_kernel_record("runtime-turn-action-assert-v1", &assertion.to_value()),
+        TurnAction::Retract(assertion) => wrapped_kernel_record("runtime-turn-action-retract-v1", &assertion.to_value()),
+        TurnAction::RemoveObserver(observer) => {
+            wrapped_kernel_record("runtime-turn-action-remove-observer-v1", &observer.to_value())
+        }
+        TurnAction::FacetCreate(facet) => wrapped_kernel_record("runtime-turn-action-facet-create-v1", &facet.to_value()),
+        TurnAction::FacetStop(facet_id) => Ok(record("runtime-turn-action-facet-stop-v1", vec![string(facet_id)])),
     }
 }
 

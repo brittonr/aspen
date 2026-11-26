@@ -199,7 +199,7 @@ impl LogicalSnapshotRestorePort for LocalLogicalSnapshot {
     fn activate(&mut self, descriptor_ref: &str) -> Result<String> {
         let image = self.verified_image()?;
         let image_bytes = image.canonical_bytes()?;
-        let runtime_state_ref = image.snapshot.snapshot_ref()?;
+        let runtime_state_ref = image.snapshot.snapshot_ref();
         let runtime = RuntimeState::from_snapshot(image.snapshot)?;
         let mut state = self.state.borrow_mut();
         if state.restored.len() != STATE_STEPS.len() || STATE_STEPS.iter().any(|kind| !state.restored.contains(kind)) {

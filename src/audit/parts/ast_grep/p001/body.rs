@@ -6,7 +6,11 @@ pub fn requires_fresh_scan(receipt: &AuditReceipt, current_rule_bundle_hash: &st
 
 fn required_surfaces() -> Vec<AuditSurface> {
     vec![
-        surface("core-runtime", &["src/runtime/**/*.rs", "src/node/runtime.rs"]),
+        surface("core-runtime", &[
+            "src/runtime/**/*.rs",
+            "src/node/runtime.rs",
+            "crates/molten-dataspace-core/src/**/*.rs",
+        ]),
         surface("node-control", &["src/node/**/*.rs", "src/cli/ops/node/**/*.rs"]),
         surface("effect-handlers", &["src/effects/**/*.rs", "src/resources/**/*.rs"]),
         surface("plugin-host", &["src/plugin/**/*.rs", "docs/plugin-extension-contracts/**/*.ncl"]),

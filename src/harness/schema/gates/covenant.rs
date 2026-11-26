@@ -32,7 +32,7 @@ const POLICY_INPUT_ID: &str = "molten.runtime.admission-request.v1";
 pub(super) fn policy_preflight_material(
     policy: &crate::runtime::AdmissionPolicy,
 ) -> crate::error::Result<PolicyPreflightMaterial> {
-    let policy_snapshot = super::rules::policy_value(policy);
+    let policy_snapshot = super::rules::policy_value(policy)?;
     let policy_ref = crate::preserves_rail::canonical_hash(&policy_snapshot)?;
     let source = super::evaluator::nickel_policy_source(policy, &policy_ref)?;
     let source_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(&source))?;

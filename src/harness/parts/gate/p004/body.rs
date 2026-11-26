@@ -128,7 +128,7 @@ fn append_turn_journal_observation(
     step: &super::core::CoreStep,
 ) -> Result<()> {
     let actor_id = step.primary_actor().to_string();
-    let computed_step_ref = canonical_hash(&super::schema::step_value(step))?;
+    let computed_step_ref = canonical_hash(&super::schema::step_value(step)?)?;
     if observation.step_ref != computed_step_ref {
         return Err(MoltenError::invalid_harness(format!(
             "turn journal observation {} step ref does not match embedded suite step",

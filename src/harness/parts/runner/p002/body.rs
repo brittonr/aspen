@@ -1,4 +1,14 @@
 
+/// The harness trace values of runtime events, in order.
+fn event_values(events: &[crate::runtime::RuntimeEvent]) -> Result<Vec<preserves::IOValue>> {
+    events.iter().map(super::schema::event_value).collect()
+}
+
+/// The trace value of a kernel predicate receipt.
+fn predicate_receipt_value(value: &molten_preserves_core::model::PackedValue) -> Result<preserves::IOValue> {
+    crate::preserves_rail::iovalue_from_packed(value)
+}
+
 fn step_predicate_receipts(
     step: &super::core::CoreStep,
     before: &crate::runtime::RuntimeSnapshot,
@@ -12,12 +22,12 @@ fn step_predicate_receipts(
                 facet: None,
             };
             let receipt = crate::runtime::evaluate_observe_initial_delivery(before, &observer)?.receipt;
-            Ok(vec![receipt.value])
+            Ok(vec![predicate_receipt_value(&receipt.value)?])
         }
         super::core::CoreStep::Assert { value, .. } | super::core::CoreStep::Retract { value, .. } => {
             let live_owners = after.assertions.iter().map(|assertion| assertion.actor.clone()).collect();
-            let receipt = crate::runtime::evaluate_assertion_visibility(after, value, &live_owners)?.receipt;
-            Ok(vec![receipt.value])
+            let receipt = crate::runtime::evaluate_assertion_visibility(after, value, &live_owners).receipt;
+            Ok(vec![predicate_receipt_value(&receipt.value)?])
         }
         super::core::CoreStep::Send { .. }
         | super::core::CoreStep::Clock { .. }
@@ -34,14 +44,14 @@ fn replay_effect_events(
 ) -> Result<Vec<preserves::IOValue>> {
     let Some(request) = state.begin_effect_for_step(step)? else {
         if !is_dataspace_turn(step) {
-            return Ok(state.apply_step(step).iter().map(super::schema::event_value).collect());
+            return event_values(&state.apply_step(step));
         }
         let before = state.snapshot();
         let turn = state.begin_turn(step);
         let (runtime_events, receipt) = state.commit_turn_with_predicate_receipt(turn)?;
         let after = state.snapshot();
-        let mut events = vec![receipt.value];
-        events.extend(runtime_events.iter().map(super::schema::event_value));
+        let mut events = vec![predicate_receipt_value(&receipt.value)?];
+        events.extend(event_values(&runtime_events)?);
         events.extend(step_predicate_receipts(step, &before, &after)?);
         return Ok(events);
     };
@@ -55,7 +65,7 @@ fn replay_effect_events(
             "recorded effect log ended before effect request",
         ));
     };
-    let request_value = super::schema::event_value(&request);
+    let request_value = super::schema::event_value(&request)?;
     let request_hash = crate::preserves_rail::canonical_hash(&request_value)?;
     let recorded_request_hash = crate::preserves_rail::canonical_hash(&entry.request)?;
     if request_hash != recorded_request_hash {
@@ -81,7 +91,7 @@ fn replay_effect_events(
     }
 
     let response = state.apply_recorded_effect_response(&request, response_value)?;
-    let response_value = super::schema::event_value(&response);
+    let response_value = super::schema::event_value(&response)?;
     let response_hash = crate::preserves_rail::canonical_hash(&response_value)?;
     let recorded_response_hash = crate::preserves_rail::canonical_hash(&entry.response)?;
     if response_hash != recorded_response_hash {

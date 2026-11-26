@@ -31,6 +31,12 @@ impl From<molten_preserves_core::bounded::BoundError> for super::Failure {
     }
 }
 
+impl From<molten_dataspace_core::error::DataspaceError> for super::Failure {
+    fn from(error: molten_dataspace_core::error::DataspaceError) -> Self {
+        Self::from_kernel(error)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     type Failure = super::super::Failure;

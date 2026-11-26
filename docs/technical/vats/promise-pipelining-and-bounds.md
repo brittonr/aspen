@@ -10,15 +10,15 @@ The inspected implementation keeps these concerns separate. `evaluate_promise_st
 
 ## State shape and terminal immutability
 
-The [promise-shape validator](../../../src/runtime/predicates/parts/mod/p010/body.rs) distinguishes pending, resolved, broken, cancelled, and timed-out states. Pending states cannot carry terminal value, reason, or causal data. Resolved states require a canonical value reference and exclude failure data. Broken states require a nonempty reason, exclude a resolved value, and validate the causal reference collection. Cancellation and timeout require a reason and exclude both resolved values and causal-resolution data.
+The [promise-shape validator](../../../crates/molten-dataspace-core/src/predicates/promise_eval.rs) distinguishes pending, resolved, broken, cancelled, and timed-out states. Pending states cannot carry terminal value, reason, or causal data. Resolved states require a canonical value reference and exclude failure data. Broken states require a nonempty reason, exclude a resolved value, and validate the causal reference collection. Cancellation and timeout require a reason and exclude both resolved values and causal-resolution data.
 
-The [transition evaluator](../../../src/runtime/predicates/parts/mod/p008/body.rs) requires the same promise identifier before and after. Once terminal, the entire state is immutable, not merely its status. An identical terminal description is allowed by this local check; changing its reason, value, or other fields is not. A pending-to-pending change is likewise rejected when it changes the represented state.
+The [transition evaluator](../../../crates/molten-dataspace-core/src/predicates/promise_eval.rs) requires the same promise identifier before and after. Once terminal, the entire state is immutable, not merely its status. An identical terminal description is allowed by this local check; changing its reason, value, or other fields is not. A pending-to-pending change is likewise rejected when it changes the represented state.
 
 These are deterministic in-memory transition checks. A timed-out state contains a reason; this evaluator does not observe a clock or prove that a deadline elapsed. A cancelled state does not prove that a remote operation was physically interrupted. Those observations and effects belong to their admitted runtime boundaries.
 
 ## The queue law
 
-The [pipeline validator](../../../src/runtime/predicates/parts/mod/p005/body.rs) checks the source state before examining `max_queue` and `entries`. A nonempty queue with a zero bound is denied, as is any queue longer than its declared bound. Every terminal source requires an empty queue.
+The [pipeline validator](../../../crates/molten-dataspace-core/src/predicates/promise_eval.rs) checks the source state before examining `max_queue` and `entries`. A nonempty queue with a zero bound is denied, as is any queue longer than its declared bound. Every terminal source requires an empty queue.
 
 Each entry carries `sequence`, `target_ref`, and `operation`. Sequence values must be unique and strictly increasing in the supplied order. Targets must be canonical content references and operations nonempty. The check does not require contiguous numbering or a particular first sequence number. Thus entries numbered 10 and 30 can satisfy ordering just as entries numbered 1 and 2 can. Sorting a malformed queue before recording its evidence would conceal the submitted ordering error rather than explain it.
 
@@ -26,7 +26,7 @@ The vat fixture uses a queue bound of four, visible in the [fixture constants](.
 
 ## Admitting a dependent use
 
-For `ResolvedValue` use, the source must be resolved and its value reference must equal `admitted_resolution_ref`. Pipeline evidence cannot substitute for that resolution. For `PipelineForward`, the source must still be pending, resolution evidence is excluded, and an admitted pipeline reference must be supplied. These rules are implemented in the [promise-use validators](../../../src/runtime/predicates/parts/mod/p005/body.rs).
+For `ResolvedValue` use, the source must be resolved and its value reference must equal `admitted_resolution_ref`. Pipeline evidence cannot substitute for that resolution. For `PipelineForward`, the source must still be pending, resolution evidence is excluded, and an admitted pipeline reference must be supplied. These rules are implemented in the [promise-use validators](../../../crates/molten-dataspace-core/src/predicates/promise_eval.rs).
 
 An important limit is visible in the code: pipeline-use validation checks the presence and canonical shape of the supplied pipeline reference; it does not load an artifact and independently recompute its admission. The surrounding integration remains responsible for giving meaning to “admitted.” Canonical reference syntax is necessary for evidence identity, not sufficient for provenance or authority.
 
@@ -49,9 +49,9 @@ The predicates provide no delivery guarantee, fairness proof, remote cancellatio
 - [Technical companion](../README.md)
 - [Architecture: vat/object layer](../../architecture.md#vatobject-layer-goblins-inspired)
 - [Addressable actor unknown effects](../../addressable-actor-runtime.md#unknown-effects)
-- [Promise-state shape](../../../src/runtime/predicates/parts/mod/p010/body.rs)
-- [Promise transitions](../../../src/runtime/predicates/parts/mod/p008/body.rs)
-- [Pipeline and promise-use checks](../../../src/runtime/predicates/parts/mod/p005/body.rs)
+- [Promise-state shape](../../../crates/molten-dataspace-core/src/predicates/promise_eval.rs)
+- [Promise transitions](../../../crates/molten-dataspace-core/src/predicates/promise_eval.rs)
+- [Pipeline and promise-use checks](../../../crates/molten-dataspace-core/src/predicates/promise_eval.rs)
 - [Vat fixture constants](../../../src/runtime/vat/parts/mod/p000/body.rs)
 - [Promise fixture](../../../src/runtime/vat/parts/mod/p001/body.rs)
 - [Vat property tests](../../../src/runtime/vat/parts/mod/tests/m000/p001/body.rs)

@@ -139,10 +139,10 @@ pub fn admission_authority_evidence(
     let grant_ref = authorization
         .grant
         .as_ref()
-        .map(|grant| crate::preserves_rail::canonical_hash(&super::grants::capability_grant_value(grant)))
+        .map(|grant| crate::preserves_rail::canonical_hash(&super::grants::capability_grant_value(grant)?))
         .transpose()?;
-    let capability_ref = crate::preserves_rail::canonical_hash(&super::grants::capabilities_value(capabilities))?;
-    let request_ref = crate::preserves_rail::canonical_hash(&super::events::admission_request_value(request))?;
+    let capability_ref = crate::preserves_rail::canonical_hash(&super::grants::capabilities_value(capabilities)?)?;
+    let request_ref = crate::preserves_rail::canonical_hash(&super::events::admission_request_value(request)?)?;
     let proofset_ref = crate::preserves_rail::canonical_hash(&ucan_proofset_value())?;
     let derived_grant_refs = grant_ref.iter().cloned().collect::<Vec<_>>();
     let enforcement_value = harness_basalt_authority_receipt_value(HarnessBasaltAuthorityReceiptInput {

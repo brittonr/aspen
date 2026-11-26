@@ -18,7 +18,7 @@ pub fn actor_input_value(
         crate::preserves_rail::record("policy-ref", vec![crate::preserves_rail::string(context.policy_ref)]),
         crate::preserves_rail::record("capability-ref", vec![crate::preserves_rail::string(context.capability_ref)]),
         crate::preserves_rail::record("budget-ref", vec![crate::preserves_rail::string(context.budget_ref)]),
-        crate::preserves_rail::record("input", vec![super::events::step_value(step)]),
+        crate::preserves_rail::record("input", vec![super::events::step_value(step)?]),
         hostcall_checks_value(&["canonical-preserves", "actor-registry-binding", "executor-boundary"]),
     ]))
 }
@@ -55,7 +55,7 @@ pub fn hostcall_request_value(
         crate::preserves_rail::record("sequence", vec![crate::preserves_rail::u64_value(context.sequence)]),
         crate::preserves_rail::record("step-ref", vec![crate::preserves_rail::string(context.step_ref)]),
         crate::preserves_rail::record("operation", vec![crate::preserves_rail::string(request.action.as_str())]),
-        super::events::admission_request_value(&request),
+        super::events::admission_request_value(&request)?,
         crate::preserves_rail::record("policy-ref", vec![crate::preserves_rail::string(context.policy_ref)]),
         crate::preserves_rail::record("capability-ref", vec![crate::preserves_rail::string(context.capability_ref)]),
         crate::preserves_rail::record("budget-ref", vec![crate::preserves_rail::string(context.budget_ref)]),

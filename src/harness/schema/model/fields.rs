@@ -178,10 +178,10 @@ pub(super) fn optional_request_runtime_value(
         return Ok(None);
     }
     if let Some(some) = value.collect_simple_record("some", Some(1)) {
-        return crate::harness::nucleus::RuntimeValue::new(crate::preserves_rail::value_to_iovalue(&some[0])).map(Some);
+        return crate::runtime::runtime_value(&crate::preserves_rail::value_to_iovalue(&some[0])).map(Some);
     }
     // Compatibility with early reports that encoded present optional values directly.
-    crate::harness::nucleus::RuntimeValue::new(crate::preserves_rail::value_to_iovalue(value)).map(Some)
+    crate::runtime::runtime_value(&crate::preserves_rail::value_to_iovalue(value)).map(Some)
 }
 
 pub(super) fn optional_request_u64(
@@ -215,7 +215,7 @@ pub(super) fn optional_runtime_match_value(
     if value.as_boolean() == Some(false) {
         Ok(None)
     } else {
-        crate::harness::nucleus::RuntimeValue::new(crate::preserves_rail::value_to_iovalue(value)).map(Some)
+        crate::runtime::runtime_value(&crate::preserves_rail::value_to_iovalue(value)).map(Some)
     }
 }
 
@@ -233,7 +233,7 @@ pub(super) fn required_runtime_value(
     value: &preserves::Value<preserves::IOValue>,
     _field: &str,
 ) -> crate::error::Result<crate::harness::nucleus::RuntimeValue> {
-    crate::harness::nucleus::RuntimeValue::new(crate::preserves_rail::value_to_iovalue(value))
+    crate::runtime::runtime_value(&crate::preserves_rail::value_to_iovalue(value))
 }
 
 pub(super) fn required_u64(value: &preserves::Value<preserves::IOValue>, field: &str) -> crate::error::Result<u64> {

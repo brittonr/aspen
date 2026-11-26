@@ -7,7 +7,7 @@ fn near_far_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
         caller_vat_id: LOCAL_VAT_ID.to_string(),
         target_vat_id: LOCAL_VAT_ID.to_string(),
         call_mode: crate::runtime::RuntimeReferenceCallMode::Synchronous,
-    })?;
+    });
     let far_sync_denial = crate::runtime::evaluate_near_far_refs(&crate::runtime::RuntimeNearFarRefState {
         reference_ref: objects.far_ref.clone(),
         reference_kind: crate::runtime::RuntimeReferenceKind::Far,
@@ -15,7 +15,7 @@ fn near_far_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
         caller_vat_id: LOCAL_VAT_ID.to_string(),
         target_vat_id: REMOTE_VAT_ID.to_string(),
         call_mode: crate::runtime::RuntimeReferenceCallMode::Synchronous,
-    })?;
+    });
     let far_async = crate::runtime::evaluate_near_far_refs(&crate::runtime::RuntimeNearFarRefState {
         reference_ref: objects.far_ref.clone(),
         reference_kind: crate::runtime::RuntimeReferenceKind::Far,
@@ -23,7 +23,7 @@ fn near_far_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
         caller_vat_id: LOCAL_VAT_ID.to_string(),
         target_vat_id: REMOTE_VAT_ID.to_string(),
         call_mode: crate::runtime::RuntimeReferenceCallMode::Asynchronous,
-    })?;
+    });
 
     Ok(vec![
         VatCallEvidence {
@@ -58,7 +58,7 @@ fn actormap_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
             objects.spawned_ref.clone(),
         ]),
         used_object_refs: vec![objects.helper_ref.clone()],
-    })?;
+    });
     let rollback = crate::runtime::evaluate_actormap_transaction(&crate::runtime::RuntimeActormapTransactionState {
         outcome: crate::runtime::RuntimeActormapTransactionOutcome::RolledBack,
         before_object_refs: sorted_refs(vec![objects.root_ref.clone(), objects.helper_ref.clone()]),
@@ -67,7 +67,7 @@ fn actormap_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
         removed_object_refs: Vec::new(),
         visible_object_refs: sorted_refs(vec![objects.root_ref.clone(), objects.helper_ref.clone()]),
         used_object_refs: vec![objects.helper_ref.clone()],
-    })?;
+    });
 
     Ok(vec![
         VatCallEvidence {
@@ -89,7 +89,7 @@ fn pipeline_call(far_ref: &str) -> Result<VatCallEvidence> {
             crate::runtime::RuntimePromisePipelineEntry::new(1, far_ref.to_string(), "get"),
             crate::runtime::RuntimePromisePipelineEntry::new(2, far_ref.to_string(), "subscribe"),
         ],
-    ))?;
+    ));
     Ok(VatCallEvidence {
         name: "promise-pipeline".to_string(),
         receipt: pipeline.receipt,
@@ -104,7 +104,7 @@ fn revocation_call(proxy_ref: &str) -> Result<VatCallEvidence> {
         remaining_subscription_refs: Vec::new(),
         remaining_pending_call_refs: Vec::new(),
         remaining_child_refs: Vec::new(),
-    })?;
+    });
     Ok(VatCallEvidence {
         name: "revocation-cleanup".to_string(),
         receipt: revoked.receipt,
@@ -129,7 +129,7 @@ pub fn run_vat_fixture() -> Result<VatFixtureRun> {
         string(LOCAL_VAT_ID),
         sequence(objects.object_values()),
         sequence(calls.iter().map(VatCallEvidence::value).collect()),
-        sequence(receipts.iter().map(|receipt| receipt.value.clone()).collect()),
+        sequence(receipt_values(&receipts)?),
         sequence(diagnostics.iter().map(string).collect()),
     ]);
     let run_ref = canonical_hash(&value)?;
@@ -163,7 +163,7 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
         requested_assertion_refs: vec![helper_ref.clone()],
         readable_assertion_refs: vec![helper_ref.clone()],
         redacted_assertion_refs: Vec::new(),
-    })?;
+    });
     let denied = crate::runtime::evaluate_snapshot_authority(&crate::runtime::RuntimeSnapshotAuthorityState {
         snapshot_ref: snapshot_ref.clone(),
         admitted_authority_refs: sorted_refs(vec![root_ref.clone(), helper_ref.clone()]),
@@ -171,7 +171,7 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
         requested_assertion_refs: vec![far_ref],
         readable_assertion_refs: Vec::new(),
         redacted_assertion_refs: Vec::new(),
-    })?;
+    });
     let receipts = vec![pass.receipt.clone(), denied.receipt.clone()];
     let diagnostics = fixture_diagnostics(&receipts);
     let value = record("vat-snapshot-v1", vec![
@@ -179,7 +179,7 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
         record("snapshot-ref", vec![string(&snapshot_ref)]),
         snapshot_body,
         sequence([root, helper, far].iter().map(VatObjectRef::value).collect()),
-        sequence(receipts.iter().map(|receipt| receipt.value.clone()).collect()),
+        sequence(receipt_values(&receipts)?),
         sequence(diagnostics.iter().map(string).collect()),
     ]);
     let fixture_ref = canonical_hash(&value)?;
@@ -203,11 +203,11 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
     let timed_out = crate::runtime::RuntimePromiseState::timed_out("promise:timeout-call", "logical timeout elapsed");
     let changed_terminal = crate::runtime::RuntimePromiseState::broken("promise:far-call", "late failure", Vec::new());
 
-    let resolve_receipt = crate::runtime::evaluate_promise_state_transition(&pending, &resolved)?.receipt;
-    let broken_receipt = settle_pending("promise:failed-call", &broken)?;
-    let cancel_receipt = settle_pending("promise:cancelled-call", &cancelled)?;
-    let timeout_receipt = settle_pending("promise:timeout-call", &timed_out)?;
-    let terminal_denial = crate::runtime::evaluate_promise_state_transition(&resolved, &changed_terminal)?.receipt;
+    let resolve_receipt = crate::runtime::evaluate_promise_state_transition(&pending, &resolved).receipt;
+    let broken_receipt = settle_pending("promise:failed-call", &broken);
+    let cancel_receipt = settle_pending("promise:cancelled-call", &cancelled);
+    let timeout_receipt = settle_pending("promise:timeout-call", &timed_out);
+    let terminal_denial = crate::runtime::evaluate_promise_state_transition(&resolved, &changed_terminal).receipt;
     let pipeline_cleanup = crate::runtime::evaluate_promise_pipeline(
         &crate::runtime::RuntimePromisePipelineState::new(broken, PIPELINE_MAX_QUEUE, vec![
             crate::runtime::RuntimePromisePipelineEntry::new(
@@ -216,7 +216,7 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
                 "after-break",
             ),
         ]),
-    )?
+    )
     .receipt;
     let dependent_call_ref = canonical_hash(&record("vat-dependent-call-v1", vec![string("use-promise-value")]))?;
     let resolved_use = crate::runtime::evaluate_promise_use(&crate::runtime::RuntimePromiseUseState {
@@ -225,7 +225,7 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
         dependent_call_ref: dependent_call_ref.clone(),
         admitted_resolution_ref: Some(result_ref),
         admitted_pipeline_ref: None,
-    })?
+    })
     .receipt;
     let unresolved_use_denial = crate::runtime::evaluate_promise_use(&crate::runtime::RuntimePromiseUseState {
         source: pending.clone(),
@@ -233,7 +233,7 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
         dependent_call_ref,
         admitted_resolution_ref: None,
         admitted_pipeline_ref: None,
-    })?
+    })
     .receipt;
 
     let receipts = vec![
@@ -250,7 +250,7 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
     let value = record("vat-promise-fixture-v1", vec![
         string(RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA),
         string(LOCAL_VAT_ID),
-        sequence(receipts.iter().map(|receipt| receipt.value.clone()).collect()),
+        sequence(receipt_values(&receipts)?),
         sequence(diagnostics.iter().map(string).collect()),
     ]);
     let fixture_ref = canonical_hash(&value)?;
@@ -266,12 +266,9 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
 fn settle_pending(
     promise_id: &str,
     terminal: &crate::runtime::RuntimePromiseState,
-) -> Result<crate::runtime::RuntimePredicateReceipt> {
-    Ok(crate::runtime::evaluate_promise_state_transition(
-        &crate::runtime::RuntimePromiseState::pending(promise_id),
-        terminal,
-    )?
-    .receipt)
+) -> crate::runtime::RuntimePredicateReceipt {
+    crate::runtime::evaluate_promise_state_transition(&crate::runtime::RuntimePromiseState::pending(promise_id), terminal)
+        .receipt
 }
 
 struct DistRefs {

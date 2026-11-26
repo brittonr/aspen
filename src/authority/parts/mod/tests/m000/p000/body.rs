@@ -93,11 +93,10 @@
         assert_eq!(after.decision, "fail");
         let assertion = RuntimeAssertion {
             actor: "authority".to_string(),
-            value: RuntimeValue::new(record("authority-bound-assertion", vec![
+            value: crate::runtime::runtime_value(&record("authority-bound-assertion", vec![
                 record("authority", vec![string(&context.context_ref)]),
                 record("value", vec![string("visible")]),
-            ]))
-            .expect("assertion value"),
+            ])).expect("assertion value"),
             facet: None,
         };
         let (remaining, cleanup) = cleanup_for_revocation(&[assertion], &revocation_value, 5).expect("cleanup");

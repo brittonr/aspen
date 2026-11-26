@@ -32,7 +32,7 @@
     }
 
     fn snapshot_value(snapshot: &core::RuntimeSnapshot) -> preserves::IOValue {
-        schema::snapshot_value(snapshot)
+        schema::snapshot_value(snapshot).expect("snapshot value")
     }
 
     fn to_text(value: &preserves::IOValue) -> crate::error::Result<String> {

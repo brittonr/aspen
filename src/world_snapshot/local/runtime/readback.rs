@@ -2,7 +2,7 @@ pub struct LocalRuntimeReadback {
     pub descriptor_ref: String,
     pub activation_ref: String,
     pub runtime: RuntimeState,
-    pub history: Vec<preserves::IOValue>,
+    pub history: Vec<molten_preserves_core::model::PackedValue>,
     pub unresolved_effects: Vec<crate::runtime::RuntimeEvent>,
     pub canonical_image: Vec<u8>,
 }
@@ -46,7 +46,7 @@ pub fn read_local_logical_runtime(root: &DirectoryRoot) -> Result<LocalRuntimeRe
         || crate::preserves_rail::required_string_field(&fields[1], "activation destination")?
             != super::local::destination_identity(root)?
         || crate::preserves_rail::required_string_field(&fields[2], "activation runtime state")?
-            != image.snapshot.snapshot_ref()?
+            != image.snapshot.snapshot_ref()
         || crate::preserves_rail::required_string_field(&fields[5], "activation effects")?
             != "unresolved-effects-not-dispatched"
         || generation == 0

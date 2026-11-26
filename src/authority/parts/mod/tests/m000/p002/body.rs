@@ -175,11 +175,10 @@
     fn bound_assertion(authority_ref: &str) -> RuntimeAssertion {
         RuntimeAssertion {
             actor: "authority".to_string(),
-            value: RuntimeValue::new(record("authority-bound-assertion", vec![
+            value: crate::runtime::runtime_value(&record("authority-bound-assertion", vec![
                 record("authority", vec![string(authority_ref)]),
                 record("value", vec![string("visible")]),
-            ]))
-            .expect("assertion value"),
+            ])).expect("assertion value"),
             facet: None,
         }
     }
