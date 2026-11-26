@@ -235,52 +235,6 @@ fn parse_comm_step(value: &Value<IoValue>) -> Result<ProtocolCommInput> {
 }
 
 fn build_registries(manifest: &ProtocolManifest) -> Result<ProtocolRegistries> {
-    Ok(ProtocolRegistries {
-        roles: registry_entries(&manifest.roles, "protocol roles")?,
-        labels: registry_entries(&manifest.labels, "protocol labels")?,
-        payloads: registry_entries(
-            &manifest.payloads.iter().map(|payload| payload.tag.clone()).collect::<Vec<_>>(),
-            "protocol payloads",
-        )?,
-    })
-}
-
-fn registry_entries(names: &[String], label: &str) -> Result<Vec<RegistryEntry>> {
-    ensure_count_at_most(names.len(), MAX_PROTOCOL_ITEMS, label)?;
-    let mut entries = Vec::with_capacity(names.len());
-    for (index, name) in names.iter().enumerate() {
-        entries.push(RegistryEntry {
-            name: name.clone(),
-            id: u32::try_from(index)
-                .map_err(|error| MoltenError::invalid_harness(format!("protocol registry id overflow: {error}")))?,
-        });
-    }
-    Ok(entries)
-}
-
-fn compile_global(
-    global: &ProtocolGlobal,
-    registries: &ProtocolRegistries,
-) -> Result<trellis::choreography_global::GlobalChoreo> {
-    match global {
-        ProtocolGlobal::Script(steps) => compile_script(steps, registries),
-        ProtocolGlobal::Choice(choice) => compile_choice(choice, registries),
-    }
-}
-
-fn compile_choice(
-    choice: &ProtocolChoiceInput,
-    registries: &ProtocolRegistries,
-) -> Result<trellis::choreography_global::GlobalChoreo> {
-    let mut branches = Vec::with_capacity(choice.branches.len());
-    for branch in &choice.branches {
-        branches.push(trellis::choreography_global::GlobalBranch {
-            label: registry_id(&registries.labels, &branch.label, "branch label")?,
-            body: compile_script(&branch.steps, registries)?,
-        });
-    }
-    Ok(trellis::choreography_global::GlobalChoreo::Choice {
-        decider: registry_id(&registries.roles, &choice.decider, "choice decider")?,
-        branches,
-    })
+    molten_protocol_session_core::manifest::build_registries(&manifest.roles, &manifest.labels, &manifest.payloads)
+        .map_err(protocol_failure)
 }

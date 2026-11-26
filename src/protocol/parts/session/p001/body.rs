@@ -56,17 +56,6 @@ pub struct ProtocolBranchOperationInput {
     pub carrier_refs: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolRemoteEnvelopeInput {
-    pub from_peer: String,
-    pub from_actor: String,
-    pub to_peer: String,
-    pub topic: String,
-    pub message: IoValue,
-    pub capability_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
 struct OperationReceiptValueInput<'a> {
     operation: &'a str,
     decision: &'a str,
@@ -205,24 +194,27 @@ pub fn install_protocol_manifest_value(value: &IoValue) -> Result<ProtocolInstal
 
 pub fn install_protocol_manifest(manifest: &ProtocolManifest) -> Result<ProtocolInstallReceipt> {
     let registries = build_registries(manifest)?;
-    let trellis_global = compile_global(&manifest.global, &registries)?;
-    let is_projectable = trellis::choreography_projection::projectable(&trellis_global);
-    if !is_projectable {
-        return install_receipt(manifest, &registries, Vec::new(), "deny", vec![
-            "trellis projectability rejected protocol".to_string(),
-        ]);
-    }
-    let mut endpoints = Vec::with_capacity(registries.roles.len());
-    for role in &registries.roles {
-        let projected = trellis::choreography_projection::project_endpoint(role.id, &trellis_global);
-        let local_state = match local_state_from_trellis(&projected, &registries) {
-            Ok(value) => value,
-            Err(error) => {
-                return install_receipt(manifest, &registries, Vec::new(), "deny", vec![format!(
-                    "unsupported projected endpoint shape: {error}"
-                )]);
-            }
-        };
+    let role_projection = molten_protocol_session_core::choreography::projection::project_roles(
+        &manifest.global,
+        &registries,
+        &projection::Trellis,
+    )
+    .map_err(protocol_failure)?;
+    let states = match role_projection {
+        ProjectionOutcome::Endpoints(states) => states,
+        ProjectionOutcome::NotProjectable => {
+            return install_receipt(manifest, &registries, Vec::new(), "deny", vec![
+                "trellis projectability rejected protocol".to_string(),
+            ]);
+        }
+        ProjectionOutcome::UnsupportedShape(error) => {
+            return install_receipt(manifest, &registries, Vec::new(), "deny", vec![format!(
+                "unsupported projected endpoint shape: {error}"
+            )]);
+        }
+    };
+    let mut endpoints = Vec::with_capacity(states.len());
+    for (role, local_state) in registries.roles.iter().zip(states) {
         endpoints.push(protocol_endpoint(manifest, role, local_state)?);
     }
     install_receipt(manifest, &registries, endpoints, "pass", Vec::new())

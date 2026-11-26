@@ -162,10 +162,7 @@ fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result
 }
 
 fn validate_protocol_id(value: &str) -> Result<()> {
-    if value.starts_with("proto:") {
-        return Ok(());
-    }
-    Err(MoltenError::invalid_harness(format!("expected proto: protocol id, got {value}")))
+    molten_protocol_session_core::rules::validate_protocol_id(value).map_err(protocol_failure)
 }
 
 fn validate_protocol_ref(value: &str, label: &str) -> Result<()> {
@@ -173,67 +170,31 @@ fn validate_protocol_ref(value: &str, label: &str) -> Result<()> {
 }
 
 fn validate_session_id(value: &str) -> Result<()> {
-    if value.starts_with("session:") {
-        return Ok(());
-    }
-    Err(MoltenError::invalid_harness(format!("expected session: protocol session id, got {value}")))
+    molten_protocol_session_core::rules::validate_session_id(value).map_err(protocol_failure)
 }
 
 fn validate_direction(value: &str) -> Result<()> {
-    if value == "send" || value == "recv" {
-        return Ok(());
-    }
-    Err(MoltenError::invalid_harness(format!("unsupported protocol local action direction {value}")))
+    molten_protocol_session_core::rules::validate_direction(value).map_err(protocol_failure)
 }
 
 fn validate_gate_decision(value: &str, label: &str) -> Result<()> {
-    if matches!(value, "pass" | "deny") {
-        return Ok(());
-    }
-    Err(MoltenError::invalid_harness(format!("unsupported {label} {value}")))
+    molten_protocol_session_core::rules::validate_gate_decision(value, label).map_err(protocol_failure)
 }
 
 fn validate_name(value: &str, label: &str) -> Result<()> {
-    let has_valid_chars = value
-        .chars()
-        .all(|ch| ch.is_ascii_alphanumeric() || ch == ':' || ch == '-' || ch == '_' || ch == '.');
-    if !value.is_empty() && has_valid_chars {
-        return Ok(());
-    }
-    Err(MoltenError::invalid_harness(format!("invalid {label}: {value}")))
+    molten_protocol_session_core::rules::validate_name(value, label).map_err(protocol_failure)
 }
 
 fn validate_unique_names(values: &[String], label: &str) -> Result<()> {
-    ensure_count_at_most(values.len(), MAX_PROTOCOL_ITEMS, label)?;
-    for value in values {
-        validate_name(value, label)?;
-    }
-    for (index, left) in values.iter().enumerate() {
-        for right in values.iter().skip(index + 1) {
-            if left == right {
-                return Err(MoltenError::invalid_harness(format!("duplicate {label} entry {left}")));
-            }
-        }
-    }
-    Ok(())
+    molten_protocol_session_core::rules::validate_unique_names(values, label).map_err(protocol_failure)
 }
 
 fn validate_unique_branch_labels(branches: &[ProtocolBranchInput]) -> Result<()> {
-    for (index, left) in branches.iter().enumerate() {
-        for right in branches.iter().skip(index + 1) {
-            if left.label == right.label {
-                return Err(MoltenError::invalid_harness(format!("duplicate protocol branch label {}", left.label)));
-            }
-        }
-    }
-    Ok(())
+    molten_protocol_session_core::rules::validate_unique_branch_labels(branches).map_err(protocol_failure)
 }
 
 fn require_member(value: &str, values: &[String], label: &str) -> Result<()> {
-    if values.iter().any(|item| item == value) {
-        return Ok(());
-    }
-    Err(MoltenError::invalid_harness(format!("unknown {label}: {value}")))
+    molten_protocol_session_core::rules::require_member(value, values, label).map_err(protocol_failure)
 }
 
 fn require_payload(value: &str, manifest: &ProtocolManifest) -> Result<()> {
@@ -243,37 +204,12 @@ fn require_payload(value: &str, manifest: &ProtocolManifest) -> Result<()> {
     Err(MoltenError::invalid_harness(format!("unknown protocol payload tag {value}")))
 }
 
-fn registry_id(entries: &[RegistryEntry], name: &str, label: &str) -> Result<u32> {
-    for entry in entries {
-        if entry.name == name {
-            return Ok(entry.id);
-        }
-    }
-    Err(MoltenError::invalid_harness(format!("missing {label} registry entry {name}")))
-}
-
-fn registry_name(entries: &[RegistryEntry], id: u32, label: &str) -> Result<String> {
-    for entry in entries {
-        if entry.id == id {
-            return Ok(entry.name.clone());
-        }
-    }
-    Err(MoltenError::invalid_harness(format!("missing {label} registry id {id}")))
-}
-
 fn validate_refs(refs: &[String], label: &str) -> Result<()> {
-    ensure_count_at_most(refs.len(), MAX_PROTOCOL_ITEMS, label)?;
-    for reference in refs {
-        require_ref(reference, label)?;
-    }
-    Ok(())
+    molten_protocol_session_core::rules::validate_refs(refs, label).map_err(protocol_failure)
 }
 
-// r[impl molten.runtime_spine.canonical_content_refs.migration]
 fn require_ref(reference: &str, label: &str) -> Result<()> {
-    validate_content_ref(reference).map_err(|error| {
-        MoltenError::invalid_harness(format!("expected canonical content ref for {label}, got {reference}: {error}"))
-    })
+    molten_protocol_session_core::rules::require_ref(reference, label).map_err(protocol_failure)
 }
 
 fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {

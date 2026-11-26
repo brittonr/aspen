@@ -1,58 +1,20 @@
 type Value = preserves::IOValue;
 type Result<T> = crate::error::Result<T>;
 type MoltenError = crate::error::Failure;
+pub use molten_protocol_session_core::sansio::model::Event;
+pub use molten_protocol_session_core::sansio::model::Facts;
+pub use molten_protocol_session_core::sansio::model::Input;
+pub use molten_protocol_session_core::sansio::model::State;
 
 const SANS_IO_TRANSITION_SCHEMA: &str = "molten.runtime-patterns.sans-io-transition.v1";
 const SANS_IO_SHELL_DRAIN_SCHEMA: &str = "molten.runtime-patterns.sans-io-shell-drain.v1";
 const SANS_IO_REPLAY_SCHEMA: &str = "molten.runtime-patterns.sans-io-replay-fixture.v1";
-const DECISION_PASS: &str = "pass";
-const DECISION_DENY: &str = "deny";
-const PHASE_INIT: &str = "init";
-const PHASE_ACTIVE: &str = "active";
-const PHASE_CLOSED: &str = "closed";
-const EVENT_OPEN: &str = "open";
-const EVENT_MESSAGE: &str = "message";
-const EVENT_CLOSE: &str = "close";
-const MAX_OUTPUTS: usize = 128;
-const MAX_DIAGNOSTICS: usize = 512;
-const MAX_SEQUENCE_ADVANCE: u64 = 1;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct State {
-    pub protocol_id: String,
-    pub phase: String,
-    pub state_ref: String,
-    pub sequence: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Event {
-    pub event_kind: String,
-    pub message_ref: String,
-    pub freshness_ref: String,
-    pub sequence: u64,
-    pub requires_authority: bool,
-    pub requires_policy: bool,
-    pub requires_replay: bool,
-    pub malformed: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Facts {
-    pub limit_profile_ref: String,
-    pub authority_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub replay_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub effect_response_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Input {
-    pub state: State,
-    pub event: Event,
-    pub facts: Facts,
-}
+const DECISION_PASS: &str = molten_protocol_session_core::sansio::DECISION_PASS;
+const DECISION_DENY: &str = molten_protocol_session_core::sansio::DECISION_DENY;
+const EVENT_MESSAGE: &str = molten_protocol_session_core::sansio::EVENT_MESSAGE;
+const EVENT_CLOSE: &str = molten_protocol_session_core::sansio::EVENT_CLOSE;
+const MAX_OUTPUTS: usize = molten_protocol_session_core::sansio::MAX_OUTPUTS;
+const MAX_DIAGNOSTICS: usize = molten_protocol_session_core::sansio::MAX_DIAGNOSTICS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Transition {
@@ -91,7 +53,7 @@ pub struct ShellDrainDecision {
 // r[impl molten.runtime_patterns.sans_io_transition_outputs]
 pub fn evaluate_transition(input: &Input) -> Result<Transition> {
     validate_input(input)?;
-    let mut diagnostics = transition_diagnostics(input);
+    let mut diagnostics = molten_protocol_session_core::sansio::screen::transition_diagnostics(input);
     diagnostics.sort();
     diagnostics.dedup();
     ensure_diagnostic_bound(diagnostics.len())?;
@@ -215,10 +177,13 @@ pub fn replay_fixture_value(
 }
 
 fn validate_input(input: &Input) -> Result<()> {
-    validate_text("protocol id", &input.state.protocol_id)?;
-    validate_phase(&input.state.phase)?;
+    molten_protocol_session_core::sansio::screen::validate_text("protocol id", &input.state.protocol_id)
+        .map_err(crate::conversation::protocol_failure)?;
+    molten_protocol_session_core::sansio::screen::validate_phase(&input.state.phase)
+        .map_err(crate::conversation::protocol_failure)?;
     validate_ref(&input.state.state_ref, "protocol state ref")?;
-    validate_event_kind(&input.event.event_kind)?;
+    molten_protocol_session_core::sansio::screen::validate_event_kind(&input.event.event_kind)
+        .map_err(crate::conversation::protocol_failure)?;
     validate_ref(&input.event.message_ref, "protocol message ref")?;
     validate_ref(&input.event.freshness_ref, "protocol freshness ref")?;
     validate_ref(&input.facts.limit_profile_ref, "protocol limit profile ref")?;
@@ -229,38 +194,8 @@ fn validate_input(input: &Input) -> Result<()> {
     validate_refs(&input.facts.effect_response_refs, "protocol effect response ref")
 }
 
-fn transition_diagnostics(input: &Input) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    if input.event.malformed {
-        diagnostics.push("malformed-protocol-message".to_string());
-    }
-    if input.event.sequence > input.state.sequence.saturating_add(MAX_SEQUENCE_ADVANCE) {
-        diagnostics.push("protocol-sequence-gap".to_string());
-    }
-    if input.event.sequence <= input.state.sequence && input.event.event_kind != EVENT_CLOSE {
-        diagnostics.push("protocol-replay-or-stale-sequence".to_string());
-    }
-    if input.event.requires_authority && input.facts.authority_refs.is_empty() {
-        diagnostics.push("missing-explicit-authority-fact".to_string());
-    }
-    if input.event.requires_policy && input.facts.policy_refs.is_empty() {
-        diagnostics.push("missing-explicit-policy-fact".to_string());
-    }
-    if input.event.requires_replay && input.facts.replay_refs.is_empty() {
-        diagnostics.push("missing-explicit-replay-fact".to_string());
-    }
-    if input.state.phase == PHASE_CLOSED && input.event.event_kind != EVENT_OPEN {
-        diagnostics.push("closed-protocol-transition-denied".to_string());
-    }
-    diagnostics
-}
-
 fn state_delta_ref(input: &Input) -> Result<String> {
-    let next_phase = match input.event.event_kind.as_str() {
-        EVENT_OPEN | EVENT_MESSAGE => PHASE_ACTIVE,
-        EVENT_CLOSE => PHASE_CLOSED,
-        _ => input.state.phase.as_str(),
-    };
+    let next_phase = molten_protocol_session_core::sansio::screen::next_phase(input);
     let value = record("sans-io-state-delta-v1", vec![
         field_string("protocol", &input.state.protocol_id),
         field_string("before", &input.state.state_ref),

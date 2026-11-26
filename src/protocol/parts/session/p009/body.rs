@@ -12,15 +12,6 @@ const FACADE_NON_CLAIM_TRANSPORT: &str = "no-transport-trust";
 const FACADE_NON_CLAIM_CHORUS: &str = "no-chorus-compatibility";
 const FACADE_NON_CLAIM_JSON: &str = "no-serde-json-protocol-identity";
 
-const PROTOCOL_FACADE_FORBIDDEN_DEPENDENCY_MARKERS: &[&str] = &[
-    "chorus_lib",
-    "chorus-http",
-    "chorus_http",
-    "chorus-local",
-    "chorus_local",
-    "chorus_transport",
-];
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProtocolFacadeGenerationInput {
     pub install_receipt: IoValue,
@@ -68,28 +59,6 @@ pub struct ProtocolFacadeTransition {
     pub receipt_input_refs: Vec<String>,
     pub diagnostics: Vec<String>,
     pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolLocatedPayload {
-    pub owner_role: String,
-    pub payload_tag: String,
-    pub payload_ref: String,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ProtocolFacadePayloadAccessInput<'a> {
-    pub payload: &'a ProtocolLocatedPayload,
-    pub local_role: &'a str,
-    pub expected_payload_tag: &'a str,
-    pub evidence_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolFacadePayloadAccessDecision {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub payload_ref: Option<String>,
 }
 
 struct ProtocolFacadeGenerationValueInput<'a> {

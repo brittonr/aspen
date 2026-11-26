@@ -5002,6 +5002,7 @@ dependencies = [
  "molten-fastpath-core",
  "molten-node-host",
  "molten-preserves-core",
+ "molten-protocol-session-core",
  "molten-raft-core",
  "molten-reliability-model-core",
  "molten-runtime-admission-core",
@@ -5100,6 +5101,14 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "hegeltest",
+]
+
+[[package]]
+name = "molten-protocol-session-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-preserves-core",
 ]
 
 [[package]]

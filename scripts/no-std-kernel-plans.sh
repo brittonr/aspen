@@ -20,6 +20,7 @@ kernels=(
   molten-composition-core
   molten-fastpath-core
   molten-preserves-core
+  molten-protocol-session-core
   molten-raft-core
   molten-reliability-model-core
   molten-runtime-admission-core

@@ -798,6 +798,7 @@
           "molten-fastpath-core"
           "molten-node-host"
           "molten-preserves-core"
+          "molten-protocol-session-core"
           "molten-release-policy"
           "molten-raft-core"
           "molten-reliability-model-core"
@@ -1037,6 +1038,21 @@
             ];
             compileProbeModule = "src/writer.rs";
             sourceProbeModule = "src/identity.rs";
+          };
+          # r[impl molten.fabric_transport.no_std_protocol_session_kernel]
+          # molten-preserves-core supplies canonical refs, packed values, and BLAKE3 identity.
+          "molten-protocol-session-core" = {
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-preserves-core"
+            ];
+            compileProbeModule = "src/choreography/projection.rs";
+            sourceProbeModule = "src/rules.rs";
           };
           "molten-raft-core" = {
             # molten-core (no default features) supplies the pure recovery reconciliation core.
@@ -3386,6 +3402,7 @@
             molten-composition-core-no-std = noStdKernelCheck "molten-composition-core";
             molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";
             molten-preserves-core-no-std = noStdKernelCheck "molten-preserves-core";
+            molten-protocol-session-core-no-std = noStdKernelCheck "molten-protocol-session-core";
             molten-raft-core-no-std = noStdKernelCheck "molten-raft-core";
             molten-reliability-model-core-no-std = noStdKernelCheck "molten-reliability-model-core";
             molten-runtime-admission-core-no-std = noStdKernelCheck "molten-runtime-admission-core";

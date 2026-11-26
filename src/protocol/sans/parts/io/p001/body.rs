@@ -22,20 +22,6 @@ fn transition_receipt_facts_value(input: TransitionFactsValueInput<'_>) -> Resul
     ]))
 }
 
-fn validate_phase(phase: &str) -> Result<()> {
-    match phase {
-        PHASE_INIT | PHASE_ACTIVE | PHASE_CLOSED => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported protocol phase {other}"))),
-    }
-}
-
-fn validate_event_kind(kind: &str) -> Result<()> {
-    match kind {
-        EVENT_OPEN | EVENT_MESSAGE | EVENT_CLOSE => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported protocol event kind {other}"))),
-    }
-}
-
 fn validate_refs(refs: &[String], label: &str) -> Result<()> {
     crate::bounded::ensure_count_at_most(refs.len(), MAX_OUTPUTS, label)?;
     for reference in refs {
@@ -47,14 +33,6 @@ fn validate_refs(refs: &[String], label: &str) -> Result<()> {
 fn validate_ref(reference: &str, label: &str) -> Result<()> {
     crate::preserves_rail::validate_content_ref(reference)
         .map_err(|error| MoltenError::invalid_harness(format!("invalid {label} {reference}: {error}")))
-}
-
-fn validate_text(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(MoltenError::invalid_harness(format!("{label} must not be empty")))
-    } else {
-        Ok(())
-    }
 }
 
 fn record(label: &'static str, fields: Vec<Value>) -> Value {
@@ -103,7 +81,7 @@ mod tests {
         Input {
             state: State {
                 protocol_id: "node-control-sans-io-fixture".to_string(),
-                phase: PHASE_ACTIVE.to_string(),
+                phase: molten_protocol_session_core::sansio::PHASE_ACTIVE.to_string(),
                 state_ref: local_ref("before-state"),
                 sequence: 1,
             },

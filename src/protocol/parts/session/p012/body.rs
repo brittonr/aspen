@@ -1,49 +1,4 @@
 
-pub fn evaluate_protocol_facade_payload_access(
-    input: ProtocolFacadePayloadAccessInput<'_>,
-) -> Result<ProtocolFacadePayloadAccessDecision> {
-    validate_name(&input.payload.owner_role, "protocol facade payload owner role")?;
-    validate_name(&input.payload.payload_tag, "protocol facade payload tag")?;
-    validate_name(input.local_role, "protocol facade local role")?;
-    validate_name(input.expected_payload_tag, "protocol facade expected payload tag")?;
-    require_ref(&input.payload.payload_ref, "protocol facade payload ref")?;
-    validate_refs(input.evidence_refs, "protocol facade payload evidence ref")?;
-    let mut diagnostics = Vec::new();
-    if input.payload.owner_role != input.local_role {
-        diagnostics.push("protocol facade payload owner role mismatch".to_string());
-    }
-    if input.payload.payload_tag != input.expected_payload_tag {
-        diagnostics.push("protocol facade payload tag mismatch".to_string());
-    }
-    if input.evidence_refs.is_empty() {
-        diagnostics.push("protocol facade payload access requires evidence".to_string());
-    }
-    let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let payload_ref = if diagnostics.is_empty() {
-        Some(input.payload.payload_ref.clone())
-    } else {
-        None
-    };
-    Ok(ProtocolFacadePayloadAccessDecision {
-        decision: decision.to_string(),
-        diagnostics,
-        payload_ref,
-    })
-}
-
-// r[impl molten.choreography.chorus_design_reference]
-pub fn protocol_facade_dependency_boundary_diagnostics(cargo_manifest: &str, cargo_lock: &str) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(PROTOCOL_FACADE_FORBIDDEN_DEPENDENCY_MARKERS.len());
-    for marker in PROTOCOL_FACADE_FORBIDDEN_DEPENDENCY_MARKERS {
-        if contains_dependency_marker(cargo_manifest, marker) || contains_dependency_marker(cargo_lock, marker) {
-            diagnostics.push(format!(
-                "protocol facade dependency boundary forbids ChoRus dependency marker {marker}"
-            ));
-        }
-    }
-    diagnostics
-}
-
 fn install_endpoint_refs(install: &ProtocolInstallReceipt) -> Vec<String> {
     install.endpoints.iter().map(|endpoint| endpoint.endpoint_ref.clone()).collect()
 }

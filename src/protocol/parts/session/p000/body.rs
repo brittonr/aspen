@@ -3,8 +3,7 @@ type IoValue = preserves::IOValue;
 type Value<T> = preserves::Value<T>;
 type MoltenError = crate::error::Failure;
 type Result<T> = crate::error::Result<T>;
-type EnvelopeInput = crate::remote_dataspace::EnvelopeInput;
-type Operation = crate::remote_dataspace::Operation;
+type ProjectionOutcome = molten_protocol_session_core::choreography::projection::Outcome;
 
 const PROTOCOL_ENDPOINT_SCHEMA: &str = crate::preserves_rail::PROTOCOL_ENDPOINT_SCHEMA;
 const PROTOCOL_INSTALL_RECEIPT_SCHEMA: &str = crate::preserves_rail::PROTOCOL_INSTALL_RECEIPT_SCHEMA;
@@ -35,17 +34,12 @@ fn u64_value(value: u64) -> IoValue {
     crate::preserves_rail::u64_value(value)
 }
 
-fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
-}
-
 fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::preserves_rail::value_to_iovalue(value)
 }
 
-
-const MAX_PROTOCOL_ITEMS: usize = 1024;
-const MAX_PROTOCOL_STEPS: usize = 256;
+const MAX_PROTOCOL_ITEMS: usize = molten_protocol_session_core::rules::MAX_PROTOCOL_ITEMS;
+const MAX_PROTOCOL_STEPS: usize = molten_protocol_session_core::rules::MAX_PROTOCOL_STEPS;
 const PROTOCOL_TRANSITION_UNSUPPORTED_OPERATION: &str = "unsupported protocol endpoint operation";
 const PROTOCOL_TRANSITION_SEND_EXPECTED: &str = "endpoint does not expect send";
 const PROTOCOL_TRANSITION_RECEIVE_EXPECTED: &str = "endpoint does not expect receive";
@@ -61,15 +55,6 @@ const PROTOCOL_TRANSITION_NEXT_SEQUENCE: &str = "protocol transition next sequen
 const PROTOCOL_TRANSITION_NEXT_STATE: &str = "protocol transition next local state mismatch";
 const PROTOCOL_TRANSITION_SEEN_MESSAGES: &str = "protocol transition seen message refs mismatch";
 
-const _: () = assert!(MAX_PROTOCOL_ITEMS > 0);
-const _: () = assert!(MAX_PROTOCOL_STEPS > 0);
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolPayloadInput {
-    pub tag: String,
-    pub schema_ref: String,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProtocolManifestInput {
     pub protocol_id: String,
@@ -80,39 +65,6 @@ pub struct ProtocolManifestInput {
     pub policy_refs: Vec<String>,
     pub capability_refs: Vec<String>,
     pub resource_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolCommInput {
-    pub from_role: String,
-    pub to_role: String,
-    pub label: String,
-    pub payload_tag: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolBranchInput {
-    pub label: String,
-    pub steps: Vec<ProtocolCommInput>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolChoiceInput {
-    pub decider: String,
-    pub branches: Vec<ProtocolBranchInput>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolPayload {
-    pub tag: String,
-    pub schema_ref: String,
-    pub payload_id: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ProtocolGlobal {
-    Script(Vec<ProtocolCommInput>),
-    Choice(ProtocolChoiceInput),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,49 +80,6 @@ pub struct ProtocolManifest {
     pub capability_refs: Vec<String>,
     pub resource_refs: Vec<String>,
     pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RegistryEntry {
-    pub name: String,
-    pub id: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolRegistries {
-    pub roles: Vec<RegistryEntry>,
-    pub labels: Vec<RegistryEntry>,
-    pub payloads: Vec<RegistryEntry>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolLocalAction {
-    pub direction: String,
-    pub peer: String,
-    pub label: String,
-    pub payload_tag: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolLocalBranch {
-    pub label: String,
-    pub actions: Vec<ProtocolLocalAction>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ProtocolLocalTerminal {
-    End,
-    InternalChoice(Vec<ProtocolLocalBranch>),
-    Offer {
-        from_role: String,
-        branches: Vec<ProtocolLocalBranch>,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProtocolLocalState {
-    pub actions: Vec<ProtocolLocalAction>,
-    pub terminal: ProtocolLocalTerminal,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
