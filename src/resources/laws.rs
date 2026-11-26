@@ -20,6 +20,16 @@ pub fn validate_metadata(metadata: &ResourceMetadata) -> Result<()> {
     molten_resources_core::records::validate_metadata(metadata).map_err(Failure::from_kernel)
 }
 
+/// Validate resource identity fields (`ResourceIdentity::validate` in the `Failure` form).
+pub fn validate_resource_identity(identity: &ResourceIdentity) -> Result<()> {
+    identity.validate().map_err(Failure::from_kernel)
+}
+
+/// Validate a scoped resource name: non-empty, bounded, lowercase ASCII, digits, `-` and `.`.
+pub fn validate_scoped_name(name: &str) -> Result<()> {
+    molten_resources_core::records::validate_scoped_name(name).map_err(Failure::from_kernel)
+}
+
 /// Validate a status condition against the current resource generation.
 pub fn validate_status_condition(condition: &StatusCondition, current_generation: u64) -> Result<()> {
     molten_resources_core::records::validate_status_condition(condition, current_generation)

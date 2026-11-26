@@ -53,6 +53,13 @@ fn bridged_grant_denials_keep_the_preserves_text() {
     for out_of_range in [
         crate::preserves_rail::packed_from_iovalue(&IoValue::new(-5_i64)),
         crate::preserves_rail::packed_from_iovalue(&IoValue::new(u128::MAX)),
+        // 2^128, wider than every native integer: the big-integer rendering path.
+        Ok(PackedValue::SignedInteger(
+            molten_preserves_core::model::signed::PackedInteger::from_be_bytes(&[
+                1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ])
+            .expect("minimal 2^128"),
+        )),
     ] {
         let amount = out_of_range.expect("bridge integer");
         let oracle = crate::preserves_rail::iovalue_from_packed(&amount).expect("bridge back");
@@ -96,4 +103,19 @@ fn stage_and_limit_denials_keep_their_text() {
     })
     .expect_err("non-canonical source ref");
     assert_eq!(invalid_harness_text(&error), "content ref must start with blake3:, got x");
+}
+
+#[test]
+fn identity_and_scoped_name_denials_cross_as_invalid_harness() {
+    let identity = |scoped_name: &str| ResourceIdentity {
+        resource_type: "molten.test.service.v1".to_string(),
+        scope_ref: ref_for("scope"),
+        scoped_name: scoped_name.to_string(),
+    };
+    validate_resource_identity(&identity("my-service")).expect("valid identity");
+    let error = validate_resource_identity(&identity("Bad")).expect_err("uppercase name");
+    assert_eq!(invalid_harness_text(&error), "scoped name contains invalid characters: Bad");
+    validate_scoped_name("my-service").expect("valid scoped name");
+    let error = validate_scoped_name(" ").expect_err("empty name");
+    assert_eq!(invalid_harness_text(&error), "scoped name must not be empty");
 }

@@ -4,7 +4,9 @@
 //! receipts; runtime limit admission; declarative records and deletion gates; the admission
 //! chain; watch informers; placement; and reconcile controllers. This module re-exports them and
 //! binds every fallible kernel function to the root `crate::error::Result`, converting a kernel
-//! refusal with `Failure::from_kernel`.
+//! refusal with `Failure::from_kernel`. The one fallible method on a re-exported kernel type,
+//! `ResourceIdentity::validate`, returns the kernel's `ResourceError`; shell code uses
+//! `validate_resource_identity` for the `Failure` form.
 
 mod laws;
 #[cfg(test)]
@@ -19,7 +21,9 @@ pub use laws::evaluate_taint_toleration_match;
 pub use laws::schedule_retry;
 pub use laws::validate_cursor_freshness;
 pub use laws::validate_metadata;
+pub use laws::validate_resource_identity;
 pub use laws::validate_resource_record;
+pub use laws::validate_scoped_name;
 pub use laws::validate_selector_authority;
 pub use laws::validate_status_condition;
 pub use laws::validate_watch_events;
