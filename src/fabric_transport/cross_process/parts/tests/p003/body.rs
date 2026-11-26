@@ -1,149 +1,102 @@
+// Test peer identities, listeners and clients shared by the cross-process suites.
 
-const STOPPED_PEER_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(300);
-/// Scheduling slack on a loaded host, well under the ~3 s Iroh close drain it rules out.
-const RELEASE_SLACK: std::time::Duration = std::time::Duration::from_secs(1);
-/// How long a test holds a client address before letting the client endpoint bind it.
-const HELD_ADDRESS: std::time::Duration = std::time::Duration::from_millis(100);
-const LIVE_SECRET_BYTE: u8 = 21;
+/// Peer id of the generic test client, which dials with `CLIENT_SECRET_BYTE`.
+pub(crate) const CLIENT_PEER_ID: &str = "client";
+/// Peer ids every default test listener admits. Each dials with its own derived test key.
+pub(crate) const TEST_PEER_IDS: [&str; 4] = [CLIENT_PEER_ID, "node-a", "node-b", "node-c"];
 
-fn live_timeout() -> std::time::Duration {
-    std::time::Duration::from_secs(TEST_TIMEOUT_SECONDS)
+/// The deterministic secret a test peer dials with: the generic client keeps its fixed byte key,
+/// every other peer id derives its own so distinct voters authenticate as distinct endpoints.
+pub(crate) fn peer_secret(peer_id: &str) -> [u8; IROH_SECRET_KEY_BYTES] {
+    if peer_id == CLIENT_PEER_ID {
+        return [CLIENT_SECRET_BYTE; IROH_SECRET_KEY_BYTES];
+    }
+    *blake3::hash(format!("molten-cross-process-test-peer:{peer_id}").as_bytes()).as_bytes()
 }
 
-/// A free loopback address, released for the client endpoint to bind as its fixed address.
-fn fixed_client_addr() -> std::net::SocketAddr {
-    std::net::UdpSocket::bind((std::net::Ipv4Addr::LOCALHOST, 0))
-        .and_then(|socket| socket.local_addr())
-        .expect("reserved client address")
+fn peer_capability(peer_id: &str) -> EndpointCapability {
+    EndpointCapability::from_secret_bytes(peer_secret(peer_id), CLIENT_CAPABILITY_REF.to_string())
+        .expect("test peer capability")
 }
 
-fn client_input_from(endpoint: Endpoint, bind_addr: std::net::SocketAddr) -> ClientInput {
-    let mut input = client_input(endpoint);
-    input.bind_addr = bind_addr;
-    input
+/// The admitted-peer entry for one test peer id under the shared test peer context.
+pub(crate) fn admitted_test_peer(peer_id: &str) -> AdmittedPeer {
+    AdmittedPeer {
+        public_endpoint_identity: peer_capability(peer_id).public_endpoint_identity(),
+        peer_context_ref: PEER_CONTEXT_REF.to_string(),
+    }
 }
 
-/// The endpoint of a listener that has already stopped.
-async fn stopped_peer() -> Endpoint {
-    let stopped = listener().await;
-    let endpoint = stopped.handoff().clone();
-    drop(stopped);
-    endpoint
+pub(crate) fn admitted_test_peers(peer_ids: &[&str]) -> std::collections::BTreeMap<String, AdmittedPeer> {
+    peer_ids.iter().map(|peer_id| ((*peer_id).to_string(), admitted_test_peer(peer_id))).collect()
 }
 
-async fn exchange_with_live(client: &ClientEndpoint, live: &mut Listener) -> FrameEvidence {
-    let input = client_input_from(live.handoff().clone(), client.bind_addr());
-    let (sent, received) = tokio::join!(
-        client.exchange_frame(input, PAYLOAD, live_timeout()),
-        live.accept_one_frame(SESSION_REF, REQUEST_REF, live_timeout())
-    );
-    assert_eq!(received.expect("live peer receives").payload, PAYLOAD);
-    sent.expect("live exchange from the fixed client address")
+pub(crate) async fn listener() -> Listener {
+    listener_with_secret(LISTENER_SECRET_BYTE).await
 }
 
-// r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
-#[tokio::test]
-async fn an_exchange_to_a_stopped_peer_returns_within_its_timeout_and_the_next_one_shot_rebinds_its_address() {
-    let stopped = stopped_peer().await;
-    let mut live = listener_with_secret(LIVE_SECRET_BYTE).await;
-    let fixed = fixed_client_addr();
-    let started = tokio::time::Instant::now();
-    let error = exchange_frame(client_input_from(stopped, fixed), PAYLOAD, STOPPED_PEER_TIMEOUT)
-        .await
-        .expect_err("stopped peer");
-    let elapsed = started.elapsed();
-    assert!(elapsed < STOPPED_PEER_TIMEOUT + RELEASE_SLACK, "the caller waited {elapsed:?}");
-    assert!(error.to_string().contains("cross-process connect timed out"), "{error}");
-
-    // A one-shot exchange right after it binds the same fixed address once the aborted endpoint lets go.
-    let input = client_input_from(live.handoff().clone(), fixed);
-    let (client, server) = tokio::join!(
-        exchange_frame(input, PAYLOAD, live_timeout()),
-        live.accept_one_frame(SESSION_REF, REQUEST_REF, live_timeout())
-    );
-    client.expect("live exchange from the rebound address");
-    assert_eq!(server.expect("live peer receives").payload, PAYLOAD);
+pub(crate) async fn listener_with_secret(secret_byte: u8) -> Listener {
+    listener_admitting(secret_byte, admitted_test_peers(&TEST_PEER_IDS)).await
 }
 
-/// Like the voters of one Raft step: the first dial reaches a stopped peer, the next one a live
-/// peer, from the same persistent endpoint with no other await in between.
-// r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
-#[tokio::test]
-async fn a_persistent_client_endpoint_dials_a_live_peer_right_after_a_stopped_one() {
-    let stopped = stopped_peer().await;
-    let mut live = listener_with_secret(LIVE_SECRET_BYTE).await;
-    let client = ClientEndpoint::new(fixed_client_addr(), client_input(stopped.clone()).capability)
-        .expect("client endpoint");
-    let started = tokio::time::Instant::now();
-    let error = client
-        .exchange_frame(client_input_from(stopped, client.bind_addr()), PAYLOAD, STOPPED_PEER_TIMEOUT)
-        .await
-        .expect_err("stopped peer");
-    let elapsed = started.elapsed();
-    assert!(elapsed < STOPPED_PEER_TIMEOUT + RELEASE_SLACK, "the caller waited {elapsed:?}");
-    assert!(error.to_string().contains("cross-process connect timed out"), "{error}");
-
-    let first = exchange_with_live(&client, &mut live).await;
-    let second = exchange_with_live(&client, &mut live).await;
-    assert_eq!(first.delivery, DeliveryOutcome::Delivered);
-    assert_eq!(second.delivery, DeliveryOutcome::Delivered);
+/// A listener keyed by the test peer `peer_id`'s own key, so its descriptor identity is the identity
+/// that peer dials with, under `peer_context_ref`. It admits nobody until `Listener::admit_peer`.
+pub(crate) async fn listener_for_peer(peer_id: &str, peer_context_ref: String) -> Listener {
+    Listener::bind(ListenerInput {
+        profile: profile(),
+        protocol: protocol(),
+        capability: peer_capability(peer_id),
+        bind_addr: bind_addr(),
+        listener_identity_ref: LISTENER_REF.to_string(),
+        expected_peer_context_ref: peer_context_ref,
+        locator_cohort_ref: LOCATOR_COHORT_REF.to_string(),
+        disclosure: disclosure(),
+        validity: validity(),
+        admission: EndpointAdmissionState::fully_active(),
+        observed_tick: OBSERVED_TICK,
+        admitted_peers: std::collections::BTreeMap::new(),
+    })
+    .await
+    .expect("per-peer cross-process listener")
 }
 
-// r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
-#[tokio::test]
-async fn a_closed_client_endpoint_is_rebuilt_on_its_fixed_address() {
-    let mut live = listener().await;
-    let client = ClientEndpoint::new(fixed_client_addr(), client_input(live.handoff().clone()).capability)
-        .expect("client endpoint");
-    exchange_with_live(&client, &mut live).await;
-    client.close_bound_endpoint().await;
-    let rebuilt = exchange_with_live(&client, &mut live).await;
-    assert_eq!(rebuilt.delivery, DeliveryOutcome::Delivered);
+pub(crate) async fn listener_admitting(
+    secret_byte: u8,
+    admitted_peers: std::collections::BTreeMap<String, AdmittedPeer>,
+) -> Listener {
+    Listener::bind(ListenerInput {
+        profile: profile(),
+        protocol: protocol(),
+        capability: capability(secret_byte, LISTENER_CAPABILITY_REF),
+        bind_addr: bind_addr(),
+        listener_identity_ref: LISTENER_REF.to_string(),
+        expected_peer_context_ref: PEER_CONTEXT_REF.to_string(),
+        locator_cohort_ref: LOCATOR_COHORT_REF.to_string(),
+        disclosure: disclosure(),
+        validity: validity(),
+        admission: EndpointAdmissionState::fully_active(),
+        observed_tick: OBSERVED_TICK,
+        admitted_peers,
+    })
+    .await
+    .expect("cross-process listener")
 }
 
-// r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
-#[tokio::test]
-async fn a_client_endpoint_retries_its_bind_until_the_address_is_released() {
-    let mut live = listener().await;
-    let fixed = fixed_client_addr();
-    let held = std::net::UdpSocket::bind(fixed).expect("hold the client address");
-    let release = tokio::spawn(async move {
-        tokio::time::sleep(HELD_ADDRESS).await;
-        drop(held);
-    });
-    let client = ClientEndpoint::new(fixed, client_input(live.handoff().clone()).capability).expect("client");
-    let evidence = exchange_with_live(&client, &mut live).await;
-    assert_eq!(evidence.delivery, DeliveryOutcome::Delivered);
-    release.await.expect("address released");
+pub(crate) fn client_input(endpoint: Endpoint) -> ClientInput {
+    client_input_for(endpoint, CLIENT_PEER_ID)
 }
 
-// r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
-#[tokio::test]
-async fn a_client_endpoint_whose_address_stays_taken_fails_classified_within_its_timeout() {
-    let live = listener().await;
-    let fixed = fixed_client_addr();
-    let _held = std::net::UdpSocket::bind(fixed).expect("hold the client address");
-    let input = client_input_from(live.handoff().clone(), fixed);
-    let client = ClientEndpoint::new(fixed, input.capability.clone()).expect("client");
-    let started = tokio::time::Instant::now();
-    let error = client.exchange_frame(input, PAYLOAD, STOPPED_PEER_TIMEOUT).await.expect_err("taken address");
-    let elapsed = started.elapsed();
-    assert!(elapsed < STOPPED_PEER_TIMEOUT + RELEASE_SLACK, "the caller waited {elapsed:?}");
-    assert_eq!(error.class(), Some(crate::error::FailureClass::TransportFailure), "{error}");
-}
-
-// r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
-#[tokio::test]
-async fn a_client_endpoint_denies_an_input_bound_to_another_address_or_capability() {
-    let live = listener().await;
-    let input = client_input_from(live.handoff().clone(), fixed_client_addr());
-    let client = ClientEndpoint::new(input.bind_addr, input.capability.clone()).expect("client");
-    let mut other_address = input.clone();
-    other_address.bind_addr = fixed_client_addr();
-    let mut other_capability = input;
-    other_capability.capability = peer_capability("node-a");
-    for foreign in [other_address, other_capability] {
-        let error = client.exchange_frame(foreign, PAYLOAD, STOPPED_PEER_TIMEOUT).await.expect_err("foreign input");
-        assert!(error.to_string().contains("not bound to this client endpoint"), "{error}");
+/// A client input that dials `endpoint` authenticated as the test peer `peer_id`.
+pub(crate) fn client_input_for(endpoint: Endpoint, peer_id: &str) -> ClientInput {
+    ClientInput {
+        profile: profile(),
+        protocol: protocol(),
+        capability: peer_capability(peer_id),
+        bind_addr: bind_addr(),
+        expected: expected(&endpoint),
+        endpoint,
+        admission: EndpointAdmissionState::fully_active(),
+        session_ref: SESSION_REF.to_string(),
+        request_ref: REQUEST_REF.to_string(),
     }
 }

@@ -54,11 +54,13 @@ fn peer_snapshot_installation_discards_a_suffix_both_peers_lack_after_a_mismatch
     let committed = support::committed_leader();
     let mut local = recovering();
     local.log = committed.log.clone();
-    local.log[0].term = 2;
+    for entry in &mut local.log {
+        entry.term = 2;
+    }
     local.current_term = 2;
     local.active_election_timer_ref = support::election_timer_ref(&local);
-    let mut suffix = committed.log[0].clone();
-    suffix.index = 2;
+    let mut suffix = committed.log.last().expect("committed helper entry").clone();
+    suffix.index = support::FIRST_PROPOSAL_INDEX + 1;
     suffix.term = 2;
     suffix.request_ref = support::test_ref("retained-recovery-suffix");
     local.log.push(suffix.clone());
@@ -78,7 +80,7 @@ fn peer_snapshot_installation_discards_a_suffix_both_peers_lack_after_a_mismatch
         is_suffix_retained: false,
         ..
     })));
-    assert_eq!(installed.next.commit_index, 1);
+    assert_eq!(installed.next.commit_index, committed.commit_index);
     assert!(matches!(installed.next.rejoin, ReplicaRejoin::Recovering(_)));
 }
 
@@ -86,9 +88,10 @@ fn peer_snapshot_installation_discards_a_suffix_both_peers_lack_after_a_mismatch
 #[test]
 fn regressed_log_terms_cannot_grant_a_higher_term_vote() {
     let mut state = support::committed_leader();
-    state.log[0].term = 2;
-    let mut suffix = state.log[0].clone();
-    suffix.index = 2;
+    let boundary = state.log.len() - 1;
+    state.log[boundary].term = 2;
+    let mut suffix = state.log[boundary].clone();
+    suffix.index = support::FIRST_PROPOSAL_INDEX + 1;
     suffix.term = 1;
     suffix.request_ref = support::test_ref("corrupted-term-order");
     state.log.push(suffix);
@@ -100,7 +103,7 @@ fn regressed_log_terms_cannot_grant_a_higher_term_vote() {
         message: Message::RequestVote {
             term: 3,
             candidate_id: support::NODE_C.to_string(),
-            last_log_index: 2,
+            last_log_index: support::FIRST_PROPOSAL_INDEX + 1,
             last_log_term: 2,
             config_epoch: state.membership.config_epoch,
             fencing_epoch: state.profile.fencing_epoch,
@@ -112,7 +115,7 @@ fn regressed_log_terms_cannot_grant_a_higher_term_vote() {
         })
         .is_err()
     );
-    state.log[1].term = 2;
+    state.log[boundary + 1].term = 2;
     let accepted = apply_replica_event(&state, ReplicaEvent::Message { envelope }).expect("ordered log may vote");
     assert!(matches!(support::sent_envelope_to(&accepted, support::NODE_C).message, Message::VoteResponse {
         granted: true,
@@ -142,7 +145,9 @@ fn one_available_committed_source_repairs_data_but_cannot_admit_a_voter() {
     assert_eq!(repaired.next.commit_index, 0);
     assert_eq!(repaired.next.role, ReplicaRole::Follower);
     assert!(matches!(repaired.next.rejoin, ReplicaRejoin::Recovering(RecoveryRound { fence_term: None, .. })));
-    assert!(repaired.effects.iter().any(|effect| matches!(effect, ReplicaEffect::FlushLog { through_index: 1 })));
+    assert!(repaired.effects.iter().any(|effect| matches!(effect, ReplicaEffect::FlushLog {
+        through_index: support::FIRST_PROPOSAL_INDEX
+    })));
 }
 
 // r[verify molten.consensus.storage_fault_recovery]

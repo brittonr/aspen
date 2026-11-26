@@ -24,6 +24,8 @@ fn vote_and_append_envelopes_roundtrip_exactly() {
     .expect("proposal transition");
     let append = super::tests::sent_envelope_to(&proposal, NODE_B);
     assert_roundtrip(&append);
+    // The append above also carries the leader's no-op; a linearizable read needs it committed.
+    let (leader, follower) = super::tests::commit_leader_noop(&leader, &follower);
 
     let read = apply_replica_event(&leader, ReplicaEvent::Read {
         request_ref: super::tests::test_ref("canonical-read-request"),

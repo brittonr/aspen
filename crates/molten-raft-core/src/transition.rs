@@ -143,10 +143,10 @@ pub(crate) const fn request_window_floor(applied: u64, window: u64) -> u64 {
 
 /// Record newly applied requests, then keep exactly the refs committed in (last_applied - W,
 /// last_applied]. The result depends only on the applied log prefix, never on local snapshot
-/// timing.
+/// timing. A leader no-op is no request, so it is never recorded.
 // r[impl molten.consensus.bounded_request_dedup]
 pub fn record_completed_requests<'a>(state: &mut ReplicaState, entries: impl IntoIterator<Item = &'a ReplicatedEntry>) {
-    for entry in entries {
+    for entry in entries.into_iter().filter(|entry| !entry.is_leader_noop()) {
         state.completed_requests.insert(entry.request_ref.clone(), entry.index);
     }
     let floor = request_window_floor(state.last_applied, state.profile.request_retention_entries);

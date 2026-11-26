@@ -25,7 +25,7 @@ impl Progress {
         root: &std::path::Path,
     ) -> crate::error::Result<()> {
         match self.step {
-            0 => {
+            0 if has_applied_its_noop(node) => {
                 begin_read(node, "scope-current-first").await?;
                 self.step = 1;
             }
@@ -66,7 +66,7 @@ impl Progress {
                     self.step = 3;
                 }
             }
-            3 if node.service.state().last_applied == 2 => {
+            3 if node.service.state().last_applied == FRESH_PAIR_INDEX => {
                 let app = application(node)?;
                 if app.state().scopes[&crate::collaboration_scope::fixtures::space_ref()].membership_epoch != 2 {
                     return Err(invalid("conflict changed membership"));
@@ -99,7 +99,7 @@ impl Progress {
                     self.step = 5;
                 }
             }
-            5 if node.service.state().last_applied == 3 => {
+            5 if node.service.state().last_applied == FRESH_REMOVAL_INDEX => {
                 begin_read(node, "scope-current-partition").await?;
                 self.step = 6;
             }
@@ -112,13 +112,13 @@ impl Progress {
                     self.step = 7;
                 }
             }
-            7 if node.service.state().match_index.get("node-c").is_some_and(|index| *index >= 3) => {
+            7 if node.service.state().match_index.get("node-c").is_some_and(|index| *index >= FRESH_REMOVAL_INDEX) => {
                 signal(&root.join("partition.preserves"));
                 propose(node, self.late.take().ok_or_else(|| invalid("partition command missing"))?).await?;
                 begin_read(node, "scope-partition-denied-currentness").await?;
                 self.step = 8;
             }
-            10 if node.service.state().last_applied == 4 => {
+            10 if node.service.state().last_applied == RECOVERED_MEMBER_INDEX => {
                 applied(node.service.handle_event(ReplicaEvent::HeartbeatTimeout).await)?;
                 self.step = 11;
             }
@@ -154,6 +154,15 @@ impl Progress {
             .ok_or_else(|| invalid("application missing"))?;
         crate::collaboration_scope::fixtures::Signers::new().stage(application, current, mutation, &self.replay)
     }
+}
+/// A new leader reads linearizably only once it has applied an entry of its own term, its no-op;
+/// a read issued before then is answered retryable.
+fn has_applied_its_noop(node: &live_cluster::Node) -> bool {
+    let state = node.service.state();
+    state
+        .log
+        .last()
+        .is_some_and(|entry| entry.term == state.current_term && entry.index == state.last_applied)
 }
 fn application(node: &live_cluster::Node) -> crate::error::Result<&crate::collaboration_scope::Application> {
     node.service

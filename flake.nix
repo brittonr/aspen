@@ -795,7 +795,9 @@
           "molten"
           "molten-composition-core"
           "molten-core"
+          "molten-fastpath-core"
           "molten-node-host"
+          "molten-preserves-core"
           "molten-release-policy"
           "molten-raft-core"
           "molten-reliability-model-core"
@@ -932,6 +934,8 @@
           inherit pkgs rustToolchain releasePolicyPkg;
         };
         fastpathQuint = import ./nix/consensus-fastpath-quint.nix { inherit pkgs; };
+        # The guard mutant patches `crates/molten-fastpath-core/src/quorate.rs`; the mutated workspace
+        # rebuilds that path dependency, so the `fastpathquint` tests link the mutated admission guard.
         fastpathMutantWs = mkUnit2nixWorkspace {
           src = fastpathQuint.mutateSource sourceForConfigChecks;
         };
@@ -1015,6 +1019,24 @@
             linkedAllowlist = [ ];
             compileProbeModule = "src/judgment.rs";
             sourceProbeModule = "src/vocabulary.rs";
+          };
+          "molten-fastpath-core" = {
+            linkedAllowlist = [ ];
+            compileProbeModule = "src/quorate.rs";
+            sourceProbeModule = "src/succession.rs";
+          };
+          # r[impl molten.project.molten_preserves_core_no_std_gate]
+          "molten-preserves-core" = {
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+            ];
+            compileProbeModule = "src/writer.rs";
+            sourceProbeModule = "src/identity.rs";
           };
           "molten-raft-core" = {
             # molten-core (no default features) supplies the pure recovery reconciliation core.
@@ -1473,6 +1495,7 @@
           cp -R ${worldSnapshotSources.vmCohort}/crates/vm-cohort-core/src/. \
             "$out/vendor/vm-cohort-core/src/"
           cp ${./src/world_snapshot/chaoscontrol.rs} "$out/src/chaoscontrol.rs"
+          cp -R ${./src/world_snapshot/chaoscontrol} "$out/src/chaoscontrol"
           cp -R ${./src/world_snapshot/vm} "$out/src/vm"
         '';
         worldBenchmarkOctetWorkspace = pkgs.runCommand "molten-world-benchmark-octet-workspace" { } ''
@@ -1812,7 +1835,8 @@
                     > "$TMPDIR/negative.json"
                   ast-grep scan --rule "$rule" --json=compact \
                     src/artifacts/parts/mod \
-                    src/chunk/parts/store \
+                    src/chunk/store.rs \
+                    src/chunk/store \
                     src/retention/parts/mod \
                     src/remote/parts/dataspace \
                     src/iroh/parts/exchange \
@@ -1844,7 +1868,7 @@
                     src/test/parts/support/p002/body.rs \
                     src/main/tests/ops/helpers.rs \
                     src/local_store/tests.rs \
-                    src/chunk/parts/store/tests/m000/p002/body.rs \
+                    src/chunk/store/tests/mod.rs \
                     src/retention/parts/mod/tests/m000/p000/body.rs \
                     src/retention/parts/mod/tests/m000/p009/body.rs \
                     src/remote/parts/dataspace/tests/m000/p001/body.rs \
@@ -3360,6 +3384,8 @@
             # Full molten-core unit/property tests under the default std feature set.
             molten-core-tests = ws.test.check."molten-core";
             molten-composition-core-no-std = noStdKernelCheck "molten-composition-core";
+            molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";
+            molten-preserves-core-no-std = noStdKernelCheck "molten-preserves-core";
             molten-raft-core-no-std = noStdKernelCheck "molten-raft-core";
             molten-reliability-model-core-no-std = noStdKernelCheck "molten-reliability-model-core";
             molten-runtime-admission-core-no-std = noStdKernelCheck "molten-runtime-admission-core";
@@ -4673,7 +4699,8 @@
                     fi
                   done
 
-                  if rg -n 'flux_profiler|enable_profiler|std::fs|std::env|std::time::Instant' src/fabric_consistency/fastpath; then
+                  if rg -n 'flux_profiler|enable_profiler|std::fs|std::env|std::time::Instant' \
+                    crates/molten-fastpath-core/src src/fabric_consistency/fastpath; then
                     echo "pure fast-path model contains an ambient shell dependency" >&2
                     exit 1
                   fi

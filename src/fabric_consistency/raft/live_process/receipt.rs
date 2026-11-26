@@ -120,7 +120,14 @@ pub(super) fn from_node(
     let state = node.service.state();
     let application = node.service.ports().application.handler();
     let durability = node.service.ports().durability.adapter().state();
-    let commit_evidence = node.service.evidence().records().iter().find(|record| record.kind == ReplicaKind::Commit);
+    // The commit that first covered the fixed request; the leader's no-op may have committed alone
+    // first.
+    let commit_evidence = node
+        .service
+        .evidence()
+        .records()
+        .iter()
+        .find(|record| record.kind == ReplicaKind::Commit && record.index >= REQUEST_INDEX);
     let commit_effect_ref = commit_evidence.map_or_else(String::new, |record| record.source_ref.clone());
     let commit_quorum_ref = commit_evidence.and_then(|record| record.quorum_evidence_ref.clone()).unwrap_or_default();
     let commit_quorum_members = commit_evidence.map_or_else(Vec::new, |record| record.quorum_members.clone());
@@ -203,8 +210,8 @@ pub(super) fn assert_active_receipts(receipts: &[Observation; STATIC_VOTER_COUNT
     assert!(receipts.iter().all(|receipt| receipt.recovery_ref.is_empty()));
     let leader = &receipts[0];
     assert_eq!(leader.role, ReplicaRole::Leader);
-    assert_eq!(leader.commit_index, INITIAL_LOG_INDEX);
-    assert_eq!(leader.last_applied, INITIAL_LOG_INDEX);
+    assert_eq!(leader.commit_index, REQUEST_INDEX);
+    assert_eq!(leader.last_applied, REQUEST_INDEX);
     assert_eq!(leader.quorum_term, leader.term);
     assert_eq!(leader.pending_read_count, 1);
     assert!(leader.request_completed);
@@ -213,9 +220,9 @@ pub(super) fn assert_active_receipts(receipts: &[Observation; STATIC_VOTER_COUNT
     assert!(leader.durable_record_count > 0);
     let quorum_ref = validate_commit_quorum(leader).expect("offline process commit quorum evidence");
     assert_eq!(quorum_ref, leader.commit_quorum_ref);
-    assert_eq!(receipts[1].commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(receipts[1].commit_index, REQUEST_INDEX);
     assert!(receipts[1].application_applied);
-    assert_eq!(receipts[2].commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(receipts[2].commit_index, REQUEST_INDEX);
     assert!(receipts[2].application_restored);
     assert_eq!(receipts[2].durable_snapshot_count, 1);
 }
@@ -226,8 +233,9 @@ pub(super) fn assert_recovery_receipts(receipts: &[Observation; STATIC_VOTER_COU
         assert!(receipt.clean_shutdown);
         assert!(receipt.term > STALE_LEADER_TERM);
         assert_eq!(receipt.term, receipts[1].term);
-        assert_eq!(receipt.commit_index, INITIAL_LOG_INDEX);
-        assert_eq!(receipt.last_applied, INITIAL_LOG_INDEX);
+        // The re-elected leader's own no-op may or may not have committed when the stop arrives.
+        assert!(receipt.commit_index >= REQUEST_INDEX);
+        assert_eq!(receipt.last_applied, receipt.commit_index);
         assert_eq!(receipt.pending_read_count, 0);
         assert!(receipt.request_completed);
         assert!(receipt.quorum_loss_request_uncommitted);

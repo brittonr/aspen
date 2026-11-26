@@ -110,9 +110,11 @@ fn send_round_at<'a>(
     index: usize,
 ) -> Vec<&'a ReplicaMessageEnvelope> {
     (index..admission.effect_count)
-        .map_while(|position| match effect_at(planned, admission, position) {
-            Some(ReplicaEffect::Send { envelope }) => Some(envelope),
-            _ => None,
+        .map_while(|position| {
+            let Some(ReplicaEffect::Send { envelope }) = effect_at(planned, admission, position) else {
+                return None;
+            };
+            Some(envelope)
         })
         .collect()
 }

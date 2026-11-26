@@ -13,6 +13,10 @@ pub(super) fn handle_proposal(
     if !matches!(state.rejoin, ReplicaRejoin::Voter) {
         return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
     }
+    // The reserved no-op refs belong to the leader's election entry; a client may not forge one.
+    if uses_reserved_noop_ref(&request_ref, &command_ref, &command_schema_ref) {
+        return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
+    }
     // r[impl molten.consensus.bounded_request_dedup]
     // Committed duplicates are recognized only through the deterministic request window; an older
     // committed entry still present in the local log does not count, so the decision never depends on

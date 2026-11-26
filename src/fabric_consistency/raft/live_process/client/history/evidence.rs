@@ -19,8 +19,8 @@ pub(super) fn is_checkpoint_bound(
             .iter()
             .map(String::as_str)
             .eq(crate::fabric_simulation::bounded_client::CLIENT_PARTICIPANTS)
-        && active.commit_index == INITIAL_LOG_INDEX
-        && active.last_applied == INITIAL_LOG_INDEX
+        && active.commit_index == REQUEST_INDEX
+        && active.last_applied == REQUEST_INDEX
         && active.quorum_loss_request_uncommitted;
     // Validate canonical quorum evidence and distinct admitted membership,
     // never a service-supplied boolean claiming a quorum was observed.
@@ -33,8 +33,9 @@ pub(super) fn is_terminal_bound(terminal: &Observation, active: &Observation, pa
     terminal.node_id == participant
         && terminal.process_id != active.process_id
         && terminal.endpoint_identity == active.endpoint_identity
-        && terminal.commit_index == active.commit_index
-        && terminal.last_applied == active.last_applied
+        // The re-elected leader's own no-op may have committed after the checkpoint.
+        && terminal.commit_index >= active.commit_index
+        && terminal.last_applied == terminal.commit_index
         && terminal.clean_shutdown
         && terminal.quorum_loss_request_uncommitted
 }
@@ -61,7 +62,7 @@ pub(super) fn local_recovery(
     let recovery = match canonical::required_string(&fields[8], "recovery source")?.as_str() {
         "local"
             if observed.request_completed
-                && observed.commit_index == INITIAL_LOG_INDEX
+                && observed.commit_index == REQUEST_INDEX
                 && (observed.application_applied || observed.application_restored)
                 && (observed.durable_record_count > 0 || observed.durable_snapshot_count > 0) =>
         {

@@ -24,15 +24,16 @@ fn real_signed_mutation_is_durable_and_identical_replay_retains_original_receipt
     let command = authority
         .stage(&mut application, current, mutation, &replay)
         .expect("actual UCAN and Basalt admission");
-    let receipt = application.apply_batch(std::slice::from_ref(&command)).expect("actual durable commit");
+    let batch = crate::fabric_consistency::raft::CommittedBatch::contiguous(1, [command]);
+    let receipt = application.apply_batch(&batch).expect("actual durable commit");
     let committed = application.state_ref().clone();
     assert_ne!(committed, before);
     assert_eq!(application.state().scopes[&fixtures::space_ref()].membership_epoch, 2);
-    assert_eq!(application.apply_batch(std::slice::from_ref(&command)).expect("exact replay"), receipt);
+    assert_eq!(application.apply_batch(&batch).expect("exact replay"), receipt);
     drop(application);
     let mut reopened = fixtures::open_application(&store_root, &values_root).expect("reopen actual Redb state");
     assert_eq!(reopened.state_ref(), &committed);
-    assert_eq!(reopened.apply_batch(std::slice::from_ref(&command)).expect("restart replay"), receipt);
+    assert_eq!(reopened.apply_batch(&batch).expect("restart replay"), receipt);
     assert_eq!(reopened.state_ref(), &committed);
 }
 
@@ -50,7 +51,9 @@ fn independently_signed_conflicting_mutations_are_serialized_into_one_allow_and_
     let second = fixtures::add_member(application.state(), "second-member").expect("concurrent request");
     let first = authority.stage(&mut application, first_current, first, &replay).expect("first real signature");
     let second = authority.stage(&mut application, second_current, second, &replay).expect("second real signature");
-    application.apply_batch(&[first, second]).expect("ordered application with canonical denial");
+    application
+        .apply_batch(&crate::fabric_consistency::raft::CommittedBatch::contiguous(1, [first, second]))
+        .expect("ordered application with canonical denial");
     let scope = &application.state().scopes[&fixtures::space_ref()];
     assert_eq!(scope.membership_epoch, 2);
     assert_eq!(scope.members.len(), 2);
@@ -129,7 +132,9 @@ fn real_verifier_denies_invalid_signature_expiry_revocation_and_wrong_ability_be
     let command = authority
         .stage(&mut application, current, mutation, &replay)
         .expect("failed verifications did not spend nonce");
-    application.apply_batch(&[command]).expect("later valid commit");
+    application
+        .apply_batch(&crate::fabric_consistency::raft::CommittedBatch::contiguous(1, [command]))
+        .expect("later valid commit");
     assert_eq!(application.state().scopes[&fixtures::space_ref()].membership_epoch, 2);
 }
 
@@ -151,7 +156,9 @@ fn actual_allowed_audience_is_not_replayable_and_membership_commit_invalidates_i
     let current = declared_current(&application);
     let mutation = fixtures::add_member(application.state(), "later-member").expect("membership request");
     let command = authority.stage(&mut application, current, mutation, &replay).expect("exact mutation authority");
-    application.apply_batch(&[command]).expect("membership commit");
+    application
+        .apply_batch(&crate::fabric_consistency::raft::CommittedBatch::contiguous(1, [command]))
+        .expect("membership commit");
     assert_eq!(
         revalidate_snapshot(application.state(), application.state_ref(), &snapshot, &snapshot.decisions),
         Err(Denial::Stale)

@@ -8,13 +8,27 @@
 //! source, installed per host thread by `readiness::current::fixture_source`. Ports come from the
 //! OS; every wait is bounded by a deadline.
 
+#[path = "support/client.rs"]
 mod client;
-mod cluster;
+#[path = "support/cohort.rs"]
 mod cohort;
+#[path = "scenarios/durability.rs"]
 mod durability;
-mod election;
+#[path = "scenarios/failover.rs"]
+mod failover;
+#[path = "scenarios/failstop.rs"]
 mod failstop;
+#[path = "support/hosts.rs"]
+mod hosts;
+#[path = "scenarios/locality.rs"]
+mod locality;
+#[path = "support/ports.rs"]
+mod ports;
+#[path = "support/process.rs"]
 mod process;
+#[path = "support/provision.rs"]
 mod provision;
+#[path = "support/register.rs"]
+mod register;
+#[path = "scenarios/replay.rs"]
 mod replay;
-mod teardown;

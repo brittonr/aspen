@@ -85,17 +85,18 @@ impl FastPathDriver {
         }
     }
 
-    fn fast_commit(&mut self, command: String, ack_mode: String, promise_mode: String, conflict_free: bool) {
+    fn fast_commit(
+        &mut self,
+        command: String,
+        ack_mode: String,
+        promise_mode: String,
+        conflict_free: bool,
+    ) -> quint_connect::Result {
         let attempt = attempt(&command, &ack_mode, &promise_mode, conflict_free, &self.recovery);
-        let decision = molten::fabric_consistency::fastpath::evaluate_stable_view(
-            &attempt,
-            molten::fabric_consistency::fastpath::DerivedQuorums {
-                majority: 2,
-                superquorum: 3,
-                tolerated_failures: 1,
-                fast_path_requires_every_replica: true,
-            },
-        );
+        // The derived five-replica quorums: superquorum 4, so a superquorum can omit the proposer.
+        let quorums = molten::fabric_consistency::fastpath::derive_quorums(5)
+            .ok_or_else(|| std::io::Error::other("five replicas must derive fast-path quorums"))?;
+        let decision = molten::fabric_consistency::fastpath::evaluate_stable_view(&attempt, quorums);
         self.conflict_free = conflict_free;
         self.decision = match decision {
             molten::fabric_consistency::fastpath::StableViewDecision::FastCommitted => {
@@ -108,6 +109,7 @@ impl FastPathDriver {
             molten::fabric_consistency::fastpath::StableViewDecision::OriginalOnly => "OriginalOnly".to_owned(),
             molten::fabric_consistency::fastpath::StableViewDecision::Fallback(reason) => format!("{reason:?}"),
         };
+        Ok(())
     }
 
     fn converge(&mut self, command: String) -> quint_connect::Result {
@@ -115,7 +117,7 @@ impl FastPathDriver {
         let outcome = self
             .ledger
             .converge(&operation(&command))
-            .map_err(|issue| std::io::Error::other(format!("model convergence rejected: {issue:?}")))?;
+            .map_err(|issue| std::io::Error::other(molten::fabric_consistency::fastpath::failure(issue)))?;
         if outcome.is_applied {
             self.applied.push(command.clone());
             self.application_events += 1;
@@ -184,7 +186,7 @@ impl Driver for FastPathDriver {
                 pick(step, "ack_mode")?,
                 pick(step, "promise_mode")?,
                 pick(step, "conflict_free")?,
-            ),
+            )?,
             "Converge" => self.converge(pick(step, "command")?)?,
             other => return Err(std::io::Error::other(format!("unknown Quint action {other}")).into()),
         }
@@ -198,7 +200,7 @@ impl State<FastPathDriver> for Projection {
         // Identities/order below come only from real admission/convergence outcomes.
         // The model supplies the caller's ordered-convergence precondition; the
         // ledger itself does not implement a consensus ordering engine.
-        assert_eq!(driver.ledger.applied_count(), driver.applied.len());
+        assert_eq!(driver.ledger.applied_operations().count(), driver.applied.len());
         Ok(Self {
             phase: format!("{:?}", driver.recovery.phase),
             acceleration_view: driver.recovery.acceleration_view,
@@ -231,6 +233,17 @@ include!("parts/fastpathquint/p000/body.rs");
     seed = "5"
 )]
 fn mixed_view_guard_replay() -> impl Driver {
+    FastPathDriver::empty()
+}
+
+// r[verify molten.consensus.fast_path_model.stable_view]
+#[quint_connect::quint_test(
+    spec = "verification/tla/ConsensusFastPath.qnt",
+    test = "proposerAcknowledgementTest",
+    max_samples = 1,
+    seed = "5"
+)]
+fn proposer_acknowledgement_replay() -> impl Driver {
     FastPathDriver::empty()
 }
 

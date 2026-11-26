@@ -82,10 +82,10 @@ async fn send_stale_leader_frame(
         message: Message::AppendEntries {
             term: STALE_LEADER_TERM,
             leader_id: super::super::tests::NODE_A.to_string(),
-            prev_log_index: INITIAL_LOG_INDEX,
+            prev_log_index: REQUEST_INDEX,
             prev_log_term: STALE_LEADER_TERM,
             entries: Vec::new(),
-            leader_commit: INITIAL_LOG_INDEX,
+            leader_commit: REQUEST_INDEX,
             config_epoch: state.membership.config_epoch,
             fencing_epoch: state.profile.fencing_epoch,
         },

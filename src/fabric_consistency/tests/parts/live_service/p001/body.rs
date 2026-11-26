@@ -130,9 +130,7 @@ impl CommittedBatchHandler for ApplicationHandler {
         Ok(test_ref("service-application-snapshot-handler"))
     }
 
-    fn apply_batch(&mut self, _commands: &[Command]) -> crate::error::Result<String> {
-        Ok(test_ref("service-application-handler"))
-    }
+    fn apply_batch(&mut self, _batch: &CommittedBatch) -> crate::error::Result<String> { Ok(test_ref("service-application-handler")) }
 }
 
 // r[verify molten.fabric_consistency.live_service_ports]

@@ -17,7 +17,7 @@ impl CommittedBatchHandler for AssemblyApplicationHandler {
         Ok(super::tests::test_ref("assembled-application-snapshot-evidence"))
     }
 
-    fn apply_batch(&mut self, _commands: &[Command]) -> crate::error::Result<String> {
+    fn apply_batch(&mut self, _batch: &CommittedBatch) -> crate::error::Result<String> {
         Ok(super::tests::test_ref("assembled-application-evidence"))
     }
 }

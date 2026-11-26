@@ -2,6 +2,7 @@ use super::*;
 
 mod contexts;
 mod plan;
+mod regressions;
 pub(in crate::fabric_consistency::raft) mod setup;
 #[path = "trace/capture.rs"]
 mod trace_capture;
@@ -20,6 +21,9 @@ const LIVE_ELECTION_MIN_TICKS: u64 = 2;
 const LIVE_ELECTION_MAX_TICKS: u64 = 3;
 const LIVE_FABRIC_BINDING_COUNT: usize = 7;
 const LIVE_TERM: u64 = 1;
+/// A leader elected from an empty log appends its no-op at the first index; its first client
+/// request follows it.
+const FIRST_REQUEST_INDEX: u64 = INITIAL_LOG_INDEX + NEXT_LOG_INDEX_STEP;
 
 #[derive(Default)]
 pub(super) struct ApplicationHandler {
@@ -50,13 +54,14 @@ impl CommittedBatchHandler for ApplicationHandler {
         Ok(super::tests::test_ref("live-cluster-snapshot-restore"))
     }
 
-    fn apply_batch(&mut self, commands: &[Command]) -> crate::error::Result<String> {
+    fn apply_batch(&mut self, batch: &CommittedBatch) -> crate::error::Result<String> {
+        let request_refs = batch.commands.iter().map(|committed| committed.command.request_ref.clone());
         if let Some(application) = &mut self.collaboration {
-            let receipt = application.apply_batch(commands)?;
-            self.applied_request_refs.extend(commands.iter().map(|command| command.request_ref.clone()));
+            let receipt = application.apply_batch(batch)?;
+            self.applied_request_refs.extend(request_refs);
             return Ok(receipt);
         }
-        self.applied_request_refs.extend(commands.iter().map(|command| command.request_ref.clone()));
+        self.applied_request_refs.extend(request_refs);
         Ok(super::tests::test_ref("live-cluster-application"))
     }
 }
@@ -117,15 +122,15 @@ async fn three_endpoint_services_elect_commit_read_and_catch_up() {
 
     assert_eq!(node_a.service.state().role, ReplicaRole::Leader);
     assert_eq!(node_a.service.state().current_term, LIVE_TERM);
-    assert_eq!(node_a.service.state().commit_index, INITIAL_LOG_INDEX);
-    assert_eq!(node_b.service.state().commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(node_a.service.state().commit_index, FIRST_REQUEST_INDEX);
+    assert_eq!(node_b.service.state().commit_index, FIRST_REQUEST_INDEX);
     assert!(node_a.service.state().pending_reads.is_empty());
     assert_eq!(node_a.service.state().quorum_confirmed_term, Some(LIVE_TERM));
-    assert_eq!(node_a.service.state().completed_requests.get(&request_ref), Some(&INITIAL_LOG_INDEX));
-    assert_eq!(node_b.service.state().completed_requests.get(&request_ref), Some(&INITIAL_LOG_INDEX));
-    assert_eq!(node_c.service.state().commit_index, INITIAL_LOG_INDEX);
-    assert_eq!(node_c.service.state().last_applied, INITIAL_LOG_INDEX);
-    assert_eq!(node_c.service.state().completed_requests.get(&request_ref), Some(&INITIAL_LOG_INDEX));
+    assert_eq!(node_a.service.state().completed_requests.get(&request_ref), Some(&FIRST_REQUEST_INDEX));
+    assert_eq!(node_b.service.state().completed_requests.get(&request_ref), Some(&FIRST_REQUEST_INDEX));
+    assert_eq!(node_c.service.state().commit_index, FIRST_REQUEST_INDEX);
+    assert_eq!(node_c.service.state().last_applied, FIRST_REQUEST_INDEX);
+    assert_eq!(node_c.service.state().completed_requests.get(&request_ref), Some(&FIRST_REQUEST_INDEX));
     assert_eq!(
         node_c.service.ports().application.handler().restored_application_state_ref,
         Some(application_state_ref)
@@ -170,7 +175,7 @@ fn assert_selected_evidence_and_readback(
     crate::preserves_rail::validate_content_ref(&health.evidence_ref).expect("aggregate health ref");
     let readback =
         crate::fabric_consistency::live_replica_readback(group, &node_a.service).expect("live operator readback");
-    assert_eq!(readback.commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(readback.commit_index, FIRST_REQUEST_INDEX);
     assert!(!readback.production_admitted);
     assert!(readback.selected_evidence_refs.len() <= crate::fabric_consistency::MAX_OPERATOR_EVIDENCE_REFS);
     crate::preserves_rail::validate_content_ref(&readback.readback_ref).expect("live operator readback ref");

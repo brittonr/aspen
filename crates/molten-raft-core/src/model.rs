@@ -1,9 +1,11 @@
 //! Replica vocabulary: static bounds, profile, log entries, snapshots, events, effects and state.
 
+mod barrier;
 mod input;
 mod output;
 mod status;
 
+pub use barrier::*;
 pub use input::*;
 pub use output::*;
 pub use status::*;

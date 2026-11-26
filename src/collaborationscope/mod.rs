@@ -31,6 +31,9 @@ mod store;
 #[cfg(test)]
 pub(crate) mod fixtures;
 #[cfg(test)]
+#[path = "simulation/indextests.rs"]
+mod indextests;
+#[cfg(test)]
 #[path = "admission/installationtests.rs"]
 mod installationtests;
 #[cfg(test)]

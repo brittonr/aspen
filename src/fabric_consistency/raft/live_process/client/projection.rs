@@ -82,12 +82,18 @@ pub(super) fn duplicate_if_requested(
         .iter()
         .find(|entry| entry.request_ref == request)
         .ok_or_else(|| crate::error::Failure::invalid_harness("mutant admitted entry unavailable"))?;
-    let command = Command {
-        request_ref: entry.request_ref.clone(),
-        command_ref: entry.command_ref.clone(),
-        command_schema_ref: entry.command_schema_ref.clone(),
+    let batch = CommittedBatch {
+        last_index: entry.index,
+        commands: vec![CommittedCommand {
+            log_index: entry.index,
+            command: Command {
+                request_ref: entry.request_ref.clone(),
+                command_ref: entry.command_ref.clone(),
+                command_schema_ref: entry.command_schema_ref.clone(),
+            },
+        }],
     };
-    let receipt = node.service.ports_mut().application.handler_mut().apply_batch(&[command])?;
+    let receipt = node.service.ports_mut().application.handler_mut().apply_batch(&batch)?;
     let count = node
         .service
         .ports()

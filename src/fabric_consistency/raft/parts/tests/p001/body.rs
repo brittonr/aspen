@@ -19,6 +19,18 @@ pub(super) fn elect_node_a() -> (ReplicaState, ReplicaState) {
     (leader.next, vote.next)
 }
 
+/// Commit the leader's election no-op through `follower`, as the leader's first heartbeat round
+/// does; returns the leader and follower after the commit.
+pub(super) fn commit_leader_noop(leader: &ReplicaState, follower: &ReplicaState) -> (ReplicaState, ReplicaState) {
+    let heartbeat = apply_replica_event(leader, ReplicaEvent::HeartbeatTimeout).expect("no-op heartbeat");
+    let append = sent_envelope_to(&heartbeat, &follower.node_id);
+    let replicated = apply_replica_event(follower, ReplicaEvent::Message { envelope: append }).expect("no-op append");
+    let response = sent_envelope_to(&replicated, &leader.node_id);
+    let committed =
+        apply_replica_event(&heartbeat.next, ReplicaEvent::Message { envelope: response }).expect("no-op commit");
+    (committed.next, replicated.next)
+}
+
 pub(super) fn committed_leader() -> ReplicaState {
     let (leader, follower) = elect_node_a();
     let proposal = apply_replica_event(&leader, ReplicaEvent::Propose {

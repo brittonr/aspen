@@ -34,28 +34,21 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Application {
         Ok(receipt_ref)
     }
 
-    fn apply_batch(&mut self, commands: &[crate::fabric_consistency::raft::Command]) -> crate::error::Result<String> {
-        if commands.is_empty() || commands.len() > MAX_OPERATIONS {
+    /// Every batch, a batch of leader no-ops alone included, advances `committed_index` to the
+    /// batch's last log index, so it stays equal to the Raft applied index that the currentness
+    /// check compares it with.
+    fn apply_batch(&mut self, batch: &crate::fabric_consistency::raft::CommittedBatch) -> crate::error::Result<String> {
+        if batch.commands.len() > MAX_OPERATIONS {
             return Err(denied(Denial::Bound));
         }
-        let batch = self.plan_committed(commands)?;
-        if batch.next == self.state {
-            if commands.len() == 1 {
-                return self.store.result(&commands[0].request_ref);
-            }
-            let results = commands
-                .iter()
-                .map(|command| self.store.result(&command.request_ref).map(crate::preserves_rail::string))
-                .collect::<crate::error::Result<Vec<_>>>()?;
-            return crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-                "collaboration-idempotent-batch-v1",
-                results,
-            ));
+        let plan = self.plan_committed(batch)?;
+        if plan.next == self.state {
+            return self.replayed_result(&batch.commands);
         }
-        let receipt = receipt_value(self, &batch.reference, &batch.next, commands, batch.outcomes);
-        let receipt_ref = self.store.commit(&self.reference, &batch.next, &receipt)?;
-        self.state = batch.next;
-        self.reference = batch.reference;
+        let receipt = receipt_value(self, &plan.reference, &plan.next, &batch.commands, plan.outcomes);
+        let receipt_ref = self.store.commit(&self.reference, &plan.next, &receipt)?;
+        self.state = plan.next;
+        self.reference = plan.reference;
         self.publish_value(&state_value(&self.state))?;
         self.publish_value(&receipt)?;
         Ok(receipt_ref)
@@ -63,61 +56,104 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Application {
 }
 
 impl Application {
-    fn plan_committed(&mut self, commands: &[crate::fabric_consistency::raft::Command]) -> crate::error::Result<Batch> {
-        let mut batch = Batch {
+    fn plan_committed(
+        &mut self,
+        batch: &crate::fabric_consistency::raft::CommittedBatch,
+    ) -> crate::error::Result<Batch> {
+        let mut plan = Batch {
             next: self.state.clone(),
             reference: self.reference.clone(),
-            outcomes: Vec::with_capacity(commands.len()),
+            outcomes: Vec::with_capacity(batch.commands.len()),
         };
-        for command in commands {
-            if command.command_schema_ref != command_schema_ref()? {
+        let mut previous_index = None;
+        for committed in &batch.commands {
+            if previous_index.is_some_and(|index| committed.log_index <= index)
+                || committed.log_index > batch.last_index
+            {
                 return Err(denied(Denial::Domain));
             }
-            let value = self.materialize_command(&command.command_ref)?;
-            let (request, decisions) = command::parse_proposal(&value)?;
-            if request.reference.as_str() != command.request_ref {
-                return Err(denied(Denial::Domain));
-            }
-            let outcome = if self.store.has_result(&command.request_ref)? {
-                "duplicate"
-            } else {
-                match preview_mutation(&batch.next, &batch.reference, &request, &decisions) {
-                    Ok(MutationPlan::Apply(applied)) => {
-                        batch.next = applied;
-                        advance_index(&mut batch.next)?;
-                        "applied"
-                    }
-                    Ok(MutationPlan::Duplicate(_)) => "duplicate",
-                    Err(reason) => {
-                        // An ordered but stale/conflicting command is a denied
-                        // collaboration transition, not a failed Raft application.
-                        // Only engine progress advances; scope/binding state stays put.
-                        advance_index(&mut batch.next)?;
-                        reason.as_str()
-                    }
-                }
-            };
-            batch.reference = validated_state_ref(&batch.next)?;
-            batch.outcomes.push(crate::preserves_rail::record("collaboration-command-outcome-v1", vec![
-                crate::preserves_rail::string(&command.request_ref),
+            previous_index = Some(committed.log_index);
+            let outcome = self.plan_command(&mut plan.next, &plan.reference, committed)?;
+            plan.reference = validated_state_ref(&plan.next)?;
+            plan.outcomes.push(crate::preserves_rail::record("collaboration-command-outcome-v1", vec![
+                crate::preserves_rail::string(&committed.command.request_ref),
                 crate::preserves_rail::string(outcome),
             ]));
         }
-        Ok(batch)
+        if batch.last_index > plan.next.currentness.committed_index {
+            plan.next.currentness.committed_index = batch.last_index;
+            plan.reference = validated_state_ref(&plan.next)?;
+        }
+        Ok(plan)
     }
-}
 
-fn advance_index(state: &mut State) -> crate::error::Result<()> {
-    state.currentness.committed_index =
-        state.currentness.committed_index.checked_add(1).ok_or_else(|| denied(Denial::Bound))?;
-    Ok(())
+    /// Plan one command at its log index. A command at or below `committed_index` was applied
+    /// before (a redelivery or a restart replay) and keeps its stored result.
+    fn plan_command(
+        &mut self,
+        next: &mut State,
+        reference: &StateRef,
+        committed: &crate::fabric_consistency::raft::CommittedCommand,
+    ) -> crate::error::Result<&'static str> {
+        let command = &committed.command;
+        if command.command_schema_ref != command_schema_ref()? {
+            return Err(denied(Denial::Domain));
+        }
+        let value = self.materialize_command(&command.command_ref)?;
+        let (request, decisions) = command::parse_proposal(&value)?;
+        if request.reference.as_str() != command.request_ref {
+            return Err(denied(Denial::Domain));
+        }
+        let has_result = self.store.has_result(&command.request_ref)?;
+        if committed.log_index <= next.currentness.committed_index {
+            return if has_result {
+                Ok("duplicate")
+            } else {
+                Err(denied(Denial::Stale))
+            };
+        }
+        let outcome = if has_result {
+            "duplicate"
+        } else {
+            match preview_mutation(next, reference, &request, &decisions) {
+                Ok(MutationPlan::Apply(applied)) => {
+                    *next = applied;
+                    "applied"
+                }
+                Ok(MutationPlan::Duplicate(_)) => "duplicate",
+                // An ordered but stale/conflicting command is a denied collaboration transition,
+                // not a failed Raft application. Only engine progress advances; scope/binding
+                // state stays put.
+                Err(reason) => reason.as_str(),
+            }
+        };
+        next.currentness.committed_index = committed.log_index;
+        Ok(outcome)
+    }
+
+    fn replayed_result(
+        &self,
+        commands: &[crate::fabric_consistency::raft::CommittedCommand],
+    ) -> crate::error::Result<String> {
+        if let [committed] = commands {
+            return self.store.result(&committed.command.request_ref);
+        }
+        let results = commands
+            .iter()
+            .map(|committed| self.store.result(&committed.command.request_ref).map(crate::preserves_rail::string))
+            .collect::<crate::error::Result<Vec<_>>>()?;
+        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
+            "collaboration-idempotent-batch-v1",
+            results,
+        ))
+    }
 }
 
 fn receipt_value(
     application: &Application,
     after: &StateRef,
     state: &State,
-    commands: &[crate::fabric_consistency::raft::Command],
+    commands: &[crate::fabric_consistency::raft::CommittedCommand],
     outcomes: Vec<preserves::IOValue>,
 ) -> preserves::IOValue {
     crate::preserves_rail::record("collaboration-commit-receipt-v1", vec![
@@ -126,7 +162,10 @@ fn receipt_value(
         currentness_value(&state.currentness),
         crate::preserves_rail::string("machine-loss-durable"),
         crate::preserves_rail::sequence(
-            commands.iter().map(|command| crate::preserves_rail::string(&command.request_ref)).collect(),
+            commands
+                .iter()
+                .map(|committed| crate::preserves_rail::string(&committed.command.request_ref))
+                .collect(),
         ),
         crate::preserves_rail::record("collaboration-durability-profile-v1", vec![
             crate::preserves_rail::string(application.store.profile_ref()),

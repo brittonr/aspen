@@ -10,6 +10,13 @@ const PHASE_ENV: &str = "MOLTEN_SCOPE_PROCESS_PHASE";
 const FILTER: &str = "fabric_consistency::raft::collaboration_process::participant";
 const NODES: [&str; 3] = ["node-a", "node-b", "node-c"];
 const POLLS: usize = 3000;
+// Each elected leader first commits its no-op, and the collaboration applied index counts it.
+/// The fresh leader's no-op takes index 1, so the concurrent pair commits at 2 and 3.
+const FRESH_PAIR_INDEX: u64 = 3;
+/// The membership removal commits after the pair; the fresh snapshot covers it.
+const FRESH_REMOVAL_INDEX: u64 = 4;
+/// The recovered leader's no-op takes index 5, so the recovered member commits at 6.
+const RECOVERED_MEMBER_INDEX: u64 = 6;
 #[test]
 fn participant() {
     let Some(root) = std::env::var_os(ROOT_ENV) else {
@@ -35,7 +42,7 @@ fn three_participant_conflict_partition_restart_snapshot_and_currentness_recover
     wait_nodes(root, "fresh", "done");
     let pids: std::collections::BTreeSet<_> = fresh.iter().map(|child| child.0.id()).collect();
     assert_eq!(pids.len(), 3);
-    check_states(root, "fresh", 3, 1, 3);
+    check_states(root, "fresh", 3, 1, FRESH_REMOVAL_INDEX);
     for child in &mut fresh {
         child.0.kill().expect("crash");
         child.0.wait().expect("reap");
@@ -47,7 +54,7 @@ fn three_participant_conflict_partition_restart_snapshot_and_currentness_recover
     wait_nodes(root, "recover", "ready");
     signal(&root.join("recover-start.preserves"));
     wait_nodes(root, "recover", "done");
-    check_states(root, "recover", 4, 2, 4);
+    check_states(root, "recover", 4, 2, RECOVERED_MEMBER_INDEX);
     signal(&root.join("recover-stop.preserves"));
     for child in &mut recovered {
         child.wait();

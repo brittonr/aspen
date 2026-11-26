@@ -1,9 +1,7 @@
 //! Deterministic three-node configuration materialization. Output remains unsigned and
 //! unprovisioned.
 mod network;
-mod node;
-#[cfg(test)]
-pub(super) use node::rebind_durable_log_records;
+pub(super) mod node;
 #[cfg(test)]
 mod tests;
 mod validation;

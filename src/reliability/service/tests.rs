@@ -27,12 +27,26 @@ fn committed_registry_replaces_value_and_restores_exact_snapshot() {
     let mut registry = registry();
     assert_eq!(registry.value(), serde_json::json!({"type":"null"}));
     let first = command(&registry, 1);
-    let snapshot_ref = crate::fabric_consistency::raft::CommittedBatchHandler::apply_batch(&mut registry, &[first])
-        .expect("first committed write");
+    let snapshot_ref = crate::fabric_consistency::raft::CommittedBatchHandler::apply_batch(
+        &mut registry,
+        &crate::fabric_consistency::raft::CommittedBatch::contiguous(1, [first]),
+    )
+    .expect("first committed write");
+    assert_eq!(registry.value(), serde_json::json!({"type":"integer", "value":1}));
+    let noop_only = crate::fabric_consistency::raft::CommittedBatch {
+        last_index: 2,
+        commands: Vec::new(),
+    };
+    let noop_ref = crate::fabric_consistency::raft::CommittedBatchHandler::apply_batch(&mut registry, &noop_only)
+        .expect("leader no-op batch");
+    assert_eq!(noop_ref, snapshot_ref);
     assert_eq!(registry.value(), serde_json::json!({"type":"integer", "value":1}));
     let second = command(&registry, 2);
-    crate::fabric_consistency::raft::CommittedBatchHandler::apply_batch(&mut registry, &[second])
-        .expect("replacement committed write");
+    crate::fabric_consistency::raft::CommittedBatchHandler::apply_batch(
+        &mut registry,
+        &crate::fabric_consistency::raft::CommittedBatch::contiguous(3, [second]),
+    )
+    .expect("replacement committed write");
     assert_eq!(registry.value(), serde_json::json!({"type":"integer", "value":2}));
     crate::fabric_consistency::raft::CommittedBatchHandler::restore_snapshot(
         &mut registry,
@@ -54,7 +68,11 @@ fn invalid_commit_batch_and_snapshot_do_not_partially_mutate_registry() {
         ..valid.clone()
     };
     assert!(
-        crate::fabric_consistency::raft::CommittedBatchHandler::apply_batch(&mut registry, &[valid, invalid]).is_err()
+        crate::fabric_consistency::raft::CommittedBatchHandler::apply_batch(
+            &mut registry,
+            &crate::fabric_consistency::raft::CommittedBatch::contiguous(1, [valid, invalid])
+        )
+        .is_err()
     );
     assert_eq!(registry.value(), serde_json::json!({"type":"null"}));
     assert!(

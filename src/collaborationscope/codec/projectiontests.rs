@@ -19,7 +19,9 @@ fn admitted(label: &str) -> Admitted {
     let mutation = fixtures::add_member(application.state(), "status-member").expect("membership request");
     let staged_at = current(&application);
     let command = authority.stage(&mut application, staged_at, mutation, &replay).expect("authority");
-    application.apply_batch(&[command]).expect("membership commit");
+    application
+        .apply_batch(&crate::fabric_consistency::raft::CommittedBatch::contiguous(1, [command]))
+        .expect("membership commit");
     let snapshot = authority.snapshot(&application, current(&application), &replay).expect("read admission");
     Admitted {
         _workspace: workspace,

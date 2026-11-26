@@ -181,14 +181,34 @@ fn become_leader(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> 
     transition.next.quorum_confirmed_term = Some(transition.next.current_term);
     transition.next.next_index.clear();
     transition.next.match_index.clear();
+    for voter in support::peers(&transition.next) {
+        transition.next.next_index.insert(voter, next_log_index);
+    }
+    append_leader_noop(transition, next_log_index);
     transition
         .next
         .match_index
         .insert(transition.next.node_id.clone(), support::last_log_index(&transition.next));
-    for voter in support::peers(&transition.next) {
-        transition.next.next_index.insert(voter, next_log_index);
-    }
     transition.effects.extend(support::append_effects_for_all(&transition.next)?);
     transition.effects.push(ReplicaEffect::ArmHeartbeatTimer);
     Ok(())
+}
+
+/// Append the new leader's current-term no-op (Raft §5.4.2 and §8), durably before any append
+/// carries it, so the leader commits an entry of its own term, and with it every older entry it
+/// holds, without waiting for a client write. A leader whose log is at its bound appends none, as
+/// it would refuse a proposal; its first client entry after compaction then serves the same
+/// purpose.
+// r[impl molten.consensus.raft_replication_and_recovery_liveness]
+fn append_leader_noop(transition: &mut MessagePlan<'_>, index: u64) {
+    if transition.next.log.len() >= transition.next.profile.max_log_entries {
+        return;
+    }
+    let noop = ReplicatedEntry::leader_noop(index, transition.next.current_term);
+    transition.next.log.push(noop.clone());
+    transition.effects.push(ReplicaEffect::PersistEntries {
+        truncate_from: None,
+        entries: vec![noop],
+    });
+    transition.effects.push(ReplicaEffect::FlushLog { through_index: index });
 }

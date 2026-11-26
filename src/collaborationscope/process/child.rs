@@ -137,11 +137,12 @@ async fn recover(
 }
 fn completed(node: &live_cluster::Node, root: &std::path::Path, phase: &str, progress: &flow::Progress) -> bool {
     if phase == "fresh" {
-        node.service.state().last_applied == 3
+        node.service.state().last_applied == FRESH_REMOVAL_INDEX
             && root.join("partition.preserves").is_file()
             && (node.service.state().role != ReplicaRole::Leader || progress.partition_pending(node))
     } else {
-        node.service.state().last_applied == 4 && node.service.state().rejoin == ReplicaRejoin::Voter
+        node.service.state().last_applied == RECOVERED_MEMBER_INDEX
+            && node.service.state().rejoin == ReplicaRejoin::Voter
     }
 }
 async fn checkpoint(
@@ -161,7 +162,8 @@ async fn checkpoint(
     let state = crate::collaboration_scope::state_value(application.state());
     let state_ref = application.state_ref().as_str().to_string();
     if phase == "fresh"
-        && node.service.state().snapshot.as_ref().map(|snapshot| snapshot.last_included_index) != Some(3)
+        && node.service.state().snapshot.as_ref().map(|snapshot| snapshot.last_included_index)
+            != Some(FRESH_REMOVAL_INDEX)
     {
         applied(
             node.service

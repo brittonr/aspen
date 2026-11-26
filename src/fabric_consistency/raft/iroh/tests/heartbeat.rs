@@ -113,7 +113,7 @@ fn node_a_input(endpoint: crate::fabric_transport::Endpoint) -> crate::fabric_tr
 /// The heartbeat reaches C while B's send is still pending, and the round ends within one timeout.
 // r[verify molten.consensus.raft_replication_and_recovery_liveness]
 #[tokio::test]
-async fn a_stalled_voter_does_not_delay_the_heartbeat_to_a_live_follower() {
+async fn a_stalled_voter_does_not_delay_the_leader_tick_to_a_live_follower() {
     let (leader, _follower) = super::super::tests::elect_node_a();
     let stalled = crate::fabric_transport::cross_process::tests::listener_with_secret(STALLED_SECRET_BYTE).await;
     let stalled_endpoint = stalled.handoff().clone();

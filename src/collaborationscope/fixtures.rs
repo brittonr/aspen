@@ -138,6 +138,10 @@ impl basalt::ucan::CaveatPolicySet for NoCaveats {
     }
 }
 
+/// Fixture membership expiry, a committed log position past every fixture scenario's positions;
+/// each leader no-op takes a position too.
+const MEMBER_EXPIRY_POSITION: u64 = 16;
+
 pub(crate) fn add_member(state: &State, label: &str) -> crate::error::Result<Mutation> {
     let scope = state.scopes.get(&space_ref()).ok_or_else(|| denied(Denial::Missing))?;
     let member = Membership {
@@ -146,7 +150,7 @@ pub(crate) fn add_member(state: &State, label: &str) -> crate::error::Result<Mut
         role: MembershipRole::Participant,
         abilities: [Ability::Read].into_iter().collect(),
         start_epoch: scope.membership_epoch + 1,
-        expires_at: Some(5),
+        expires_at: Some(MEMBER_EXPIRY_POSITION),
         decision: DecisionRef::new(reference("requested-membership-evidence")).map_err(|_| denied(Denial::Domain))?,
         operation: molten_core::nominal::OperationRef::new(format!("operation-{}", state.currentness.committed_index))
             .map_err(|_| denied(Denial::Domain))?,

@@ -33,6 +33,8 @@ const REQUEST_LABEL: &str = "distinct-process-request";
 const APPLICATION_STATE_LABEL: &str = "distinct-process-application-state";
 const QUORUM_LOSS_REQUEST_LABEL: &str = "distinct-process-quorum-loss-request";
 const STALE_LEADER_TERM: u64 = 1;
+/// The fixed request's index: the first leader's election no-op holds the first index.
+const REQUEST_INDEX: u64 = INITIAL_LOG_INDEX + NEXT_LOG_INDEX_STEP;
 const EVENT_LOOP_LIMIT: usize = crate::fabric_simulation::bounded_client::CLIENT_EVENT_LOOP_LIMIT;
 const INGRESS_EVENT_CAPACITY: usize = 32;
 /// Per-window ingress budget: a rate, so a long harness run never exhausts ingress.
