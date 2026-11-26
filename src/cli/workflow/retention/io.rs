@@ -3,15 +3,18 @@ pub(crate) fn read_preserves_file(path: &std::path::Path) -> molten::error::Resu
     molten::preserves_rail::parse_text(&text)
 }
 
+/// Writes a retention artifact to `out`, or prints it; the value may be the kernel's packed value
+/// or an `IOValue`.
 pub(crate) fn write_optional_preserves(
     out: Option<&std::path::PathBuf>,
-    value: &preserves::IOValue,
+    value: &dyn molten::retention::ArtifactValue,
 ) -> molten::error::Result<bool> {
+    let text = molten::preserves_rail::to_text(&value.io_value()?)?;
     if let Some(path) = out {
-        write_file(path, &molten::preserves_rail::to_text(value)?)?;
+        write_file(path, &text)?;
         Ok(true)
     } else {
-        println!("{}", molten::preserves_rail::to_text(value)?);
+        println!("{text}");
         Ok(false)
     }
 }

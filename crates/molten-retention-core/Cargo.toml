@@ -10,7 +10,7 @@ publish = false
 path = "src/lib.rs"
 
 [dependencies]
-molten-preserves-core = { path = "../molten-preserves-core" }
+molten-preserves-core = { path = "../molten-preserves-core", default-features = false }
 
 [dev-dependencies]
 hegeltest = { git = "https://github.com/hegeldev/hegel-rust", rev = "ed949b8084595cb467e983747f1089e214965ac6", features = ["native"] }

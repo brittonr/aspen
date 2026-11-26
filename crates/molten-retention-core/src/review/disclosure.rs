@@ -1,4 +1,13 @@
 //! How much of a candidate bundle an export may disclose.
+//!
+//! Non-internal exports scan the bundle, its explanation, and every exported artifact for
+//! sensitive markers ([`crate::review::scrub`]). A public export with markers is denied; a
+//! diagnostic export passes and the shell writes the redacted view next to it.
+
+use molten_preserves_core::model::*;
+
+use crate::codec::reader::*;
+use crate::codec::shapes::*;
 
 /// The disclosure profile of a candidate bundle export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,4 +45,153 @@ impl CandidateBundleExportProfile {
             Self::Diagnostic => "diagnostic-redacted-view",
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CandidateBundleProfile {
+    pub profile_ref: String,
+    pub decision: String,
+    pub profile: String,
+    pub loss_classification: String,
+    pub bundle_ref: String,
+    pub marker_refs: Vec<String>,
+    pub diagnostics: Vec<String>,
+    pub value: PackedValue,
+}
+
+/// The fields of a `retention-candidate-bundle-profile-v1` record.
+#[derive(Debug, Clone, Copy)]
+pub struct CandidateBundleProfileValueInput<'a> {
+    pub profile: CandidateBundleExportProfile,
+    pub decision: &'a str,
+    pub bundle_ref: &'a str,
+    pub marker_refs: &'a [String],
+    pub diagnostics: &'a [String],
+}
+
+const NOTES_LABEL: &str = "retention bundle profile diagnostics";
+
+// r[impl molten.resources.no_std_retention_and_resources_kernels]
+/// The disclosure decision for exporting `bundle` under `profile`.
+///
+/// `scanned` holds the `(path, value)` pairs the shell read after the bundle itself:
+/// `("/explain", explain)`, then every `("/artifacts/<dir>/<file name>", value)` in listing
+/// order. The bundle value is scanned first, at `/bundle`. Internal exports scan nothing.
+pub fn profile_candidate_bundle(
+    profile: CandidateBundleExportProfile,
+    bundle: &crate::review::manifest::CandidateBundle,
+    scanned: &[(String, PackedValue)],
+) -> crate::failure::Result<CandidateBundleProfile> {
+    let mut marker_refs = Vec::new();
+    if profile != CandidateBundleExportProfile::Internal {
+        crate::review::scrub::collect_sensitive_markers(
+            &bundle.value,
+            "/bundle",
+            &bundle.bundle_ref,
+            &mut marker_refs,
+        )?;
+        for (path, value) in scanned {
+            crate::review::scrub::collect_sensitive_markers(value, path, &bundle.bundle_ref, &mut marker_refs)?;
+        }
+        marker_refs.sort();
+        marker_refs.dedup();
+    }
+    let diagnostics = profile_notes(profile, &marker_refs)?;
+    let is_denied = profile == CandidateBundleExportProfile::Public && !marker_refs.is_empty();
+    let value = candidate_bundle_profile_value(&CandidateBundleProfileValueInput {
+        profile,
+        decision: crate::vocab::pass_or_deny(!is_denied),
+        bundle_ref: &bundle.bundle_ref,
+        marker_refs: &marker_refs,
+        diagnostics: &diagnostics,
+    })?;
+    parse_candidate_bundle_profile(&value)
+}
+
+fn profile_notes(profile: CandidateBundleExportProfile, marker_refs: &[String]) -> crate::failure::Result<Vec<String>> {
+    let count = marker_refs.len();
+    let note = match profile {
+        CandidateBundleExportProfile::Internal => None,
+        CandidateBundleExportProfile::Public => {
+            (count > 0).then(|| format!("retention-bundle-public-sensitive-markers:{count}"))
+        }
+        CandidateBundleExportProfile::Diagnostic => {
+            Some(format!("retention-bundle-diagnostic-redacted-markers:{count}"))
+        }
+    };
+    let mut diagnostics = Vec::new();
+    if let Some(note) = note {
+        crate::guard::push_note(&mut diagnostics, note, NOTES_LABEL)?;
+    }
+    Ok(diagnostics)
+}
+
+pub fn candidate_bundle_profile_value(
+    input: &CandidateBundleProfileValueInput<'_>,
+) -> crate::failure::Result<PackedValue> {
+    crate::vocab::validate_decision(input.decision)?;
+    crate::guard::require_ref(input.bundle_ref, "retention bundle profile bundle ref")?;
+    crate::guard::validate_refs(input.marker_refs, "retention bundle profile marker ref")?;
+    crate::guard::validate_diagnostics(input.diagnostics, NOTES_LABEL)?;
+    let schema_id = molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_PROFILE_SCHEMA;
+    Ok(molten_preserves_core::build::record("retention-candidate-bundle-profile-v1", vec![
+        molten_preserves_core::build::string(schema_id),
+        tagged_text("profile", input.profile.as_str()),
+        tagged_text("loss-classification", input.profile.loss_classification()),
+        tagged_text("decision", input.decision),
+        tagged_text("bundle", input.bundle_ref),
+        tagged_texts("markers", input.marker_refs),
+        tagged_texts("diagnostics", input.diagnostics),
+        checks_value(&[
+            ("profile-is-not-authority", "pass"),
+            ("read-only-profile", "pass"),
+            ("normal-admission-still-required", "pass"),
+            ("plan-apply-execute-still-required", "pass"),
+            ("remote-clearance-import-still-required", "pass"),
+        ]),
+    ]))
+}
+
+pub fn parse_candidate_bundle_profile(value: &PackedValue) -> crate::failure::Result<CandidateBundleProfile> {
+    let message = "expected <retention-candidate-bundle-profile-v1 ...>";
+    let [schema, profile, loss, decision, bundle, markers, diagnostics, checks] =
+        expect_fields(value, "retention-candidate-bundle-profile-v1", 8, message)?
+    else {
+        return Err(crate::failure::KernelError::invalid_harness(message));
+    };
+    let schema_id = molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_PROFILE_SCHEMA;
+    require_schema(schema, schema_id, "retention candidate bundle profile schema")?;
+    let profile = record_string(profile, "profile")?;
+    let parsed_profile = CandidateBundleExportProfile::parse(&profile)?;
+    let loss_classification = record_string(loss, "loss-classification")?;
+    if loss_classification != parsed_profile.loss_classification() {
+        return Err(crate::failure::KernelError::invalid_harness(
+            "retention bundle profile loss classification mismatch",
+        ));
+    }
+    let decision = record_string(decision, "decision")?;
+    crate::vocab::validate_decision(&decision)?;
+    let bundle_ref = record_ref(bundle, "bundle")?;
+    let marker_refs = record_ref_sequence(markers, "markers")?;
+    let diagnostics = record_string_sequence(diagnostics, "diagnostics")?;
+    let checks = parse_checks(checks)?;
+    for name in [
+        "profile-is-not-authority",
+        "read-only-profile",
+        "normal-admission-still-required",
+        "plan-apply-execute-still-required",
+        "remote-clearance-import-still-required",
+    ] {
+        require_check(&checks, name, "retention candidate bundle profile")?;
+    }
+    Ok(CandidateBundleProfile {
+        profile_ref: molten_preserves_core::build::canonical_hash(value),
+        decision,
+        profile,
+        loss_classification,
+        bundle_ref,
+        marker_refs,
+        diagnostics,
+        value: value.clone(),
+    })
 }

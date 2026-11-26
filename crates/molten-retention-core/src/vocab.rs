@@ -42,9 +42,9 @@ pub const ADMISSION_KIND_SUPPORTING_EVIDENCE: &str = "supporting-evidence";
 pub const ADMISSION_KIND_REFERENCE_INDEX: &str = "reference-index";
 pub const ADMISSION_KIND_REMOTE_GC: &str = "remote-gc";
 
-pub const MAX_REFS: usize = 4096;
-pub const MAX_DIAGNOSTICS: usize = 128;
-pub const MAX_TEXT_LEN: usize = 1024;
+pub const MAX_REFS: u64 = 4096;
+pub const MAX_DIAGNOSTICS: u64 = 128;
+pub const MAX_TEXT_LEN: u64 = 1024;
 const _: () = assert!(MAX_REFS <= 100_000);
 const _: () = assert!(MAX_DIAGNOSTICS <= 10_000);
 const _: () = assert!(MAX_TEXT_LEN <= 4096);

@@ -130,7 +130,7 @@ fn import_gc_values(root: &Path, admissions: &GcAdmissions, flow: &GcFlow) -> Re
         &flow.profile.value,
         &flow.verify.value,
     ] {
-        let imported = crate::ledger::import_artifact(root, value)?;
+        let imported = crate::ledger::import_artifact(root, &crate::preserves_rail::iovalue_from_packed(value)?)?;
         refs.push_limited_value(
             crate::preserves_rail::canonical_hash(&imported.receipt_value)?,
             MAX_OPERATOR_REFS,

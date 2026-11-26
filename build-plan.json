@@ -39,8 +39,8 @@
     "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-retention-core/crates/molten-wasm-policy-core#0.1.0",
     "vm-cohort-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-retention-core/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "618cd76ade7647fc5f60058a25714c54f576591fbad04a82468162d89a6fd59f",
-  "inputsHash": "d2135c500f3528ceabc566ea362ed882b3591346a66e0ccc767f47a0c7cc977f",
+  "cargoLockHash": "dad9c8bc97a5acba614d82630ca290cbd51ecdf2680ca876bba18c7b67cdfd45",
+  "inputsHash": "a4dd00afe3ac27bbf9966e65adf2892a829135235021de1f0bcfb64852d51bf3",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2535,6 +2535,10 @@
         {
           "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-retention-core/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-retention-core/crates/molten-retention-core#0.1.0",
+          "externCrateName": "molten_retention_core"
         }
       ],
       "buildDependencies": [],

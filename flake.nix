@@ -1082,7 +1082,7 @@
               "cpufeatures"
               "molten-preserves-core"
             ];
-            compileProbeModule = "src/store.rs";
+            compileProbeModule = "src/port.rs";
             sourceProbeModule = "src/vocab.rs";
           };
           "molten-runtime-admission-core" = {
@@ -1853,7 +1853,8 @@
                     src/artifacts/parts/mod \
                     src/chunk/store.rs \
                     src/chunk/store \
-                    src/retention/parts/mod \
+                    src/retention \
+                    crates/molten-retention-core/src \
                     src/remote/parts/dataspace \
                     src/iroh/parts/exchange \
                     > "$TMPDIR/converted.json"
@@ -1885,8 +1886,8 @@
                     src/main/tests/ops/helpers.rs \
                     src/local_store/tests.rs \
                     src/chunk/store/tests/mod.rs \
-                    src/retention/parts/mod/tests/m000/p000/body.rs \
-                    src/retention/parts/mod/tests/m000/p009/body.rs \
+                    src/retention/tests/verdicts.rs \
+                    src/retention/tests/screening/forgery.rs \
                     src/remote/parts/dataspace/tests/m000/p001/body.rs \
                     src/iroh/parts/exchange/tests/m000/p001/body.rs \
                     src/evidence/parts/chain/tests/m000/p003/body.rs \
@@ -2010,8 +2011,8 @@
                   ast-grep scan --rule "$rule" --json=compact \
                     src/cli/runtime/repro/bundle.rs \
                     src/cli/runtime/repro/bundle/unpack.rs \
-                    src/retention/parts/mod/p028/body.rs \
-                    src/retention/parts/mod/p041/body.rs \
+                    src/retention/parcel \
+                    src/retention/rehearsal.rs \
                     src/cli/ops/dogfood/archive.rs \
                     src/cli/ops/dogfood/io.rs \
                     src/operator/parts/dogfood/p008/body.rs \

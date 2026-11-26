@@ -54,6 +54,6 @@ Worked case: the broad explanation finds no active pin, but replay-class observa
 - [Handbook](../README.md)
 - [World distribution contract](../../world-distribution.md)
 - [Technical companion](../../technical/world-effects/distribution-retention-and-reachability.md)
-- [Candidate explanation collector](../../../src/retention/parts/mod/p038/body.rs)
+- [Candidate explanation collector](../../../crates/molten-retention-core/src/review/canvass.rs)
 - [World projection](../../../crates/molten-core/src/world_distribution/retention.rs)
-- [Plan is not clearance regression](../../../src/retention/parts/mod/tests/m000/p001/body.rs)
+- [Plan is not clearance regression](../../../src/retention/tests/sweep/drafting.rs)

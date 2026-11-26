@@ -12,7 +12,7 @@ The [fabric's non-claims](../../distributed-system-fabric.md#non-claims) extend 
 
 ## Admission makes conjunction visible
 
-Retention's [destructive admission](../../../src/retention/parts/mod/p035/body.rs) shows the pattern. `admit_destructive_evidence_with_root` validates the supplied evidence, then resolves each referenced authority, policy, supporting-evidence, reference-index, and remote-clearance record through the capability-scoped retention root. It reports `has_delete_authority` only when the action is destructive and every one of those resolves. Fresh evidence cannot stand in for missing clearance, and an available store cannot stand in for absent authority. Any unresolved part adds a diagnostic and the decision becomes `deny`.
+Retention's [destructive admission](../../../crates/molten-retention-core/src/screen/gatekeeper.rs) shows the pattern. `admit_destructive_evidence_with_root` validates the supplied evidence, then resolves each referenced authority, policy, supporting-evidence, reference-index, and remote-clearance record through the capability-scoped retention root. It reports `has_delete_authority` only when the action is destructive and every one of those resolves. Fresh evidence cannot stand in for missing clearance, and an available store cannot stand in for absent authority. Any unresolved part adds a diagnostic and the decision becomes `deny`.
 
 This is a conjunction over records the admission reads itself, not over flags the caller asserts. The caller still chooses which refs to present, and a referenced record is only as trustworthy as the store that holds it. Once the refs are supplied, the decision does not consult ambient machine state.
 
@@ -43,5 +43,5 @@ These admission decisions expose decision structure but do not verify every upst
 - [Architecture: authority and adapter ownership](../../architecture.md)
 - [Fabric evidence granularity and non-claims](../../distributed-system-fabric.md)
 - [Modularity evidence-policy-runtime workflow](../../modularity-boundaries.md)
-- [Retention destructive admission](../../../src/retention/parts/mod/p035/body.rs)
+- [Retention destructive admission](../../../crates/molten-retention-core/src/screen/gatekeeper.rs)
 - [Extension-tier admission and tests](../../../crates/molten-core/src/fabric/tier.rs)

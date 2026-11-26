@@ -196,7 +196,7 @@
         let ledger_root = root.join("ledger");
         let retention_root = root.join("retention");
         let fixture = gc_audit_fixture(&retention_root, "catalog-mcp-retention-gc", "chunk-gc");
-        crate::ledger::import_artifact(&ledger_root, &fixture.audit.value).expect("import retention GC audit");
+        crate::ledger::import_artifact(&ledger_root, &crate::preserves_rail::iovalue_from_packed(&fixture.audit.value).expect("artifact value")).expect("import retention GC audit");
 
         let request = mcp_request_value("search_retention_gc", vec![
             record("stage", vec![string("audit")]),

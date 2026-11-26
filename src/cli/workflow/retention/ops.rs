@@ -70,7 +70,7 @@ pub(crate) fn bundle_verify(args: super::command::ops::BundleVerify) -> molten::
     let verify = molten::retention::verify_candidate_bundle(molten::retention::CandidateBundleVerifyInput {
         bundle_dir: &bundle,
     })?;
-    let text = molten::preserves_rail::to_text(&verify.value)?;
+    let text = molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(&verify.value)?)?;
     if let Some(path) = receipt_out {
         super::io::write_file(&path, &text)?;
         eprintln!("retention bundle verify receipt {} written to {}", verify.verify_ref, path.display());

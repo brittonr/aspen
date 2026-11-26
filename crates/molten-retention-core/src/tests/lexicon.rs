@@ -54,7 +54,7 @@ fn validators_name_rejected_values_with_shell_messages() {
 #[test]
 fn port_failures_render_the_failing_side() {
     let kernel: PortError<&str> = PortError::from(KernelError::invalid_harness("expected <retention-pin-v1 ...>"));
-    assert_eq!(kernel.to_string(), "expected <retention-pin-v1 ...>");
+    assert_eq!(kernel.to_string(), "invalid harness artifact: expected <retention-pin-v1 ...>");
     let adapter: PortError<&str> = PortError::Store("io error: missing file");
     assert_eq!(adapter.to_string(), "io error: missing file");
 }

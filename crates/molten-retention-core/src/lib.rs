@@ -40,9 +40,16 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod codec;
+pub mod digest;
 pub mod failure;
+pub mod guard;
+pub mod holds;
+pub mod peer;
 pub mod port;
 pub mod review;
+pub mod screen;
+pub mod sweep;
 pub mod vocab;
 
 #[cfg(test)]
