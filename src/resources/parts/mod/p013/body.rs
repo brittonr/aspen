@@ -78,62 +78,6 @@ fn generate_commit_plan_ref(_input: &AdmissionChainInput) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Status isolation
-// ---------------------------------------------------------------------------
-
-/// Validate that a status operation only changes permitted fields.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StatusOperationInput {
-    pub current_generation: u64,
-    pub proposed_generation: u64,
-    pub changes_desired_ref: bool,
-    pub changes_desired_generation: bool,
-    pub changes_finalizers: bool,
-    pub changes_authority_metadata: bool,
-    pub has_status_condition_evidence: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StatusOperationDecision {
-    pub pass: bool,
-    pub diagnostics: Vec<String>,
-}
-
-/// Validate that a status operation respects status subresource isolation.
-///
-/// A status operation may update observed-state refs and status conditions
-/// for an observed generation, but MUST NOT advance desired generation,
-/// change desired-state refs, alter finalizers, or alter authority-bearing
-/// metadata.
-pub fn validate_status_operation(input: &StatusOperationInput) -> StatusOperationDecision {
-    let mut diagnostics = Vec::new();
-    let mut should_pass = true;
-
-    if input.changes_desired_ref {
-        should_pass = false;
-        diagnostics.push("status operation cannot change desired-state ref".to_string());
-    }
-    if input.changes_desired_generation && input.proposed_generation != input.current_generation {
-        should_pass = false;
-        diagnostics.push("status operation cannot advance desired generation".to_string());
-    }
-    if input.changes_finalizers {
-        should_pass = false;
-        diagnostics.push("status operation cannot alter finalizers".to_string());
-    }
-    if input.changes_authority_metadata {
-        should_pass = false;
-        diagnostics.push("status operation cannot alter authority-bearing metadata".to_string());
-    }
-    if !input.has_status_condition_evidence {
-        should_pass = false;
-        diagnostics.push("status operation must have condition evidence".to_string());
-    }
-
-    StatusOperationDecision { pass: should_pass, diagnostics }
-}
-
-// ---------------------------------------------------------------------------
 // Preserves encoding helpers
 // ---------------------------------------------------------------------------
 
@@ -164,9 +108,3 @@ fn diagnostics_sequence(diagnostics: &[String]) -> IoValue {
     let values: Vec<IoValue> = diagnostics.iter().map(string).collect();
     record("diagnostics", vec![sequence(values)])
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
-// Tests moved to p003/body.rs to avoid duplicate `mod tests`

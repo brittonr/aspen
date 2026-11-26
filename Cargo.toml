@@ -9,6 +9,7 @@ members = [
   "crates/molten-release-policy",
   "crates/molten-raft-core",
   "crates/molten-reliability-model-core",
+  "crates/molten-resources-core",
   "crates/molten-runtime-admission-core",
   "crates/molten-wasm-policy-core",
 ]
@@ -35,6 +36,8 @@ default_scope = [
   "molten-raft-core",
   "-p",
   "molten-reliability-model-core",
+  "-p",
+  "molten-resources-core",
   "-p",
   "molten-runtime-admission-core",
   "-p",
@@ -169,6 +172,7 @@ molten-composition-core = { path = "crates/molten-composition-core" }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
 molten-raft-core = { path = "crates/molten-raft-core" }
 molten-reliability-model-core = { path = "crates/molten-reliability-model-core" }
+molten-resources-core = { path = "crates/molten-resources-core" }
 molten-runtime-admission-core = { path = "crates/molten-runtime-admission-core" }
 molten-wasm-policy-core = { path = "crates/molten-wasm-policy-core" }
 cairn = { git = "https://github.com/OnixResearch/cairn.git", rev = "3b4c280b893f2709aebea21fc51a4f9eeba3fe3b", package = "cairn-core" }
@@ -277,6 +281,9 @@ overflow-checks = true
 overflow-checks = true
 
 [profile.release.package.molten-reliability-model-core]
+overflow-checks = true
+
+[profile.release.package.molten-resources-core]
 overflow-checks = true
 
 [profile.release.package.molten-runtime-admission-core]

@@ -22,6 +22,7 @@ kernels=(
   molten-preserves-core
   molten-raft-core
   molten-reliability-model-core
+  molten-resources-core
   molten-runtime-admission-core
   molten-wasm-policy-core
 )

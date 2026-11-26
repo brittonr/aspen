@@ -801,6 +801,7 @@
           "molten-release-policy"
           "molten-raft-core"
           "molten-reliability-model-core"
+          "molten-resources-core"
           "molten-runtime-admission-core"
           "molten-wasm-policy-core"
         ];
@@ -1068,6 +1069,21 @@
             ];
             compileProbeModule = "src/generator.rs";
             sourceProbeModule = "src/fault.rs";
+          };
+          # r[impl molten.resources.no_std_retention_and_resources_kernels]
+          "molten-resources-core" = {
+            # molten-preserves-core supplies canonical content-ref validation.
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-preserves-core"
+            ];
+            compileProbeModule = "src/records/validate.rs";
+            sourceProbeModule = "src/watch/events.rs";
           };
           "molten-runtime-admission-core" = {
             linkedAllowlist = [ ];
@@ -3388,6 +3404,7 @@
             molten-preserves-core-no-std = noStdKernelCheck "molten-preserves-core";
             molten-raft-core-no-std = noStdKernelCheck "molten-raft-core";
             molten-reliability-model-core-no-std = noStdKernelCheck "molten-reliability-model-core";
+            molten-resources-core-no-std = noStdKernelCheck "molten-resources-core";
             molten-runtime-admission-core-no-std = noStdKernelCheck "molten-runtime-admission-core";
             molten-wasm-policy-core-no-std = noStdKernelCheck "molten-wasm-policy-core";
             clippy = ws.clippy.allWorkspaceMembers;
