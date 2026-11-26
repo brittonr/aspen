@@ -798,6 +798,7 @@
         moltenOwnedCrates = [
           "molten"
           "molten-capability-authority-core"
+          "molten-catalog-upgrades-core"
           "molten-composition-core"
           "molten-core"
           "molten-evidence-proof-core"
@@ -1048,6 +1049,26 @@
             ];
             compileProbeModule = "src/actions/usage.rs";
             sourceProbeModule = "src/denial.rs";
+          };
+          # r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
+          # molten-preserves-core supplies packed values and BLAKE3 identity; the retention,
+          # evidence-proof, and protocol-session kernels supply the parsers the catalog, secret, and
+          # upgrade kernels call directly.
+          "molten-catalog-upgrades-core" = {
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-evidence-proof-core"
+              "molten-preserves-core"
+              "molten-protocol-session-core"
+              "molten-retention-core"
+            ];
+            compileProbeModule = "src/failure.rs";
+            sourceProbeModule = "src/peering/mod.rs";
           };
           "molten-composition-core" = {
             linkedAllowlist = [ ];
@@ -3694,6 +3715,7 @@
             # Full molten-core unit/property tests under the default std feature set.
             molten-core-tests = ws.test.check."molten-core";
             molten-capability-authority-core-no-std = noStdKernelCheck "molten-capability-authority-core";
+            molten-catalog-upgrades-core-no-std = noStdKernelCheck "molten-catalog-upgrades-core";
             molten-composition-core-no-std = noStdKernelCheck "molten-composition-core";
             molten-evidence-proof-core-no-std = noStdKernelCheck "molten-evidence-proof-core";
             molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";

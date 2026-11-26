@@ -136,7 +136,7 @@ authority`, `08-protocol.md → Validity of Caveats`).
 (`molten.runtime_spine.capability_attenuation`) admits scoped allow and deny
 authority only, and states that "rewrite/filter transforms require explicit
 future rule evidence". Plugin grants attenuate by resource refs and evaluation
-turn (`src/plugin/parts/host/p001/body.rs`), which is not a caveat chain.
+turn (`crates/molten-catalog-upgrades-core/src/extension/warrant/shape.rs`), which is not a caveat chain.
 
 **Prerequisite.** UCAN and Basalt own authority in this stack. Check whether the
 UCAN caveat model already expresses a bounded filter over Preserves payloads. If

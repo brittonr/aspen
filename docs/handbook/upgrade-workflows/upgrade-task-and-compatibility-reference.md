@@ -6,7 +6,7 @@ Use this reference to interpret an existing upgrade plan and its receipts, not t
 
 ## Plan fields and review ownership
 
-The [input types](../../../src/upgrades/parts/mod/p000/body.rs), [plan construction](../../../src/upgrades/parts/mod/p006/body.rs), and [validators](../../../src/upgrades/parts/mod/p003/body.rs) are the implementation owners. “Reviewer” below means the evidence owner a human review needs, not an additional schema field.
+The [input types](../../../crates/molten-catalog-upgrades-core/src/migrations/charter/mod.rs), [plan construction](../../../crates/molten-catalog-upgrades-core/src/migrations/charter/encode.rs), and [validators](../../../crates/molten-catalog-upgrades-core/src/migrations/charter/admission.rs) are the implementation owners. “Reviewer” below means the evidence owner a human review needs, not an additional schema field.
 
 | API field group | Meaning | Reviewer responsibility |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ A task carries `task_id`, `kind`, `subject`, optional `from_ref` and `to_ref`, p
 
 ## Task implementation matrix
 
-The [dispatcher](../../../src/upgrades/parts/mod/p007/body.rs) and [task helpers](../../../src/upgrades/parts/mod/p002/body.rs) own this matrix.
+The [dispatcher](../../../crates/molten-catalog-upgrades-core/src/migrations/chores/verdicts.rs) and [task helpers](../../../src/upgrades/runner.rs) own this matrix.
 
 | Kind or group | Inspected behavior | Do not infer |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ These distinctions prevent completion receipts from being misread as comprehensi
 
 For a drain, expected protocol selection is ordered: explicit `from_ref`; otherwise a canonical-reference `subject`; otherwise compatibility old refs; finally affected refs if that set is empty. Explicit from/to references must also appear in affected refs and in the corresponding old/new compatibility sets.
 
-The [drain evaluator](../../../src/upgrades/parts/mod/p008/body.rs) requires a gate with decision `pass`, nonempty session IDs and terminal-state refs, and a matching old protocol. It also requires no diagnostics. The shell attempts to parse every deduplicated task precondition/postcondition reference as a protocol-session gate; arbitrary review references mixed into those lists can deny the drain.
+The [drain evaluator](../../../crates/molten-catalog-upgrades-core/src/migrations/gating/quiesce.rs) requires a gate with decision `pass`, nonempty session IDs and terminal-state refs, and a matching old protocol. It also requires no diagnostics. The shell attempts to parse every deduplicated task precondition/postcondition reference as a protocol-session gate; arbitrary review references mixed into those lists can deny the drain.
 
 ## Artifact and state index
 
@@ -61,7 +61,7 @@ The [drain evaluator](../../../src/upgrades/parts/mod/p008/body.rs) requires a g
 | `status` entries | Upgrade store; receipt references, not editable checkboxes |
 | `plans`, `names`, `status` snapshot | No-mutation comparison scope; excludes newly written diagnostic receipts |
 
-[Stored status validation](../../../src/upgrades/parts/mod/p010/body.rs) checks the receipt hash, passing decision, plan reference, and task ID. Denied task receipts are stored but do not become completion status.
+[Stored status validation](../../../src/upgrades/shelf.rs) checks the receipt hash, passing decision, plan reference, and task ID. Denied task receipts are stored but do not become completion status.
 
 ## Worked interpretation
 
@@ -74,7 +74,7 @@ Numeric bounds include 1,024 tasks, 4,096 refs, 4,096 diagnostics, and 128 sourc
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Upgrade and migration companion](../../technical/extensions/upgrade-quarantine-and-migration.md)
-- [Upgrade types and bounds](../../../src/upgrades/parts/mod/p000/body.rs)
-- [Validation and compatibility](../../../src/upgrades/parts/mod/p003/body.rs)
-- [Cutover evaluator](../../../src/upgrades/parts/mod/p004/body.rs)
-- [Drain enforcement](../../../src/upgrades/parts/mod/p008/body.rs)
+- [Upgrade types](../../../crates/molten-catalog-upgrades-core/src/migrations/charter/mod.rs) and [bounds](../../../crates/molten-catalog-upgrades-core/src/migrations/limits.rs)
+- [Validation](../../../crates/molten-catalog-upgrades-core/src/migrations/charter/admission.rs) and [compatibility](../../../crates/molten-catalog-upgrades-core/src/migrations/records/overlap.rs)
+- [Cutover evaluator](../../../crates/molten-catalog-upgrades-core/src/migrations/gating/switchover.rs)
+- [Drain enforcement](../../../crates/molten-catalog-upgrades-core/src/migrations/gating/quiesce.rs)

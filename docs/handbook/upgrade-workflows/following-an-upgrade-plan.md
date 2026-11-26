@@ -8,7 +8,7 @@ The [architecture](../../architecture.md) supplies the identity and authority ru
 
 ## 1. Identify the inputs before considering the plan
 
-Open the [name-move fixture](../../../src/upgrades/parts/mod/tests/m000/p000/body.rs). Its isolated root contains separate `ledger` and `upgrades` directories. The ledger imports the Preserves values `<module "old">` and `<module "new">`, then a `dependent` record containing the old artifact reference and the string `uses old`.
+Open the [name-move fixture](../../../src/upgrades/tests/flows.rs). Its isolated root contains separate `ledger` and `upgrades` directories. The ledger imports the Preserves values `<module "old">` and `<module "new">`, then a `dependent` record containing the old artifact reference and the string `uses old`.
 
 These are real fixture values, not invented content-reference strings. Their canonical Preserves hashes determine their identities. The friendly name `app/main` is metadata that will point at one identity; it does not rename or rewrite the old module bytes.
 
@@ -18,7 +18,7 @@ Record three inputs in review notes: old artifact, new artifact, and dependent a
 
 The fixture calls `name_move_plan_value` with session ID `session-name-move`, the name, both artifact references, and test initiator, capability, policy, and transcript references. Its `source_gate_values` helper supplies synthetic test evidence. Actual plan construction validates source-gate receipt values; these fixture inputs must not be promoted to current release approval.
 
-The [planner](../../../src/upgrades/parts/mod/p001/body.rs) selects ledger impact discovery when no registry root is supplied. A separate fixture in the same test file exercises registry reverse dependencies. In this walkthrough, the explicit assertions require both the old artifact and the dependent in `impact_refs`. They do not establish that every external consumer has been discovered.
+The [planner](../../../src/upgrades/values.rs) selects ledger impact discovery when no registry root is supplied. A separate fixture in the same test file exercises registry reverse dependencies. In this walkthrough, the explicit assertions require both the old artifact and the dependent in `impact_refs`. They do not establish that every external consumer has been discovered.
 
 The generated task order is:
 
@@ -37,15 +37,15 @@ Observable boundaries are the stored plan, creation receipt, and name-pointer ar
 
 ## 4. Follow effects task by task
 
-The fixture executes the four task IDs in order and asserts a passing receipt for each. The [task dispatcher](../../../src/upgrades/parts/mod/p007/body.rs) writes the candidate alias, checks that the transcript task has nonempty precondition references, and delegates the name move. Importantly, that transcript check does not execute a transcript or resolve a passing replay receipt.
+The fixture executes the four task IDs in order and asserts a passing receipt for each. The [task dispatcher](../../../src/upgrades/runner.rs) writes the candidate alias, checks that the transcript task has nonempty precondition references, and delegates the name move. Importantly, that transcript check does not execute a transcript or resolve a passing replay receipt.
 
-The [name-move implementation](../../../src/upgrades/parts/mod/p002/body.rs) rejects an existing pointer that differs from `from_ref`; otherwise it writes the new pointer. This occurs before the final cutover task. The [cutover evaluator](../../../src/upgrades/parts/mod/p004/body.rs) checks readiness and completion evidence; it does not itself invoke a live replacement adapter.
+The [name-move implementation](../../../src/upgrades/runner.rs) rejects an existing pointer that differs from `from_ref`; otherwise it writes the new pointer. This occurs before the final cutover task. The [cutover evaluator](../../../crates/molten-catalog-upgrades-core/src/migrations/gating/switchover.rs) checks readiness and completion evidence; it does not itself invoke a live replacement adapter.
 
 For an interrupted real operation, therefore, inspect both pointer state and task receipts. “Cutover incomplete” does not necessarily mean “name unchanged.” Nor does an error after a write justify an unconditional retry.
 
 ## 5. Read the end state and its limits
 
-The fixture reads `app/main`, asserts that it points to the new artifact, and checks that no task IDs remain. Completion is backed by [stored-receipt validation](../../../src/upgrades/parts/mod/p010/body.rs): the receipt must hash to its reference, pass, and match the plan and task. A handwritten checkbox does not satisfy this boundary.
+The fixture reads `app/main`, asserts that it points to the new artifact, and checks that no task IDs remain. Completion is backed by [stored-receipt validation](../../../src/upgrades/shelf.rs): the receipt must hash to its reference, pass, and match the plan and task. A handwritten checkbox does not satisfy this boundary.
 
 Finally, cleanup admission for the old artifact returns deny. Successful movement did not erase dependency or retention obligations. Preserve that denial as part of the example rather than “fixing” it by deleting old state.
 
@@ -56,7 +56,7 @@ The available path proves source-level fixture intent for metadata movement and 
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Upgrade and migration theory](../../technical/extensions/upgrade-quarantine-and-migration.md)
-- [Name-move and rollback fixtures](../../../src/upgrades/parts/mod/tests/m000/p000/body.rs)
-- [Plan and session implementation](../../../src/upgrades/parts/mod/p001/body.rs)
-- [Task effects and rollback](../../../src/upgrades/parts/mod/p002/body.rs)
-- [Receipt-backed status](../../../src/upgrades/parts/mod/p010/body.rs)
+- [Name-move and rollback fixtures](../../../src/upgrades/tests/flows.rs)
+- [Plan](../../../src/upgrades/values.rs) and [session implementation](../../../src/upgrades/lifecycle.rs)
+- [Task effects](../../../src/upgrades/runner.rs) and [rollback](../../../crates/molten-catalog-upgrades-core/src/migrations/chores/rewind.rs)
+- [Receipt-backed status](../../../src/upgrades/shelf.rs)

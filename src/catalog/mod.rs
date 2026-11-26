@@ -1,12 +1,93 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p011/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p006/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p007/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p008/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p009/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/catalog/parts/mod/p010/body.rs"));
+//! Local artifact catalog (`molten::catalog`): list, search, view, dependency, impact, receipt,
+//! short-id and chunk-store queries over the artifact registry, the ledger, and the chunk store.
+//!
+//! The catalog values, filter matching, short-id resolution, receipt parsing, operator summaries
+//! and the classification labels of kernel-reachable artifacts live in
+//! `molten_catalog_upgrades_core::catalog`. This shell walks the registry, ledger and chunk store
+//! (`walk`), reads and redacts payloads, renders public text for text filters, owns the
+//! classification table and its probes over root-only records, and bridges `IOValue`.
+
+/// Registry, ledger and chunk-store walks over kernel (`PackedValue`) results; the agent console
+/// shell runs its routes through them.
+pub(crate) mod walk;
+
+#[cfg(test)]
+pub(crate) mod tests;
+
+pub use molten_catalog_upgrades_core::catalog::ChunkStoreInput;
+pub use molten_catalog_upgrades_core::catalog::DEFAULT_SHORT_ID_MIN_LENGTH;
+pub use molten_catalog_upgrades_core::catalog::Filter;
+pub use molten_catalog_upgrades_core::catalog::GraphInput;
+pub use molten_catalog_upgrades_core::catalog::ListInput;
+pub use molten_catalog_upgrades_core::catalog::SearchInput;
+pub use molten_catalog_upgrades_core::catalog::ShortIdInput;
+pub use molten_catalog_upgrades_core::catalog::TOOL_VERSION;
+pub use molten_catalog_upgrades_core::catalog::ViewInput;
+pub use molten_catalog_upgrades_core::catalog::VisibilityInput;
+
+type IoValue = preserves::IOValue;
+type Path = std::path::Path;
+type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
+
+pub type Summary = molten_catalog_upgrades_core::catalog::Summary<IoValue>;
+pub type QueryResult = molten_catalog_upgrades_core::catalog::QueryResult<IoValue>;
+pub type ShortIdResolution = molten_catalog_upgrades_core::catalog::ShortIdResolution<IoValue>;
+pub type Receipt = molten_catalog_upgrades_core::catalog::Receipt<IoValue>;
+
+fn stores<'a>(registry_root: &'a Path, ledger_root: Option<&'a Path>) -> walk::Stores<'a> {
+    walk::Stores {
+        registry_root,
+        ledger_root,
+    }
+}
+
+pub fn list(registry_root: &Path, ledger_root: Option<&Path>, input: &ListInput) -> Result<QueryResult> {
+    stores(registry_root, ledger_root).list(input)?.try_map_values(walk::io)
+}
+
+pub fn search(registry_root: &Path, ledger_root: Option<&Path>, input: &SearchInput) -> Result<QueryResult> {
+    stores(registry_root, ledger_root).search(input)?.try_map_values(walk::io)
+}
+
+pub fn view(registry_root: &Path, ledger_root: Option<&Path>, input: &ViewInput) -> Result<QueryResult> {
+    stores(registry_root, ledger_root).view(input)?.try_map_values(walk::io)
+}
+
+pub fn dependencies(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
+    stores(registry_root, ledger_root).dependencies(input)?.try_map_values(walk::io)
+}
+
+pub fn dependents(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
+    stores(registry_root, ledger_root).dependents(input)?.try_map_values(walk::io)
+}
+
+// r[impl molten.catalog.share_like_linked_views]
+// r[impl molten.catalog.redaction_authorization]
+pub fn impact(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
+    stores(registry_root, ledger_root).impact(input)?.try_map_values(walk::io)
+}
+
+pub fn receipts(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
+    stores(registry_root, ledger_root).receipts(input)?.try_map_values(walk::io)
+}
+
+pub fn chunk_store(chunk_root: &Path, input: &ChunkStoreInput) -> Result<QueryResult> {
+    walk::chunks::chunk_store(chunk_root, input)?.try_map_values(walk::io)
+}
+
+pub fn resolve_short_id(
+    registry_root: &Path,
+    ledger_root: Option<&Path>,
+    input: &ShortIdInput,
+) -> Result<ShortIdResolution> {
+    stores(registry_root, ledger_root).resolve_short_id(input)?.try_map_values(walk::io)
+}
+
+pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
+    let receipt = molten_catalog_upgrades_core::catalog::parse_receipt(&walk::packed(value)?)?;
+    Ok(receipt.with_value(value.clone()))
+}
+
+pub fn summary(value: &IoValue) -> Result<String> {
+    Ok(molten_catalog_upgrades_core::catalog::summary(&walk::packed(value)?)?)
+}

@@ -8,7 +8,7 @@ Preserve the exact plan, task ID, ledger root, upgrade store, denied receipt, an
 
 ## Establish whether the task ran
 
-Use existing status before attempting another stateful action. This read-only invocation is supported by the [root group](../../../src/main/root/parts/command/p000/body.rs), [upgrade declaration](../../../src/cli/runtime/upgrade/command.rs), and [status implementation](../../../src/upgrades/parts/mod/p003/body.rs). Source-checked; not executed:
+Use existing status before attempting another stateful action. This read-only invocation is supported by the [root group](../../../src/main/root/parts/command/p000/body.rs), [upgrade declaration](../../../src/cli/runtime/upgrade/command.rs), and [status implementation](../../../src/upgrades/lifecycle.rs). Source-checked; not executed:
 
 ```sh
 molten test upgrade status \
@@ -20,7 +20,7 @@ If an earlier task is incomplete, normal execution rejects out-of-order tasks be
 
 ## Symptom: evidence is not readable from the ledger
 
-**Discriminating evidence:** The [drain shell](../../../src/upgrades/parts/mod/p008/body.rs) reports that a specific evidence reference is not readable. It unions and deduplicates the task's precondition and postcondition refs, then reads each from the supplied ledger.
+**Discriminating evidence:** The [drain shell](../../../src/upgrades/runner.rs) reports that a specific evidence reference is not readable. It unions and deduplicates the task's precondition and postcondition refs, then reads each from the supplied ledger.
 
 **Safe next action:** Compare the ledger root used for this session with the provenance of the gate artifact. Determine whether the gate was produced but never made available in that ledger, or whether the plan names a different artifact. Keep the missing reference in the incident record. Merely placing a receipt in the upgrade store's `receipts` directory does not satisfy the separate ledger lookup.
 
@@ -46,13 +46,13 @@ If an earlier task is incomplete, normal execution rejects out-of-order tasks be
 
 **Discriminating evidence:** “Expected one of” identifies a protocol mismatch; “stale compatibility ref” identifies from/to references absent from the corresponding compatibility sets. Explicit from/to refs must also belong to the plan's affected set.
 
-**Safe next action:** Compare exact content identities. The [binding selector](../../../src/upgrades/parts/mod/p003/body.rs) prioritizes `from_ref`, then a canonical `subject`, then old compatibility refs, and finally affected refs. Do not substitute the new protocol's successful gate for evidence about draining the old protocol.
+**Safe next action:** Compare exact content identities. The [binding selector](../../../crates/molten-catalog-upgrades-core/src/migrations/gating/tethers.rs) prioritizes `from_ref`, then a canonical `subject`, then old compatibility refs, and finally affected refs. Do not substitute the new protocol's successful gate for evidence about draining the old protocol.
 
 **Stop condition:** The inspected “stale” check is a set-binding comparison. It is not a wall-clock expiry check. Resolve age or release-candidate freshness under the applicable policy separately.
 
 ## Worked failure: passing gate, wrong old artifact
 
-The [negative drain fixture](../../../src/upgrades/parts/mod/tests/m000/p002/body.rs) imports a passing gate, then builds a plan whose old protocol is a different generated fixture reference. Execution returns deny and the fixture checks for the mismatch diagnostic. Another case changes only compatibility old refs and expects the stale-binding diagnostic. These are checked-in cases, not test results from this documentation work.
+The [negative drain fixture](../../../src/upgrades/tests/quiescence.rs) imports a passing gate, then builds a plan whose old protocol is a different generated fixture reference. Execution returns deny and the fixture checks for the mismatch diagnostic. Another case changes only compatibility old refs and expects the stale-binding diagnostic. These are checked-in cases, not test results from this documentation work.
 
 The same file checks that denied drain and cutover attempts preserve the snapshot and routing pointer. The snapshot covers `plans`, `names`, and `status`; diagnostic receipt writes are outside it. Thus “no mutation on deny” must not be paraphrased as “no filesystem write anywhere” or as crash-atomic rollback of external effects.
 
@@ -64,6 +64,6 @@ If a denial claims a failed no-mutation check, preserve all evidence and stop fu
 - [Upgrade drain requirement](../../../README.md#upgrade-session-protocol-drains)
 - [Architecture](../../architecture.md)
 - [Upgrade and migration theory](../../technical/extensions/upgrade-quarantine-and-migration.md)
-- [Drain shell and predicates](../../../src/upgrades/parts/mod/p008/body.rs)
-- [Negative drain fixtures](../../../src/upgrades/parts/mod/tests/m000/p002/body.rs)
-- [Status receipt validation](../../../src/upgrades/parts/mod/p010/body.rs)
+- [Drain shell](../../../src/upgrades/runner.rs) and [predicates](../../../crates/molten-catalog-upgrades-core/src/migrations/gating/quiesce.rs)
+- [Negative drain fixtures](../../../src/upgrades/tests/quiescence.rs)
+- [Status receipt validation](../../../src/upgrades/shelf.rs)

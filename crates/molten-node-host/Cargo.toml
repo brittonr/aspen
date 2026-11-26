@@ -9,6 +9,8 @@ description = "Capability-rooted node host boundary for Aspen"
 cap-fs-ext = "3"
 cap-std = "3"
 molten-core = { path = "../molten-core" }
+# Catalog, upgrade, plugin, secret, and peer kernel denials (`KernelError`) convert into `Failure` here.
+molten-catalog-upgrades-core = { path = "../molten-catalog-upgrades-core" }
 # Typed kernel errors (`ViewError`, `BoundError`, `Classified`) convert into `Failure` here.
 molten-preserves-core = { path = "../molten-preserves-core" }
 # Retention kernel denials (`KernelError`, `PortError`) convert into `Failure` here.

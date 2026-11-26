@@ -4998,6 +4998,7 @@ dependencies = [
  "marble",
  "molten",
  "molten-capability-authority-core",
+ "molten-catalog-upgrades-core",
  "molten-composition-core",
  "molten-core",
  "molten-evidence-proof-core",
@@ -5067,6 +5068,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "molten-catalog-upgrades-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-evidence-proof-core",
+ "molten-preserves-core",
+ "molten-protocol-session-core",
+ "molten-retention-core",
+]
+
+[[package]]
 name = "molten-composition-core"
 version = "0.1.0"
 dependencies = [
@@ -5113,6 +5125,7 @@ dependencies = [
  "cap-fs-ext 3.4.5",
  "cap-std 3.4.5",
  "cap-tempfile",
+ "molten-catalog-upgrades-core",
  "molten-core",
  "molten-preserves-core",
  "molten-retention-core",

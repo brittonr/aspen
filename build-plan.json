@@ -11,6 +11,7 @@
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core#molten@0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core#molten@0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-capability-authority-core#0.1.0",
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-catalog-upgrades-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-composition-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-evidence-proof-core#0.1.0",
@@ -31,6 +32,7 @@
   "workspaceMembers": {
     "molten": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core#molten@0.1.0",
     "molten-capability-authority-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-capability-authority-core#0.1.0",
+    "molten-catalog-upgrades-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-catalog-upgrades-core#0.1.0",
     "molten-composition-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-composition-core#0.1.0",
     "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-core#0.1.0",
     "molten-evidence-proof-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-evidence-proof-core#0.1.0",
@@ -47,8 +49,8 @@
     "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-wasm-policy-core#0.1.0",
     "vm-cohort-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "c41cb997e2ff159e71fe17b7866e8754aeaee8d8d97e509fa843bec23dd95d6e",
-  "inputsHash": "9bfc28ca18777f2021b12bc9abcb7b9bc492532abc7ea851053a05c33755d283",
+  "cargoLockHash": "3dd3b6bbfa412ed589db76a327ace5bf9bc2602ed76c6c0d2fcbfe594a6d87be",
+  "inputsHash": "da139e9808651381f556043844de3950eae943aa647643af45ed37829ef6cf07",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2148,6 +2150,10 @@
           "externCrateName": "molten_capability_authority_core"
         },
         {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-catalog-upgrades-core#0.1.0",
+          "externCrateName": "molten_catalog_upgrades_core"
+        },
+        {
           "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-composition-core#0.1.0",
           "externCrateName": "molten_composition_core"
         },
@@ -2443,6 +2449,53 @@
       "description": "no_std capability tokens, claim authority, authority currentness and revocation, and effect envelopes for Aspen",
       "license": "AGPL-3.0-or-later"
     },
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-catalog-upgrades-core#0.1.0": {
+      "crateName": "molten-catalog-upgrades-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-catalog-upgrades-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-evidence-proof-core#0.1.0",
+          "externCrateName": "molten_evidence_proof_core"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-protocol-session-core#0.1.0",
+          "externCrateName": "molten_protocol_session_core"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-retention-core#0.1.0",
+          "externCrateName": "molten_retention_core"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "no_std catalog query, upgrade planning, plugin admission, secret policy, and peer bootstrap kernels for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-composition-core#0.1.0": {
       "crateName": "molten-composition-core",
       "version": "0.1.0",
@@ -2640,6 +2693,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
           "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-catalog-upgrades-core#0.1.0",
+          "externCrateName": "molten_catalog_upgrades_core"
         },
         {
           "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-core#0.1.0",

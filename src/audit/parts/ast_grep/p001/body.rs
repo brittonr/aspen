@@ -4,6 +4,13 @@ pub fn requires_fresh_scan(receipt: &AuditReceipt, current_rule_bundle_hash: &st
     receipt.rule_bundle_hash != current_rule_bundle_hash
 }
 
+/// The plugin host shell and the kernel that owns its manifest admission and lifecycle decisions.
+const PLUGIN_HOST_GLOBS: &[&str] = &[
+    "src/plugin/**/*.rs",
+    "crates/molten-catalog-upgrades-core/src/**/*.rs",
+    "docs/plugin-extension-contracts/**/*.ncl",
+];
+
 fn required_surfaces() -> Vec<AuditSurface> {
     vec![
         surface("core-runtime", &["src/runtime/**/*.rs", "src/node/runtime.rs"]),
@@ -14,7 +21,7 @@ fn required_surfaces() -> Vec<AuditSurface> {
             "crates/molten-capability-authority-core/src/**/*.rs",
             "crates/molten-resources-core/src/**/*.rs",
         ]),
-        surface("plugin-host", &["src/plugin/**/*.rs", "docs/plugin-extension-contracts/**/*.ncl"]),
+        surface("plugin-host", PLUGIN_HOST_GLOBS),
         surface("sealed-repro", &["src/harness/**/*.rs", "src/cli/runtime/repro/**/*.rs"]),
         surface("iroh-transport", &["src/iroh/**/*.rs", "src/node/iroh.rs"]),
         surface("policy-evidence-gates", &[

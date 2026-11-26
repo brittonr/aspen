@@ -8,7 +8,7 @@ The [inspection how-to](inspecting-catalog-results-without-executing-artifacts.m
 
 ## Symptom: a short identifier is denied
 
-**Discriminating evidence:** distinguish malformed full references, invalid prefix characters, insufficient length, no visible candidates, and multiple visible candidates. [Prefix classification](../../../src/catalog/parts/mod/p008/body.rs) accepts lowercase hexadecimal prefixes; a string carrying the content-reference prefix is validated as a full reference, not silently treated as abbreviated hexadecimal. [Outcome selection](../../../src/catalog/parts/mod/p002/body.rs) defaults to a minimum of eight hex characters through the caller and denies ambiguity rather than choosing a candidate.
+**Discriminating evidence:** distinguish malformed full references, invalid prefix characters, insufficient length, no visible candidates, and multiple visible candidates. [Prefix classification](../../../crates/molten-catalog-upgrades-core/src/inventory/records/lookup.rs) accepts lowercase hexadecimal prefixes; a string carrying the content-reference prefix is validated as a full reference, not silently treated as abbreviated hexadecimal. [Outcome selection](../../../crates/molten-catalog-upgrades-core/src/inventory/records/lookup.rs) defaults to a minimum of eight hex characters through the caller and denies ambiguity rather than choosing a candidate.
 
 **Safe next action:** obtain the full reference from the authorized producer or an already inspected result. If a prefix was truncated during copying, restore it from that evidence. Keep the same visibility context when comparing candidates.
 
@@ -16,7 +16,7 @@ The [inspection how-to](inspecting-catalog-results-without-executing-artifacts.m
 
 ## Symptom: a full reference is accepted but viewing fails
 
-**Discriminating evidence:** [reference resolution](../../../src/catalog/parts/mod/p006/body.rs) accepts a well-formed, nonhidden full reference before proving its storage presence. The [view branch](../../../src/catalog/parts/mod/p000/body.rs) then tries the registry and, if supplied, a ledger. A format-valid reference therefore need not be locally available. When a ledger exists, registry-read failure enters the ledger fallback branch; the final error alone need not describe the original registry failure.
+**Discriminating evidence:** [reference resolution](../../../crates/molten-catalog-upgrades-core/src/inventory/records/lookup.rs) accepts a well-formed, nonhidden full reference before proving its storage presence. The [view branch](../../../src/catalog/walk/render.rs) then tries the registry and, if supplied, a ledger. A format-valid reference therefore need not be locally available. When a ledger exists, registry-read failure enters the ledger fallback branch; the final error alone need not describe the original registry failure.
 
 **Safe next action:** establish whether the expected object is a registry artifact, payload identity, ledger object, summary, or receipt. Confirm the root roles from the original acquisition record. A receipt's result reference is not the queried artifact's reference.
 
@@ -26,7 +26,7 @@ The [inspection how-to](inspecting-catalog-results-without-executing-artifacts.m
 
 **Discriminating evidence:** ordinary completed queries use `pass` even when no items survive. Search filters are ANDed. Hidden top-level objects are skipped. A registry-only query does not search an omitted ledger. Root scope and artifact-kind versus ledger-kind choices can exclude otherwise discoverable evidence.
 
-**Safe next action:** compare the actual request with the intended question. In particular, `search_transcripts` defaults to status `pass` and `list_upgrade_sessions` to `planned` when no filters are supplied. Check the [MCP adapters](../../../src/catalog/parts/mcp/p001/body.rs) before interpreting these names as complete listings.
+**Safe next action:** compare the actual request with the intended question. In particular, `search_transcripts` defaults to status `pass` and `list_upgrade_sessions` to `planned` when no filters are supplied. Check the [MCP adapters](../../../crates/molten-catalog-upgrades-core/src/inventory/console/steer.rs) before interpreting these names as complete listings.
 
 **Stop condition:** empty discovery is not proof of deletion, revocation, failed execution, or absence from remote stores. Do not remove a visibility restriction just to turn emptiness into a match.
 
@@ -34,7 +34,7 @@ The [inspection how-to](inspecting-catalog-results-without-executing-artifacts.m
 
 **Discriminating evidence:** parsing happens before allow-list dispatch. A malformed request can return an error immediately. A parsed but unlisted tool produces a deny response. An allowed tool whose catalog operation errors also produces a deny response, carrying diagnostics. The [CLI handler](../../../src/cli/core/catalog/ops.rs) emits a successfully constructed call and returns success without converting its deny decision into a process error.
 
-**Worked failure case:** the [MCP negative fixture](../../../src/catalog/parts/mcp/tests/m000/p000/body.rs) asks for `catalog.install`. The tool is not allow-listed, and the fixture expects `deny` plus mutation-denial evidence. This is not a missing credential that should be repaired by adding an arbitrary capability reference. Installation belongs to a different admitted workflow.
+**Worked failure case:** the [MCP negative fixture](../../../src/catalog/mcp_tests/trails.rs) asks for `catalog.install`. The tool is not allow-listed, and the fixture expects `deny` plus mutation-denial evidence. This is not a missing credential that should be repaired by adding an arbitrary capability reference. Installation belongs to a different admitted workflow.
 
 **Safe next action:** classify parse failure, dispatch denial, or catalog failure using the response and request, not exit status alone. A chunk-store tool additionally needs a caller-supplied chunk root; it cannot infer one from request identity.
 
@@ -50,7 +50,7 @@ The [inspection how-to](inspecting-catalog-results-without-executing-artifacts.m
 
 ## Symptom: show rejects a generated summary or response
 
-Two source-review discrepancies are relevant: the [summary builder](../../../src/catalog/parts/mod/p006/body.rs) emits twelve fields while the [summary recognizer](../../../src/catalog/parts/mod/p002/body.rs) expects eleven; the [MCP response builder](../../../src/catalog/parts/mcp/p001/body.rs) emits nine fields while its [summary recognizer](../../../src/catalog/parts/mcp/p000/body.rs) expects eight. These are source observations, not reproduced bugs.
+Two source-review discrepancies are relevant: the [summary builder](../../../crates/molten-catalog-upgrades-core/src/inventory/records/cards.rs) emits twelve fields while the [summary recognizer](../../../crates/molten-catalog-upgrades-core/src/inventory/records/readout.rs) expects eleven; the [MCP response builder](../../../crates/molten-catalog-upgrades-core/src/inventory/console/reply.rs) emits nine fields while its [summary recognizer](../../../crates/molten-catalog-upgrades-core/src/inventory/console/intake.rs) expects eight. These are source observations, not reproduced bugs.
 
 Preserve the original canonical artifact and report the exact producer/consumer paths. Do not remove fields to satisfy the display helper: that would create a different value and identity. A display failure alone does not establish storage corruption.
 
@@ -59,7 +59,7 @@ Preserve the original canonical artifact and report the exact producer/consumer 
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Technical companion: evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
-- [Catalog resolution and filtering](../../../src/catalog/parts/mod/p006/body.rs)
-- [Catalog view branches](../../../src/catalog/parts/mod/p000/body.rs)
-- [MCP dispatch and parsing](../../../src/catalog/parts/mcp/p000/body.rs)
-- [MCP negative fixtures](../../../src/catalog/parts/mcp/tests/m000/p000/body.rs)
+- [Catalog resolution](../../../src/catalog/walk/reach.rs) and [filtering](../../../crates/molten-catalog-upgrades-core/src/inventory/scope.rs)
+- [Catalog view branches](../../../src/catalog/walk/render.rs)
+- [MCP dispatch](../../../src/catalog/mcp.rs) and [parsing](../../../crates/molten-catalog-upgrades-core/src/inventory/console/intake.rs)
+- [MCP negative fixtures](../../../src/catalog/mcp_tests/trails.rs)

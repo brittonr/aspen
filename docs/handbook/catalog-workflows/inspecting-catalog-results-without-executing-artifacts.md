@@ -24,7 +24,7 @@ Omitting `--ledger` intentionally limits this first recipe to registry discovery
 
 ## 2. Narrow using a meaningful question
 
-If the task is to inspect receipt artifacts that represent passing decisions, use the two corresponding filters. The block follows the [search arguments](../../../src/cli/core/catalog/command.rs), [search handler](../../../src/cli/core/catalog/ops.rs), and [filter semantics](../../../src/catalog/parts/mod/p006/body.rs). Source-checked; not executed.
+If the task is to inspect receipt artifacts that represent passing decisions, use the two corresponding filters. The block follows the [search arguments](../../../src/cli/core/catalog/command.rs), [search handler](../../../src/cli/core/catalog/ops.rs), and [filter semantics](../../../crates/molten-catalog-upgrades-core/src/inventory/scope.rs). Source-checked; not executed.
 
 ```sh
 molten test catalog search \
@@ -34,11 +34,11 @@ molten test catalog search \
 
 Filters intersect. This is not a request for every object that is either a receipt or passing. `--kind receipt` matches artifact-kind metadata; a ledger-only receipt can have a different kind, so this recipe is deliberately not a universal receipt search.
 
-For example, the [checked-in search fixture](../../../src/catalog/parts/mod/tests/m000/p000/body.rs) installs a receipt artifact representing an `apply` decision and then locates it with kind, dependency, decision, and text filters. Its represented `pass` remains fixture data. In real use, inspect the subject, producer, and applicable admission evidence before drawing a stronger conclusion.
+For example, the [checked-in search fixture](../../../src/catalog/tests/discovery.rs) installs a receipt artifact representing an `apply` decision and then locates it with kind, dependency, decision, and text filters. Its represented `pass` remains fixture data. In real use, inspect the subject, producer, and applicable admission evidence before drawing a stronger conclusion.
 
 ## 3. View a known registry artifact without requesting its payload
 
-Copy the full reference of the intended artifact, not the hash of its summary or the catalog receipt. The block follows the [view declaration](../../../src/cli/core/catalog/command.rs), [view handler](../../../src/cli/core/catalog/ops.rs), and [registry view branch](../../../src/catalog/parts/mod/p000/body.rs). Source-checked; not executed.
+Copy the full reference of the intended artifact, not the hash of its summary or the catalog receipt. The block follows the [view declaration](../../../src/cli/core/catalog/command.rs), [view handler](../../../src/cli/core/catalog/ops.rs), and [registry view branch](../../../src/catalog/walk/render.rs). Source-checked; not executed.
 
 ```sh
 molten test catalog view \
@@ -67,4 +67,4 @@ Stop if the full reference is uncertain, the root is unauthorized, visibility po
 - [Catalog CLI declarations](../../../src/cli/core/catalog/command.rs)
 - [Catalog CLI handlers](../../../src/cli/core/catalog/ops.rs)
 - [Output and receipt file handling](../../../src/cli/core/catalog/io.rs)
-- [Catalog search and view implementation](../../../src/catalog/parts/mod/p000/body.rs)
+- [Catalog search and view implementation](../../../src/catalog/walk/mod.rs)

@@ -10,19 +10,19 @@ A review should distinguish four results: a valid plan, admitted task completion
 
 - [ ] Can another reviewer identify the exact old and new canonical artifacts without resolving a mutable name? Retain content refs and the source of the corresponding bytes. Rust layout and debug rendering are not identity inputs.
 - [ ] Does the session describe the intended change, including every affected protocol, schema, storage surface, and policy surface? Compare `affected_refs` with task from/to refs; do not silently narrow the change to a name move.
-- [ ] Is impact evidence attributable to its discovery mechanism? The [name-move planner](../../../src/upgrades/parts/mod/p001/body.rs) has ledger and registry paths. Record which population was inspected and which external consumers remain outside it.
-- [ ] Are source-gate receipt values genuine evidence for the reviewed candidate? [Plan construction](../../../src/upgrades/parts/mod/p003/body.rs) validates receipt values, while fixtures and the rewrite integration hook may supply synthetic gates. A construction success using test evidence is not release approval.
+- [ ] Is impact evidence attributable to its discovery mechanism? The [name-move planner](../../../src/upgrades/values.rs) has ledger and registry paths. Record which population was inspected and which external consumers remain outside it.
+- [ ] Are source-gate receipt values genuine evidence for the reviewed candidate? [Plan construction](../../../crates/molten-catalog-upgrades-core/src/migrations/charter/octet.rs) validates receipt values, while fixtures and the rewrite integration hook may supply synthetic gates. A construction success using test evidence is not release approval.
 
 ## Ordering and actual effects
 
-- [ ] Is every prerequisite completion backed by a matching stored receipt? The [status reader](../../../src/upgrades/parts/mod/p010/body.rs) requires a matching hash, passing decision, plan reference, and task ID. Preserve both receipt and status evidence rather than screenshots of a remaining-task count.
+- [ ] Is every prerequisite completion backed by a matching stored receipt? The [status reader](../../../src/upgrades/shelf.rs) requires a matching hash, passing decision, plan reference, and task ID. Preserve both receipt and status evidence rather than screenshots of a remaining-task count.
 - [ ] Has the reviewer identified the first actual mutation? In the generated name-move plan, alias creation and `move-name` occur before the final cutover task. Do not state that an incomplete cutover proves unchanged routing metadata.
-- [ ] Do the named tasks actually invoke the effect claimed by the change request? The [dispatcher](../../../src/upgrades/parts/mod/p007/body.rs) checks evidence presence for several kinds. `update-docs` and forward `rollback-pointer` do not implement those named effects; `transcript-rerun` does not run a transcript.
+- [ ] Do the named tasks actually invoke the effect claimed by the change request? The [dispatcher](../../../crates/molten-catalog-upgrades-core/src/migrations/chores/verdicts.rs) checks evidence presence for several kinds. `update-docs` and forward `rollback-pointer` do not implement those named effects; `transcript-rerun` does not run a transcript.
 - [ ] For each external effect, is there evidence from the component that performed it? Artifact installation, application migration, live protocol operation, and system-extension replacement need their own observations. An upgrade coordination receipt cannot fill these gaps.
 
 ## Cutover prerequisites and their limits
 
-- [ ] Does the [cutover evaluator](../../../src/upgrades/parts/mod/p004/body.rs) have exact from/to refs, impact refs, compatibility sets and policy, policy/capability refs, supporting evidence, rollback refs, and a completed transcript task? Inspect the values, not only check names.
+- [ ] Does the [cutover evaluator](../../../crates/molten-catalog-upgrades-core/src/migrations/gating/switchover.rs) have exact from/to refs, impact refs, compatibility sets and policy, policy/capability refs, supporting evidence, rollback refs, and a completed transcript task? Inspect the values, not only check names.
 - [ ] If schema or storage migration tasks exist, are they complete, and does separate evidence show what transformed the application state? The helper checks reference presence rather than executing a migration.
 - [ ] If a protocol drain task exists, does its ledger-resolved gate pass for the old protocol and bind nonempty sessions and terminal states? Reconcile affected and old/new compatibility bindings. Do not infer that absent drain tasks prove draining was unnecessary; review the requested change's protocol scope.
 - [ ] Has temporal compatibility been reviewed separately? The window records optional `expires_at`, but the inspected cutover and drain helpers do not evaluate it against time. List the policy and observation that justify current freshness.
@@ -30,7 +30,7 @@ A review should distinguish four results: a valid plan, admitted task completion
 
 ## Rollback eligibility and reconciliation
 
-- [ ] Does the recovery proposal distinguish metadata reversal from undoing external effects? [Rollback implementation](../../../src/upgrades/parts/mod/p002/body.rs) always denies storage migration, cleanup, and protocol-bridge kinds, and also denies tasks not marked reversible.
+- [ ] Does the recovery proposal distinguish metadata reversal from undoing external effects? [Rollback implementation](../../../crates/molten-catalog-upgrades-core/src/migrations/chores/rewind.rs) always denies storage migration, cleanup, and protocol-bridge kinds, and also denies tasks not marked reversible.
 - [ ] For eligible pointer-related tasks, is `from_ref` available and still the intended destination? The rollback helper writes selected pointer metadata; it does not prove semantic recovery or automatically reconcile every prior effect.
 - [ ] Will the post-rollback review inspect current pointers as well as completion receipts? The rollback helper stores its receipt without clearing task completion status. Old completion records and current routing can therefore describe different stages of the history.
 - [ ] For system-extension recovery, are active generation, manifest, checkpoint, and destination schema compatibility inspected independently? Rollback is a new generation, not a decrement to an earlier generation. Retained old executable bytes alone do not establish the reverse migration direction.
@@ -47,8 +47,8 @@ If this was only a pointer change, inspect the pointer and reversal evidence. If
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Upgrade, quarantine, and migration theory](../../technical/extensions/upgrade-quarantine-and-migration.md)
-- [Cutover readiness and no-mutation scope](../../../src/upgrades/parts/mod/p004/body.rs)
-- [Task effects and rollback](../../../src/upgrades/parts/mod/p002/body.rs)
-- [Receipt-backed status](../../../src/upgrades/parts/mod/p010/body.rs)
-- [Name-move and irreversible rollback fixtures](../../../src/upgrades/parts/mod/tests/m000/p000/body.rs)
+- [Cutover readiness](../../../crates/molten-catalog-upgrades-core/src/migrations/gating/switchover.rs) and [no-mutation scope](../../../src/upgrades/shelf.rs)
+- [Task effects](../../../src/upgrades/runner.rs) and [rollback](../../../crates/molten-catalog-upgrades-core/src/migrations/chores/rewind.rs)
+- [Receipt-backed status](../../../src/upgrades/shelf.rs)
+- [Name-move and irreversible rollback fixtures](../../../src/upgrades/tests/flows.rs)
 - [Rewrite upgrade integration](../../../src/rewrites/parts/mod/p001/body.rs)

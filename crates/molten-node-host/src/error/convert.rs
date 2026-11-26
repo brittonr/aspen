@@ -49,6 +49,14 @@ impl From<molten_retention_core::failure::PortError<super::Failure>> for super::
     }
 }
 
+/// Lets unchanged catalog, upgrade, plugin, secret, and peer callers keep `?` on re-exported
+/// `molten_catalog_upgrades_core` functions.
+impl From<molten_catalog_upgrades_core::failure::KernelError> for super::Failure {
+    fn from(error: molten_catalog_upgrades_core::failure::KernelError) -> Self {
+        Self::from_kernel(error)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     type Failure = super::super::Failure;
@@ -105,5 +113,13 @@ mod tests {
         assert_eq!(Failure::from(port), Failure::invalid_harness("unsupported retention class x"));
         let store = molten_retention_core::failure::PortError::Store(Failure::Io("missing pin".into()));
         assert_eq!(Failure::from(store), Failure::Io("missing pin".into()));
+    }
+
+    #[test]
+    fn catalog_kernel_denials_keep_their_message_and_class() {
+        let denial = molten_catalog_upgrades_core::failure::KernelError::invalid_harness("unknown plugin x");
+        assert_eq!(Failure::from(denial), Failure::invalid_harness("unknown plugin x"));
+        let codec = molten_catalog_upgrades_core::failure::KernelError::preserves("truncated value");
+        assert_eq!(Failure::from(codec), Failure::Preserves("truncated value".into()));
     }
 }
