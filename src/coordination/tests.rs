@@ -20,6 +20,30 @@ const TRANSITION_KIND_DENY_PRESERVE: &str = molten_coordination_core::receipt::T
 const TRANSITION_KIND_DUPLICATE_REPLAY: &str = molten_coordination_core::receipt::TRANSITION_KIND_DUPLICATE_REPLAY;
 const TRANSITION_KIND_READ_OBSERVE: &str = molten_coordination_core::receipt::TRANSITION_KIND_READ_OBSERVE;
 
+/// Test-only: replaces a runtime's clock without a committed basis transition, as fixtures move
+/// time. It lives in this `#[cfg(test)]` module, so no library build compiles it: the shell
+/// rebuilds the runtime on `clock` under its own seal and restores every committed field, so only
+/// the clock changes.
+pub(super) trait InstallClockForTest {
+    fn install_clock_for_test(&mut self, clock: CoordinationClock);
+}
+
+impl InstallClockForTest for super::CoordinationRuntime {
+    fn install_clock_for_test(&mut self, clock: CoordinationClock) {
+        let admitted = CoordinationClockSeal::admitted();
+        let rebuilt = Self::build(&self.manifest.value, &self.raft.manifest.value, clock, admitted).expect("rebuilt");
+        let previous = std::mem::replace(self, rebuilt);
+        self.manifest = previous.manifest;
+        self.raft = previous.raft;
+        self.state = previous.state;
+        self.applied_operations = previous.applied_operations;
+        self.receipts = previous.receipts;
+        self.assertions = previous.assertions;
+        self.tokens = previous.tokens;
+        self.next_sequence = previous.next_sequence;
+    }
+}
+
 fn fixture_ref(label: &str) -> String {
     molten_coordination_core::fixture::fixture_ref(label)
 }

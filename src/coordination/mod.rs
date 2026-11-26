@@ -79,8 +79,12 @@ pub use molten_coordination_core::vocab::SERVICE_RATE_LIMIT;
 pub use molten_coordination_core::vocab::SERVICE_REGISTRY;
 pub use molten_coordination_core::vocab::SERVICE_SEMAPHORE;
 pub use pacing::CoordinationClock;
+pub use pacing::CoordinationClockSeal;
 pub use rebasing::recreate_coordination_live_clock;
 
 /// The live coordination runtime: the kernel state machine sampling the shell's
-/// [`CoordinationClock`].
+/// [`CoordinationClock`]. The kernel's constructor and clock basis transition take a
+/// [`CoordinationClockSeal`] only this shell issues, so the clock is chosen only by
+/// [`new_coordination_runtime`], [`new_coordination_runtime_with_control_group`],
+/// [`new_coordination_simulation_runtime`] and [`recreate_coordination_live_clock`].
 pub type CoordinationRuntime = molten_coordination_core::runtime::CoordinationRuntime<CoordinationClock>;

@@ -8,7 +8,7 @@
     "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-coordination-core/crates/molten-core#0.1.0"
   },
   "cargoLockHash": "9d7b4e9b1fe234b1f71a586839ba8d0485e8619bdae829e0da73aef53b4356c6",
-  "inputsHash": "7e9dafd88e647bd92aa62e2fc5562568bacb4fd5409c13ad18f9acbdaa8a0106",
+  "inputsHash": "179bf1090f135c7b434181c24f4f6cfb521d96dfcd5fd55ee4671b15dc4fa7e0",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",

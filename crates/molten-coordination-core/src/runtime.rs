@@ -46,8 +46,9 @@ impl<E> From<crate::error::CoordinationError> for RuntimeError<E> {
 // r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
 /// The coordination state machine and the clock port it samples. The clock is private: it is read
 /// through [`CoordinationRuntime::clock`], sampled once per admitted mutation, and replaced only by
-/// a committed clock basis transition. Which clocks a runtime may hold is the shell's decision,
-/// made by the port it binds.
+/// a committed clock basis transition. Which clocks a runtime may hold is the shell's decision:
+/// construction and basis transitions take the port's [`CoordinationClockPort::Admission`], which
+/// only the shell that implements the port can create.
 #[derive(Debug)]
 pub struct CoordinationRuntime<C> {
     clock: C,
@@ -64,11 +65,12 @@ pub struct CoordinationRuntime<C> {
 impl<C: CoordinationClockPort> CoordinationRuntime<C> {
     /// A runtime whose in-process control registry runs `control_group_manifest_value`, which the
     /// coordination manifest's `control_group_ref` must name. Committed time starts at tick
-    /// zero on the clock's basis.
+    /// zero on the clock's basis. `_admission` is the shell's proof that it admitted `clock`.
     pub fn build(
         manifest_value: &molten_preserves_core::model::PackedValue,
         control_group_manifest_value: &molten_preserves_core::model::PackedValue,
         clock: C,
+        _admission: C::Admission,
     ) -> crate::error::Result<Self> {
         let manifest = crate::manifest::parse_coordination_service_manifest(manifest_value)?;
         let control_group_ref = crate::values::canonical_hash(control_group_manifest_value);
@@ -112,9 +114,10 @@ impl<C> CoordinationRuntime<C> {
         self.clock = clock;
     }
 
-    /// Test-only: replaces the clock without a committed basis transition, as fixtures move time.
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn install_clock_for_test(&mut self, clock: C) {
+    /// Kernel unit tests only: replaces the clock without a committed basis transition, as fixtures
+    /// move time. No feature compiles it into a library build.
+    #[cfg(test)]
+    pub(crate) fn install_clock_for_test(&mut self, clock: C) {
         self.clock = clock;
     }
 

@@ -61,8 +61,16 @@ fn require_ref(reference: &str, label: &str) -> crate::error::Result<()> {
 }
 
 fn validate_refs(refs: &[String], label: &str) -> crate::error::Result<()> {
-    molten_preserves_core::bounded::ensure_count_at_most(refs.len(), MAX_REFS, label)?;
+    ensure_ref_count(refs.len(), label)?;
     refs.iter().try_for_each(|reference| require_ref(reference, label))
+}
+
+/// The delivery shell's ref-list bound, with its `exceeds bound` text.
+fn ensure_ref_count(count: usize, label: &str) -> crate::error::Result<()> {
+    if count > MAX_REFS {
+        return Err(invalid!("{label} count {count} exceeds bound {MAX_REFS}"));
+    }
+    Ok(())
 }
 
 /// `<delivery-scope-profile-v1 ...>`: a named delivery scope under one scope profile.
@@ -99,11 +107,7 @@ fn validate_operation_input(input: &OperationIdInput) -> crate::error::Result<()
     validate_name(&input.intent, "delivery operation intent")?;
     require_ref(&input.payload_ref, "delivery operation payload ref")?;
     validate_refs(&input.policy_refs, "delivery operation policy ref")?;
-    Ok(molten_preserves_core::bounded::ensure_count_at_most(
-        input.policy_refs.len(),
-        MAX_REFS,
-        "delivery operation policy refs",
-    )?)
+    ensure_ref_count(input.policy_refs.len(), "delivery operation policy refs")
 }
 
 /// `<operation-id-v1 ...>`: scope, producer, consumer, scoped sequence, intent, payload, and

@@ -27,6 +27,13 @@ pub struct SharedClockReading {
 pub trait CoordinationClockPort {
     type Error;
 
+    /// The shell's proof that it admitted a clock: [`crate::runtime::CoordinationRuntime::build`]
+    /// and [`crate::clock::commit_clock_transition`] take one by value. A shell seals its port by
+    /// making this a type only it can construct, so code outside the shell can neither build a
+    /// runtime on a clock nor move a runtime to a clock (or a shared reading) the shell did not
+    /// admit.
+    type Admission;
+
     /// The basis every sample of this clock is taken on.
     fn time_basis_ref(&self) -> &str;
 

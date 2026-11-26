@@ -98,9 +98,9 @@ pub(super) fn live_shared_reading(
     })
 }
 
-/// Commits a clock basis transition whose clock the caller has already admitted, through the
-/// kernel. All checks run before `read_shared` takes the single reading that both bases are
-/// translated through.
+/// Commits a clock basis transition whose clock and shared reading this shell has already
+/// admitted, through the kernel, which takes the shell's seal as proof. All checks run before
+/// `read_shared` takes the single reading that both bases are translated through.
 pub(super) fn commit_clock_transition(
     runtime: &mut super::CoordinationRuntime,
     clock: super::pacing::CoordinationClock,
@@ -112,6 +112,10 @@ pub(super) fn commit_clock_transition(
     ) -> crate::error::Result<molten_coordination_core::time::SharedClockReading>,
 ) -> crate::error::Result<molten_coordination_core::clock::CoordinationClockTransition> {
     let screen = crate::raft_control_plane::TextCommandScreen;
-    molten_coordination_core::clock::commit_clock_transition(runtime, clock, authority_refs, read_shared, &screen)
+    let next = molten_coordination_core::clock::AdmittedClock {
+        clock,
+        admission: super::pacing::CoordinationClockSeal::admitted(),
+    };
+    molten_coordination_core::clock::commit_clock_transition(runtime, next, authority_refs, read_shared, &screen)
         .map_err(super::facade::runtime_failure)
 }

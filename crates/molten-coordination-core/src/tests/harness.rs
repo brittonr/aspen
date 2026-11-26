@@ -23,6 +23,7 @@ impl TestClock {
 }
 
 impl CoordinationClockPort for TestClock {
+    type Admission = ();
     type Error = &'static str;
 
     fn time_basis_ref(&self) -> &str {
@@ -54,7 +55,7 @@ pub(super) type TestRuntime = crate::runtime::CoordinationRuntime<TestClock>;
 pub(super) fn runtime_at(ticks: u64) -> TestRuntime {
     let manifest = crate::fixture::coordination_fixture_manifest_value().expect("manifest");
     let group = crate::registry::control_registry_fixture_manifest_value().expect("group");
-    crate::runtime::CoordinationRuntime::build(&manifest, &group, TestClock::at(ticks)).expect("runtime")
+    crate::runtime::CoordinationRuntime::build(&manifest, &group, TestClock::at(ticks), ()).expect("runtime")
 }
 
 pub(super) fn request(

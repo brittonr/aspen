@@ -42,15 +42,22 @@ fn admit_transition(
     crate::refs::validate_refs(authority_refs, "coordination clock transition authority ref")
 }
 
+/// The next clock of a basis transition, with the shell's proof that it admitted that clock: a
+/// [`CoordinationClockPort::Admission`] only the shell that implements the port can create.
+pub struct AdmittedClock<C: CoordinationClockPort> {
+    pub clock: C,
+    pub admission: C::Admission,
+}
+
 // r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
-/// Commits a clock basis transition to `clock`, whose admission (a sealed live clock in production)
-/// the shell has already decided. Every check runs first; then `read_shared` takes the single
-/// reading that both bases are translated through, each lease is re-anchored with its remaining
-/// TTL, fencing state is preserved, and the transition commits through the control registry before
-/// `clock` is installed.
+/// Commits a clock basis transition to `next`, which the shell has already admitted, so neither
+/// the clock nor the `read_shared` reading is chosen outside it. Every check runs first; then
+/// `read_shared` takes the single reading that both bases are translated through, each lease is
+/// re-anchored with its remaining TTL, fencing state is preserved, and the transition commits
+/// through the control registry before the clock is installed.
 pub fn commit_clock_transition<C: CoordinationClockPort>(
     runtime: &mut crate::runtime::CoordinationRuntime<C>,
-    clock: C,
+    next: AdmittedClock<C>,
     authority_refs: &[String],
     read_shared: impl FnOnce(
         &C,
@@ -59,6 +66,7 @@ pub fn commit_clock_transition<C: CoordinationClockPort>(
     ) -> core::result::Result<crate::time::SharedClockReading, C::Error>,
     screen: &dyn CommandScreen,
 ) -> core::result::Result<CoordinationClockTransition, crate::runtime::RuntimeError<C::Error>> {
+    let AdmittedClock { clock, admission: _ } = next;
     admit_transition(&runtime.state, clock.time_basis_ref(), authority_refs)?;
     let reading = read_shared(runtime.clock(), &runtime.state, &clock).map_err(crate::runtime::RuntimeError::Clock)?;
     let (from, to) = crate::time::clock_transition_samples(&runtime.state, clock.time_basis_ref(), reading)?;

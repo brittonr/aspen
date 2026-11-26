@@ -9,6 +9,10 @@ fn next_clock(ticks: u64) -> super::harness::TestClock {
     }
 }
 
+fn admitted(clock: super::harness::TestClock) -> crate::clock::AdmittedClock<super::harness::TestClock> {
+    crate::clock::AdmittedClock { clock, admission: () }
+}
+
 fn transition(
     runtime: &mut super::harness::TestRuntime,
     clock: super::harness::TestClock,
@@ -17,7 +21,7 @@ fn transition(
 ) -> Result<(), crate::runtime::RuntimeError<&'static str>> {
     crate::clock::commit_clock_transition(
         runtime,
-        clock,
+        admitted(clock),
         authority,
         |_, _, _| Ok(reading),
         &super::harness::NoPayloadScreen,
@@ -48,7 +52,7 @@ fn a_committed_basis_change_reanchors_the_remaining_ttl_and_installs_the_clock()
     };
     let committed = crate::clock::commit_clock_transition(
         &mut runtime,
-        next_clock(7),
+        admitted(next_clock(7)),
         &authority,
         |_, _, _| Ok(reading),
         &super::harness::NoPayloadScreen,
@@ -77,7 +81,7 @@ fn refused_basis_changes_never_read_the_clock_or_change_the_runtime() {
     let mut was_read = false;
     let same_basis = crate::clock::commit_clock_transition(
         &mut runtime,
-        super::harness::TestClock::at(5),
+        admitted(super::harness::TestClock::at(5)),
         &authority,
         |_, _, _| {
             was_read = true;
@@ -91,7 +95,7 @@ fn refused_basis_changes_never_read_the_clock_or_change_the_runtime() {
     assert!(matches!(same_basis, Err(crate::runtime::RuntimeError::Coordination(_))));
     let no_authority = crate::clock::commit_clock_transition(
         &mut runtime,
-        next_clock(5),
+        admitted(next_clock(5)),
         &[],
         |_, _, _| {
             was_read = true;
@@ -108,7 +112,7 @@ fn refused_basis_changes_never_read_the_clock_or_change_the_runtime() {
     assert!(transition(&mut runtime, next_clock(5), &authority, regressing).is_err());
     let failing = crate::clock::commit_clock_transition(
         &mut runtime,
-        next_clock(5),
+        admitted(next_clock(5)),
         &authority,
         |_, _, _| Err("no reading"),
         &super::harness::NoPayloadScreen,

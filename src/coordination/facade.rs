@@ -196,7 +196,9 @@ pub fn new_coordination_runtime_with_control_group(
     clock: super::pacing::CoordinationClock,
 ) -> crate::error::Result<super::CoordinationRuntime> {
     clock.verify_live_provenance()?;
-    super::CoordinationRuntime::build(manifest_value, control_group_manifest_value, clock).map_err(coordination_failure)
+    let admitted = super::pacing::CoordinationClockSeal::admitted();
+    super::CoordinationRuntime::build(manifest_value, control_group_manifest_value, clock, admitted)
+        .map_err(coordination_failure)
 }
 
 /// Builds a deterministic simulation runtime on the built-in control-registry group. It accepts
@@ -213,7 +215,9 @@ pub fn new_coordination_simulation_runtime(
         ));
     }
     let control_group_value = control_registry_fixture_manifest()?;
-    super::CoordinationRuntime::build(manifest_value, &control_group_value, clock).map_err(coordination_failure)
+    let admitted = super::pacing::CoordinationClockSeal::admitted();
+    super::CoordinationRuntime::build(manifest_value, &control_group_value, clock, admitted)
+        .map_err(coordination_failure)
 }
 
 /// Runs the deterministic coordination fixture on a simulation runtime frozen at tick zero.

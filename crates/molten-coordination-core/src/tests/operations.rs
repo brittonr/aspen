@@ -55,3 +55,19 @@ fn malformed_scopes_names_and_refs_are_denied_with_the_delivery_messages() {
         "unsupported delivery operation payload ref blake3:00; expected canonical content ref: invalid harness artifact: content ref must be"
     ));
 }
+
+// r[verify molten.coordination.no_std_coordination_and_registry_kernel]
+#[test]
+fn policy_ref_lists_past_the_bound_are_denied_with_the_delivery_bound_text() {
+    let at_bound = crate::operation_id::OperationIdInput {
+        policy_refs: vec![crate::fixture::fixture_ref("policy"); 4096],
+        ..input(1)
+    };
+    assert!(crate::operation_id::derive_operation_id(at_bound).is_ok());
+    let past_bound = crate::operation_id::OperationIdInput {
+        policy_refs: vec![crate::fixture::fixture_ref("policy"); 4097],
+        ..input(1)
+    };
+    let error = crate::operation_id::derive_operation_id(past_bound).expect_err("too many policy refs");
+    assert_eq!(error.to_string(), "delivery operation policy ref count 4097 exceeds bound 4096");
+}

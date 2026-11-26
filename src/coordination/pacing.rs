@@ -20,6 +20,57 @@ pub(super) enum ClockSource {
     Deterministic(Box<dyn crate::fabric_time::TimerClockAdapter + Send>),
 }
 
+// r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
+/// The coordination shell's [`CoordinationClockPort::Admission`]: the proof the kernel's runtime
+/// constructor and clock basis transition require. Its field is private and only this shell
+/// creates one, after its own admission checks, so no caller outside `coordination` can build a
+/// runtime on, or move a runtime to, a clock or shared reading the shell did not admit. The public
+/// routes stay [`super::new_coordination_runtime`], [`super::new_coordination_simulation_runtime`]
+/// and [`super::recreate_coordination_live_clock`], whatever features are enabled.
+///
+/// Code outside the shell cannot mint a seal:
+/// ```compile_fail,E0451
+/// let _seal = molten::coordination::CoordinationClockSeal { _sealed: () };
+/// ```
+/// so the kernel constructor cannot skip the live provenance check:
+/// ```compile_fail,E0308
+/// fn bypass(manifest: &molten_preserves_core::model::PackedValue, clock: molten::coordination::CoordinationClock) {
+///     let _ = molten_coordination_core::runtime::CoordinationRuntime::build(manifest, manifest, clock, ());
+/// }
+/// ```
+/// nor can a caller pick the clock or the shared reading of a basis transition:
+/// ```compile_fail,E0308
+/// use molten::coordination::{CoordinationClock, CoordinationRuntime, CoordinationState};
+/// use molten_coordination_core::clock::{AdmittedClock, commit_clock_transition};
+/// use molten_coordination_core::time::SharedClockReading;
+/// fn rebase(runtime: &mut CoordinationRuntime, clock: CoordinationClock, authority: &[String]) {
+///     let reading = |_: &CoordinationClock, state: &CoordinationState, _: &CoordinationClock| {
+///         molten::error::Result::Ok(SharedClockReading { retiring_ticks: state.time_ticks, next_ticks: 0 })
+///     };
+///     let screen = molten::raft_control_plane::TextCommandScreen;
+///     let next = AdmittedClock { clock, admission: () };
+///     let _ = commit_clock_transition(runtime, next, authority, reading, &screen);
+/// }
+/// ```
+/// and the kernel's test-only clock hook is not compiled into the library:
+/// ```compile_fail,E0599
+/// use molten::coordination::{CoordinationClock, CoordinationRuntime};
+/// fn freeze(runtime: &mut CoordinationRuntime, frozen: CoordinationClock) {
+///     runtime.install_clock_for_test(frozen);
+/// }
+/// ```
+#[derive(Debug)]
+pub struct CoordinationClockSeal {
+    _sealed: (),
+}
+
+impl CoordinationClockSeal {
+    /// Issued only by this shell's constructors and clock basis transitions.
+    pub(super) const fn admitted() -> Self {
+        Self { _sealed: () }
+    }
+}
+
 /// Sealed live clock: only [`CoordinationClock::live`] constructs one. Its ticks are nanoseconds
 /// since its origin on the node monotonic source, so one reading of that source converts into every
 /// live basis. It keeps the provenance its basis ref commits to: the admitted lease-clock profile,
@@ -165,6 +216,7 @@ impl CoordinationClock {
 }
 
 impl CoordinationClockPort for CoordinationClock {
+    type Admission = CoordinationClockSeal;
     type Error = crate::error::Failure;
 
     fn time_basis_ref(&self) -> &str {

@@ -40,7 +40,18 @@
 - Clippy: `aremote 'cargo clippy --workspace --all-targets -- -D warnings'` and the same command with `--features test-fixtures` are both clean.
 - Lockfile and plans:
   - `aremote 'cargo metadata --format-version 1'` followed by `apull Cargo.lock` left `Cargo.lock` unchanged.
-  - Regenerated with `unit2nix --workspace`, the release-policy plan, `unit2nix -p molten-core --no-default-features --features executable-extents`, and `scripts/no-std-kernel-plans.sh`. The changes are input hashes, plus the `test-fixtures` feature on `molten-coordination-core` in `build-plan.json`. The root `molten` package forwards that feature, and the plan already resolves `molten` with it.
+  - Regenerated with `unit2nix --workspace`, the release-policy plan, `unit2nix -p molten-core --no-default-features --features executable-extents`, and `scripts/no-std-kernel-plans.sh`. The changes are input hashes only; after the clock-sealing fix below, `build-plan.json` resolves `molten-coordination-core` with `"features": []`.
   - `scripts/no-std-kernel-plans.sh --check` exits 0.
 - `anix build -L .#checks.x86_64-linux.molten-coordination-core-no-std .#checks.x86_64-linux.license-boundary`: both built; the no_std test run passed 42.
 - `cairn validate --root . --policy …/cairn-policy.json --strict`: valid.
+- **Clock-sealing fix (review FIX-FIRST 1–2, NIT 3):**
+  - The kernel has no `test-fixtures` feature, and the root `test-fixtures` no longer forwards one. The kernel's `install_clock_for_test` is `#[cfg(test)]` `pub(crate)`, so no library build compiles it. The root tests' hook is the `InstallClockForTest` trait in the `#[cfg(test)]` module `src/coordination/tests.rs`, which rebuilds the runtime under the shell seal and restores every committed field.
+  - `CoordinationClockPort` gained `type Admission`. `CoordinationRuntime::build` takes one by value, and `clock::commit_clock_transition` takes its next clock as `clock::AdmittedClock { clock, admission }`. The shell's admission is `CoordinationClockSeal` (`src/coordination/pacing.rs`); its field is private, and only the coordination shell issues it after its own checks. Outside callers therefore cannot pick the clock or the shared reading. The public routes stay `new_coordination_runtime{,_with_control_group}`, `new_coordination_simulation_runtime` and `recreate_coordination_live_clock`.
+  - `record/operation.rs` restores the delivery shell's `… count N exceeds bound 4096` text. It is tested by `policy_ref_lists_past_the_bound_are_denied_with_the_delivery_bound_text`.
+  - Negative tests: four `compile_fail` doctests on `CoordinationClockSeal`. They cover minting a seal (E0451), the kernel `build` with `()` (E0308), the kernel `commit_clock_transition` with a caller-chosen reading (E0308), and `install_clock_for_test` on a root runtime (E0599). The runtime denials are `production_constructors_accept_only_live_clocks` and `clock_transition_accepts_only_a_live_clock_and_repeated_recreation_never_extends_leases`; both are unchanged and pass.
+  - Verification:
+    - `aremote 'cargo test -p molten-coordination-core'`: 43 passed.
+    - `aremote 'cargo test -p molten --lib -- orchestration:: coordination quorum:: coordination_delivery fabric_time golden'`: 118 passed.
+    - `aremote 'cargo test -p molten --doc CoordinationClockSeal'`: 4 compile-fail doctests passed.
+    - `anix build` of `molten-coordination-core-no-std` and `license-boundary`: built, with 43 no_std tests passing.
+    - `scripts/no-std-kernel-plans.sh --check` exits 0, and strict `cairn validate` is valid.
