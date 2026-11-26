@@ -57,8 +57,8 @@ impl Prepared {
 /// The committed world plus an open facet and one unresolved clock request that
 /// restore must retain and never dispatch.
 fn restorable_state() -> crate::error::Result<super::runtime::CommittedState> {
-    let mut world = super::runtime::CommittedState::committed()?;
-    let ready = crate::runtime::RuntimeValue::string("ready")?;
+    let mut world = super::runtime::CommittedState::committed();
+    let ready = crate::runtime::RuntimeValue::string("ready");
     let (events, _) = world.runtime.apply_facet_create("producer", "facet:root", None, None)?;
     world.history.extend(events.iter().map(crate::runtime::RuntimeEvent::to_value));
     let (events, _) = world.runtime.apply_facet_assert("producer", "facet:root", &ready)?;
@@ -136,10 +136,10 @@ pub(super) fn current_admission() -> crate::error::Result<super::super::Evidence
     let mut store = super::runtime::commit_store(&prepared.node.root)?;
     let (recaptured, _) = super::runtime::capture(&mut store, &restored_world, Vec::new())?;
     evidence.check("restored-state-reproduces-world-commit", recaptured.commit_ref == prepared.commit_ref);
-    evidence.runtime(prepared.image.snapshot.to_value());
-    evidence.runtime(crate::preserves_rail::sequence(
+    evidence.runtime(crate::preserves_rail::iovalue_from_packed(&prepared.image.snapshot.to_value())?);
+    evidence.runtime(crate::preserves_rail::iovalue_from_packed(&molten_preserves_core::build::sequence(
         readback.unresolved_effects.iter().map(crate::runtime::RuntimeEvent::to_value).collect(),
-    ));
+    ))?);
 
     let mut uninterrupted = crate::runtime::RuntimeState::from_snapshot(prepared.image.snapshot.clone())?;
     let mut is_deterministic = true;
@@ -155,7 +155,7 @@ pub(super) fn current_admission() -> crate::error::Result<super::super::Evidence
         "restored-owner-continues-deterministically",
         is_deterministic && readback.runtime.snapshot() == uninterrupted.snapshot(),
     );
-    evidence.runtime(crate::preserves_rail::sequence(continued));
+    evidence.runtime(crate::preserves_rail::iovalue_from_packed(&molten_preserves_core::build::sequence(continued))?);
 
     let repeated = prepared.restore()?;
     evidence.check(

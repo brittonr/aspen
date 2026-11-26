@@ -279,6 +279,11 @@ fn fixture_diagnostics(receipts: &[crate::runtime::RuntimePredicateReceipt]) -> 
     diagnostics
 }
 
+/// The receipt values of kernel predicate receipts, in the shell's `IOValue` form.
+fn receipt_values(receipts: &[crate::runtime::RuntimePredicateReceipt]) -> Result<Vec<IoValue>> {
+    receipts.iter().map(|receipt| crate::preserves_rail::iovalue_from_packed(&receipt.value)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/runtime/vat/parts/mod/tests/m000/p000/body.rs"));

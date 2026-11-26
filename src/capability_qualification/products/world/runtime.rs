@@ -36,21 +36,21 @@ pub(super) fn policy_ref() -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct CommittedState {
     pub runtime: crate::runtime::RuntimeState,
-    pub history: Vec<preserves::IOValue>,
+    pub history: Vec<molten_preserves_core::model::PackedValue>,
     pub unresolved_effects: Vec<crate::runtime::RuntimeEvent>,
     pub policy_ref: String,
 }
 
 impl CommittedState {
     /// The committed initial world every scenario starts from.
-    pub fn committed() -> crate::error::Result<Self> {
+    pub fn committed() -> Self {
         let mut world = Self {
             runtime: crate::runtime::RuntimeState::new(RUNTIME_SEED),
             history: Vec::new(),
             unresolved_effects: Vec::new(),
             policy_ref: policy_ref(),
         };
-        let ready = crate::runtime::RuntimeValue::string("ready")?;
+        let ready = crate::runtime::RuntimeValue::string("ready");
         for step in [
             crate::runtime::RuntimeStep::Assert {
                 actor: "producer".into(),
@@ -70,7 +70,7 @@ impl CommittedState {
         ] {
             world.apply(&step);
         }
-        Ok(world)
+        world
     }
 
     pub fn from_image(
@@ -113,41 +113,47 @@ impl CommittedState {
             .iter()
             .map(|kind| -> crate::error::Result<(molten_core::world_commit::RootKind, Vec<u8>)> {
                 let value = match kind {
-                    molten_core::world_commit::RootKind::Artifact => crate::preserves_rail::string(RUNTIME_ARTIFACT),
-                    molten_core::world_commit::RootKind::Schema => crate::preserves_rail::string(RUNTIME_SCHEMA),
+                    molten_core::world_commit::RootKind::Artifact => {
+                        molten_preserves_core::build::string(RUNTIME_ARTIFACT)
+                    }
+                    molten_core::world_commit::RootKind::Schema => molten_preserves_core::build::string(RUNTIME_SCHEMA),
                     molten_core::world_commit::RootKind::DurableState => snapshot.to_value(),
-                    molten_core::world_commit::RootKind::Tasks => crate::preserves_rail::sequence(
+                    molten_core::world_commit::RootKind::Tasks => molten_preserves_core::build::sequence(
                         snapshot.facets.values().map(crate::runtime::RuntimeFacet::to_value).collect(),
                     ),
                     molten_core::world_commit::RootKind::History => {
-                        crate::preserves_rail::sequence(self.history.clone())
+                        molten_preserves_core::build::sequence(self.history.clone())
                     }
-                    molten_core::world_commit::RootKind::Effects => crate::preserves_rail::record("effects", vec![
-                        crate::preserves_rail::u64_value(snapshot.effect_sequence),
-                        crate::preserves_rail::sequence(
-                            self.unresolved_effects.iter().map(crate::runtime::RuntimeEvent::to_value).collect(),
-                        ),
-                    ]),
-                    molten_core::world_commit::RootKind::Scheduler => crate::preserves_rail::sequence(
+                    molten_core::world_commit::RootKind::Effects => {
+                        molten_preserves_core::build::record("effects", vec![
+                            molten_preserves_core::build::u64_value(snapshot.effect_sequence),
+                            molten_preserves_core::build::sequence(
+                                self.unresolved_effects.iter().map(crate::runtime::RuntimeEvent::to_value).collect(),
+                            ),
+                        ])
+                    }
+                    molten_core::world_commit::RootKind::Scheduler => molten_preserves_core::build::sequence(
                         snapshot.messages.iter().map(crate::runtime::RuntimeMessage::to_value).collect(),
                     ),
                     molten_core::world_commit::RootKind::Time => {
-                        crate::preserves_rail::u64_value(snapshot.logical_time)
+                        molten_preserves_core::build::u64_value(snapshot.logical_time)
                     }
                     molten_core::world_commit::RootKind::Entropy => {
-                        crate::preserves_rail::u64_value(snapshot.rng_state)
+                        molten_preserves_core::build::u64_value(snapshot.rng_state)
                     }
                     molten_core::world_commit::RootKind::RuntimeProfile => {
-                        crate::preserves_rail::string(crate::world_snapshot::local_logical_profile_ref()?)
+                        molten_preserves_core::build::string(crate::world_snapshot::local_logical_profile_ref()?)
                     }
-                    molten_core::world_commit::RootKind::Policy => crate::preserves_rail::string(&self.policy_ref),
+                    molten_core::world_commit::RootKind::Policy => {
+                        molten_preserves_core::build::string(&self.policy_ref)
+                    }
                     _ => return Err(super::invalid("logical runtime world has no such root")),
                 };
-                let bytes = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(ROOT_RECORD, vec![
-                    crate::preserves_rail::string(kind.as_str()),
+                let root = molten_preserves_core::build::record(ROOT_RECORD, vec![
+                    molten_preserves_core::build::string(kind.as_str()),
                     value,
-                ]))?;
-                Ok((*kind, bytes))
+                ]);
+                Ok((*kind, molten_preserves_core::writer::encode_canonical(&root)))
             })
             .collect()
     }
@@ -155,20 +161,20 @@ impl CommittedState {
 
 /// The replay inputs: committed turns that reach only the simulated virtual
 /// clock, seeded entropy stream and deterministic scheduler.
-pub(super) fn replay_inputs() -> crate::error::Result<Vec<crate::runtime::RuntimeStep>> {
-    Ok(vec![
+pub(super) fn replay_inputs() -> Vec<crate::runtime::RuntimeStep> {
+    vec![
         crate::runtime::RuntimeStep::Clock {
             actor: "consumer".into(),
         },
         crate::runtime::RuntimeStep::Assert {
             actor: "consumer".into(),
-            value: crate::runtime::RuntimeValue::string("acknowledged")?,
+            value: crate::runtime::RuntimeValue::string("acknowledged"),
         },
         crate::runtime::RuntimeStep::Random {
             actor: "consumer".into(),
             upper: RANDOM_UPPER,
         },
-    ])
+    ]
 }
 
 pub(super) fn logical_profile() -> crate::error::Result<molten_core::world_commit::SnapshotProfile> {

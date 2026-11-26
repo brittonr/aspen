@@ -30,7 +30,7 @@ fn dist_state(refs: &DistRefs, case: DistCase) -> crate::runtime::RuntimeDistrib
     state
 }
 
-fn dist_receipts(refs: &DistRefs) -> Result<Vec<crate::runtime::RuntimePredicateReceipt>> {
+fn dist_receipts(refs: &DistRefs) -> Vec<crate::runtime::RuntimePredicateReceipt> {
     [
         DistCase::Live,
         DistCase::Disconnected,
@@ -39,21 +39,19 @@ fn dist_receipts(refs: &DistRefs) -> Result<Vec<crate::runtime::RuntimePredicate
         DistCase::PendingOpen,
     ]
     .into_iter()
-    .map(|case| {
-        crate::runtime::evaluate_distributed_ref_lifetime(&dist_state(refs, case)).map(|outcome| outcome.receipt)
-    })
+    .map(|case| crate::runtime::evaluate_distributed_ref_lifetime(&dist_state(refs, case)).receipt)
     .collect()
 }
 
 pub fn run_vat_distributed_ref_fixture() -> Result<VatDistributedRefFixture> {
     let refs = dist_refs()?;
-    let receipts = dist_receipts(&refs)?;
+    let receipts = dist_receipts(&refs);
     let diagnostics = fixture_diagnostics(&receipts);
     let value = record("vat-distributed-ref-fixture-v1", vec![
         string(RUNTIME_VAT_DISTRIBUTED_REF_FIXTURE_SCHEMA),
         string(LOCAL_VAT_ID),
         sequence(vec![refs.far.value(), refs.replacement.value()]),
-        sequence(receipts.iter().map(|receipt| receipt.value.clone()).collect()),
+        sequence(receipt_values(&receipts)?),
         sequence(diagnostics.iter().map(string).collect()),
     ]);
     let fixture_ref = canonical_hash(&value)?;
@@ -85,7 +83,7 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
         unsealer_brand_ref: brand_ref.clone(),
         sealed_authority_refs: vec![root_ref.clone()],
         recovered_authority_refs: vec![root_ref.clone()],
-    })?;
+    });
     let wrong_unsealer =
         crate::runtime::evaluate_rights_amplification(&crate::runtime::RuntimeRightsAmplificationState {
             holder_object_ref: helper_ref.clone(),
@@ -94,7 +92,7 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
             unsealer_brand_ref: wrong_brand_ref,
             sealed_authority_refs: vec![root_ref.clone()],
             recovered_authority_refs: vec![root_ref.clone()],
-        })?;
+        });
     let over_recovery_ref = canonical_hash(&string("unsealed-extra-authority"))?;
     let over_recovery =
         crate::runtime::evaluate_rights_amplification(&crate::runtime::RuntimeRightsAmplificationState {
@@ -104,7 +102,7 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
             unsealer_brand_ref: brand_ref,
             sealed_authority_refs: vec![root_ref.clone()],
             recovered_authority_refs: sorted_refs(vec![root_ref, over_recovery_ref]),
-        })?;
+        });
 
     let receipts = vec![unsealed.receipt, wrong_unsealer.receipt, over_recovery.receipt];
     let diagnostics = fixture_diagnostics(&receipts);
@@ -113,7 +111,7 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
         string(LOCAL_VAT_ID),
         sealed_value,
         sequence([root, helper].iter().map(VatObjectRef::value).collect()),
-        sequence(receipts.iter().map(|receipt| receipt.value.clone()).collect()),
+        sequence(receipt_values(&receipts)?),
         sequence(diagnostics.iter().map(string).collect()),
     ]);
     let fixture_ref = canonical_hash(&value)?;
@@ -150,7 +148,7 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
             requested_authority_kind: authority_kind,
             endowed_authority_refs: Vec::new(),
             admitted_authority_refs: Vec::new(),
-        })?;
+        });
         authority_refs.push(authority_ref);
         receipts.push(denied.receipt);
     }
@@ -162,7 +160,7 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
         requested_authority_kind: crate::runtime::RuntimeObjectAuthorityKind::Clock,
         endowed_authority_refs: vec![clock_ref.clone()],
         admitted_authority_refs: vec![clock_ref],
-    })?;
+    });
     receipts.push(clock_pass.receipt);
 
     let diagnostics = fixture_diagnostics(&receipts);
@@ -171,7 +169,7 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
         string(LOCAL_VAT_ID),
         spawned.value(),
         sequence(authority_refs.iter().map(string).collect()),
-        sequence(receipts.iter().map(|receipt| receipt.value.clone()).collect()),
+        sequence(receipt_values(&receipts)?),
         sequence(diagnostics.iter().map(string).collect()),
     ]);
     let fixture_ref = canonical_hash(&value)?;

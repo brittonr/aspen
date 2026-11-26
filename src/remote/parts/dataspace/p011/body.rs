@@ -3,7 +3,7 @@
 // The consumer subscribes to the service-ready record shape, not to one exact
 // value: a producer that adds a field keeps matching the subscription.
 
-pub fn service_ready_subscription_pattern() -> Result<RuntimeValue> {
+pub fn service_ready_subscription_pattern() -> RuntimeValue {
     RuntimeValue::new(
         crate::runtime::RuntimePattern::record(
             "service-ready",

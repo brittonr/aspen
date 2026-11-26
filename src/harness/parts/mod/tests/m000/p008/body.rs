@@ -228,11 +228,11 @@
         let steps = [
             core::CoreStep::Observe {
                 actor: "consumer".into(),
-                pattern: core::RuntimeValue::string("service.ready").expect("runtime test value"),
+                pattern: core::RuntimeValue::string("service.ready"),
             },
             core::CoreStep::Assert {
                 actor: "producer".into(),
-                value: core::RuntimeValue::string("service.ready").expect("runtime test value"),
+                value: core::RuntimeValue::string("service.ready"),
             },
             core::CoreStep::Clock {
                 actor: "producer".into(),

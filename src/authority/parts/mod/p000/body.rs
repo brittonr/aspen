@@ -147,8 +147,8 @@ pub fn cleanup_for_revocation(
 
 /// The authority an `<authority-bound-assertion <authority "..."> value>` assertion is bound to.
 fn bound_authority(assertion: &RuntimeAssertion) -> Option<String> {
-    let fields = assertion.value.as_iovalue().collect_simple_record("authority-bound-assertion", Some(2))?;
-    crate::preserves_rail::record_string_field(&fields[0], "authority", "authority").ok()
+    let fields = assertion.value.as_packed().symbol_record_fields("authority-bound-assertion", 2)?;
+    molten_preserves_core::view::record_string_field(&fields[0], "authority", "authority").ok()
 }
 
 fn packed_admission_input<'a>(

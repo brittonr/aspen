@@ -43,8 +43,9 @@
             diagnostics: receipt.diagnostics,
             receipt_ref: receipt.receipt_ref,
             receipt: ReceiptEvidence::LifecycleTransition {
-                transition_value: transition.value,
-                receipt_value: receipt.value,
+                transition_value: crate::preserves_rail::iovalue_from_packed(&transition.value)
+                    .expect("transition iovalue"),
+                receipt_value: crate::preserves_rail::iovalue_from_packed(&receipt.value).expect("receipt iovalue"),
             },
         }
     }

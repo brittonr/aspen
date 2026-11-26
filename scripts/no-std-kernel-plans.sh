@@ -19,6 +19,7 @@ plans="nix/no-std-kernels"
 kernels=(
   molten-capability-authority-core
   molten-composition-core
+  molten-dataspace-core
   molten-evidence-proof-core
   molten-fastpath-core
   molten-preserves-core
@@ -27,6 +28,7 @@ kernels=(
   molten-reliability-model-core
   molten-resources-core
   molten-runtime-admission-core
+  molten-service-fsm-core
   molten-wasm-policy-core
 )
 mode="${1:-generate}"

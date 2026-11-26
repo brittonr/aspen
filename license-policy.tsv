@@ -4,6 +4,7 @@ package	Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-capability-authority-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-composition-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-dataspace-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-evidence-proof-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-fastpath-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-node-host/Cargo.toml	AGPL-3.0-or-later
@@ -14,6 +15,7 @@ package	crates/molten-release-policy/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-reliability-model-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-resources-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-runtime-admission-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-service-fsm-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-wasm-policy-core/Cargo.toml	AGPL-3.0-or-later
 artifact	LICENSE	GNU AFFERO GENERAL PUBLIC LICENSE
 artifact	THIRD_PARTY_LICENSES/Apache-2.0.txt	Apache License

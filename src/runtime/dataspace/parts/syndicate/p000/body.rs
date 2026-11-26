@@ -169,7 +169,7 @@ impl ReferenceHarness {
         let actor_assertions: Vec<_> =
             self.assertions.keys().filter(|assertion| assertion.actor == actor).collect::<Vec<_>>();
         for assertion in &actor_assertions {
-            assertion_refs.push_bounded(assertion.assertion_ref()?)?;
+            assertion_refs.push_bounded(assertion.assertion_ref())?;
         }
         let removed_assertions: Vec<_> = actor_assertions.into_iter().cloned().collect();
         for assertion in removed_assertions {
@@ -178,13 +178,13 @@ impl ReferenceHarness {
 
         let mut observer_refs = Vec::with_capacity(self.observers.len());
         for observer in self.observers.iter().filter(|observer| observer.actor == actor) {
-            observer_refs.push_bounded(observer.observer_ref()?)?;
+            observer_refs.push_bounded(observer.observer_ref())?;
         }
         self.observers.retain(|observer| observer.actor != actor);
 
         let mut message_refs = Vec::with_capacity(self.messages.len());
         for message in self.messages.iter().filter(|message| message.from == actor || message.to == actor) {
-            message_refs.push_bounded(message.message_ref()?)?;
+            message_refs.push_bounded(message.message_ref())?;
         }
         self.messages.retain(|message| message.from != actor && message.to != actor);
 

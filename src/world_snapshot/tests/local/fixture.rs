@@ -39,7 +39,7 @@ impl Fixture {
         let signer = SigningKey::from_bytes(&[7; 32]); // explicitly experimental fixture authority
         let adapter = LocalLogicalSnapshot::from_root(root.clone(), signer.verifying_key()).expect("adapter");
         let mut runtime = RuntimeState::new(7);
-        let value = RuntimeValue::string("ready").expect("value");
+        let value = RuntimeValue::string("ready");
         let mut history = Vec::with_capacity(4096);
         for step in [
             RuntimeStep::Assert {

@@ -23,7 +23,7 @@ pub fn close_remote_session(
         .clone();
     let owner = session.owner.clone();
     let before = state.snapshot();
-    let before_state_ref = before.snapshot_ref()?;
+    let before_state_ref = before.snapshot_ref();
     let mut retracted_assertion_refs = Vec::new();
     let mut retraction_events = Vec::new();
     if session.state == RemoteSessionState::Open {
@@ -34,10 +34,7 @@ pub fn close_remote_session(
             .cloned()
             .collect();
         ensure_count_at_most(owned.len(), MAX_SESSION_RETRACTIONS, "session retraction values")?;
-        retracted_assertion_refs = owned
-            .iter()
-            .map(|assertion| assertion.assertion_ref())
-            .collect::<Result<Vec<_>>>()?;
+        retracted_assertion_refs = owned.iter().map(crate::runtime::RuntimeAssertion::assertion_ref).collect::<Vec<_>>();
         for assertion in owned {
             extend_bounded(
                 &mut retraction_events,
@@ -51,13 +48,13 @@ pub fn close_remote_session(
         }
         retracted_assertion_refs.sort();
     }
-    let mut cleanup = state.cleanup_actor_scope(&owner)?;
+    let mut cleanup = state.cleanup_actor_scope(&owner);
     cleanup.assertion_refs.extend(retracted_assertion_refs);
     cleanup.assertion_refs.sort();
     cleanup.assertion_refs.dedup();
     sessions.mark_closed(session_ref);
     let after = state.snapshot();
-    let after_state_ref = after.snapshot_ref()?;
+    let after_state_ref = after.snapshot_ref();
     let cleanup_receipt = crate::lifecycle::scope_cleanup_receipt(&crate::lifecycle::ScopeCleanupInput {
         entity_kind: crate::lifecycle::EntityKind::Session,
         entity_id: &owner,
@@ -76,7 +73,7 @@ pub fn close_remote_session(
         retraction_events,
         cleanup,
         cleanup_decision: cleanup_receipt.decision.clone(),
-        cleanup_receipt_value: cleanup_receipt.value,
+        cleanup_receipt_value: crate::preserves_rail::iovalue_from_packed(&cleanup_receipt.value)?,
         cleanup_receipt_ref: cleanup_receipt.receipt_ref,
         before_state_ref,
         after_state_ref,

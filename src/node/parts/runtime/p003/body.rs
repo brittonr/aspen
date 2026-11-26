@@ -111,10 +111,6 @@ fn ensure_unique_adapter_names(adapters: &[NodeAdapterBinding]) -> Result<()> {
     Ok(())
 }
 
-fn adapter_binding_value(binding: &NodeAdapterBinding) -> IoValue {
-    record("adapter", vec![string(&binding.name), string(&binding.profile_ref)])
-}
-
 fn adapter_receipt_ref_value(receipt: &NodeAdapterReceiptRef) -> IoValue {
     record("adapter", vec![string(&receipt.name), string(&receipt.receipt_ref)])
 }
@@ -286,12 +282,5 @@ fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Resu
 }
 
 fn validate_adapter_name(name: &str) -> Result<()> {
-    validate_non_empty(name, "node adapter name")?;
-    if name.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!(
-            "node adapter name {name} must use ascii alphanumeric, '-', or '_'"
-        )))
-    }
+    molten_service_fsm_core::node_runtime::validate_adapter_name(name).map_err(MoltenError::from_kernel)
 }

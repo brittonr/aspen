@@ -76,9 +76,7 @@ pub fn admit_hostcall(
     }
     Ok(HostcallAdmission {
         hostcall,
-        envelope_ref: envelope
-            .canonical_hash()
-            .map_err(|error| super::RuntimeBoundaryError::invalid_input("wasmtime-hostcall", error.to_string()))?,
+        envelope_ref: envelope.canonical_hash(),
         capability: required.to_string(),
     })
 }
@@ -102,21 +100,19 @@ pub fn steel_orchestration_record(
     script_ref: impl Into<String>,
     operation: impl Into<String>,
     envelope: &super::Envelope,
-) -> std::result::Result<SteelOrchestrationRecord, super::RuntimeBoundaryError> {
-    Ok(SteelOrchestrationRecord {
+) -> SteelOrchestrationRecord {
+    SteelOrchestrationRecord {
         script_ref: script_ref.into(),
         operation: operation.into(),
-        envelope_ref: envelope
-            .canonical_hash()
-            .map_err(|error| super::RuntimeBoundaryError::invalid_input("steel-orchestration", error.to_string()))?,
-    })
+        envelope_ref: envelope.canonical_hash(),
+    }
 }
 
 pub fn hostcall_capability(
     value: RuntimeHostcall,
 ) -> std::result::Result<super::Capability, super::RuntimeBoundaryError> {
     super::Capability::parse(value.capability_name())
-        .map_err(|error| super::RuntimeBoundaryError::invalid_input("hostcall-capability", error.to_string()))
+        .map_err(|error| super::RuntimeBoundaryError::invalid_input("hostcall-capability", error.shell_display()))
 }
 
 #[cfg(test)]
@@ -124,10 +120,10 @@ mod tests {
     fn envelope_with_caps(caps: Vec<crate::runtime::Capability>) -> crate::runtime::Envelope {
         crate::runtime::Envelope::new(crate::runtime::EnvelopeInput {
             sender: crate::runtime::ActorId::parse("actor:wasm").expect("sender"),
-            subject: crate::runtime::RuntimeValue::string("service.ready").expect("subject"),
-            body: crate::runtime::RuntimeValue::string("ready").expect("body"),
+            subject: crate::runtime::RuntimeValue::string("service.ready"),
+            body: crate::runtime::RuntimeValue::string("ready"),
             blob_refs: vec![
-                crate::runtime::ContentRef::parse(crate::preserves_rail::content_ref_from_bytes(b"blob"))
+                crate::runtime::ContentRef::parse(&crate::preserves_rail::content_ref_from_bytes(b"blob"))
                     .expect("blob"),
             ],
             capabilities: caps,
@@ -173,9 +169,8 @@ mod tests {
             crate::preserves_rail::content_ref_from_bytes(b"script"),
             "spawn-inspect",
             &envelope,
-        )
-        .expect("steel record");
+        );
         assert_eq!(record.operation, "spawn-inspect");
-        assert_eq!(record.envelope_ref, envelope.canonical_hash().expect("envelope ref"));
+        assert_eq!(record.envelope_ref, envelope.canonical_hash());
     }
 }

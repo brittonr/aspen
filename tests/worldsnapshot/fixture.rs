@@ -111,7 +111,7 @@ fn provision_identity(root: &molten::node_state::DirectoryRoot) -> FixtureResult
 
 fn initial_image() -> FixtureResult<molten::world_snapshot::LogicalRuntimeImage> {
     let mut runtime = molten::runtime::RuntimeState::new(91);
-    let value = molten::runtime::RuntimeValue::string("pending")?;
+    let value = molten::runtime::RuntimeValue::string("pending");
     let mut history = Vec::with_capacity(4096);
     for step in [
         molten::runtime::RuntimeStep::Send { from: "producer".into(), to: "consumer".into(), body: value.clone() },

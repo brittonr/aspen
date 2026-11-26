@@ -4,6 +4,7 @@ members = [
   "crates/molten-capability-authority-core",
   "crates/molten-composition-core",
   "crates/molten-core",
+  "crates/molten-dataspace-core",
   "crates/molten-evidence-proof-core",
   "crates/molten-fastpath-core",
   "crates/molten-node-host",
@@ -14,6 +15,7 @@ members = [
   "crates/molten-reliability-model-core",
   "crates/molten-resources-core",
   "crates/molten-runtime-admission-core",
+  "crates/molten-service-fsm-core",
   "crates/molten-wasm-policy-core",
 ]
 exclude = ["vendor"]
@@ -38,6 +40,8 @@ default_scope = [
   "-p",
   "molten-composition-core",
   "-p",
+  "molten-dataspace-core",
+  "-p",
   "molten-evidence-proof-core",
   "-p",
   "molten-fastpath-core",
@@ -49,6 +53,8 @@ default_scope = [
   "molten-resources-core",
   "-p",
   "molten-runtime-admission-core",
+  "-p",
+  "molten-service-fsm-core",
   "-p",
   "molten-wasm-policy-core",
 ]
@@ -180,12 +186,14 @@ molten-preserves-core = { path = "crates/molten-preserves-core" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
 molten-composition-core = { path = "crates/molten-composition-core" }
+molten-dataspace-core = { path = "crates/molten-dataspace-core" }
 molten-evidence-proof-core = { path = "crates/molten-evidence-proof-core" }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
 molten-raft-core = { path = "crates/molten-raft-core" }
 molten-reliability-model-core = { path = "crates/molten-reliability-model-core" }
 molten-resources-core = { path = "crates/molten-resources-core" }
 molten-runtime-admission-core = { path = "crates/molten-runtime-admission-core" }
+molten-service-fsm-core = { path = "crates/molten-service-fsm-core" }
 molten-wasm-policy-core = { path = "crates/molten-wasm-policy-core" }
 cairn = { git = "https://github.com/OnixResearch/cairn.git", rev = "3b4c280b893f2709aebea21fc51a4f9eeba3fe3b", package = "cairn-core" }
 clap = { version = "4", features = ["derive", "env"] }
@@ -295,6 +303,9 @@ overflow-checks = true
 [profile.release.package.molten-composition-core]
 overflow-checks = true
 
+[profile.release.package.molten-dataspace-core]
+overflow-checks = true
+
 [profile.release.package.molten-evidence-proof-core]
 overflow-checks = true
 
@@ -308,6 +319,9 @@ overflow-checks = true
 overflow-checks = true
 
 [profile.release.package.molten-runtime-admission-core]
+overflow-checks = true
+
+[profile.release.package.molten-service-fsm-core]
 overflow-checks = true
 
 [profile.release.package.molten-wasm-policy-core]

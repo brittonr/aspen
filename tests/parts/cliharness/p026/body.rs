@@ -88,7 +88,7 @@ fn recorded_cli_snapshot_ref(fixture: &RecordedCliFixture, generation: u64) -> C
     let owner = molten::remote_dataspace::RecordedSessionStore::open(&receiver)?;
     let view = owner.sender_view(&sender, "recorded-cli", generation)?;
     let snapshot = view.snapshot()?;
-    Ok(snapshot.snapshot_ref()?)
+    Ok(snapshot.snapshot_ref())
 }
 
 fn recorded_cli_reject_late_receive(fixture: &RecordedCliFixture, generation: u64, envelope: &std::path::Path) -> CliResult<()> {
@@ -135,9 +135,9 @@ fn recorded_cli_positive_delivery(fixture: &RecordedCliFixture, generation: u64)
     let receiver_root = molten::node_state::DirectoryRoot::open_existing(&fixture.receiver)?;
     let source = molten::remote_dataspace::RecordedSessionStore::open(&receiver_root)?;
     let snapshot = source.sender_view(&sender_root, "recorded-cli", generation)?.snapshot()?;
-    let expected_body = read_preserves(&fixture.message)?;
+    let expected_body = molten::runtime::runtime_value(&read_preserves(&fixture.message)?)?;
     assert!(snapshot.messages.iter().any(|message| message.to == "node:recorded-cli-receiver:inbox"
-        && message.body.as_iovalue() == &expected_body));
+        && message.body == expected_body));
     let receipt = read_preserves(&committed)?;
     let fields = receipt.collect_simple_record("remote-recorded-session-commit-v1", Some(2))
         .ok_or_else(|| std::io::Error::other("missing receiver commit evidence"))?;
@@ -147,7 +147,7 @@ fn recorded_cli_positive_delivery(fixture: &RecordedCliFixture, generation: u64)
         .ok_or_else(|| std::io::Error::other("missing exact source-envelope binding"))?;
     let observed = source_refs.iter().next().and_then(|value| value.as_string());
     assert_eq!(observed.as_deref(), Some(parsed.envelope_ref.as_str()));
-    let state_ref = snapshot.snapshot_ref()?;
+    let state_ref = snapshot.snapshot_ref();
     assert_eq!(fields[1].as_string().as_deref(), Some(state_ref.as_str()));
     Ok(envelope)
 }

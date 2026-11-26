@@ -4,7 +4,6 @@ type MoltenError = crate::error::Failure;
 type Path = std::path::Path;
 type Result<T> = crate::error::Result<T>;
 type RuntimeAssertion = crate::runtime::RuntimeAssertion;
-type RuntimeValue = crate::runtime::RuntimeValue;
 type Value<T> = preserves::Value<T>;
 
 mod chunk_store {

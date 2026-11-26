@@ -30,7 +30,7 @@ slow-timeout = { period = "60s", terminate-after = 4, grace-period = "10s" }
 # only the extracted kernel crates.
 [profile.ci]
 inherits = "default"
-default-filter = 'package(molten) | package(molten-composition-core) | package(molten-core) | package(molten-fastpath-core) | package(molten-node-host) | package(molten-preserves-core) | package(molten-raft-core) | package(molten-release-policy) | package(molten-reliability-model-core) | package(molten-runtime-admission-core) | package(molten-wasm-policy-core)'
+default-filter = 'package(molten) | package(molten-composition-core) | package(molten-core) | package(molten-fastpath-core) | package(molten-node-host) | package(molten-preserves-core) | package(molten-raft-core) | package(molten-release-policy) | package(molten-reliability-model-core) | package(molten-runtime-admission-core) | package(molten-service-fsm-core) | package(molten-wasm-policy-core)'
 test-threads = 4
 global-timeout = "45m"
 slow-timeout = { period = "60s", terminate-after = 3, grace-period = "10s" }
@@ -38,7 +38,7 @@ junit = { path = "junit.xml", report-name = "molten-ci", store-failure-output = 
 
 [profile.deterministic]
 inherits = "default"
-default-filter = '(package(molten) | package(molten-composition-core) | package(molten-core) | package(molten-fastpath-core) | package(molten-node-host) | package(molten-preserves-core) | package(molten-raft-core) | package(molten-release-policy) | package(molten-reliability-model-core) | package(molten-runtime-admission-core) | package(molten-wasm-policy-core)) & not test(/live|vm|dogfood|soak|exploratory/)'
+default-filter = '(package(molten) | package(molten-composition-core) | package(molten-core) | package(molten-fastpath-core) | package(molten-node-host) | package(molten-preserves-core) | package(molten-raft-core) | package(molten-release-policy) | package(molten-reliability-model-core) | package(molten-runtime-admission-core) | package(molten-service-fsm-core) | package(molten-wasm-policy-core)) & not test(/live|vm|dogfood|soak|exploratory/)'
 test-threads = 4
 global-timeout = "20m"
 slow-timeout = { period = "10s", terminate-after = 1, grace-period = "5s" }
@@ -58,7 +58,7 @@ junit = { path = "junit.xml", report-name = "molten-exploratory", store-failure-
 # Extracted no_std + alloc kernels: every unit and Hegel property test of the pure crates.
 [profile.no-std-kernels]
 inherits = "deterministic"
-default-filter = 'package(molten-capability-authority-core) | package(molten-composition-core) | package(molten-evidence-proof-core) | package(molten-fastpath-core) | package(molten-preserves-core) | package(molten-protocol-session-core) | package(molten-raft-core) | package(molten-reliability-model-core) | package(molten-resources-core) | package(molten-runtime-admission-core) | package(molten-wasm-policy-core)'
+default-filter = 'package(molten-capability-authority-core) | package(molten-composition-core) | package(molten-dataspace-core) | package(molten-evidence-proof-core) | package(molten-fastpath-core) | package(molten-preserves-core) | package(molten-protocol-session-core) | package(molten-raft-core) | package(molten-reliability-model-core) | package(molten-resources-core) | package(molten-runtime-admission-core) | package(molten-service-fsm-core) | package(molten-wasm-policy-core)'
 junit = { path = "junit.xml", report-name = "molten-no-std-kernels", store-failure-output = true, store-success-output = false }
 
 [profile.fast-core]

@@ -198,13 +198,13 @@
         let assertions = status_assertions(&pull).expect("status assertions");
         assert_eq!(assertions.len(), 3);
         assert!(assertions.iter().any(|assertion| {
-            assertion.value.as_iovalue().collect_simple_record("federation-sync-status", None).is_some()
+            assertion.value.as_packed().symbol_record_fields("federation-sync-status", 4).is_some()
         }));
         assert!(assertions.iter().any(|assertion| {
-            assertion.value.as_iovalue().collect_simple_record("federation-imported-resource", None).is_some()
+            assertion.value.as_packed().symbol_record_fields("federation-imported-resource", 2).is_some()
         }));
         assert!(assertions.iter().any(|assertion| {
-            assertion.value.as_iovalue().collect_simple_record("federation-denied-resource", None).is_some()
+            assertion.value.as_packed().symbol_record_fields("federation-denied-resource", 2).is_some()
         }));
     }
 

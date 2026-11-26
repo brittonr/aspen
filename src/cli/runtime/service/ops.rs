@@ -91,7 +91,8 @@ fn show_supervision(report: FilePath) -> Outcome<()> {
 fn gate_supervision(report: FilePath, receipt_out: Option<FilePath>) -> Outcome<()> {
     let value = super::io::read_preserves_file(&report)?;
     let gate = molten::service_supervision::gate_service_supervision_report(&value)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "service supervision gate receipt", &gate.value)?;
+    let receipt = molten::preserves_rail::iovalue_from_packed(&gate.value)?;
+    super::io::emit_named_receipt(receipt_out.as_ref(), "service supervision gate receipt", &receipt)?;
     println!(
         "service supervision gate {} report={} suite={} restart={} monitors={} cleanup={} diagnostics={}",
         gate.decision,

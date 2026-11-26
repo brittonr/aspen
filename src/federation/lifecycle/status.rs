@@ -132,7 +132,7 @@ pub fn session_assertion(
     }
     Ok(crate::runtime::RuntimeAssertion {
         actor: manifest.extension().manifest().service_id.clone(),
-        value: crate::runtime::RuntimeValue::new(session_value(session)?)?,
+        value: crate::runtime::runtime_value(&session_value(session)?)?,
         facet: None,
     })
 }

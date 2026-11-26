@@ -4,10 +4,27 @@ pub fn requires_fresh_scan(receipt: &AuditReceipt, current_rule_bundle_hash: &st
     receipt.rule_bundle_hash != current_rule_bundle_hash
 }
 
+/// The runtime spine: the shell runtime, the node runtime facade with its kernel builders, and the
+/// dataspace kernel.
+const CORE_RUNTIME_SCAN_SCOPES: &[&str] = &[
+    "src/runtime/**/*.rs",
+    "src/node/runtime.rs",
+    "crates/molten-dataspace-core/src/**/*.rs",
+    "crates/molten-service-fsm-core/src/node/bindings/**/*.rs",
+];
+
+/// The node control plane: the shell's node modules and CLI, and the service FSM kernel they
+/// delegate to.
+const NODE_CONTROL_SCAN_SCOPES: &[&str] = &[
+    "src/node/**/*.rs",
+    "src/cli/ops/node/**/*.rs",
+    "crates/molten-service-fsm-core/src/**/*.rs",
+];
+
 fn required_surfaces() -> Vec<AuditSurface> {
     vec![
-        surface("core-runtime", &["src/runtime/**/*.rs", "src/node/runtime.rs"]),
-        surface("node-control", &["src/node/**/*.rs", "src/cli/ops/node/**/*.rs"]),
+        surface("core-runtime", CORE_RUNTIME_SCAN_SCOPES),
+        surface("node-control", NODE_CONTROL_SCAN_SCOPES),
         surface("effect-handlers", &[
             "src/effects/**/*.rs",
             "src/resources/**/*.rs",

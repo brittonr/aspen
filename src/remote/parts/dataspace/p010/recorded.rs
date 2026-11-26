@@ -160,10 +160,10 @@ fn replay_recorded_state(data: &RecordedSessionData) -> Result<RuntimeState> {
             "open" if index == 0 => {}
             "assert" => {
                 semantic_payload_references(&payload)?;
-                state.apply_step_with_predicate_receipt(&RuntimeStep::Assert { actor: owner.clone(), value: RuntimeValue::new(payload)? })?;
+                state.apply_step_with_predicate_receipt(&RuntimeStep::Assert { actor: owner.clone(), value: crate::runtime::runtime_value(&payload)? })?;
             }
             "retract" => {
-                state.apply_step_with_predicate_receipt(&RuntimeStep::Retract { actor: owner.clone(), value: RuntimeValue::new(payload)? })?;
+                state.apply_step_with_predicate_receipt(&RuntimeStep::Retract { actor: owner.clone(), value: crate::runtime::runtime_value(&payload)? })?;
             }
             "message" => {
                 let introduced = IntroducedReferences::derive(&state, &owner,
@@ -173,14 +173,14 @@ fn replay_recorded_state(data: &RecordedSessionData) -> Result<RuntimeState> {
                     return Err(recorded_error(format!("unintroduced references in committed message: {}", unknown.join(", "))));
                 }
                 state.apply_step_with_predicate_receipt(&RuntimeStep::Send { from: owner.clone(), to: format!("{}:inbox", data.receiver),
-                    body: RuntimeValue::new(payload)? })?;
+                    body: crate::runtime::runtime_value(&payload)? })?;
             }
             "observe" => {
-                state.apply_step_with_predicate_receipt(&RuntimeStep::Observe { actor: owner.clone(), pattern: RuntimeValue::new(payload)? })?;
+                state.apply_step_with_predicate_receipt(&RuntimeStep::Observe { actor: owner.clone(), pattern: crate::runtime::runtime_value(&payload)? })?;
             }
             "close" => {
                 is_closed = true;
-                state.cleanup_actor_scope(&owner)?;
+                state.cleanup_actor_scope(&owner);
             }
             _ => return Err(recorded_error("invalid observation transition")),
         }
@@ -228,7 +228,7 @@ fn append_recorded(data: &mut RecordedSessionData, operation: &str, payload: &Io
     let observation_ref = observation.observation_ref.clone();
     data.observations.push(observation);
     data.closed = operation == "close";
-    let state_ref = replay_recorded_state(data)?.snapshot().snapshot_ref()?;
+    let state_ref = replay_recorded_state(data)?.snapshot().snapshot_ref();
     let receipt_value = record("remote-recorded-session-commit-v1", vec![receipt_value, string(state_ref)]);
     Ok(RecordedSessionCommit { session_ref: data.session_ref.clone(), generation: data.generation, observation_ref, receipt_value })
 }

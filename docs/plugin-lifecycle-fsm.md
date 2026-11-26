@@ -23,7 +23,8 @@ assertion set so that dependents, operator readbacks, and configuration read the
 `up`), and a user-defined value never satisfies a built-in requirement.
 
 The single mapping table from the lifecycle state machine, the system-extension phase vocabulary, and the production
-readiness report lives in `src/lifecycle/parts/mod/p008/body.rs`, and the projection that reads it lives in
-`src/lifecycle/parts/mod/p007/body.rs`. The service dependency predicate reads the projected set instead of a single
-state value, and the service runtime projects a dependency status before it counts as ready. The projection is a pure
-function over committed state: it never drives a transition, grants no authority, and replaces no lifecycle evidence.
+readiness report lives in `crates/molten-service-fsm-core/src/lifecycle/shared/table.rs`, and the projection that reads
+it lives in `crates/molten-service-fsm-core/src/lifecycle/shared/union.rs` (re-exported by `src/lifecycle/mod.rs`). The
+service dependency predicate reads the projected set instead of a single state value, and the service runtime projects
+a dependency status before it counts as ready. The projection is a pure function over committed state: it never drives a
+transition, grants no authority, and replaces no lifecycle evidence.

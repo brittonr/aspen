@@ -151,7 +151,7 @@ fn runtime_snapshot_owner_rejects_zero_rng_crossed_scopes_and_malformed_value_re
     let mut invalid = fixture.image.snapshot.clone();
     invalid.facets.get_mut("facet:root").expect("facet").actor = "other-owner".into();
     assert!(RuntimeState::from_snapshot(invalid).is_err());
-    let bytes = crate::preserves_rail::canonical_bytes(&fixture.image.snapshot.to_value()).expect("snapshot bytes");
+    let bytes = molten_preserves_core::writer::encode_canonical(&fixture.image.snapshot.to_value());
     assert_eq!(
         crate::runtime::RuntimeSnapshot::from_canonical_bytes(&bytes).expect("decode"),
         fixture.image.snapshot

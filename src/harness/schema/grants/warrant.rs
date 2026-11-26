@@ -27,7 +27,7 @@ const CAPABILITY_INPUT_ID: &str = "molten.runtime.admission-request.v1";
 pub(super) fn capability_preflight_material(
     capabilities: &crate::runtime::CapabilityContext,
 ) -> crate::error::Result<CapabilityPreflightMaterial> {
-    let capability_snapshot = super::grants::capabilities_value(capabilities);
+    let capability_snapshot = super::grants::capabilities_value(capabilities)?;
     let capability_ref = crate::preserves_rail::canonical_hash(&capability_snapshot)?;
     let grant_refs: Vec<String> = super::grants::capability_grant_refs(capabilities)?;
     let proofset_value = super::proofs::ucan_proofset_value();

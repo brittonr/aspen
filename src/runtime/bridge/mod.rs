@@ -25,12 +25,8 @@ pub struct RemoteEnvelopeAdmission {
     pub admitted_blob_refs: Vec<String>,
 }
 
-pub fn iroh_envelope_bridge_record(
-    topic: impl Into<String>,
-    envelope: &super::Envelope,
-) -> crate::error::Result<IrohEnvelopeBridgeRecord> {
-    let boundary = envelope.boundary()?;
-    Ok(bridge_record_from_boundary(topic.into(), &boundary))
+pub fn iroh_envelope_bridge_record(topic: impl Into<String>, envelope: &super::Envelope) -> IrohEnvelopeBridgeRecord {
+    bridge_record_from_boundary(topic.into(), &envelope.boundary())
 }
 
 pub fn verify_blob_reference(
@@ -56,12 +52,12 @@ pub fn docs_mutation_evidence(
     namespace: impl Into<String>,
     mutation_bytes: &[u8],
     envelope: &super::Envelope,
-) -> crate::error::Result<DocsMutationEvidence> {
-    Ok(DocsMutationEvidence {
+) -> DocsMutationEvidence {
+    DocsMutationEvidence {
         namespace: namespace.into(),
         mutation_ref: crate::preserves_rail::content_ref_from_bytes(mutation_bytes),
-        envelope_ref: envelope.canonical_hash()?,
-    })
+        envelope_ref: envelope.canonical_hash(),
+    }
 }
 
 pub fn admit_remote_envelope(
@@ -70,9 +66,7 @@ pub fn admit_remote_envelope(
 ) -> std::result::Result<RemoteEnvelopeAdmission, super::RuntimeBoundaryError> {
     crate::preserves_rail::validate_content_ref(declared_envelope_ref)
         .map_err(|error| super::RuntimeBoundaryError::invalid_input("remote-envelope", error.to_string()))?;
-    let actual_ref = envelope
-        .canonical_hash()
-        .map_err(|error| super::RuntimeBoundaryError::invalid_input("remote-envelope", error.to_string()))?;
+    let actual_ref = envelope.canonical_hash();
     if actual_ref != declared_envelope_ref {
         return Err(super::RuntimeBoundaryError::denied_operation(
             "remote-envelope",
@@ -111,9 +105,9 @@ mod tests {
     fn envelope() -> crate::runtime::Envelope {
         crate::runtime::Envelope::new(crate::runtime::EnvelopeInput {
             sender: crate::runtime::ActorId::parse("actor:remote").expect("sender"),
-            subject: crate::runtime::RuntimeValue::string("protocol.ready").expect("subject"),
-            body: crate::runtime::RuntimeValue::string("payload metadata").expect("body"),
-            blob_refs: vec![crate::runtime::ContentRef::parse(content_ref(b"blob payload")).expect("blob")],
+            subject: crate::runtime::RuntimeValue::string("protocol.ready"),
+            body: crate::runtime::RuntimeValue::string("payload metadata"),
+            blob_refs: vec![crate::runtime::ContentRef::parse(&content_ref(b"blob payload")).expect("blob")],
             capabilities: vec![crate::runtime::Capability::parse("send:protocol.ready").expect("capability")],
             evidence_refs: vec![
                 crate::runtime::EvidenceRef::parse(content_ref(b"transport evidence")).expect("evidence"),
@@ -125,9 +119,9 @@ mod tests {
     #[test]
     fn iroh_bridge_record_binds_envelope_and_blob_refs() {
         let envelope = envelope();
-        let record = super::iroh_envelope_bridge_record("topic-a", &envelope).expect("bridge record");
+        let record = super::iroh_envelope_bridge_record("topic-a", &envelope);
         assert_eq!(record.topic, "topic-a");
-        assert_eq!(record.envelope_ref, envelope.canonical_hash().expect("envelope ref"));
+        assert_eq!(record.envelope_ref, envelope.canonical_hash());
         assert_eq!(record.blob_refs, vec![content_ref(b"blob payload")]);
     }
 
@@ -144,17 +138,16 @@ mod tests {
     #[test]
     fn docs_mutation_evidence_binds_namespace_mutation_and_envelope() {
         let envelope = envelope();
-        let evidence =
-            super::docs_mutation_evidence("docs:runtime", b"set service.ready", &envelope).expect("docs evidence");
+        let evidence = super::docs_mutation_evidence("docs:runtime", b"set service.ready", &envelope);
         assert_eq!(evidence.namespace, "docs:runtime");
         assert_eq!(evidence.mutation_ref, content_ref(b"set service.ready"));
-        assert_eq!(evidence.envelope_ref, envelope.canonical_hash().expect("envelope ref"));
+        assert_eq!(evidence.envelope_ref, envelope.canonical_hash());
     }
 
     #[test]
     fn remote_admission_rejects_tampered_envelope_ref() {
         let envelope = envelope();
-        let envelope_ref = envelope.canonical_hash().expect("envelope ref");
+        let envelope_ref = envelope.canonical_hash();
         let admitted = super::admit_remote_envelope(&envelope, &envelope_ref).expect("admitted");
         assert_eq!(admitted.envelope_ref, envelope_ref);
 
