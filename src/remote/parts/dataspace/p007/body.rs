@@ -73,7 +73,7 @@ pub fn close_remote_session(
         retraction_events,
         cleanup,
         cleanup_decision: cleanup_receipt.decision.clone(),
-        cleanup_receipt_value: cleanup_receipt.value,
+        cleanup_receipt_value: crate::preserves_rail::iovalue_from_packed(&cleanup_receipt.value)?,
         cleanup_receipt_ref: cleanup_receipt.receipt_ref,
         before_state_ref,
         after_state_ref,

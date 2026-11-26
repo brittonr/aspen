@@ -8,7 +8,7 @@ The reusable [Nickel contract module](../../production-profile-contracts.ncl) de
 
 That validation answers a shape-and-relationship question. It does not demonstrate that the referenced policy was approved, that adapters started, or that a store can survive its declared load. The runbooks explicitly separate development, pilot, and release review tiers. Development permits local fixtures; pilot permits bounded operator-readiness evidence with caveats; release requires candidate-specific evidence across source gate, policy, Octet, Cairn, stack provenance, profile, generated export, and accepted Valence policy hash.
 
-The profile's source language is not a runtime instruction. The runbooks state that daemon initialization consumes checked exports or reviewed refs and does not evaluate Nickel at runtime. The [configuration resolver](../../../src/node/profile/parts/config/p000/body.rs) implements that boundary by recognizing `nickel-source` as a source-kind value but producing a denial diagnostic for runtime Nickel evaluation. Recognizable syntax is not admission.
+The profile's source language is not a runtime instruction. The runbooks state that daemon initialization consumes checked exports or reviewed refs and does not evaluate Nickel at runtime. The [configuration resolver](../../../crates/molten-service-fsm-core/src/node/profile/overrides.rs) implements that boundary by recognizing `nickel-source` as a source-kind value but producing a denial diagnostic for runtime Nickel evaluation. Recognizable syntax is not admission.
 
 ## Structural constraints are useful but not sufficient
 
@@ -24,7 +24,7 @@ Reference checks also have layers. The inspected Nickel candidate predicate reje
 
 When an actual profile ref is supplied and differs from the expected ref, it records a mismatch. Absence of that optional field is not equivalent to independently observing matching bytes. Review should distinguish a caller-supplied reference assertion from the upstream process that calculated and reviewed it.
 
-The [override implementation](../../../src/node/profile/parts/config/p001/body.rs) permits an override only when its field is explicitly listed and the tier is not release. Release overrides are denied even if their field appears in the allowlist. Effective configuration changes only for allowed non-release overrides. Diagnostics are sorted and deduplicated before resolution; denial-bearing diagnostics determine the decision, and the resolution binds the resulting config ref and metadata.
+The [override implementation](../../../crates/molten-service-fsm-core/src/node/profile/overrides.rs) permits an override only when its field is explicitly listed and the tier is not release. Release overrides are denied even if their field appears in the allowlist. Effective configuration changes only for allowed non-release overrides. Diagnostics are sorted and deduplicated before resolution; denial-bearing diagnostics determine the decision, and the resolution binds the resulting config ref and metadata.
 
 The no-profile route is deliberately different. Local-default resolution records `local-fixture-config`, uses development tier, and retains the caveat. It does not silently inherit release standing from a successful local startup.
 
@@ -46,7 +46,7 @@ No export, fixture, or runtime command was executed for this article. The inspec
 
 - [Production operator runbooks](../../production-operator-runbooks.md)
 - [Production profile contracts and thresholds](../../production-profile-contracts.ncl)
-- [Checked profile and source-kind validation](../../../src/node/profile/parts/config/p000/body.rs)
-- [Override and resolution mechanics](../../../src/node/profile/parts/config/p001/body.rs)
+- [Checked profile and source-kind validation](../../../crates/molten-service-fsm-core/src/node/profile/checks.rs)
+- [Override and resolution mechanics](../../../crates/molten-service-fsm-core/src/node/profile/overrides.rs)
 - [Local daemon startup evidence](../../../src/node/daemon/lifecycle/running.rs)
 - [Technical companion](../README.md)

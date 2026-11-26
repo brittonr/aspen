@@ -5010,6 +5010,7 @@ dependencies = [
  "molten-reliability-model-core",
  "molten-resources-core",
  "molten-runtime-admission-core",
+ "molten-service-fsm-core",
  "molten-wasm-policy-core",
  "n0-future",
  "nickel-eval",
@@ -5188,6 +5189,15 @@ name = "molten-runtime-admission-core"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
+]
+
+[[package]]
+name = "molten-service-fsm-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-dataspace-core",
+ "molten-preserves-core",
 ]
 
 [[package]]

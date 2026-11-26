@@ -28,6 +28,7 @@ kernels=(
   molten-reliability-model-core
   molten-resources-core
   molten-runtime-admission-core
+  molten-service-fsm-core
   molten-wasm-policy-core
 )
 mode="${1:-generate}"

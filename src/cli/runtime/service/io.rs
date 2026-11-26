@@ -24,17 +24,18 @@ pub(super) fn write_service_supervision_run(
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::error::Failure::from)?;
     write_file(&out.join("suite.preserves"), &molten::preserves_rail::to_text(suite_value)?)?;
-    write_file(&out.join("report.preserves"), &molten::preserves_rail::to_text(&run.value)?)?;
-    write_file(&out.join("summary.txt"), &molten::service_supervision::service_supervision_summary(&run.value)?)?;
-    write_indexed_values(out, "failure", &run.failure_markers)?;
-    write_indexed_values(out, "status", &run.statuses)?;
-    write_indexed_values(out, "lifecycle", &run.lifecycle_receipts)?;
-    write_indexed_values(out, "monitor-notification", &run.monitor_notifications)?;
-    write_indexed_values(out, "restart-decision", &run.restart_decisions)?;
-    write_indexed_values(out, "scheduled-demand", &run.scheduled_demands)?;
-    write_indexed_values(out, "cleanup", &run.cleanup_receipts)?;
-    write_indexed_values(out, "retraction", &run.retractions)?;
-    write_indexed_values(out, "retention", &run.retention_inputs)
+    let report = molten::preserves_rail::iovalue_from_packed(&run.value)?;
+    write_file(&out.join("report.preserves"), &molten::preserves_rail::to_text(&report)?)?;
+    write_file(&out.join("summary.txt"), &molten::service_supervision::service_supervision_summary(&report)?)?;
+    write_indexed_packed_values(out, "failure", &run.failure_markers)?;
+    write_indexed_packed_values(out, "status", &run.statuses)?;
+    write_indexed_packed_values(out, "lifecycle", &run.lifecycle_receipts)?;
+    write_indexed_packed_values(out, "monitor-notification", &run.monitor_notifications)?;
+    write_indexed_packed_values(out, "restart-decision", &run.restart_decisions)?;
+    write_indexed_packed_values(out, "scheduled-demand", &run.scheduled_demands)?;
+    write_indexed_packed_values(out, "cleanup", &run.cleanup_receipts)?;
+    write_indexed_packed_values(out, "retraction", &run.retractions)?;
+    write_indexed_packed_values(out, "retention", &run.retention_inputs)
 }
 
 fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[preserves::IOValue]) -> Outcome<()> {
@@ -42,6 +43,15 @@ fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[preserves
         write_file(&out.join(format!("{prefix}-{index}.preserves")), &molten::preserves_rail::to_text(value)?)?;
     }
     Ok(())
+}
+
+fn write_indexed_packed_values(
+    out: &std::path::Path,
+    prefix: &str,
+    values: &[molten_preserves_core::model::PackedValue],
+) -> Outcome<()> {
+    let values = values.iter().map(molten::preserves_rail::iovalue_from_packed).collect::<Outcome<Vec<_>>>()?;
+    write_indexed_values(out, prefix, &values)
 }
 
 pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::IOValue> {

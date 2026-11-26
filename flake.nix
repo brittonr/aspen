@@ -811,6 +811,7 @@
           "molten-reliability-model-core"
           "molten-resources-core"
           "molten-runtime-admission-core"
+          "molten-service-fsm-core"
           "molten-wasm-policy-core"
         ];
         overflowCheckedCrate = attrs: {
@@ -1169,6 +1170,26 @@
             linkedAllowlist = [ ];
             compileProbeModule = "src/ingress.rs";
             sourceProbeModule = "src/lib.rs";
+          };
+          # r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
+          # molten-dataspace-core supplies the runtime state, turns and values the service runtime
+          # and lifecycle drive; molten-preserves-core supplies canonical values and BLAKE3 identity.
+          "molten-service-fsm-core" = {
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-dataspace-core"
+              "molten-preserves-core"
+              "molten-runtime-admission-core"
+              "serde"
+              "serde_core"
+            ];
+            compileProbeModule = "src/error.rs";
+            sourceProbeModule = "src/wire.rs";
           };
           "molten-wasm-policy-core" = {
             linkedAllowlist = [
@@ -3705,6 +3726,7 @@
             molten-reliability-model-core-no-std = noStdKernelCheck "molten-reliability-model-core";
             molten-resources-core-no-std = noStdKernelCheck "molten-resources-core";
             molten-runtime-admission-core-no-std = noStdKernelCheck "molten-runtime-admission-core";
+            molten-service-fsm-core-no-std = noStdKernelCheck "molten-service-fsm-core";
             molten-wasm-policy-core-no-std = noStdKernelCheck "molten-wasm-policy-core";
             clippy = ws.clippy.allWorkspaceMembers;
             executable-extent-consumer =

@@ -30,11 +30,9 @@ fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::preserves_rail::value_to_iovalue(value)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NodeAdapterBinding {
-    pub name: String,
-    pub profile_ref: String,
-}
+pub use molten_service_fsm_core::node_runtime::ConfigValueInput;
+pub use molten_service_fsm_core::node_runtime::NodeAdapterBinding;
+pub use molten_service_fsm_core::node_runtime::REQUIRED_RUNTIME_ADAPTERS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeAdapterReceiptRef {
@@ -53,17 +51,6 @@ pub struct NodeRuntimeStartInput {
     pub capability_receipt_refs: Vec<String>,
     pub resource_receipt_refs: Vec<String>,
     pub version_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ConfigValueInput<'a> {
-    pub identity_ref: &'a str,
-    pub state_root_ref: &'a str,
-    pub adapters: &'a [NodeAdapterBinding],
-    pub policy_refs: &'a [String],
-    pub capability_refs: &'a [String],
-    pub resource_refs: &'a [String],
-    pub effect_profile_refs: &'a [String],
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -246,40 +233,14 @@ pub struct NodeStartupReceipt {
     pub value: IoValue,
 }
 
+/// A named adapter bound to its canonical profile ref, built by the service FSM kernel.
 pub fn node_adapter_binding(name: &str, profile_ref: &str) -> Result<NodeAdapterBinding> {
-    validate_adapter_name(name)?;
-    validate_ref(profile_ref, "node adapter profile ref")?;
-    Ok(NodeAdapterBinding {
-        name: name.to_string(),
-        profile_ref: profile_ref.to_string(),
-    })
+    molten_service_fsm_core::node_runtime::node_adapter_binding(name, profile_ref).map_err(MoltenError::from_kernel)
 }
 
+/// The canonical `<node-config-v1 ...>` value the service FSM kernel builds, as an `IOValue`.
 pub fn node_config_value(input: &ConfigValueInput<'_>) -> Result<IoValue> {
-    validate_ref(input.identity_ref, "node config identity ref")?;
-    validate_ref(input.state_root_ref, "node config state root ref")?;
-    if input.adapters.is_empty() {
-        return Err(MoltenError::invalid_harness("node config requires explicit adapter profiles"));
-    }
-    validate_refs(input.policy_refs, "node config policy ref")?;
-    validate_refs(input.capability_refs, "node config capability ref")?;
-    validate_refs(input.resource_refs, "node config resource ref")?;
-    validate_refs(input.effect_profile_refs, "node config effect profile ref")?;
-    Ok(record("node-config-v1", vec![
-        string(NODE_CONFIG_SCHEMA),
-        record("node-id", vec![string(input.identity_ref)]),
-        record("state-root", vec![string(input.state_root_ref)]),
-        record("adapters", vec![sequence(input.adapters.iter().map(adapter_binding_value).collect())]),
-        record("policy", vec![refs_sequence(input.policy_refs)]),
-        record("capability", vec![refs_sequence(input.capability_refs)]),
-        record("resource", vec![refs_sequence(input.resource_refs)]),
-        record("effects", vec![refs_sequence(input.effect_profile_refs)]),
-        // Descriptive labels for the config shape validated above, not an independent authority audit.
-        checks_value(&[
-            ("explicit-state-root", "pass"),
-            ("explicit-adapter-profiles", "pass"),
-            ("no-ambient-authority", "pass"),
-        ]),
-    ]))
+    let value = molten_service_fsm_core::node_runtime::node_config_value(input).map_err(MoltenError::from_kernel)?;
+    crate::preserves_rail::iovalue_from_packed(&value)
 }
 
