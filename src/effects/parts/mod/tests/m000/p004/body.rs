@@ -109,7 +109,7 @@
         })
         .expect("profile admission");
         let binding = bind_effect_profile_replay_evidence(EffectProfileReplayBindingInput {
-            integration_kind: EFFECT_PROFILE_INTEGRATION_EVAL_CACHE.to_string(),
+            integration_kind: molten_capability_authority_core::actions::EFFECT_PROFILE_INTEGRATION_EVAL_CACHE.to_string(),
             subject_ref: fake_ref("cache-entry"),
             effect_manifest_ref: parsed_manifest.manifest_ref.clone(),
             handler_profile_ref: parsed_profile.profile_ref.clone(),
@@ -125,7 +125,7 @@
         assert_eq!(parsed.binding_ref, binding.binding_ref);
 
         let drift = bind_effect_profile_replay_evidence(EffectProfileReplayBindingInput {
-            integration_kind: EFFECT_PROFILE_INTEGRATION_EVAL_CACHE.to_string(),
+            integration_kind: molten_capability_authority_core::actions::EFFECT_PROFILE_INTEGRATION_EVAL_CACHE.to_string(),
             subject_ref: fake_ref("cache-entry"),
             effect_manifest_ref: parsed_manifest.manifest_ref,
             handler_profile_ref: fake_ref("different-handler-profile"),

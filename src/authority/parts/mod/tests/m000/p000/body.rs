@@ -1,7 +1,7 @@
     use super::*;
 
     #[test]
-    fn identity_records_do_not_grant_without_context() {
+    fn identity_records_do_not_grant_without_context() -> Result<()> {
         let identity_value = identity_value(IdentityValueInput {
             identity_type: "principal",
             id: "alice",
@@ -20,8 +20,7 @@
             scope: "store",
             logical_time: 0,
             diagnostics: &["identity-only"],
-        })
-        .expect("receipt value");
+        })?;
         assert_eq!(identity.identity_type, "principal");
         assert!(
             crate::preserves_rail::to_text(&identity.value)
@@ -29,6 +28,7 @@
                 .contains("identity-alone-grants-no-authority")
         );
         assert!(crate::preserves_rail::to_text(&receipt).expect("receipt text").contains("identity-only"));
+        Ok(())
     }
 
     #[test]
@@ -94,9 +94,9 @@
         assert_eq!(after.decision, "fail");
         let assertion = RuntimeAssertion {
             actor: "authority".to_string(),
-            value: RuntimeValue::new(record("authority-bound-assertion", vec![
-                record("authority", vec![string(&context.context_ref)]),
-                record("value", vec![string("visible")]),
+            value: RuntimeValue::new(crate::preserves_rail::record("authority-bound-assertion", vec![
+                crate::preserves_rail::record("authority", vec![crate::preserves_rail::string(&context.context_ref)]),
+                crate::preserves_rail::record("value", vec![crate::preserves_rail::string("visible")]),
             ]))
             .expect("assertion value"),
             facet: None,

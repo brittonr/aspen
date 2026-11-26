@@ -1,7 +1,7 @@
 //! Capability-token admission diagnostics and UCAN verification checks.
 
-use super::support::*;
 use crate::credential::tokens::*;
+use crate::tests::support::*;
 
 const VALID_TICK: u64 = 8;
 

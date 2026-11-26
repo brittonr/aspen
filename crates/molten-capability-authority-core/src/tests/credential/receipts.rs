@@ -3,9 +3,9 @@
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
-use super::support::*;
 use crate::credential::claim::*;
 use crate::credential::tokens::*;
+use crate::tests::support::*;
 
 fn ucan_input() -> UcanVerificationInput {
     UcanVerificationInput {
@@ -51,7 +51,7 @@ fn selector() -> SubjectSelector {
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn ucan_receipts_round_trip_and_bind_their_decision() {
+fn ucan_verification_records_round_trip_and_bind_their_decision() {
     let receipt = ucan_verification_receipt(&ucan_input()).expect("receipt");
     assert_eq!(receipt.decision, "pass");
     assert_eq!(receipt.receipt_ref, canonical_hash(&receipt.value));

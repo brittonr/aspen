@@ -28,7 +28,7 @@ Verified by reading the cited sources.
 | `Observe` subscriptions | `LocalAdapter::observe_pattern`, `stage_step` (`Step::Observe`) | An observer receives current matches and later matches |
 | Bounded pattern subset | `src/runtime/predicates/parts/mod/p000/body.rs` `RuntimePattern` | `Exact` and `Wildcard { binding }` only; unknown AST forms deny |
 | Capability-scoped admission | `src/runtime/admission/mod.rs`, `src/runtime/spine/parts/p001/body.rs` | Basalt/UCAN authority input must bind holder, session, context, request, and verified grants |
-| Gatekeeper resolver | `crates/molten-capability-authority-core/src/delegation/admission/live.rs` `gatekeeper_resolve_live_ref` | Credential resolves to a scoped live ref with expiry and evidence refs |
+| Gatekeeper resolver | `crates/molten-capability-authority-core/src/delegation/admission/liveness.rs` `gatekeeper_resolve_live_ref` | Credential resolves to a scoped live ref with expiry and evidence refs |
 | Revocation cleanup | `cleanup_for_revocation` | Assertions bound to a revoked authority ref are removed and receipted |
 | Service lifecycle FSM | `src/lifecycle/parts/mod/p000/body.rs` `State` | `declared`, `spawning`, `starting`, `ready`, `degraded`, `stopping`, `stopped`, `failed`, `restarting`, `cleaned` |
 | Service dependency evidence | `src/runtime/predicates/parts/mod/p004/body.rs` | Demanded refs, force-run refs, readiness refs, and a dependency-subset check |

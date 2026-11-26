@@ -1,8 +1,8 @@
 //! Authority vocabularies, field validation, capability matching, and nominal context admission.
 
-use super::support::*;
 use crate::delegation::*;
 use crate::denial::*;
+use crate::tests::support::*;
 
 fn capability(name: &str, scope: &str, attenuation: &str) -> Capability {
     Capability {

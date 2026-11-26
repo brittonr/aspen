@@ -4,7 +4,7 @@ use crate::delegation::nominal::*;
 
 const HASH: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-fn authority_wire() -> AuthorityWireDto {
+fn sample_wire() -> AuthorityWireDto {
     AuthorityWireDto {
         holder: "principal-a".to_string(),
         session: "session-a".to_string(),
@@ -21,8 +21,8 @@ fn authority_wire() -> AuthorityWireDto {
 // r[verify molten.authority.nominal_references.octet.validation]
 // r[verify molten.authority.nominal_references.wire_boundary.valid]
 #[test]
-fn authority_wire_roundtrip_preserves_exact_fields() {
-    let wire = authority_wire();
+fn wire_roundtrip_preserves_exact_fields() {
+    let wire = sample_wire();
     let core = admit_authority_wire(&wire).expect("admitted authority wire");
     assert_eq!(project_authority_wire(&core), wire);
 }
@@ -60,7 +60,7 @@ fn artifact_wire_roundtrip_preserves_equal_digest_bytes_under_distinct_roles() {
 // r[verify molten.authority.nominal_references.wire_boundary.invalid]
 #[test]
 fn cross_domain_wire_field_fails_before_core_use() {
-    let mut wire = authority_wire();
+    let mut wire = sample_wire();
     wire.evidence = "policy-a".to_string();
     assert!(matches!(
         admit_authority_wire(&wire),

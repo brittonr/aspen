@@ -1,7 +1,7 @@
 //! Validation of a handler binding and effect handle against one effect use.
 
-use super::support::*;
 use crate::actions::*;
+use crate::tests::support::*;
 
 fn scope() -> EffectScope {
     EffectScope {

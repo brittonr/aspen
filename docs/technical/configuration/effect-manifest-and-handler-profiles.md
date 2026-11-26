@@ -6,7 +6,7 @@ Effect configuration joins an artifact's declared possibilities to a concrete ha
 
 An effect manifest declares effect identifiers and operations, input/output schema references, resource classes, and required capability references. A handler profile carries binding, policy, capability-context, resource, and evidence references. Declaring an effect does not invoke it, and a handler capable of an operation does not thereby authorize every request for that operation.
 
-The implementation exposes two distinct admission functions. [`admit_handler_profile_for_manifest`](../../../crates/molten-capability-authority-core/src/actions/codec/admission.rs) evaluates whether supplied handler support covers the manifest under the supplied current context. [`admit_effect_request`](../../../crates/molten-capability-authority-core/src/actions/codec/admission.rs) evaluates an individual request against the manifest and profile. Neither function performs a storage write or network send; they construct evidence for a shell boundary that remains responsible for honoring admission.
+The implementation exposes two distinct admission functions. [`admit_handler_profile_for_manifest`](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs) evaluates whether supplied handler support covers the manifest under the supplied current context. [`admit_effect_request`](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs) evaluates an individual request against the manifest and profile. Neither function performs a storage write or network send; they construct evidence for a shell boundary that remains responsible for honoring admission.
 
 Profile admission parses the canonical manifest and profile values, validates supported-effect declarations and determinism/replay classifications, validates current context references and evidence references, then accumulates semantic diagnostics. It produces `handler-profile-admission-receipt-v1` with exact manifest/profile identities and the evaluated context. Parsing failure and an emitted denial receipt are different outcomes; a caller cannot treat “returned a receipt” as synonymous with “passed.”
 
@@ -45,7 +45,7 @@ These mechanisms implement explicit declarations and in-memory admission evidenc
 - [Effect manifest handler profiles](../../effect-manifest-profiles.md)
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
 - [Proof workflow](../../proof-workflow.md)
-- [Profile admission and request admission](../../../crates/molten-capability-authority-core/src/actions/codec/admission.rs)
+- [Profile admission and request admission](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs)
 - [Profile replay binding](../../../crates/molten-capability-authority-core/src/actions/codec/replay.rs)
 - [Support matching and drift diagnostics](../../../crates/molten-capability-authority-core/src/actions/findings.rs)
 - [Effect `IOValue` shell](../../../src/effects/parts/mod/p002/body.rs)

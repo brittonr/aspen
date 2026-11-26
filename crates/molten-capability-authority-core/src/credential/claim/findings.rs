@@ -24,7 +24,7 @@ pub(super) fn admission_diagnostics<V>(input: &AdmissionInput<V>, selector_ref: 
         || request.scope != input.claim.claim_kind;
     let mut diagnostics = Vec::new();
     diagnostics.extend(capability_path_diagnostic(input));
-    diagnostics.extend(failed(proof_findings(input)));
+    diagnostics.extend(failed(proof_checks(input)));
     diagnostics.extend(failed([(is_request_mismatched, "claim-capability-request-mismatch")]));
     validate_admission_refs(input)?;
     Ok(diagnostics)
@@ -41,7 +41,7 @@ fn capability_path_diagnostic<V>(input: &AdmissionInput<V>) -> Option<String> {
     Some(String::from(diagnostic))
 }
 
-fn proof_findings<V>(input: &AdmissionInput<V>) -> [(bool, &'static str); 10] {
+fn proof_checks<V>(input: &AdmissionInput<V>) -> [(bool, &'static str); 10] {
     let is_unproven = input.capability_admission.is_none();
     let is_missing_ucan_or_basalt = input.ucan_verification_refs.is_empty() || input.basalt_enforcement_refs.is_empty();
     [
@@ -83,11 +83,11 @@ fn validate_admission_refs<V>(input: &AdmissionInput<V>) -> Result<()> {
 
 /// Why a downstream subsystem may not consume the admitted claim, unsorted.
 pub(super) fn use_diagnostics(input: &UseInput) -> Vec<String> {
-    let names_kind = super::admission_names_kind(&input.admission.value, &input.required_claim_kind);
+    let is_kind_named = super::admission_names_kind(&input.admission.value, &input.required_claim_kind);
     failed([
         (input.admission.decision != DECISION_PASS, "claim-admission-not-pass"),
         (input.admission.selector_ref != input.required_selector_ref, "claim-selector-mismatch"),
-        (!names_kind, "claim-kind-mismatch"),
+        (!is_kind_named, "claim-kind-mismatch"),
         (input.policy_refs.is_empty(), "missing-subsystem-claim-policy"),
         (input.resource_refs.is_empty(), "missing-subsystem-claim-resource"),
     ])

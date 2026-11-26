@@ -48,10 +48,10 @@ pub(super) fn optional_u64(value: &PackedValue) -> Result<Option<u64>> {
     if value.symbol_record_fields("none", 0).is_some() {
         return Ok(None);
     }
-    match value.symbol_record_fields("some", 1) {
-        Some([inner]) => required_u64(inner, "optional u64").map(Some),
-        _ => Err(AuthorityError::Denied("expected optional u64")),
-    }
+    let Some([inner]) = value.symbol_record_fields("some", 1) else {
+        return Err(AuthorityError::Denied("expected optional u64"));
+    };
+    required_u64(inner, "optional u64").map(Some)
 }
 
 /// The `(name, status)` pairs of `<checks [<check name status> ...]>`.

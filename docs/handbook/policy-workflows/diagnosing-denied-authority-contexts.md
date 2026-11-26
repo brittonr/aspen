@@ -61,7 +61,7 @@ Identify the exact helper and time domain before interpreting the disagreement. 
 - [Stale-authority companion](../../technical/capabilities/revocation-and-stale-authority.md)
 - [Nominal reference non-claims](../../nominal-authority-references.md)
 - [Currentness diagnostics](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs)
-- [Revocation cleanup](../../../crates/molten-capability-authority-core/src/delegation/admission/live.rs)
+- [Revocation cleanup](../../../crates/molten-capability-authority-core/src/delegation/admission/liveness.rs)
 - [Token diagnostic rules](../../../crates/molten-capability-authority-core/src/credential/tokens/admission.rs)
 - [Effect profile diagnostic rules](../../../crates/molten-capability-authority-core/src/actions/findings.rs)
 - [Denied-effect and tampered-evidence cases](../../../src/harness/parts/mod/tests/m000/p003/body.rs)

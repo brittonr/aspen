@@ -1,3 +1,17 @@
+    /// Builds a receipt for an identity check with no authority context and reports whether it records a failure.
+    fn identity_only_receipt_fails(salt: u64) -> Result<bool> {
+        let receipt = receipt_value(ReceiptValueInput {
+            operation: "identity-only",
+            decision: "fail",
+            context_ref: None,
+            capability: "read",
+            scope: "scope",
+            logical_time: salt,
+            diagnostics: &[],
+        })?;
+        Ok(crate::preserves_rail::to_text(&receipt)?.contains("fail"))
+    }
+
     #[hegel::test(test_cases = 16)]
     fn hegel_attenuation_monotonicity_identity_no_authority_and_cleanup(tc: hegel::TestCase) {
         let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_000_000));
@@ -13,17 +27,7 @@
         })
         .expect("identity");
         parse_identity(&identity_value).expect("identity parses");
-        let no_context_receipt = receipt_value(ReceiptValueInput {
-            operation: "identity-only",
-            decision: "fail",
-            context_ref: None,
-            capability: "read",
-            scope: "scope",
-            logical_time: salt,
-            diagnostics: &[],
-        })
-        .expect("receipt value");
-        assert!(crate::preserves_rail::to_text(&no_context_receipt).expect("receipt text").contains("fail"));
+        assert!(matches!(identity_only_receipt_fails(salt), Ok(true)));
 
         let scope = format!("scope:{salt}");
         let context_value = context_value(ContextValueInput {
@@ -64,9 +68,9 @@
         .expect("revocation");
         let assertion = RuntimeAssertion {
             actor: "authority".to_string(),
-            value: RuntimeValue::new(record("authority-bound-assertion", vec![
-                record("authority", vec![string(&context.context_ref)]),
-                record("value", vec![string("x")]),
+            value: RuntimeValue::new(crate::preserves_rail::record("authority-bound-assertion", vec![
+                crate::preserves_rail::record("authority", vec![crate::preserves_rail::string(&context.context_ref)]),
+                crate::preserves_rail::record("value", vec![crate::preserves_rail::string("x")]),
             ]))
             .expect("assertion value"),
             facet: None,

@@ -1,10 +1,10 @@
 //! Authority grant currentness, context admission, capability-scope admission, replay checks,
 //! gatekeeper live refs, and revocation cleanup.
 
-mod live;
+mod liveness;
 
-pub use live::cleanup_for_revocation;
-pub use live::gatekeeper_resolve_live_ref;
+pub use liveness::cleanup_for_revocation;
+pub use liveness::gatekeeper_resolve_live_ref;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
@@ -24,7 +24,7 @@ struct ScopeCheck<'a, V> {
     revocations: &'a [Revocation<V>],
 }
 
-struct AdmissionReceiptInput<'a> {
+struct DecisionReceiptInput<'a> {
     operation: &'a str,
     decision: String,
     context_ref: &'a str,
@@ -91,7 +91,7 @@ pub fn admit_authority(input: AuthorityAdmissionInput<'_>) -> Result<Admission> 
         current_key_refs: input.current_key_refs,
         revocations: &revocations,
     })?;
-    Ok(admission_with_receipt(AdmissionReceiptInput {
+    Ok(receipted_decision(DecisionReceiptInput {
         operation: "admission",
         decision: currentness.decision,
         context_ref: &context.context_ref,
@@ -129,7 +129,7 @@ pub fn admit_capability_scope(
     }));
     let decision = String::from(pass_or_fail(diagnostics.is_empty()));
     diagnostics.push(String::from(CAPABILITY_SCOPE_NON_CLAIM));
-    Ok(admission_with_receipt(AdmissionReceiptInput {
+    Ok(receipted_decision(DecisionReceiptInput {
         operation: "capability-scope-admission",
         decision,
         context_ref: &context.context_ref,
@@ -200,7 +200,7 @@ fn pass_or_fail(is_passing: bool) -> &'static str {
     if is_passing { "pass" } else { "fail" }
 }
 
-fn admission_with_receipt(input: AdmissionReceiptInput<'_>) -> Admission {
+fn receipted_decision(input: DecisionReceiptInput<'_>) -> Admission {
     let diagnostics = input.diagnostics.iter().map(String::as_str).collect::<Vec<_>>();
     let receipt_value = receipt_value(ReceiptValueInput {
         operation: input.operation,

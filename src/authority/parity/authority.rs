@@ -67,7 +67,7 @@ fn bound_assertion(authority_ref: &str) -> crate::runtime::RuntimeAssertion {
     }
 }
 
-fn cases() -> Vec<(&'static str, IoValue)> {
+fn cases() -> crate::error::Result<Vec<(&'static str, IoValue)>> {
     let subject = r("principal");
     let keys = rs(&["key-a", "key-b"]);
     let context = context(&subject, Some(2));
@@ -89,8 +89,7 @@ fn cases() -> Vec<(&'static str, IoValue)> {
         scope: "store",
         logical_time: 7,
         diagnostics: &["identity-only", "no-context"],
-    })
-    .expect("receipt value");
+    })?;
     let scope = crate::delegation::admit_capability_scope(&context, "read", "catalog:public", 5, &[revocation(
         "capability",
         &r("unrelated"),
@@ -114,7 +113,7 @@ fn cases() -> Vec<(&'static str, IoValue)> {
     let (_, early) = crate::delegation::cleanup_for_revocation(&assertions, &revoke_context, 5).expect("early");
     let (_, other_kind) =
         crate::delegation::cleanup_for_revocation(&assertions, &revocation("key", &r("key-a"), 1), 6).expect("key");
-    vec![
+    Ok(vec![
         ("identity", identity),
         ("context", context.clone()),
         ("revocation", revoke_context.clone()),
@@ -126,13 +125,14 @@ fn cases() -> Vec<(&'static str, IoValue)> {
         ("cleanup-pass", cleanup.value),
         ("cleanup-not-effective", early.value),
         ("cleanup-other-kind", other_kind.value),
-    ]
+    ])
 }
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn records_keep_pre_extraction_identities() {
-    super::check(cases(), EXPECTED);
+fn records_keep_pre_extraction_identities() -> crate::error::Result<()> {
+    super::check(cases()?, EXPECTED);
+    Ok(())
 }
 
 const EXPECTED: &[(&str, &str)] = &[

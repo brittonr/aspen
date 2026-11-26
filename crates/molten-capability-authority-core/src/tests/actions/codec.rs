@@ -3,8 +3,8 @@
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
-use super::support::*;
 use crate::actions::*;
+use crate::tests::support::*;
 
 fn declared_effect() -> DeclaredEffect {
     DeclaredEffect {

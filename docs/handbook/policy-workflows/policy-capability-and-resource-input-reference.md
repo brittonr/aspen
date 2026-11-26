@@ -39,7 +39,7 @@ Owner: [capability token declarations](../../../crates/molten-capability-authori
 
 ## Effect and resource inputs
 
-Owners: [effect declarations](../../../crates/molten-capability-authority-core/src/actions/model/records.rs), [profile admission](../../../crates/molten-capability-authority-core/src/actions/codec/admission.rs), and [support checks](../../../crates/molten-capability-authority-core/src/actions/findings.rs).
+Owners: [effect declarations](../../../crates/molten-capability-authority-core/src/actions/model/records.rs), [profile admission](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs), and [support checks](../../../crates/molten-capability-authority-core/src/actions/findings.rs).
 
 | Type | Fields identifying the obligation | What is not established by the type |
 |---|---|---|
@@ -77,4 +77,4 @@ Suppose a context and token both record expiry `8`. The currentness helper denie
 - [Capability input declarations](../../../crates/molten-capability-authority-core/src/credential/tokens/mod.rs)
 - [Policy material producer and parser](../../../src/harness/schema/gates/covenant.rs)
 - [Capability gate producer and parser](../../../src/harness/schema/grants/grants.rs)
-- [Effect request admission](../../../crates/molten-capability-authority-core/src/actions/codec/admission.rs)
+- [Effect request admission](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs)

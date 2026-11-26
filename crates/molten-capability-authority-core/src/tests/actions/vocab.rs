@@ -1,7 +1,7 @@
 //! Effect vocabularies, declared effects, attenuation, and admission diagnostics.
 
-use super::support::*;
 use crate::actions::*;
+use crate::tests::support::*;
 
 fn declared(effect_id: &str, operation: &str) -> DeclaredEffect {
     DeclaredEffect {

@@ -5,12 +5,12 @@
 //! messages through [`RecordError`] or the shared [`molten_preserves_core::view::ViewError`].
 
 mod fault;
-mod integer;
+mod numerals;
 
 pub use fault::RecordError;
-pub use integer::integer_decimal;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
+pub use numerals::integer_decimal;
 
 use crate::denial::*;
 
@@ -37,13 +37,13 @@ pub(crate) fn passing_checks(names: &[&str]) -> PackedValue {
 
 /// The single field of `<{label} field>`, denied as `expected <{label} ...>`.
 pub(crate) fn labelled<'a>(value: &'a PackedValue, label: &str) -> Result<&'a PackedValue> {
-    match value.symbol_record_fields(label, 1) {
-        Some([field]) => Ok(field),
-        _ => Err(RecordError::RecordExpected {
+    let Some([field]) = value.symbol_record_fields(label, 1) else {
+        return Err(RecordError::RecordExpected {
             label: String::from(label),
         }
-        .into()),
-    }
+        .into());
+    };
+    Ok(field)
 }
 
 /// The integer in `value` as `u64`, with the shell's not-an-integer and out-of-range messages.

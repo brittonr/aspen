@@ -3,13 +3,7 @@
 //! the admission's text rendering for the required kind, which admitted any substring of any
 //! rendered token and missed kinds the text syntax escapes.
 
-use molten_capability_authority_core::credential::claim::CLAIM_ATTEST_ABILITY;
-use molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND;
-use molten_capability_authority_core::credential::claim::DECISION_PASS;
-use molten_capability_authority_core::credential::claim::SELECTOR_EXACT_REF;
-
 use super::*;
-use crate::preserves_rail::canonical_hash;
 
 fn local_ref(label: &str) -> String {
     crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
@@ -21,7 +15,7 @@ fn refs(label: &str) -> Vec<String> {
 
 fn selector() -> SubjectSelector {
     SubjectSelector {
-        selector_kind: SELECTOR_EXACT_REF.to_string(),
+        selector_kind: molten_capability_authority_core::credential::claim::SELECTOR_EXACT_REF.to_string(),
         selector_value: local_ref("subject"),
         subject_kind: "artifact".to_string(),
         policy_refs: refs("selector-policy"),
@@ -32,13 +26,13 @@ fn selector() -> SubjectSelector {
 
 fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::capability_tokens::CapabilityAdmissionReceipt {
     let token = crate::capability_tokens::CapabilityToken {
-        token_kind: CLAIM_TOKEN_KIND.to_string(),
+        token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
         issuer_ref: local_ref("issuer"),
         holder_ref: local_ref("holder"),
         session_ref: local_ref("session"),
         context_ref: local_ref("context"),
         resource_ref: selector_ref.to_string(),
-        ability: CLAIM_ATTEST_ABILITY.to_string(),
+        ability: molten_capability_authority_core::credential::claim::CLAIM_ATTEST_ABILITY.to_string(),
         scope: claim_kind.to_string(),
         attenuation: "selector-exact".to_string(),
         caveats: Vec::new(),
@@ -76,7 +70,8 @@ fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::capabili
 /// A passing admission of `claim_kind` for the exact test selector.
 fn admitted(claim_kind: &str) -> Admission {
     let selector = selector();
-    let selector_ref = canonical_hash(&subject_selector_value(&selector).expect("selector")).expect("selector ref");
+    let selector_ref = crate::preserves_rail::canonical_hash(&subject_selector_value(&selector).expect("selector"))
+        .expect("selector ref");
     let claim = Statement {
         issuer_ref: local_ref("issuer"),
         holder_ref: local_ref("holder"),
@@ -110,7 +105,7 @@ fn admitted(claim_kind: &str) -> Admission {
         local_fixture_grant_refs: Vec::new(),
     })
     .expect("claim admission");
-    assert_eq!(admission.decision, DECISION_PASS);
+    assert_eq!(admission.decision, molten_capability_authority_core::credential::claim::DECISION_PASS);
     admission
 }
 
@@ -152,7 +147,7 @@ fn use_denies_kinds_the_text_scan_admitted_by_substring() {
         "class",
         "membership",
         "pass",
-        CLAIM_ATTEST_ABILITY,
+        molten_capability_authority_core::credential::claim::CLAIM_ATTEST_ABILITY,
         "authority-claim-admission-v1",
     ] {
         assert!(text_scan_matches(&admission, required), "the text scan admitted {required}");

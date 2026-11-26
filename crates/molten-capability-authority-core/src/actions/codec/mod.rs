@@ -2,16 +2,16 @@
 //! responses, binding receipts, handler bindings, handles, compound profiles, dynamic operations,
 //! cleanup receipts, handler-profile admission receipts, and profile replay bindings.
 
-mod admission;
 mod composite;
 mod handles;
+mod intake;
 mod read;
 mod records;
 mod replay;
 
-pub use admission::*;
 pub use composite::*;
 pub use handles::*;
+pub use intake::*;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 pub use records::*;

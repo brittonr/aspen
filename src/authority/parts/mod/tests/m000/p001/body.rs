@@ -107,5 +107,8 @@
     }
 
     fn ref_for(label: &str) -> String {
-        canonical_hash(&record("authority-test-ref", vec![string(label)])).expect("test ref")
+        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("authority-test-ref", vec![
+            crate::preserves_rail::string(label),
+        ]))
+        .expect("test ref")
     }

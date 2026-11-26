@@ -3,8 +3,8 @@
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
-use super::support::*;
 use crate::delegation::*;
+use crate::tests::support::*;
 
 fn capabilities() -> Vec<Capability> {
     vec![Capability {
@@ -83,7 +83,7 @@ fn context_round_trips_and_its_identity_is_its_canonical_bytes() {
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn authority_parsers_deny_with_the_shell_messages() {
+fn record_parsers_deny_with_the_shell_messages() {
     let value = context(&test_refs("key"));
     let wrong_schema = with_field(&value, 0, string("molten.other.v1"));
     assert_eq!(
