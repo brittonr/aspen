@@ -108,7 +108,7 @@ fn tampered_import(
 }
 
 fn push_remote_clearance_import_diagnostics(
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     request: &RemoteGcClearanceRequest,
     response: &RemoteGcClearanceResponse,
     terms: &ImportTerms<'_>,

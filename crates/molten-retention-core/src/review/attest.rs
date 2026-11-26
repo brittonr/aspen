@@ -42,7 +42,7 @@ const VERIFY_LABELS: ScopeLabels = ScopeLabels {
 pub fn bundle_scope_diagnostics(
     bundle: &CandidateBundle,
     explain: &CandidateExplain,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<()> {
     let checks = [
         (bundle.explain_ref == explain.explain_ref, "retention-bundle-explain-ref-mismatch"),
@@ -72,7 +72,7 @@ pub fn bundle_scope_diagnostics(
 pub fn expected_ref_notes(
     bundle: &CandidateBundle,
     expected_refs: &[String],
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<alloc::collections::BTreeSet<String>> {
     duplicate_ref_diagnostics(&bundle.artifact_refs, "retention-bundle-duplicate-manifest-ref", diagnostics)?;
     duplicate_ref_diagnostics(expected_refs, "retention-bundle-duplicate-expected-ref", diagnostics)?;
@@ -96,7 +96,7 @@ pub fn expected_ref_notes(
 pub fn file_ref_notes(
     bundle: &CandidateBundle,
     file_refs: &[String],
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<()> {
     let file_ref_set = file_refs.iter().collect::<alloc::collections::BTreeSet<_>>();
     let manifest_refs = bundle.artifact_refs.iter().collect::<alloc::collections::BTreeSet<_>>();
@@ -117,7 +117,7 @@ pub fn file_ref_notes(
 pub fn duplicate_ref_diagnostics(
     refs: &[String],
     prefix: &str,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<()> {
     let mut seen = alloc::collections::BTreeSet::new();
     let mut duplicates = alloc::collections::BTreeSet::new();

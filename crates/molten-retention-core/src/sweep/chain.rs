@@ -55,10 +55,10 @@ struct Steps<'a> {
     audit: &'a crate::sweep::trail::GcAudit,
 }
 
-fn push_flagged(diagnostics: &mut Vec<String>, checks: &[(bool, &str)]) {
+fn push_flagged(diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>, checks: &[(bool, &str)]) {
     for (is_broken, note) in checks {
         if *is_broken {
-            diagnostics.push((*note).to_string());
+            diagnostics.push_item((*note).to_string());
         }
     }
 }

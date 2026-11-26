@@ -41,3 +41,9 @@ pub(super) fn io_result(
 ) -> crate::error::Result<preserves::IOValue> {
     io(&value?)
 }
+
+/// The kernel read port under the facade's name: every [`molten_retention_core::port::Store`] is
+/// a `RetentionStore`, so bounds written against either name accept the same stores.
+pub trait RetentionStore: molten_retention_core::port::Store {}
+
+impl<T> RetentionStore for T where T: molten_retention_core::port::Store + ?Sized {}

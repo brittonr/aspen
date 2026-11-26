@@ -72,8 +72,8 @@ fn has_required_remote_refs(evidence: &crate::screen::dossier::DestructiveEviden
 }
 
 fn collect_outputs(
-    diagnostics: &mut Vec<String>,
-    admitted_refs: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+    admitted_refs: &mut impl molten_preserves_core::bounded::VecSink<String>,
     set: AdmitSet,
 ) -> crate::failure::Result<()> {
     let notes = [

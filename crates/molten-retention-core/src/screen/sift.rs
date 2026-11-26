@@ -78,7 +78,7 @@ fn admission_basics(
     query: &RefsQuery<'_>,
     reference: &str,
     admission: &crate::screen::consent::EvidenceAdmission,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<bool> {
     let kind = query.expected_kind;
     let failures = [
@@ -103,7 +103,7 @@ fn admission_required_refs(
     query: &RefsQuery<'_>,
     reference: &str,
     admission: &crate::screen::consent::EvidenceAdmission,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<bool> {
     let mut is_admitted = true;
     if query.expected_kind == ADMISSION_KIND_REFERENCE_INDEX && !admission.is_reference_index_complete {
@@ -170,7 +170,7 @@ pub fn admit_evidence_refs<S: crate::port::Store + ?Sized>(
 fn clearance_state(
     reference: &str,
     clearance: &crate::peer::slip::RemoteGcClearance,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<bool> {
     let failures = [
         (clearance.clearance_ref != reference, "remote-clearance-ref-mismatch", reference),
@@ -192,7 +192,7 @@ fn clearance_state(
 fn clearance_bindings(
     query: &ClearanceQuery<'_>,
     clearance: &crate::peer::slip::RemoteGcClearance,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<bool> {
     let mut is_admitted = true;
     if !query.policy_refs.iter().any(|policy_ref| policy_ref == &clearance.policy_ref) {

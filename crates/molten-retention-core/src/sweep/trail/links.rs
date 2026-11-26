@@ -24,11 +24,17 @@ struct ApplyStatus {
     plan_ref: Option<String>,
 }
 
-fn note(diagnostics: &mut Vec<String>, text: &str) -> crate::failure::Result<()> {
+fn note(
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+    text: &str,
+) -> crate::failure::Result<()> {
     push_note(diagnostics, text, AUDIT_DIAGNOSTICS)
 }
 
-fn extend_notes(diagnostics: &mut Vec<String>, notes: Vec<String>) -> crate::failure::Result<()> {
+fn extend_notes(
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+    notes: Vec<String>,
+) -> crate::failure::Result<()> {
     extend_bounded(diagnostics, notes, MAX_DIAGNOSTICS, AUDIT_DIAGNOSTICS)
 }
 
@@ -83,7 +89,7 @@ fn apply_status<S: crate::port::Store + ?Sized>(
     store: &S,
     execution: &crate::sweep::launch::GcExecutionGate,
     scope: &Scope<'_>,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::sweep::StoreResult<ApplyStatus, S> {
     let Some(apply_ref) = execution.apply_ref.as_deref() else {
         note(diagnostics, "retention-gc-audit-apply-missing")?;
@@ -131,7 +137,7 @@ fn plan_status<S: crate::port::Store + ?Sized>(
     store: &S,
     plan_ref: Option<&str>,
     scope: &Scope<'_>,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::sweep::StoreResult<String, S> {
     let Some(reference) = plan_ref else {
         note(diagnostics, "retention-gc-audit-plan-missing")?;
@@ -158,7 +164,7 @@ fn receipt_status<S: crate::port::Store + ?Sized>(
     store: &S,
     execution: &crate::sweep::launch::GcExecutionGate,
     scope: &Scope<'_>,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::sweep::StoreResult<String, S> {
     let Some(receipt_ref) = execution.retention_receipt_ref.as_deref() else {
         note(diagnostics, "retention-gc-audit-retention-receipt-missing")?;
@@ -184,7 +190,7 @@ fn tombstone_status<S: crate::port::Store + ?Sized>(
     store: &S,
     execution: &crate::sweep::launch::GcExecutionGate,
     scope: &Scope<'_>,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::sweep::StoreResult<String, S> {
     let Some(tombstone_ref) = execution.tombstone_ref.as_deref() else {
         if is_destructive_action(&execution.action) {

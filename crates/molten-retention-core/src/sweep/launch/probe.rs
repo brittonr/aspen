@@ -15,11 +15,17 @@ pub struct ExecutionGateParts {
     pub diagnostics: Vec<String>,
 }
 
-fn note(diagnostics: &mut Vec<String>, text: impl Into<String>) -> crate::failure::Result<()> {
+fn note(
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+    text: impl Into<String>,
+) -> crate::failure::Result<()> {
     push_note(diagnostics, text, EXECUTION_DIAGNOSTICS)
 }
 
-fn extend_notes(diagnostics: &mut Vec<String>, notes: Vec<String>) -> crate::failure::Result<()> {
+fn extend_notes(
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+    notes: Vec<String>,
+) -> crate::failure::Result<()> {
     extend_bounded(diagnostics, notes, MAX_DIAGNOSTICS, EXECUTION_DIAGNOSTICS)
 }
 

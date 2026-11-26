@@ -30,7 +30,11 @@ pub fn apply_outcome<S: crate::port::Store + ?Sized>(
     })
 }
 
-fn push_apply_diagnostic(notes: &mut Vec<String>, note: &str, details: &[String]) -> crate::failure::Result<()> {
+fn push_apply_diagnostic(
+    notes: &mut impl molten_preserves_core::bounded::VecSink<String>,
+    note: &str,
+    details: &[String],
+) -> crate::failure::Result<()> {
     push_bounded(notes, note.to_string(), MAX_DIAGNOSTICS, APPLY_DIAGNOSTICS)?;
     extend_bounded(notes, details.iter().cloned(), MAX_DIAGNOSTICS, APPLY_DIAGNOSTICS)
 }

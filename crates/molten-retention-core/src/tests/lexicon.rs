@@ -82,3 +82,39 @@ fn directories_are_distinct_relative_names() {
     assert!(names.iter().all(|name| !name.is_empty() && !name.contains('/') && !name.starts_with('.')));
     assert_eq!(Directory::GcExecutes.as_str(), "gc-executes");
 }
+
+/// Big-endian bytes: `head`, `zeros` zero bytes, then `tail`.
+fn wide(head: &[u8], zeros: usize, tail: &[u8]) -> molten_preserves_core::model::signed::PackedInteger {
+    let bytes = [head, &vec![0; zeros], tail].concat();
+    molten_preserves_core::model::signed::PackedInteger::from_be_bytes(&bytes).expect("minimal integer")
+}
+
+#[test]
+fn decimal_renders_integers_wider_than_128_bits() {
+    let cases = [
+        (wide(&[0x01], 16, &[]), "340282366920938463463374607431768211456"),
+        (wide(&[0xff], 16, &[]), "-340282366920938463463374607431768211456"),
+        (wide(&[0x01], 18, &[0x30, 0x39]), "1461501637330902918203684832716283019655932555321"),
+        (
+            wide(&[0xff], 21, &[0x3a, 0xde, 0x68, 0xb1]),
+            "-1606938044258990275541962092341162602522202993782791847647055",
+        ),
+    ];
+    for (number, expected) in cases {
+        assert_eq!(crate::codec::numbers::decimal(&number), expected);
+    }
+}
+
+#[test]
+fn decimal_negation_carries_only_through_zero_bytes() {
+    let cases = [
+        ([[0xfe].as_slice(), &[0xff; 16]].concat(), "-340282366920938463463374607431768211457"),
+        ([[0xfe].as_slice(), &[0xff; 15], &[0x00]].concat(), "-340282366920938463463374607431768211712"),
+        ([[0x00, 0xff].as_slice(), &[0x00; 15]].concat(), "338953138925153547590470800371487866880"),
+    ];
+    for (bytes, expected) in cases {
+        let number =
+            molten_preserves_core::model::signed::PackedInteger::from_be_bytes(&bytes).expect("minimal integer");
+        assert_eq!(crate::codec::numbers::decimal(&number), expected);
+    }
+}

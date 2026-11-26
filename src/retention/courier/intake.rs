@@ -117,7 +117,7 @@ fn live_diagnostics(
     Ok(diagnostics)
 }
 
-fn push_all(diagnostics: &mut Vec<String>, notes: Vec<String>) -> crate::error::Result<()> {
+fn push_all(diagnostics: &mut impl crate::bounded::VecSink<String>, notes: Vec<String>) -> crate::error::Result<()> {
     Ok(molten_retention_core::guard::extend_bounded(
         diagnostics,
         notes,

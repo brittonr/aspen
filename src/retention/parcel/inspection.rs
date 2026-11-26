@@ -54,16 +54,16 @@ pub fn verify_candidate_bundle_with_root(
     )?)
 }
 
-fn note(diagnostics: &mut Vec<String>, diagnostic: String) -> crate::error::Result<()> {
+fn note(diagnostics: &mut impl crate::bounded::VecSink<String>, diagnostic: String) -> crate::error::Result<()> {
     Ok(molten_retention_core::guard::push_note(diagnostics, diagnostic, DIAGNOSTICS)?)
 }
 
 /// Every file under `artifacts/`, checked against the expected refs and for duplicates.
-fn scan_artifact_files(
+fn scan_artifact_files<S: crate::bounded::VecSink<String>>(
     root: &crate::local_store::ArtifactStoreRoot,
     expected: &std::collections::BTreeSet<String>,
-    file_refs: &mut Vec<String>,
-    diagnostics: &mut Vec<String>,
+    file_refs: &mut S,
+    diagnostics: &mut S,
 ) -> crate::error::Result<()> {
     let artifact_dir = super::layout::bundle_path("artifacts")?;
     if !root.root().try_exists(&artifact_dir)? {
@@ -91,14 +91,16 @@ fn scan_artifact_files(
 }
 
 /// The running state of one artifact directory scan.
-struct GroupScan<'a> {
+struct GroupScan<'a, S> {
     expected: &'a std::collections::BTreeSet<String>,
-    file_refs: &'a mut Vec<String>,
-    diagnostics: &'a mut Vec<String>,
+    file_refs: &'a mut S,
+    diagnostics: &'a mut S,
     seen_files: &'a mut std::collections::BTreeSet<String>,
 }
 
-impl GroupScan<'_> {
+impl<S> GroupScan<'_, S>
+where S: crate::bounded::VecSink<String>
+{
     fn group(&mut self, root: &crate::local_store::ArtifactStoreRoot, directory: &str) -> crate::error::Result<()> {
         let group_dir = super::layout::bundle_path(&format!("artifacts/{directory}"))?;
         for entry in root.root().list_entries(&group_dir)? {
@@ -135,7 +137,7 @@ impl GroupScan<'_> {
 fn verify_artifact_groups(
     root: &crate::local_store::ArtifactStoreRoot,
     bundle: &molten_retention_core::review::manifest::CandidateBundle,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> crate::error::Result<()> {
     let groups: [(&str, &[String]); 6] = [
         ("gc-plans", &bundle.gc_plan_refs),
@@ -157,7 +159,7 @@ fn verify_listed_file(
     root: &crate::local_store::ArtifactStoreRoot,
     directory: &str,
     reference: &str,
-    diagnostics: &mut Vec<String>,
+    diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> crate::error::Result<()> {
     let path = super::layout::artifact_path(directory, reference)?;
     if !root.root().try_exists(&path)? {

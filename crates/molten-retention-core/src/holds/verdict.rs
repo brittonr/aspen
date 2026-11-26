@@ -133,7 +133,7 @@ pub fn build_tombstone(input: TombstoneBuildInput<'_>) -> crate::failure::Result
 /// Decodes a receipt after the retention-receipt boundary schema accepted it.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn parse_receipt(value: &PackedValue) -> crate::failure::Result<Receipt> {
-    crate::holds::frame::check_receipt_frame(value)?;
+    crate::holds::frame::check_receipt_boundary(value)?;
     let message = "expected <retention-receipt-v1 ...>";
     let [
         schema,

@@ -37,7 +37,6 @@ pub use molten_retention_core::peer::intake::RemoteGcClearanceImportValueInput;
 pub use molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflow;
 pub use molten_retention_core::peer::slip::RemoteGcClearance;
 pub use molten_retention_core::peer::slip::RemoteGcClearanceInput;
-pub use molten_retention_core::port::Store as RetentionStore;
 pub use molten_retention_core::review::attest::CandidateBundleVerify;
 pub use molten_retention_core::review::disclosure::CandidateBundleExportProfile;
 pub use molten_retention_core::review::disclosure::CandidateBundleProfile;
@@ -52,8 +51,6 @@ pub use molten_retention_core::screen::dossier::destructive_requester_ref;
 pub use molten_retention_core::screen::dossier::validate_destructive_evidence;
 pub use molten_retention_core::screen::gatekeeper::DestructiveAdmission;
 pub use molten_retention_core::sweep::barrier::PlanGate;
-pub use molten_retention_core::sweep::chain::GcLifecycleDecision as RetentionGcLifecycleDecision;
-pub use molten_retention_core::sweep::chain::GcLifecycleInput as RetentionGcLifecycleInput;
 pub use molten_retention_core::sweep::chain::evaluate_gc_lifecycle;
 pub use molten_retention_core::sweep::commit::GcApply;
 pub use molten_retention_core::sweep::draft::GcPlan;
@@ -63,6 +60,7 @@ pub use molten_retention_core::sweep::trail::GcAudit;
 pub use molten_retention_core::vocab::*;
 
 pub use self::bridge::ArtifactValue;
+pub use self::bridge::RetentionStore;
 pub use self::courier::dispatch::*;
 pub use self::courier::inputs::*;
 pub use self::courier::intake::*;
@@ -82,3 +80,7 @@ pub use self::stockroom::open_capability_retention_root;
 
 /// The capability-rooted retention store a shell opens once and reuses.
 pub type CapabilityRetentionRoot = crate::local_store::RetentionStoreRoot;
+/// The GC lifecycle evaluation input under its established facade name.
+pub type RetentionGcLifecycleInput<'a> = molten_retention_core::sweep::chain::GcLifecycleInput<'a>;
+/// The GC lifecycle decision under its established facade name.
+pub type RetentionGcLifecycleDecision = molten_retention_core::sweep::chain::GcLifecycleDecision;

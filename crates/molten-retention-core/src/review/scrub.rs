@@ -76,7 +76,7 @@ pub fn collect_sensitive_markers(
     value: &PackedValue,
     path: &str,
     bundle_ref: &str,
-    marker_refs: &mut Vec<String>,
+    marker_refs: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<()> {
     let mut stack = Vec::new();
     crate::guard::push_bounded(&mut stack, (value, path.to_string()), crate::vocab::MAX_REFS, SCAN_STACK_LABEL)?;
@@ -101,7 +101,7 @@ pub fn redacted_value(
     value: &PackedValue,
     path: &str,
     bundle_ref: &str,
-    marker_refs: &mut Vec<String>,
+    marker_refs: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> crate::failure::Result<PackedValue> {
     let mut redaction = Redaction {
         bundle_ref,
@@ -137,14 +137,16 @@ enum Frame<'v> {
 }
 
 /// The redaction walk's frame stack and finished values.
-struct Redaction<'v, 'm> {
+struct Redaction<'v, 'm, M> {
     bundle_ref: &'m str,
-    marker_refs: &'m mut Vec<String>,
+    marker_refs: &'m mut M,
     frames: Vec<Frame<'v>>,
     results: Vec<PackedValue>,
 }
 
-impl<'v> Redaction<'v, '_> {
+impl<'v, M> Redaction<'v, '_, M>
+where M: molten_preserves_core::bounded::VecSink<String>
+{
     fn push_frame(&mut self, frame: Frame<'v>) -> crate::failure::Result<()> {
         crate::guard::push_bounded(&mut self.frames, frame, crate::vocab::MAX_REFS, REDACTION_STACK_LABEL)
     }

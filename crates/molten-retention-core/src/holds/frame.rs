@@ -164,7 +164,7 @@ impl Contract {
 
 /// Validates `value` against the retention-receipt boundary schema, field by field.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
-pub fn check_receipt_frame(value: &PackedValue) -> crate::failure::Result<()> {
+pub fn check_receipt_boundary(value: &PackedValue) -> crate::failure::Result<()> {
     let contract = Contract {
         schema_ref: molten_preserves_core::build::canonical_hash(&artifact_value()),
     };

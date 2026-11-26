@@ -7,7 +7,10 @@ use crate::vocab::*;
 
 const GATES: &str = "retention GC plan gates";
 
-fn push_gate(gates: &mut Vec<PlanGate>, gate: PlanGate) -> crate::failure::Result<()> {
+fn push_gate(
+    gates: &mut impl molten_preserves_core::bounded::VecSink<PlanGate>,
+    gate: PlanGate,
+) -> crate::failure::Result<()> {
     push_bounded(gates, gate, MAX_REFS, GATES)
 }
 
@@ -43,7 +46,7 @@ pub fn plan_gates(
 }
 
 fn push_access_gates(
-    gates: &mut Vec<PlanGate>,
+    gates: &mut impl molten_preserves_core::bounded::VecSink<PlanGate>,
     inputs: &crate::sweep::barrier::muster::GateInputs<'_>,
 ) -> crate::failure::Result<()> {
     let evidence = inputs.input.evidence;
@@ -95,7 +98,7 @@ fn push_access_gates(
 }
 
 fn push_index_gates(
-    gates: &mut Vec<PlanGate>,
+    gates: &mut impl molten_preserves_core::bounded::VecSink<PlanGate>,
     inputs: &crate::sweep::barrier::muster::GateInputs<'_>,
     index: &crate::holds::reach::ReferenceIndex,
 ) -> crate::failure::Result<()> {
@@ -123,7 +126,7 @@ fn push_index_gates(
 }
 
 fn push_external_gates(
-    gates: &mut Vec<PlanGate>,
+    gates: &mut impl molten_preserves_core::bounded::VecSink<PlanGate>,
     inputs: &crate::sweep::barrier::muster::GateInputs<'_>,
 ) -> crate::failure::Result<()> {
     let evidence = inputs.input.evidence;

@@ -11,33 +11,14 @@ pub async fn run_remote_gc_clearance_live_loopback(
     super::super::stockroom::ensure_store(&retention_root)?;
     super::admit::validate_loopback(&input)?;
     let request = store_request(&retention_root, &input)?;
-    let request_evidence = molten_retention_core::guard::refs_with_extra(
-        input.request_transport_evidence_refs,
-        std::slice::from_ref(&request.request_ref),
-        "retention live request transport evidence ref",
-    )?;
-    let (request_control_ref, request_control_value) =
-        control(&input, Leg::Request, &request.request_ref, None, &request_evidence)?;
-    let request_live = leg(&input, Leg::Request, &request_control_value, &request_evidence).await?;
-    let response = super::super::entry::clearing::store_remote_gc_clearance_response_with_root(
-        super::super::entry::clearing::RemoteGcClearanceResponseInput {
-            root: &retention_root,
-            request_value: &request.value,
-            evidence_refs: input.response_evidence_refs,
-            retained_refs: input.retained_refs,
-            is_current: input.is_current,
-            revoked_refs: input.revoked_refs,
-            diagnostics: input.response_diagnostics,
-        },
-    )?;
-    let response_evidence = molten_retention_core::guard::refs_with_extra(
-        input.response_transport_evidence_refs,
-        &[request.request_ref.clone(), response.response_ref.clone()],
-        "retention live response transport evidence ref",
-    )?;
-    let (response_control_ref, response_control_value) =
-        control(&input, Leg::Response, &response.response_ref, Some(&request.request_ref), &response_evidence)?;
-    let response_live = leg(&input, Leg::Response, &response_control_value, &response_evidence).await?;
+    let request_leg =
+        deliver(&input, Leg::Request, &request.request_ref, None, std::slice::from_ref(&request.request_ref)).await?;
+    let response = store_response(&retention_root, &input, &request)?;
+    let response_leg = deliver(&input, Leg::Response, &response.response_ref, Some(&request.request_ref), &[
+        request.request_ref.clone(),
+        response.response_ref.clone(),
+    ])
+    .await?;
     let import = super::super::entry::clearing::import_remote_gc_clearance_response_with_root(
         super::super::entry::clearing::RemoteGcClearanceImportInput {
             root: &retention_root,
@@ -47,37 +28,88 @@ pub async fn run_remote_gc_clearance_live_loopback(
             expected_remote_ref: Some(input.remote_ref),
         },
     )?;
-    let transport_diagnostics = transport_notes(&request_live, &response_live)?;
-    let workflow_value = molten_retention_core::peer::relay::remote_gc_clearance_live_workflow_value(
-        &molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflowValueInput {
-            request_value: &request.value,
-            response_value: &response.value,
-            import_value: &import.value,
-            request_control_ref: &request_control_ref,
-            request_publish_ref: &request_live.publish_receipt_ref,
-            request_receive_ref: &request_live.receive_receipt_ref,
-            request_ingress_ref: &request_live.ingress_receipt_ref,
-            response_control_ref: &response_control_ref,
-            response_publish_ref: &response_live.publish_receipt_ref,
-            response_receive_ref: &response_live.receive_receipt_ref,
-            response_ingress_ref: &response_live.ingress_receipt_ref,
-            transport_diagnostics: &transport_diagnostics,
-        },
-    )?;
-    let workflow = super::super::entry::clearing::store_remote_gc_clearance_live_workflow_with_root(
-        &retention_root,
-        &workflow_value,
-    )?;
+    let workflow = store_workflow(&retention_root, [&request.value, &response.value, &import.value], [
+        &request_leg,
+        &response_leg,
+    ])?;
     Ok(super::inputs::RemoteGcClearanceLiveLoopback {
         request,
         response,
         import,
         workflow,
-        request_publish_receipt_value: request_live.publish_receipt_value,
-        request_receive_receipt_value: request_live.receive_receipt_value,
-        response_publish_receipt_value: response_live.publish_receipt_value,
-        response_receive_receipt_value: response_live.receive_receipt_value,
+        request_publish_receipt_value: request_leg.live.publish_receipt_value,
+        request_receive_receipt_value: request_leg.live.receive_receipt_value,
+        response_publish_receipt_value: response_leg.live.publish_receipt_value,
+        response_receive_receipt_value: response_leg.live.receive_receipt_value,
     })
+}
+
+/// The control request of one leg and what its Iroh loopback recorded.
+struct LiveLeg {
+    control_ref: String,
+    live: crate::node_daemon::ControlLiveLoopback,
+}
+
+/// Builds the control request of one leg over its transport evidence and runs it over Iroh.
+async fn deliver(
+    input: &LoopbackInput<'_>,
+    direction: Leg,
+    target_ref: &str,
+    payload_ref: Option<&str>,
+    extra_refs: &[String],
+) -> crate::error::Result<LiveLeg> {
+    let (transport_refs, label) = match direction {
+        Leg::Request => (input.request_transport_evidence_refs, "retention live request transport evidence ref"),
+        Leg::Response => (input.response_transport_evidence_refs, "retention live response transport evidence ref"),
+    };
+    let evidence_refs = molten_retention_core::guard::refs_with_extra(transport_refs, extra_refs, label)?;
+    let (control_ref, control_value) = control(input, direction, target_ref, payload_ref, &evidence_refs)?;
+    let live = leg(input, direction, &control_value, &evidence_refs).await?;
+    Ok(LiveLeg { control_ref, live })
+}
+
+fn store_response(
+    root: &super::super::CapabilityRetentionRoot,
+    input: &LoopbackInput<'_>,
+    request: &molten_retention_core::peer::ask::RemoteGcClearanceRequest,
+) -> crate::error::Result<molten_retention_core::peer::answer::RemoteGcClearanceResponse> {
+    super::super::entry::clearing::store_remote_gc_clearance_response_with_root(
+        super::super::entry::clearing::RemoteGcClearanceResponseInput {
+            root,
+            request_value: &request.value,
+            evidence_refs: input.response_evidence_refs,
+            retained_refs: input.retained_refs,
+            is_current: input.is_current,
+            revoked_refs: input.revoked_refs,
+            diagnostics: input.response_diagnostics,
+        },
+    )
+}
+
+/// Builds and stores the live workflow from the request, response, and import values and both legs.
+fn store_workflow(
+    root: &super::super::CapabilityRetentionRoot,
+    [request_value, response_value, import_value]: [&molten_preserves_core::model::PackedValue; 3],
+    [request_leg, response_leg]: [&LiveLeg; 2],
+) -> crate::error::Result<molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflow> {
+    let transport_diagnostics = transport_notes(&request_leg.live, &response_leg.live)?;
+    let workflow_value = molten_retention_core::peer::relay::remote_gc_clearance_live_workflow_value(
+        &molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflowValueInput {
+            request_value,
+            response_value,
+            import_value,
+            request_control_ref: &request_leg.control_ref,
+            request_publish_ref: &request_leg.live.publish_receipt_ref,
+            request_receive_ref: &request_leg.live.receive_receipt_ref,
+            request_ingress_ref: &request_leg.live.ingress_receipt_ref,
+            response_control_ref: &response_leg.control_ref,
+            response_publish_ref: &response_leg.live.publish_receipt_ref,
+            response_receive_ref: &response_leg.live.receive_receipt_ref,
+            response_ingress_ref: &response_leg.live.ingress_receipt_ref,
+            transport_diagnostics: &transport_diagnostics,
+        },
+    )?;
+    super::super::entry::clearing::store_remote_gc_clearance_live_workflow_with_root(root, &workflow_value)
 }
 
 fn store_request(

@@ -193,7 +193,7 @@ fn remote_copies_need_a_plan_and_a_matching_grant() {
     };
     let admission = admitted(&store, &fx, &evidence);
     assert_eq!(admission.decision, "pass");
-    assert!(admission.has_delete_authority && admission.has_remote_gc_clearance);
+    assert_eq!((admission.has_delete_authority, admission.has_remote_gc_clearance), (true, true));
     assert_eq!(admission.admitted_refs[4..], [
         evidence.remote_gc_refs[0].clone(),
         evidence.remote_clearance_refs[0].clone()
@@ -204,7 +204,7 @@ fn remote_copies_need_a_plan_and_a_matching_grant() {
     };
     let denied = admitted(&store, &fx, &unplanned);
     assert_eq!(denied.diagnostics, ["remote-gc-evidence-missing"]);
-    assert!(!denied.has_delete_authority && !denied.has_remote_gc_clearance);
+    assert_eq!((denied.has_delete_authority, denied.has_remote_gc_clearance), (false, false));
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn stale_authority_and_missing_evidence_deny() {
         "retention-evidence-missing",
         "incomplete-reference-proof",
     ]);
-    assert!(!empty.has_delete_authority && empty.has_remote_gc_clearance);
+    assert_eq!((empty.has_delete_authority, empty.has_remote_gc_clearance), (false, true));
 }
 
 #[test]

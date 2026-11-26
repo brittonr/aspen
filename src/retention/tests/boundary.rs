@@ -67,7 +67,7 @@ fn with_field(value: &PackedValue, index: usize, replacement: PackedValue) -> Pa
 }
 
 fn kernel_outcome(value: &PackedValue) -> Result<(), String> {
-    molten_retention_core::holds::frame::check_receipt_frame(value)
+    molten_retention_core::holds::frame::check_receipt_boundary(value)
         .map_err(|error| crate::error::Failure::from_kernel(error).to_string())
 }
 

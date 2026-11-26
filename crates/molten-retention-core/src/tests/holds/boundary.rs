@@ -54,10 +54,10 @@ fn read_receipt_round_trips_and_reports_missing_receipts() {
 #[test]
 fn built_receipts_pass_and_short_records_name_the_schema_ref() {
     let receipt = sample_receipt();
-    assert_eq!(check_receipt_frame(&receipt.value), Ok(()));
+    assert_eq!(check_receipt_boundary(&receipt.value), Ok(()));
     let empty = molten_preserves_core::build::record("retention-receipt-v1", Vec::new());
     let expected = denial("expected <retention-receipt-v1 ...> with arity 14");
-    assert_eq!(check_receipt_frame(&empty), Err(expected.clone()));
+    assert_eq!(check_receipt_boundary(&empty), Err(expected.clone()));
     assert_eq!(parse_receipt(&empty), Err(expected));
 }
 
@@ -106,7 +106,7 @@ fn each_field_contract_denies_with_the_shell_message() {
     ];
     for (index, field, expected) in cases {
         let tampered = replaced(&value, index, field);
-        assert_eq!(check_receipt_frame(&tampered), Err(expected.clone()), "field {index}");
+        assert_eq!(check_receipt_boundary(&tampered), Err(expected.clone()), "field {index}");
         assert_eq!(parse_receipt(&tampered), Err(expected), "field {index}");
     }
 }
@@ -117,10 +117,10 @@ fn duplicate_and_unknown_checks_are_denied() {
     let checks = |entries: &[(&str, &str)]| molten_preserves_core::build::checks_value(entries);
     let duplicated =
         replaced(&value, 13, checks(&[("reference-index-bound", "pass"), ("reference-index-bound", "pass")]));
-    assert_eq!(check_receipt_frame(&duplicated), Err(denial("duplicate check reference-index-bound")));
+    assert_eq!(check_receipt_boundary(&duplicated), Err(denial("duplicate check reference-index-bound")));
     let unknown = replaced(&value, 13, checks(&[("reference-index-bound", "maybe")]));
     assert_eq!(
-        check_receipt_frame(&unknown),
+        check_receipt_boundary(&unknown),
         Err(KernelError::invalid_harness(format!(
             "{PREFIX}unsupported check status using schema {SCHEMA_REF}: invalid harness artifact: unsupported check status maybe"
         )))
