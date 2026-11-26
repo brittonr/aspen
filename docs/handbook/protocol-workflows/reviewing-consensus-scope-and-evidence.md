@@ -15,8 +15,8 @@ The governing [architecture](../../architecture.md#consensus-layer-in-tree-raft-
 
 ## Protocol evidence acceptance
 
-- [ ] **Does the install match the manifest?** Retain the canonical manifest, install receipt, decision, and projected endpoint values. Evidence: the [install/replay path](../../../src/protocol/parts/session/p003/body.rs), including denial diagnostics when applicable.
-- [ ] **Are operations tied to their real prior states?** Check protocol, session, role, prior-state reference, message reference, and next-state reference together. Evidence: canonical values sufficient for the [operation gate](../../../src/protocol/parts/session/p004/body.rs), not only their displayed names.
+- [ ] **Does the install match the manifest?** Retain the canonical manifest, install receipt, decision, and projected endpoint values. Evidence: the [install/replay path](../../../crates/molten-protocol-session-core/src/conversation/admit.rs), including denial diagnostics when applicable.
+- [ ] **Are operations tied to their real prior states?** Check protocol, session, role, prior-state reference, message reference, and next-state reference together. Evidence: canonical values sufficient for the [operation gate](../../../crates/molten-protocol-session-core/src/conversation/audit/checks.rs), not only their displayed names.
 - [ ] **Is completion a complete supplied trace?** Require initial states and unique passing successors to terminal states. Evidence: no missing-state or ambiguous-successor diagnostics from the relevant gate. Do not infer live acknowledgement or effect completion from a terminal local state alone.
 - [ ] **Are facade descriptors kept non-effectful?** Evidence: a caller that still admits actual effects through its normal gates. The [typed facade document](../../choreography-typed-facade.md) explicitly excludes authority, policy, resource, provenance, and transport trust grants.
 

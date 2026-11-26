@@ -11,11 +11,16 @@
         let view = store.sender_view(&sender, "recorded-services", opened.generation).expect("view");
         let protocol_ref = content_ref_from_bytes(b"protocol artifact");
         let body_ref = content_ref_from_bytes(b"protocol body");
-        let protocol_message = |body_or_ref| crate::protocol_session::protocol_message_value(&crate::protocol_session::ProtocolMessageInput {
-            protocol_ref: protocol_ref.clone(), session_id: "session:recorded".to_owned(),
-            from_role: "client".to_owned(), to_role: "server".to_owned(), label: "request".to_owned(),
-            payload_tag: "content".to_owned(), body_or_ref, sequence: 0, evidence_refs: Vec::new(),
-        }).expect("typed protocol message");
+        let protocol_message = |body_or_ref: IoValue| {
+            let packed = crate::protocol_session::protocol_message_value(&crate::protocol_session::ProtocolMessageInput {
+                protocol_ref: protocol_ref.clone(), session_id: "session:recorded".to_owned(),
+                from_role: "client".to_owned(), to_role: "server".to_owned(), label: "request".to_owned(),
+                payload_tag: "content".to_owned(),
+                body_or_ref: crate::preserves_rail::packed_from_iovalue(&body_or_ref).expect("packed body"),
+                sequence: 0, evidence_refs: Vec::new(),
+            }).expect("typed protocol message");
+            crate::preserves_rail::iovalue_from_packed(&packed).expect("protocol message iovalue")
+        };
         let protocol = protocol_message(string(&body_ref));
         let protocol_input = || crate::protocol_session::ProtocolRemoteEnvelopeInput {
             from_peer: "node:recorded-sender".to_owned(), from_actor: "client".to_owned(),

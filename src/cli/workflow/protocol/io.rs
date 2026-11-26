@@ -3,6 +3,7 @@ const _: () = assert!(LIFECYCLE_INDEX_LIMIT > 0);
 
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::error::Result<T>;
+type Packed = molten_preserves_core::model::PackedValue;
 
 pub(super) fn write_install(
     out: &std::path::Path,
@@ -11,7 +12,7 @@ pub(super) fn write_install(
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::error::Failure::from)?;
     write_file(out.join("manifest.preserves"), &molten::preserves_rail::to_text(manifest_value)?)?;
-    write_file(out.join("install-receipt.preserves"), &molten::preserves_rail::to_text(&install.value)?)?;
+    write_file(out.join("install-receipt.preserves"), &packed_text(&install.value)?)?;
     write_file(out.join("summary.txt"), &molten::protocol_session::protocol_summary(&install.value)?)?;
     let endpoints_dir = out.join("endpoints");
     std::fs::create_dir_all(&endpoints_dir).map_err(molten::error::Failure::from)?;
@@ -26,7 +27,7 @@ pub(super) fn write_lifecycle(
     out: &std::path::Path,
     lifecycle: &molten::protocol_session::RequestResponseLifecycle,
 ) -> Outcome<()> {
-    write_install(out, &lifecycle.manifest_value, &lifecycle.install)?;
+    write_install(out, &molten::preserves_rail::iovalue_from_packed(&lifecycle.manifest_value)?, &lifecycle.install)?;
     write_indexed_values(
         out,
         "initial-state",
@@ -53,7 +54,9 @@ pub(super) fn read_lifecycle_gate_input(
     dir: &std::path::Path,
 ) -> Outcome<molten::protocol_session::ProtocolSessionGateInput> {
     Ok(molten::protocol_session::ProtocolSessionGateInput {
-        install_receipt: read_preserves_file(&dir.join("install-receipt.preserves"))?,
+        install_receipt: molten::preserves_rail::packed_from_iovalue(&read_preserves_file(
+            &dir.join("install-receipt.preserves"),
+        )?)?,
         initial_states: read_indexed_values(dir, "initial-state")?,
         operation_receipts: read_indexed_values(dir, "operation")?,
         messages: read_indexed_values(dir, "message")?,
@@ -61,8 +64,8 @@ pub(super) fn read_lifecycle_gate_input(
     })
 }
 
-pub(super) fn emit_named_receipt(path: Option<&FilePath>, label: &str, receipt: &preserves::IOValue) -> Outcome<()> {
-    let receipt_text = molten::preserves_rail::to_text(receipt)?;
+pub(super) fn emit_named_receipt(path: Option<&FilePath>, label: &str, receipt: &Packed) -> Outcome<()> {
+    let receipt_text = packed_text(receipt)?;
     if let Some(path) = path {
         write_file(path, &receipt_text)?;
         println!("{label} written to {}", path.display());
@@ -77,14 +80,14 @@ pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::
     molten::preserves_rail::parse_text(&text)
 }
 
-fn read_indexed_values(dir: &std::path::Path, prefix: &str) -> Outcome<Vec<preserves::IOValue>> {
+fn read_indexed_values(dir: &std::path::Path, prefix: &str) -> Outcome<Vec<Packed>> {
     let mut values = Vec::with_capacity(LIFECYCLE_INDEX_LIMIT.min(16));
     for index in 0..LIFECYCLE_INDEX_LIMIT {
         let path = dir.join(format!("{prefix}-{index}.preserves"));
         if !path.exists() {
             return Ok(values);
         }
-        values.push(read_preserves_file(&path)?);
+        values.push(molten::preserves_rail::packed_from_iovalue(&read_preserves_file(&path)?)?);
     }
     let overflow_path = dir.join(format!("{prefix}-{LIFECYCLE_INDEX_LIMIT}.preserves"));
     if overflow_path.exists() {
@@ -95,11 +98,16 @@ fn read_indexed_values(dir: &std::path::Path, prefix: &str) -> Outcome<Vec<prese
     Ok(values)
 }
 
-fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[preserves::IOValue]) -> Outcome<()> {
+fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[Packed]) -> Outcome<()> {
     for (index, value) in values.iter().enumerate() {
-        write_file(out.join(format!("{prefix}-{index}.preserves")), &molten::preserves_rail::to_text(value)?)?;
+        write_file(out.join(format!("{prefix}-{index}.preserves")), &packed_text(value)?)?;
     }
     Ok(())
+}
+
+/// The Preserves text of a kernel value.
+fn packed_text(value: &Packed) -> Outcome<String> {
+    molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(value)?)
 }
 
 fn write_file(path: impl AsRef<std::path::Path>, contents: &str) -> Outcome<()> {

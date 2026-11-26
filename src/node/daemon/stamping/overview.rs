@@ -34,7 +34,9 @@ pub fn summary(value: &preserves::IOValue) -> crate::error::Result<String> {
     if let Some(summary) = super::phrasing::control_summary(value)? {
         return Ok(summary);
     }
-    if let Ok(summary) = crate::protocol_session::protocol_summary(value) {
+    let protocol_summary = crate::preserves_rail::packed_from_iovalue(value)
+        .and_then(|packed| crate::protocol_session::protocol_summary(&packed));
+    if let Ok(summary) = protocol_summary {
         return Ok(summary);
     }
     if let Ok(summary) = crate::provenance::summary(value) {

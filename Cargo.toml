@@ -8,6 +8,7 @@ members = [
   "crates/molten-fastpath-core",
   "crates/molten-node-host",
   "crates/molten-preserves-core",
+  "crates/molten-protocol-session-core",
   "crates/molten-release-policy",
   "crates/molten-raft-core",
   "crates/molten-reliability-model-core",
@@ -32,6 +33,8 @@ default_scope = [
   "molten-preserves-core",
   "-p",
   "molten-capability-authority-core",
+  "-p",
+  "molten-protocol-session-core",
   "-p",
   "molten-composition-core",
   "-p",
@@ -175,6 +178,7 @@ molten-core = { path = "crates/molten-core" }
 molten-node-host = { path = "crates/molten-node-host" }
 molten-preserves-core = { path = "crates/molten-preserves-core" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
+molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
 molten-composition-core = { path = "crates/molten-composition-core" }
 molten-evidence-proof-core = { path = "crates/molten-evidence-proof-core" }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
@@ -283,6 +287,9 @@ opt-level = 3
 overflow-checks = true
 
 [profile.release.package.molten-capability-authority-core]
+overflow-checks = true
+
+[profile.release.package.molten-protocol-session-core]
 overflow-checks = true
 
 [profile.release.package.molten-composition-core]

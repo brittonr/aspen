@@ -22,6 +22,7 @@ kernels=(
   molten-evidence-proof-core
   molten-fastpath-core
   molten-preserves-core
+  molten-protocol-session-core
   molten-raft-core
   molten-reliability-model-core
   molten-resources-core

@@ -1,4 +1,8 @@
 //! Live workflow protocol gate: role pairs and the session message run.
+//!
+//! The session runs on kernel values; the gate artifact keeps the daemon's `IOValue` form.
+
+type Packed = molten_preserves_core::model::PackedValue;
 
 pub fn gate_control_live_workflow_protocol(
     input: &super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
@@ -25,18 +29,22 @@ pub fn gate_control_live_workflow_protocol(
         install_receipt_ref: gate.install_ref.clone(),
         protocol_ref: gate.protocol_ref.clone(),
         receipt_ref: gate.receipt_ref.clone(),
-        receipt_value: gate.value.clone(),
+        receipt_value: crate::preserves_rail::iovalue_from_packed(&gate.value)?,
         decision: gate.decision,
         operation_count: gate.operation_count,
         message_count: gate.message_count,
         diagnostics: gate.diagnostics,
-        manifest_value,
-        install_receipt_value: install.value,
-        initial_state_values: values.initial_state_values,
-        operation_receipt_values: values.operation_receipt_values,
-        message_values: values.message_values,
-        next_state_values: values.next_state_values,
+        manifest_value: crate::preserves_rail::iovalue_from_packed(&manifest_value)?,
+        install_receipt_value: crate::preserves_rail::iovalue_from_packed(&install.value)?,
+        initial_state_values: iovalues(&values.initial_state_values)?,
+        operation_receipt_values: iovalues(&values.operation_receipt_values)?,
+        message_values: iovalues(&values.message_values)?,
+        next_state_values: iovalues(&values.next_state_values)?,
     })
+}
+
+fn iovalues(values: &[Packed]) -> crate::error::Result<Vec<preserves::IOValue>> {
+    values.iter().map(crate::preserves_rail::iovalue_from_packed).collect()
 }
 
 struct RolePair {
@@ -45,12 +53,12 @@ struct RolePair {
 }
 
 struct LegInput<'a> {
-    origin_state: &'a preserves::IOValue,
-    target_state: &'a preserves::IOValue,
+    origin_state: &'a Packed,
+    target_state: &'a Packed,
     target_role: &'a str,
     label: &'a str,
     payload_tag: &'a str,
-    body_or_ref: &'a preserves::IOValue,
+    body_or_ref: Packed,
     authority_refs: &'a [String],
     resource_refs: &'a [String],
     evidence_refs: Vec<String>,
@@ -69,10 +77,10 @@ struct LegOutput {
 }
 
 struct RunValues {
-    initial_state_values: Vec<preserves::IOValue>,
-    operation_receipt_values: Vec<preserves::IOValue>,
-    message_values: Vec<preserves::IOValue>,
-    next_state_values: Vec<preserves::IOValue>,
+    initial_state_values: Vec<Packed>,
+    operation_receipt_values: Vec<Packed>,
+    message_values: Vec<Packed>,
+    next_state_values: Vec<Packed>,
 }
 
 fn start_pair(
@@ -107,7 +115,7 @@ fn step_leg(input: LegInput<'_>) -> crate::error::Result<LegOutput> {
         to_role: input.target_role.to_string(),
         label: input.label.to_string(),
         payload_tag: input.payload_tag.to_string(),
-        body_or_ref: input.body_or_ref.clone(),
+        body_or_ref: input.body_or_ref,
         authority_refs: authority_refs.clone(),
         resource_refs: resource_refs.clone(),
         evidence_refs: input.evidence_refs,
@@ -143,7 +151,7 @@ fn run_values(
         target_role: "receiver",
         label: "bundle-handoff",
         payload_tag: "workflow-bundle",
-        body_or_ref: input.bundle_value,
+        body_or_ref: crate::preserves_rail::packed_from_iovalue(input.bundle_value)?,
         authority_refs,
         resource_refs,
         evidence_refs: vec![evidence.gate_receipt_ref.clone()],
@@ -158,7 +166,7 @@ fn run_values(
         target_role: "receiver",
         label: "apply-evidence",
         payload_tag: "apply-receipt",
-        body_or_ref: input.apply_receipt_value,
+        body_or_ref: crate::preserves_rail::packed_from_iovalue(input.apply_receipt_value)?,
         authority_refs,
         resource_refs,
         evidence_refs: vec![evidence.apply_receipt_ref.clone(), evidence.gate_receipt_ref.clone()],
@@ -173,7 +181,7 @@ fn run_values(
         target_role: "sender",
         label: "ack-evidence",
         payload_tag: "workflow-ack",
-        body_or_ref: input.ack_value,
+        body_or_ref: crate::preserves_rail::packed_from_iovalue(input.ack_value)?,
         authority_refs,
         resource_refs,
         evidence_refs: vec![evidence.reconcile_receipt_ref.clone(), evidence.ack_ref.clone()],

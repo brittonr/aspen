@@ -30,8 +30,9 @@ fn gate_protocol_lifecycle(dir: &Path, fixture: &ProtocolFixture) {
         receipt_out: Some(gate_receipt.clone()),
     })
     .expect("gate protocol lifecycle");
+    let gate_value = read_preserves_file(&gate_receipt).expect("read protocol gate receipt");
     let gate = molten::protocol_session::parse_protocol_session_gate_receipt(
-        &read_preserves_file(&gate_receipt).expect("read protocol gate receipt"),
+        &molten::preserves_rail::packed_from_iovalue(&gate_value).expect("packed protocol gate receipt"),
     )
     .expect("parse protocol gate receipt");
     assert_eq!(gate.decision, "pass");

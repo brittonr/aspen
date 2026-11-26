@@ -12,7 +12,9 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 
 fn run_install(manifest: std::path::PathBuf, out: std::path::PathBuf) -> Outcome<()> {
     let manifest_value = super::io::read_preserves_file(&manifest)?;
-    let install = molten::protocol_session::install_protocol_manifest_value(&manifest_value)?;
+    let install = molten::protocol_session::install_protocol_manifest_value(
+        &molten::preserves_rail::packed_from_iovalue(&manifest_value)?,
+    )?;
     super::io::write_install(&out, &manifest_value, &install)?;
     println!(
         "protocol install decision={} receipt={} protocol={} endpoints={} out={}",
@@ -54,6 +56,7 @@ fn run_gate_lifecycle(dir: std::path::PathBuf, receipt_out: Option<std::path::Pa
 
 fn run_show(receipt: std::path::PathBuf) -> Outcome<()> {
     let value = super::io::read_preserves_file(&receipt)?;
-    println!("{}", molten::protocol_session::protocol_summary(&value)?);
+    let packed = molten::preserves_rail::packed_from_iovalue(&value)?;
+    println!("{}", molten::protocol_session::protocol_summary(&packed)?);
     Ok(())
 }
