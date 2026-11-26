@@ -10,7 +10,8 @@ files:
   - src/artifacts/parts/mod/p*/body.rs
   - src/chunk/store.rs
   - src/chunk/store/**/*.rs
-  - src/retention/parts/mod/p*/body.rs
+  - src/retention/**/*.rs
+  - crates/molten-retention-core/src/**/*.rs
   - src/remote/parts/dataspace/p*/body.rs
   - src/iroh/parts/exchange/p*/body.rs
   - tools/ast-grep/runtime-authority/fixtures/positive/store_ambient_filesystem_calls.rs

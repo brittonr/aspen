@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std",
+  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0"
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-wasm-policy-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0"
+    "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-wasm-policy-core#0.1.0"
   },
-  "cargoLockHash": "2f5b9fd57e96c4e0eb6fdcd7f2850a2e361ce08be31a41ed5837359f056e4c28",
-  "inputsHash": "0fe19c4df0141aec31406ba4455e94646612041c4f2bcd3d439b4a7eed3b512a",
+  "cargoLockHash": "c41cb997e2ff159e71fe17b7866e8754aeaee8d8d97e509fa843bec23dd95d6e",
+  "inputsHash": "cfcf148e46525ac48c7860bac0d063b98197c053184d42f4fcdebac6a3e2613e",
   "crates": {
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0": {
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-wasm-policy-core#0.1.0": {
       "crateName": "molten-wasm-policy-core",
       "version": "0.1.0",
       "edition": "2024",

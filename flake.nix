@@ -809,6 +809,7 @@
           "molten-raft-core"
           "molten-reliability-model-core"
           "molten-resources-core"
+          "molten-retention-core"
           "molten-runtime-admission-core"
           "molten-wasm-policy-core"
         ];
@@ -1146,6 +1147,21 @@
             ];
             compileProbeModule = "src/records/rules.rs";
             sourceProbeModule = "src/informers/stream.rs";
+          };
+          # r[impl molten.resources.no_std_retention_and_resources_kernels]
+          # molten-preserves-core (BLAKE3 identity, packed values) is the only linked workspace crate.
+          "molten-retention-core" = {
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-preserves-core"
+            ];
+            compileProbeModule = "src/port.rs";
+            sourceProbeModule = "src/vocab.rs";
           };
           "molten-runtime-admission-core" = {
             linkedAllowlist = [ ];
@@ -1976,7 +1992,8 @@
                     src/artifacts/parts/mod \
                     src/chunk/store.rs \
                     src/chunk/store \
-                    src/retention/parts/mod \
+                    src/retention \
+                    crates/molten-retention-core/src \
                     src/remote/parts/dataspace \
                     src/iroh/parts/exchange \
                     > "$TMPDIR/converted.json"
@@ -2008,8 +2025,8 @@
                     src/main/tests/ops/helpers.rs \
                     src/local_store/tests.rs \
                     src/chunk/store/tests/mod.rs \
-                    src/retention/parts/mod/tests/m000/p000/body.rs \
-                    src/retention/parts/mod/tests/m000/p009/body.rs \
+                    src/retention/tests/verdicts.rs \
+                    src/retention/tests/screening/forgery.rs \
                     src/remote/parts/dataspace/tests/m000/p001/body.rs \
                     src/iroh/parts/exchange/tests/m000/p001/body.rs \
                     src/evidence/parts/chain/tests/m000/p003/body.rs \
@@ -2133,8 +2150,8 @@
                   ast-grep scan --rule "$rule" --json=compact \
                     src/cli/runtime/repro/bundle.rs \
                     src/cli/runtime/repro/bundle/unpack.rs \
-                    src/retention/parts/mod/p028/body.rs \
-                    src/retention/parts/mod/p041/body.rs \
+                    src/retention/parcel \
+                    src/retention/rehearsal.rs \
                     src/cli/ops/dogfood/archive.rs \
                     src/cli/ops/dogfood/io.rs \
                     src/operator/parts/dogfood/p008/body.rs \
@@ -3685,6 +3702,7 @@
             molten-raft-core-no-std = noStdKernelCheck "molten-raft-core";
             molten-reliability-model-core-no-std = noStdKernelCheck "molten-reliability-model-core";
             molten-resources-core-no-std = noStdKernelCheck "molten-resources-core";
+            molten-retention-core-no-std = noStdKernelCheck "molten-retention-core";
             molten-runtime-admission-core-no-std = noStdKernelCheck "molten-runtime-admission-core";
             molten-wasm-policy-core-no-std = noStdKernelCheck "molten-wasm-policy-core";
             clippy = ws.clippy.allWorkspaceMembers;

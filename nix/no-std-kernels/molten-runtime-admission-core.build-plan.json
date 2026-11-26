@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std",
+  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0"
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-runtime-admission-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-runtime-admission-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0"
+    "molten-runtime-admission-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-runtime-admission-core#0.1.0"
   },
-  "cargoLockHash": "2f5b9fd57e96c4e0eb6fdcd7f2850a2e361ce08be31a41ed5837359f056e4c28",
-  "inputsHash": "9a365bb611ccea952221d85c26a70a1ac92d73366571d2e91e61ace15ecf6c9b",
+  "cargoLockHash": "c41cb997e2ff159e71fe17b7866e8754aeaee8d8d97e509fa843bec23dd95d6e",
+  "inputsHash": "bde8ac4b6f1c0b05e9c5efe44596e0aef5be5b94d5dede95820a736eb13e8a95",
   "crates": {
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0": {
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-catalog-core/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",
       "version": "0.1.0",
       "edition": "2024",

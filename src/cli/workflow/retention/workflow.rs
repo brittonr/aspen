@@ -114,7 +114,7 @@ pub(crate) fn loopback(args: super::command::live::Loopback) -> molten::error::R
 }
 
 struct Summary<'a> {
-    value: &'a preserves::IOValue,
+    value: &'a dyn molten::retention::ArtifactValue,
     workflow_ref: &'a str,
     decision: &'a str,
     request_ref: &'a str,
@@ -149,9 +149,12 @@ fn emit_summary(path: Option<&std::path::PathBuf>, summary: Summary<'_>) -> molt
     Ok(())
 }
 
-fn write_optional_value(path: Option<&std::path::PathBuf>, value: &preserves::IOValue) -> molten::error::Result<()> {
+fn write_optional_value(
+    path: Option<&std::path::PathBuf>,
+    value: &dyn molten::retention::ArtifactValue,
+) -> molten::error::Result<()> {
     if let Some(path) = path {
-        super::io::write_file(path, &molten::preserves_rail::to_text(value)?)?;
+        super::io::write_file(path, &molten::preserves_rail::to_text(&value.io_value()?)?)?;
     }
     Ok(())
 }

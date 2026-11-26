@@ -242,8 +242,8 @@
             revocation_ref: fixture_ref("secret-revocation"),
             tombstone_ref: tombstone.tombstone_ref.clone(),
             retention_refs: vec![retention.receipt.receipt_ref.clone()],
-            retention_receipts: vec![retention.receipt.value.clone()],
-            retention_tombstones: vec![tombstone.value.clone()],
+            retention_receipts: vec![crate::preserves_rail::iovalue_from_packed(&retention.receipt.value).expect("receipt value")],
+            retention_tombstones: vec![crate::preserves_rail::iovalue_from_packed(&tombstone.value).expect("tombstone value")],
             authority_refs: core.refs.authority.clone(),
             policy_refs: core.refs.policy.clone(),
         };

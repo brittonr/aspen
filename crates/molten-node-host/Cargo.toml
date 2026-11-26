@@ -11,6 +11,8 @@ cap-std = "3"
 molten-core = { path = "../molten-core" }
 # Typed kernel errors (`ViewError`, `BoundError`, `Classified`) convert into `Failure` here.
 molten-preserves-core = { path = "../molten-preserves-core" }
+# Retention kernel denials (`KernelError`, `PortError`) convert into `Failure` here.
+molten-retention-core = { path = "../molten-retention-core" }
 
 [features]
 # Dev-only fault-injection seams at lock boundaries; never enabled by production builds.

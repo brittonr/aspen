@@ -227,14 +227,16 @@ fn setup_gc_catalog_fixture(
     })?;
     assert_eq!(execution.decision, "pass");
     let execution_path = dir.join("catalog-retention-execution.preserves");
-    std::fs::write(&execution_path, molten::preserves_rail::to_text(&execution.value)?)?;
+    let execution_text = molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(&execution.value)?)?;
+    std::fs::write(&execution_path, execution_text)?;
     let audit = molten::retention::audit_gc_execution(molten::retention::GcAuditInput {
         root: &candidate.root,
         execution_ref: &execution.execution_ref,
     })?;
     assert_eq!(audit.decision, "pass");
     let audit_path = dir.join("catalog-retention-audit.preserves");
-    std::fs::write(&audit_path, molten::preserves_rail::to_text(&audit.value)?)?;
+    let audit_text = molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(&audit.value)?)?;
+    std::fs::write(&audit_path, audit_text)?;
     let ledger_root = dir.join("ledger");
     for artifact in [&plan_path, &apply_path, &execution_path, &audit_path] {
         let output = molten_cmd()

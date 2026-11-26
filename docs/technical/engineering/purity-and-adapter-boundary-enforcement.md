@@ -16,9 +16,9 @@ Import direction is enforced by tools that inspect real source. The [authority a
 
 ## Destructive admission as a worked example
 
-Consider an illustrative retention request with authority, fresh evidence, allowed resources, and a complete reference index, but no remote GC clearance. [`admit_destructive_evidence_with_root`](../../../src/retention/parts/mod/p035/body.rs) validates the supplied evidence, then resolves each referenced admission and clearance record through the capability-scoped retention root. It reports `has_delete_authority` only when authority, policy, supporting evidence, the reference index when declared complete, and remote clearance refs all resolve. With clearance missing, the admission carries diagnostics and denies.
+Consider an illustrative retention request with authority, fresh evidence, allowed resources, and a complete reference index, but no remote GC clearance. [`admit_destructive_evidence_with_root`](../../../crates/molten-retention-core/src/screen/gatekeeper.rs) validates the supplied evidence, then resolves each referenced admission and clearance record through the capability-scoped retention root. It reports `has_delete_authority` only when authority, policy, supporting evidence, the reference index when declared complete, and remote clearance refs all resolve. With clearance missing, the admission carries diagnostics and denies.
 
-[`apply_gc_plan_with_root`](../../../src/retention/parts/mod/p014/body.rs) recomputes the stored plan and re-runs that admission before it writes an apply receipt or tombstone. A stale plan or missing clearance therefore produces a denied apply receipt, not a deletion. Presenting a receipt about a prior operation cannot itself grant authority: the admission reads referenced records, not the caller's assertion.
+[`apply_gc_plan_with_root`](../../../crates/molten-retention-core/src/sweep/commit/mod.rs) recomputes the stored plan and re-runs that admission before it writes an apply receipt or tombstone. A stale plan or missing clearance therefore produces a denied apply receipt, not a deletion. Presenting a receipt about a prior operation cannot itself grant authority: the admission reads referenced records, not the caller's assertion.
 
 The useful invariant is narrow. The retention denial path writes no destructive effect, but it still writes a denied apply receipt. A denial is not the same as "no effects". Read each decision together with its own effect contract.
 
@@ -39,5 +39,5 @@ This account does not claim complete crate extraction, global absence of ambient
 - [Modularity boundary inventory](../../modularity-boundaries.md)
 - [Runtime-authority audit guide](../../ast-grep-runtime-authority-audits.md)
 - [Effect-port vocabulary](../../../crates/molten-core/src/planning.rs)
-- [Retention destructive admission](../../../src/retention/parts/mod/p035/body.rs)
+- [Retention destructive admission](../../../crates/molten-retention-core/src/screen/gatekeeper.rs)
 - [Technical companion](../README.md)

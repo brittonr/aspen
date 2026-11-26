@@ -5008,6 +5008,7 @@ dependencies = [
  "molten-raft-core",
  "molten-reliability-model-core",
  "molten-resources-core",
+ "molten-retention-core",
  "molten-runtime-admission-core",
  "molten-wasm-policy-core",
  "n0-future",
@@ -5114,6 +5115,7 @@ dependencies = [
  "cap-tempfile",
  "molten-core",
  "molten-preserves-core",
+ "molten-retention-core",
  "toml 0.9.12+spec-1.1.0",
 ]
 
@@ -5165,6 +5167,14 @@ dependencies = [
 
 [[package]]
 name = "molten-resources-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-preserves-core",
+]
+
+[[package]]
+name = "molten-retention-core"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
