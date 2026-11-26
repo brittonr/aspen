@@ -1,36 +1,31 @@
+mod declared;
 mod observe;
-mod profile;
-
-use std::collections::BTreeMap;
-use std::env;
-use std::path::Path;
-use std::path::PathBuf;
-
-use molten_core::release_dependency::ReleaseDependencyInput;
-use molten_core::release_dependency::validate_release_dependencies;
 
 const DEFAULT_PROFILE: &str = "config/release-dependencies/profile.ncl";
 const EVIDENCE_SOURCE_SEPARATOR: char = '=';
 
 struct Arguments {
-    root: PathBuf,
-    profile: PathBuf,
-    evidence_sources: BTreeMap<String, PathBuf>,
+    root: std::path::PathBuf,
+    profile: std::path::PathBuf,
+    evidence_sources: std::collections::BTreeMap<String, std::path::PathBuf>,
 }
 
 fn main() {
-    if let Err(error) = run() {
+    if let Err(error) = run(std::env::args_os) {
         eprintln!("release dependency validation failed:\n{error}");
         std::process::exit(1);
     }
 }
 
-fn run() -> Result<(), String> {
-    let arguments = parse_arguments(env::args_os().skip(1))?;
+/// Validates the repository named by the process arguments that `argument_source` captures at the
+/// shell boundary.
+fn run<I>(argument_source: impl FnOnce() -> I) -> Result<(), String>
+where I: Iterator<Item = std::ffi::OsString> {
+    let arguments = parse_arguments(argument_source().skip(1))?;
     let profile_path = resolve_path(&arguments.root, &arguments.profile);
-    let profile = profile::load_profile(&profile_path)?;
-    let observations = observe::observe_repository(&arguments.root, &profile, &arguments.evidence_sources)?;
-    let input = ReleaseDependencyInput {
+    let profile = declared::load_profile(&profile_path)?;
+    let observations = observe::repository_observation(&arguments.root, &profile, &arguments.evidence_sources)?;
+    let input = molten_core::release_dependency::ReleaseDependencyInput {
         dependencies: profile.dependency_expectations()?,
         observations: observations.dependencies,
         registry_dependencies: profile.registry_dependency_expectations()?,
@@ -43,7 +38,7 @@ fn run() -> Result<(), String> {
         distribution: profile.distribution_profile(),
         distribution_observation: observations.distribution,
     };
-    let report = validate_release_dependencies(&input);
+    let report = molten_core::release_dependency::validate_release_dependencies(&input);
     let report_blake3 = blake3::hash(report.canonical_material.as_bytes()).to_hex().to_string();
     if report.is_valid() {
         println!(
@@ -72,9 +67,9 @@ fn run() -> Result<(), String> {
 }
 
 fn parse_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<Arguments, String> {
-    let mut root = PathBuf::from(".");
-    let mut profile = PathBuf::from(DEFAULT_PROFILE);
-    let mut evidence_sources = BTreeMap::new();
+    let mut root = std::path::PathBuf::from(".");
+    let mut profile = std::path::PathBuf::from(DEFAULT_PROFILE);
+    let mut evidence_sources = std::collections::BTreeMap::new();
     let mut arguments = arguments;
     while let Some(argument) = arguments.next() {
         let argument = argument.into_string().map_err(|_| "arguments must be valid UTF-8".to_owned())?;
@@ -89,7 +84,7 @@ fn parse_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> Resul
                 if id.is_empty() || path.is_empty() {
                     return Err("--evidence-source ID and PATH must not be empty".to_owned());
                 }
-                if evidence_sources.insert(id.to_owned(), PathBuf::from(path)).is_some() {
+                if evidence_sources.insert(id.to_owned(), std::path::PathBuf::from(path)).is_some() {
                     return Err(format!("duplicate --evidence-source id: {id}"));
                 }
             }
@@ -113,8 +108,11 @@ fn parse_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> Resul
     })
 }
 
-fn next_path(arguments: &mut impl Iterator<Item = std::ffi::OsString>, flag: &str) -> Result<PathBuf, String> {
-    Ok(PathBuf::from(next_string(arguments, flag)?))
+fn next_path(
+    arguments: &mut impl Iterator<Item = std::ffi::OsString>,
+    flag: &str,
+) -> Result<std::path::PathBuf, String> {
+    Ok(std::path::PathBuf::from(next_string(arguments, flag)?))
 }
 
 fn next_string(arguments: &mut impl Iterator<Item = std::ffi::OsString>, flag: &str) -> Result<String, String> {
@@ -125,7 +123,7 @@ fn next_string(arguments: &mut impl Iterator<Item = std::ffi::OsString>, flag: &
         .map_err(|_| format!("{flag} value must be valid UTF-8"))
 }
 
-fn resolve_path(root: &Path, path: &Path) -> PathBuf {
+fn resolve_path(root: &std::path::Path, path: &std::path::Path) -> std::path::PathBuf {
     if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -150,7 +148,7 @@ mod tests {
             "octet-cutover=../octet",
         ];
         let parsed = parse_arguments(arguments.into_iter().map(std::ffi::OsString::from)).expect("arguments parse");
-        assert_eq!(parsed.root, Path::new("fixture"));
+        assert_eq!(parsed.root, std::path::Path::new("fixture"));
         assert_eq!(parsed.evidence_sources.len(), EXPECTED_EVIDENCE_SOURCE_COUNT);
     }
 
