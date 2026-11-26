@@ -3,7 +3,7 @@
 
 Subcommands (each exits 1 with one diagnostic per line on stderr when it denies):
 
-  nextest-scope          The `ci` and `deterministic` nextest profiles name every workspace member.
+  nextest-scope          The `ci` and `deterministic` nextest filters select every workspace member.
   junit-members          A nextest JUnit report executed (ran, not skipped) at least one test of every
                          listed member.
   ignored-tests          Every `#[ignore]` test is listed in the reviewed inventory with a closed
@@ -108,12 +108,102 @@ def fail(diagnostics: list[str]) -> int:
 
 
 def workspace_members(root: Path) -> list[str]:
+    """Package names of `[workspace] members`, expanding globs such as `crates/*` the way Cargo does."""
     manifest = tomllib.loads((root / "Cargo.toml").read_text())
     names = []
     for member in manifest["workspace"]["members"]:
-        member_manifest = tomllib.loads((root / member / "Cargo.toml").read_text())
-        names.append(member_manifest["package"]["name"])
+        directories = sorted(root.glob(member)) if any(mark in member for mark in "*?[") else [root / member]
+        for directory in directories:
+            member_manifest = tomllib.loads((directory / "Cargo.toml").read_text())
+            names.append(member_manifest["package"]["name"])
     return sorted(names)
+
+
+# Nextest filterset subset the aggregate profiles may use. A member is selected when the expression can
+# be true for some of its tests: `test(...)` narrows tests inside a package, so it evaluates to unknown
+# (None) under Kleene logic, while `all()`, `none()` and exact `package(...)` decide package membership.
+FILTER_TOKEN = re.compile(
+    r"\s*(?:(?P<call>[a-z_]+)\((?P<arg>/(?:\\.|[^/\\])*/|[^()]*)\)|(?P<op>[()|&!+-])|(?P<word>[a-z]+))"
+)
+FILTER_OPERATORS = {"or": "|", "+": "|", "and": "&", "not": "!"}
+PACKAGE_NAME = re.compile(r"^=?(?P<name>[A-Za-z0-9_-]+)$")
+
+
+def filter_tokens(expression: str) -> list[tuple[str, str]] | None:
+    tokens, index = [], 0
+    while expression[index:].strip():
+        match = FILTER_TOKEN.match(expression, index)
+        if match is None:
+            return None
+        index = match.end()
+        if match["call"]:
+            tokens.append((match["call"], match["arg"].strip()))
+        else:
+            operator = match["op"] or match["word"]
+            tokens.append(("op", FILTER_OPERATORS.get(operator, operator)))
+    return tokens
+
+
+class FilterSelection:
+    """Recursive-descent Kleene evaluation of one filter for one package; raises ValueError when unsupported."""
+
+    def __init__(self, tokens: list[tuple[str, str]], package: str):
+        self.tokens, self.position, self.package = tokens, 0, package
+
+    def peek(self) -> tuple[str, str] | None:
+        return self.tokens[self.position] if self.position < len(self.tokens) else None
+
+    def take(self) -> tuple[str, str]:
+        token = self.peek()
+        if token is None:
+            raise ValueError("unexpected end of filter")
+        self.position += 1
+        return token
+
+    def evaluate(self) -> bool | None:
+        value = self.union()
+        if self.peek() is not None:
+            raise ValueError("trailing filter tokens")
+        return value
+
+    def union(self) -> bool | None:
+        value = self.intersection()
+        while self.peek() == ("op", "|"):
+            self.take()
+            right = self.intersection()
+            value = True if True in (value, right) else (None if None in (value, right) else False)
+        return value
+
+    def intersection(self) -> bool | None:
+        value = self.unary()
+        while self.peek() in (("op", "&"), ("op", "-")):
+            difference = self.take() == ("op", "-")
+            right = self.unary()
+            right = (None if right is None else not right) if difference else right
+            value = False if False in (value, right) else (None if None in (value, right) else True)
+        return value
+
+    def unary(self) -> bool | None:
+        kind, value = self.take()
+        if (kind, value) == ("op", "!"):
+            operand = self.unary()
+            return None if operand is None else not operand
+        if (kind, value) == ("op", "("):
+            inner = self.union()
+            if self.take() != ("op", ")"):
+                raise ValueError("unbalanced parenthesis")
+            return inner
+        return self.predicate(kind, value)
+
+    def predicate(self, kind: str, argument: str) -> bool | None:
+        if kind in ("all", "none") and not argument:
+            return kind == "all"
+        if kind == "test":
+            return None
+        name = PACKAGE_NAME.match(argument)
+        if kind == "package" and name:
+            return name["name"] == self.package
+        raise ValueError(f"unsupported filter predicate {kind}({argument})")
 
 
 def nextest_scope(root: Path) -> list[str]:
@@ -121,10 +211,17 @@ def nextest_scope(root: Path) -> list[str]:
     diagnostics = []
     for profile in AGGREGATE_PROFILES:
         expression = config.get("profile", {}).get(profile, {}).get("default-filter", "")
-        selected = set(re.findall(r"package\(([^)]+)\)", expression))
-        for member in workspace_members(root):
-            if member not in selected:
-                diagnostics.append(f"nextest-profile-missing-member:{profile}:{member}")
+        tokens = filter_tokens(expression)
+        try:
+            if not tokens:
+                raise ValueError("empty or unparseable filter")
+            missing = [
+                member for member in workspace_members(root) if FilterSelection(tokens, member).evaluate() is False
+            ]
+        except ValueError:
+            diagnostics.append(f"nextest-profile-unsupported-filter:{profile}")
+            continue
+        diagnostics.extend(f"nextest-profile-missing-member:{profile}:{member}" for member in missing)
     return diagnostics
 
 

@@ -134,6 +134,7 @@ async fn native_cluster_adapter_projects_real_committed_chain_observations() {
     let command_ref = super::super::tests::test_ref("conformance-command");
     let schema_ref = super::super::tests::test_ref(COMMAND_SCHEMA);
     let mut bounds = Vec::new();
+    let mut first_apply = None;
     for index in 1..=2_u64 {
         let request_ref = super::super::tests::test_ref(&format!("conformance-request-{index}"));
         let observed = workflow::replicate_request_observed(
@@ -149,19 +150,19 @@ async fn native_cluster_adapter_projects_real_committed_chain_observations() {
         for apply in observed {
             let participant_ref = super::super::tests::test_ref(&format!("conformance-participant-{}", apply.node_id));
             let projector = projectors.get_mut(&participant_ref).expect("projector");
-            let observation = projector
-                .project(&CommittedApplyObservation {
-                    group_ref: group.binding_ref.clone(),
-                    replica_ref: participant_ref.clone(),
-                    command_index: apply.command_index,
-                    operation_ref: apply.request_ref.clone(),
-                    command_ref: command_ref.clone(),
-                    command_bytes: command_bytes(&apply.request_ref, &command_ref),
-                    application_state_ref: apply.state_ref.clone(),
-                    lifecycle_generation: group.service_generation,
-                    application_receipt_ref: apply.receipt_ref.clone(),
-                })
-                .expect("project committed apply");
+            let committed = CommittedApplyObservation {
+                group_ref: group.binding_ref.clone(),
+                replica_ref: participant_ref.clone(),
+                command_index: apply.command_index,
+                operation_ref: apply.request_ref.clone(),
+                command_ref: command_ref.clone(),
+                command_bytes: command_bytes(&apply.request_ref, &command_ref),
+                application_state_ref: apply.state_ref.clone(),
+                lifecycle_generation: group.service_generation,
+                application_receipt_ref: apply.receipt_ref.clone(),
+            };
+            let observation = projector.project(&committed).expect("project committed apply");
+            first_apply.get_or_insert(committed);
             let context = wire::ProjectionContext {
                 group_ref: group.binding_ref.clone(),
                 source_sequence: apply.command_index,
@@ -174,6 +175,22 @@ async fn native_cluster_adapter_projects_real_committed_chain_observations() {
             bounds.push(bound);
         }
     }
+
+    // Negative control: keyed by its Raft log index, the first command follows the elected leader's
+    // no-op, and a fresh projector denies that chain as noncontiguous.
+    let mut raft_keyed: CommittedApplyObservation = first_apply.expect("first committed apply");
+    raft_keyed.command_index = node_a
+        .service
+        .state()
+        .log
+        .iter()
+        .find(|entry| entry.request_ref == raft_keyed.operation_ref)
+        .map(|entry| entry.index)
+        .expect("first command log entry");
+    assert!(raft_keyed.command_index > 1, "the leader no-op precedes the first command");
+    let mut fresh = ChaosControlChainProjector::bind(conformance.clone(), &initial_state_ref).expect("projector");
+    let denied = fresh.project(&raft_keyed).expect_err("a Raft-log-indexed chain skips the no-op position");
+    assert!(denied.to_string().contains("noncontiguous"), "{denied}");
 
     assert_eq!(bounds.len(), 4);
     for index in 1..=2_u64 {

@@ -16,6 +16,7 @@ const NOTICE_REVISION_RULE: &str = "notice-revision";
 const PACKAGE_SECTION: &str = "[package]";
 const WORKSPACE_PACKAGE_SECTION: &str = "[workspace.package]";
 const LICENSE_KEY: &str = "license";
+const MEMBER_GLOB_SUFFIX: &str = "/*";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum RuleKind {
@@ -300,8 +301,20 @@ fn run_self_tests() {
             value: "AGPL-3.0-or-later".to_owned(),
         },
     ];
-    assert!(validate_workspace_coverage(workspace, &complete_rules).is_ok());
-    assert!(validate_workspace_coverage(workspace, &complete_rules[..1]).is_err());
+    let no_globs = |parent: &str| -> Result<Vec<String>, String> { Err(format!("unexpected glob {parent}")) };
+    assert!(validate_workspace_coverage(workspace, &no_globs, &complete_rules).is_ok());
+    assert!(validate_workspace_coverage(workspace, &no_globs, &complete_rules[..1]).is_err());
+
+    // A `crates/*` member covers exactly the directories under `crates/`: a new crate without its rule
+    // denies, and an unreadable glob parent fails closed.
+    let globbed = "[workspace]\nmembers = [\"crates/*\"]\n";
+    let two_crates = |_: &str| -> Result<Vec<String>, String> { Ok(vec!["core".to_owned(), "shell".to_owned()]) };
+    let three_crates = |_: &str| -> Result<Vec<String>, String> {
+        Ok(vec!["core".to_owned(), "extra".to_owned(), "shell".to_owned()])
+    };
+    assert!(validate_workspace_coverage(globbed, &two_crates, &complete_rules).is_ok());
+    assert!(validate_workspace_coverage(globbed, &three_crates, &complete_rules).is_err());
+    assert!(validate_workspace_coverage(globbed, &no_globs, &complete_rules).is_err());
 
     let mut strict_rules = complete_rules.clone();
     strict_rules.push(Rule {
@@ -309,13 +322,13 @@ fn run_self_tests() {
         path: PathBuf::from("Cargo.toml"),
         value: "strict".to_owned(),
     });
-    assert!(validate_workspace_coverage(workspace, &strict_rules).is_ok());
+    assert!(validate_workspace_coverage(workspace, &no_globs, &strict_rules).is_ok());
     strict_rules.push(Rule {
         kind: RuleKind::Package,
         path: PathBuf::from("crates/unknown/Cargo.toml"),
         value: "MPL-2.0".to_owned(),
     });
-    assert!(validate_workspace_coverage(workspace, &strict_rules).is_err());
+    assert!(validate_workspace_coverage(workspace, &no_globs, &strict_rules).is_err());
 }
 
 /// Notice-row binding fixtures for brittonr/aspen#27.
@@ -437,7 +450,12 @@ fn quoted_strings(line: &str) -> Vec<String> {
     values
 }
 
-fn workspace_member_manifests(contents: &str) -> Vec<PathBuf> {
+/// Names the directories directly under a `<dir>/*` member glob's parent directory.
+type ListDirectories<'a> = &'a dyn Fn(&str) -> Result<Vec<String>, String>;
+
+/// Member manifests of `[workspace] members`; a `<dir>/*` member expands to the manifest of every
+/// directory `list_directories` names under `<dir>`, as Cargo's member glob does.
+fn workspace_member_manifests(contents: &str, list_directories: ListDirectories) -> Result<Vec<PathBuf>, String> {
     let mut manifests = Vec::new();
     let mut in_workspace = false;
     let mut in_members = false;
@@ -452,12 +470,14 @@ fn workspace_member_manifests(contents: &str) -> Vec<PathBuf> {
         }
         if in_members {
             for member in quoted_strings(line) {
-                let manifest = if member == "." {
-                    PathBuf::from("Cargo.toml")
+                if let Some(parent) = member.strip_suffix(MEMBER_GLOB_SUFFIX) {
+                    let directories = list_directories(parent)?;
+                    manifests.extend(directories.iter().map(|name| Path::new(parent).join(name).join("Cargo.toml")));
+                } else if member == "." {
+                    manifests.push(PathBuf::from("Cargo.toml"));
                 } else {
-                    PathBuf::from(member).join("Cargo.toml")
-                };
-                manifests.push(manifest);
+                    manifests.push(PathBuf::from(member).join("Cargo.toml"));
+                }
             }
             if line.contains(']') {
                 in_members = false;
@@ -469,11 +489,29 @@ fn workspace_member_manifests(contents: &str) -> Vec<PathBuf> {
     {
         manifests.push(PathBuf::from("Cargo.toml"));
     }
-    manifests
+    Ok(manifests)
 }
 
-fn validate_workspace_coverage(workspace_manifest: &str, rules: &[Rule]) -> Result<(), String> {
-    let manifests = workspace_member_manifests(workspace_manifest);
+/// Sorted names of the directories directly under `parent`.
+fn subdirectories(parent: &Path) -> Result<Vec<String>, String> {
+    let entries = fs::read_dir(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|error| format!("{}: {error}", parent.display()))?;
+        if entry.path().is_dir() {
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+fn validate_workspace_coverage(
+    workspace_manifest: &str,
+    list_directories: ListDirectories,
+    rules: &[Rule],
+) -> Result<(), String> {
+    let manifests = workspace_member_manifests(workspace_manifest, list_directories)?;
     for manifest in &manifests {
         let count = rules
             .iter()
@@ -508,7 +546,8 @@ fn run() -> Result<(), String> {
     let policy = read_required(&policy_path)?;
     let rules = parse_policy(&policy)?;
     let workspace_manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
-    validate_workspace_coverage(&workspace_manifest, &rules)?;
+    let list_directories = |parent: &str| subdirectories(&root.join(parent));
+    validate_workspace_coverage(&workspace_manifest, &list_directories, &rules)?;
 
     let mut failures = Vec::new();
     for rule in &rules {

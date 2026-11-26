@@ -2,20 +2,24 @@
 //! its manifest, its Trellis-projected install receipt, the first handoff send receipt, and the
 //! full six-operation gate over the inputs archived from the signed VM run of 2026-11-16.
 
-const ARCHIVED_LIVE_CONTROL: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/.cairn/archive/2026-11-16-observe-real-vm-storage-denial/evidence/signed-vm-pass-20261116/live-control"
-);
+/// The archived inputs are compiled into the test binary, so the test reads no ambient filesystem
+/// path.
+macro_rules! archived {
+    ($name:literal) => {
+        crate::preserves_rail::parse_text(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/.cairn/archive/2026-11-16-observe-real-vm-storage-denial/evidence/signed-vm-pass-20261116/live-control/",
+            $name,
+            ".preserves"
+        )))
+        .expect("archived value")
+    };
+}
 
 fn test_ref(label: &str) -> String {
     molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::record("protocol-test-ref", vec![
         molten_preserves_core::build::string(label),
     ]))
-}
-
-fn archived(name: &str) -> preserves::IOValue {
-    let text = std::fs::read_to_string(format!("{ARCHIVED_LIVE_CONTROL}/{name}.preserves")).expect("archived input");
-    crate::preserves_rail::parse_text(&text).expect("archived value")
 }
 
 /// The archived run gated with no expected envelope, operation, or request refs and reported no
@@ -24,7 +28,7 @@ fn archived(name: &str) -> preserves::IOValue {
 #[test]
 fn archived_signed_vm_workflow_gate_replays_to_its_recorded_receipt() {
     let (bundle, gate, apply, reconcile, ack) =
-        (archived("bundle"), archived("gate"), archived("apply"), archived("reconcile"), archived("ack"));
+        (archived!("bundle"), archived!("gate"), archived!("apply"), archived!("reconcile"), archived!("ack"));
     let replayed =
         super::handshake::gate_control_live_workflow_protocol(&super::bundling::ControlLiveWorkflowProtocolGateInput {
             bundle_value: &bundle,
@@ -40,7 +44,7 @@ fn archived_signed_vm_workflow_gate_replays_to_its_recorded_receipt() {
     assert_eq!(replayed.diagnostics, Vec::<String>::new());
     assert_eq!(replayed.decision, "pass");
     assert_eq!(replayed.receipt_ref, "blake3:54c316c077a41e74bcc9fc7e5113103398cdb30798b917485a681d21fa40039b");
-    assert_eq!(replayed.receipt_value, archived("protocol-gate"));
+    assert_eq!(replayed.receipt_value, archived!("protocol-gate"));
 }
 
 // r[verify molten.fabric_transport.no_std_protocol_session_kernel]

@@ -47,11 +47,6 @@ let corrections | Corrections = {
       requirement_id = "molten.runtime_spine.canonical_content_refs.cleanup_tests",
       reason = "implementation and verification markers exist only as flake.nix shell comments",
     },
-    {
-      manifest = content_refs,
-      requirement_id = "molten.runtime_spine.canonical_content_refs.migration",
-      reason = "no compiled test carries a verify marker; the only verification marker is a flake.nix shell comment",
-    },
     { manifest = preserves_boundary, requirement_id = "molten.runtime_spine.preserves_boundary_profile.contract", reason = non_code },
     { manifest = preserves_boundary, requirement_id = "molten.runtime_spine.preserves_boundary_profile.docs", reason = non_code },
     { manifest = preserves_boundary, requirement_id = "molten.runtime_spine.preserves_boundary_profile.docs.non_claims", reason = non_code },
@@ -62,7 +57,14 @@ let corrections | Corrections = {
     { manifest = preserves_boundary, requirement_id = "molten.runtime_spine.preserves_boundary_profile.validation", reason = validator_deleted },
     { manifest = preserves_boundary, requirement_id = "molten.runtime_spine.preserves_boundary_profile.validation.core_coupling", reason = validator_deleted },
   ],
-  superseded_verifications = [],
+  superseded_verifications = [
+    {
+      manifest = content_refs,
+      requirement_id = "molten.runtime_spine.canonical_content_refs.migration",
+      verification_path = "crates/molten-protocol-session-core/src/tests/rules.rs",
+      reason = "withdrawn here at first because only a flake.nix shell comment verified it; extracting the protocol-session kernel added a compiled verify marker on the shared content-ref parser test, which replaces the manifest's flake.nix verification path",
+    },
+  ],
   returned_to_debt = [
     {
       requirement_id = "molten.project.molten_core_no_std",

@@ -5,7 +5,7 @@
     "crates",
     "tests"
   ],
-  "covered": 713,
+  "covered": 714,
   "cross_reference_roots": [
     "tools",
     "docs",
@@ -36,7 +36,7 @@
   "scanner": "tools/tracey/inherited_debt_guard.rs",
   "schema": "molten.inherited-tracey-debt-baseline.v2",
   "uncompiled_marker_files": 0,
-  "uncovered": 2460,
+  "uncovered": 2459,
   "uncovered_list": "evidence/tracey/inherited-debt-baseline.txt",
-  "uncovered_list_blake3": "76be5b6530bbdf982b3e1807b4fd96265a0ade6655d2094e35f48bf4e7a5a686"
+  "uncovered_list_blake3": "68e7923e66e85f7c44ddf09629abf2e5322790748db5543159b53a2a43fd75db"
 }

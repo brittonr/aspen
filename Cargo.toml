@@ -1,21 +1,6 @@
 [workspace]
-members = [
-  ".",
-  "crates/molten-capability-authority-core",
-  "crates/molten-composition-core",
-  "crates/molten-core",
-  "crates/molten-evidence-proof-core",
-  "crates/molten-fastpath-core",
-  "crates/molten-node-host",
-  "crates/molten-preserves-core",
-  "crates/molten-protocol-session-core",
-  "crates/molten-release-policy",
-  "crates/molten-raft-core",
-  "crates/molten-reliability-model-core",
-  "crates/molten-resources-core",
-  "crates/molten-runtime-admission-core",
-  "crates/molten-wasm-policy-core",
-]
+# Every directory under `crates/` is a workspace member.
+members = [".", "crates/*"]
 exclude = ["vendor"]
 resolver = "3"
 
@@ -25,32 +10,19 @@ license = "AGPL-3.0-or-later"
 
 [workspace.metadata.octet]
 default_scope = [
-  "-p",
-  "molten",
-  "-p",
-  "molten-node-host",
-  "-p",
-  "molten-preserves-core",
-  "-p",
-  "molten-capability-authority-core",
-  "-p",
-  "molten-protocol-session-core",
-  "-p",
-  "molten-composition-core",
-  "-p",
-  "molten-evidence-proof-core",
-  "-p",
-  "molten-fastpath-core",
-  "-p",
-  "molten-raft-core",
-  "-p",
-  "molten-reliability-model-core",
-  "-p",
-  "molten-resources-core",
-  "-p",
-  "molten-runtime-admission-core",
-  "-p",
-  "molten-wasm-policy-core",
+  "-p", "molten",
+  "-p", "molten-node-host",
+  "-p", "molten-preserves-core",
+  "-p", "molten-capability-authority-core",
+  "-p", "molten-protocol-session-core",
+  "-p", "molten-composition-core",
+  "-p", "molten-evidence-proof-core",
+  "-p", "molten-fastpath-core",
+  "-p", "molten-raft-core",
+  "-p", "molten-reliability-model-core",
+  "-p", "molten-resources-core",
+  "-p", "molten-runtime-admission-core",
+  "-p", "molten-wasm-policy-core",
 ]
 cargo_check_args = ["--all-targets"]
 
@@ -267,51 +239,24 @@ nickel-lang-core = { git = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5
 
 # Molten-owned crates trap integer overflow in release builds; flake.nix passes the same option to
 # these crates because nixpkgs buildRustCrate ignores Cargo profiles (docs/development.md).
-[profile.release.package.molten]
-overflow-checks = true
-
-[profile.release.package.molten-core]
-overflow-checks = true
-
-[profile.release.package.molten-node-host]
-overflow-checks = true
-
-[profile.release.package.molten-release-policy]
-overflow-checks = true
+[profile.release.package]
+molten = { overflow-checks = true }
+molten-capability-authority-core = { overflow-checks = true }
+molten-composition-core = { overflow-checks = true }
+molten-core = { overflow-checks = true }
+molten-evidence-proof-core = { overflow-checks = true }
+molten-fastpath-core = { overflow-checks = true }
+molten-node-host = { overflow-checks = true }
+molten-preserves-core = { overflow-checks = true }
+molten-protocol-session-core = { overflow-checks = true }
+molten-raft-core = { overflow-checks = true }
+molten-release-policy = { overflow-checks = true }
+molten-reliability-model-core = { overflow-checks = true }
+molten-resources-core = { overflow-checks = true }
+molten-runtime-admission-core = { overflow-checks = true }
+molten-wasm-policy-core = { overflow-checks = true }
 
 # The live execution adapter measures each executable's full bytes before its first spawn; debug native
 # callback fixtures are hundreds of MB, and unoptimized BLAKE3 turns that into tens of seconds per test.
 [profile.dev.package.blake3]
 opt-level = 3
-[profile.release.package.molten-raft-core]
-overflow-checks = true
-
-[profile.release.package.molten-capability-authority-core]
-overflow-checks = true
-
-[profile.release.package.molten-protocol-session-core]
-overflow-checks = true
-
-[profile.release.package.molten-composition-core]
-overflow-checks = true
-
-[profile.release.package.molten-evidence-proof-core]
-overflow-checks = true
-
-[profile.release.package.molten-fastpath-core]
-overflow-checks = true
-
-[profile.release.package.molten-reliability-model-core]
-overflow-checks = true
-
-[profile.release.package.molten-resources-core]
-overflow-checks = true
-
-[profile.release.package.molten-runtime-admission-core]
-overflow-checks = true
-
-[profile.release.package.molten-wasm-policy-core]
-overflow-checks = true
-
-[profile.release.package.molten-preserves-core]
-overflow-checks = true
