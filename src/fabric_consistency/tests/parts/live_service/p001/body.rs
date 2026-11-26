@@ -96,9 +96,11 @@ struct TransportPort {
 }
 
 impl ReplicaTransportEffects for TransportPort {
-    fn send<'a>(&'a mut self, _envelope: &'a ReplicaMessageEnvelope) -> ReplicaTransportFuture<'a> {
-        self.sent += 1;
-        Box::pin(async { Ok(test_ref("service-transport")) })
+    fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
+        self.sent = self.sent.saturating_add(envelopes.len());
+        let results: Vec<crate::error::Result<String>> =
+            envelopes.iter().map(|_| Ok(test_ref("service-transport"))).collect();
+        Box::pin(async move { results })
     }
 }
 
@@ -128,9 +130,7 @@ impl CommittedBatchHandler for ApplicationHandler {
         Ok(test_ref("service-application-snapshot-handler"))
     }
 
-    fn apply_batch(&mut self, _commands: &[Command]) -> crate::error::Result<String> {
-        Ok(test_ref("service-application-handler"))
-    }
+    fn apply_batch(&mut self, _batch: &CommittedBatch) -> crate::error::Result<String> { Ok(test_ref("service-application-handler")) }
 }
 
 // r[verify molten.fabric_consistency.live_service_ports]

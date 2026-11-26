@@ -60,7 +60,7 @@ fn a_new_leader_ignores_the_election_timeout_it_armed_as_candidate() {
     ));
     assert!(matches!(heartbeat.effects.last(), Some(ReplicaEffect::ArmHeartbeatTimer)));
     let proposal = propose(&heartbeat.next, "leader-after-election-timeout");
-    assert_eq!(proposal.next.log.len(), 1, "the leader keeps serving client operations");
+    assert_eq!(proposal.next.log.len(), heartbeat.next.log.len() + 1, "the leader keeps serving client operations");
 }
 
 // r[verify molten.consensus.raft_timer_lifecycle_safety]
@@ -108,7 +108,7 @@ fn a_timeout_queued_before_an_append_entries_reset_is_ignored() {
 // r[verify molten.consensus.raft_replication_and_recovery_liveness]
 #[test]
 fn a_lagging_follower_acknowledges_a_read_probe_and_adopts_its_term() {
-    // Node A committed index 1 with node B; node C has not received it.
+    // Node A committed its no-op and the helper entry with node B; node C has not received them.
     let leader = support::committed_leader();
     let lagging = support::started_state(support::NODE_C);
     let read_ref = support::test_ref("lagging-follower-read");
@@ -117,7 +117,10 @@ fn a_lagging_follower_acknowledges_a_read_probe_and_adopts_its_term() {
         mode: ReadMode::Linearizable,
     });
     let probe = support::sent_envelope_to(&read, support::NODE_C);
-    assert!(matches!(probe.message, Message::ReadProbe { required_index: 1, .. }));
+    assert!(matches!(probe.message, Message::ReadProbe {
+        required_index: support::FIRST_PROPOSAL_INDEX,
+        ..
+    }));
     assert_eq!(lagging.log.len(), 0);
 
     let acknowledged = apply(&lagging, ReplicaEvent::Message { envelope: probe });
@@ -137,7 +140,7 @@ fn a_lagging_follower_acknowledges_a_read_probe_and_adopts_its_term() {
     });
     assert!(served.effects.iter().any(|effect| matches!(effect, ReplicaEffect::ReadOutcome {
         disposition: ReadDisposition::Current,
-        observed_index: 1,
+        observed_index: support::FIRST_PROPOSAL_INDEX,
         ..
     })));
 }
@@ -166,8 +169,9 @@ fn a_read_probe_from_a_superseded_term_is_not_acknowledged() {
     assert!(!ignored.effects.iter().any(|effect| matches!(effect, ReplicaEffect::Send { .. })));
 }
 
-/// Node A led term 1 and appended two entries a partition kept from the others; node B then led
-/// term 2 with node C and committed the client's retry of the second request at index 1.
+/// Node A led term 1 and appended two entries after its no-op, which a partition kept from the
+/// others; node B then led term 2 with node C and committed its own no-op and the client's retry of
+/// the second request at index 2.
 struct HealedPartition {
     old_leader: ReplicaState,
     new_leader: ReplicaState,
@@ -181,9 +185,11 @@ fn healed_partition() -> HealedPartition {
     let old_leader = propose(&old_leader, "partition-retried-request").next;
     assert_eq!(old_leader.log.iter().map(|entry| (entry.index, entry.term)).collect::<Vec<_>>(), vec![
         (1, 1),
-        (2, 1)
+        (2, 1),
+        (3, 1)
     ]);
-    assert_eq!(old_leader.log[1].request_ref, retried_ref);
+    assert!(old_leader.log[0].is_leader_noop());
+    assert_eq!(old_leader.log[2].request_ref, retried_ref);
     assert_eq!(old_leader.commit_index, 0);
 
     let node_c = support::started_state(support::NODE_C);
@@ -197,7 +203,7 @@ fn healed_partition() -> HealedPartition {
     let retry = propose(&new_leader, "partition-retried-request");
     let replicated = deliver(&vote.next, &retry);
     let committed = deliver(&retry.next, &replicated).next;
-    assert_eq!(committed.commit_index, 1);
+    assert_eq!(committed.commit_index, 2);
     HealedPartition {
         old_leader,
         new_leader: committed,
@@ -211,14 +217,15 @@ fn a_healed_old_leader_truncates_its_suffix_and_accepts_the_committed_retry() {
     let healed = healed_partition();
     let heartbeat = apply(&healed.new_leader, ReplicaEvent::HeartbeatTimeout);
     let append = support::sent_envelope_to(&heartbeat, support::NODE_A);
-    assert!(matches!(&append.message, Message::AppendEntries { prev_log_index: 0, entries, .. } if entries.len() == 1));
+    assert!(matches!(&append.message, Message::AppendEntries { prev_log_index: 0, entries, .. } if entries.len() == 2));
 
     let reconciled = apply(&healed.old_leader, ReplicaEvent::Message { envelope: append });
     assert_eq!(reconciled.next.role, ReplicaRole::Follower);
-    assert_eq!(reconciled.next.log.len(), 1);
-    assert_eq!(reconciled.next.log[0].term, 2);
-    assert_eq!(reconciled.next.log[0].request_ref, healed.retried_ref);
-    assert_eq!(reconciled.next.commit_index, 1);
+    assert_eq!(reconciled.next.log.len(), 2);
+    assert!(reconciled.next.log.iter().all(|entry| entry.term == 2));
+    assert!(reconciled.next.log[0].is_leader_noop());
+    assert_eq!(reconciled.next.log[1].request_ref, healed.retried_ref);
+    assert_eq!(reconciled.next.commit_index, 2);
     assert!(reconciled.effects.iter().any(|effect| matches!(effect, ReplicaEffect::PersistEntries {
         truncate_from: Some(1),
         ..
@@ -226,7 +233,7 @@ fn a_healed_old_leader_truncates_its_suffix_and_accepts_the_committed_retry() {
     let response = support::sent_envelope_to(&reconciled, support::NODE_B);
     assert!(matches!(response.message, Message::AppendResponse {
         success: true,
-        match_index: 1,
+        match_index: 2,
         ..
     }));
 }
@@ -237,9 +244,9 @@ fn a_request_ref_repeated_against_the_retained_prefix_is_still_rejected() {
     let healed = healed_partition();
     let heartbeat = apply(&healed.new_leader, ReplicaEvent::HeartbeatTimeout);
     let reconciled = deliver(&healed.old_leader, &heartbeat).next;
-    let retained = reconciled.log[0].clone();
+    let retained = reconciled.log.last().expect("the committed retry").clone();
     let duplicate = ReplicatedEntry {
-        index: 2,
+        index: retained.index + 1,
         term: retained.term,
         request_ref: retained.request_ref.clone(),
         command_ref: support::test_ref("duplicate-command"),
@@ -253,7 +260,7 @@ fn a_request_ref_repeated_against_the_retained_prefix_is_still_rejected() {
             prev_log_index: retained.index,
             prev_log_term: retained.term,
             entries: vec![duplicate],
-            leader_commit: 1,
+            leader_commit: retained.index,
             config_epoch: reconciled.membership.config_epoch,
             fencing_epoch: reconciled.profile.fencing_epoch,
         }),

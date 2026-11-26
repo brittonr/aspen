@@ -108,7 +108,7 @@ async fn replicas_ignore_timers_queued_before_a_role_change_and_keep_serving() {
     workflow::replicate_request(&mut node_a, &mut node_b, &mut node_c, &request_ref)
         .await
         .expect("the leader keeps serving");
-    assert_eq!(node_a.service.state().commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(node_a.service.state().commit_index, FIRST_REQUEST_INDEX);
 
     // B campaigns at a higher term; A steps down and grants, and its queued heartbeat tick is benign.
     let timeout_b = campaign(&node_b);
@@ -123,13 +123,16 @@ async fn replicas_ignore_timers_queued_before_a_role_change_and_keep_serving() {
     let (won, append_a, _) = turn_to_two(&mut node_b, grant, &mut node_a, &mut node_c).await.expect("B wins");
     assert_eq!(won.next.role, ReplicaRole::Leader);
     let (_, response) = turn_to_one(&mut node_a, append_a, &mut node_b).await.expect("A follows B");
-    quiet(&mut node_b, response).await.expect("B records A's acknowledgement");
+    // A's acknowledgement commits B's own no-op, so B's first request follows it.
+    let noop = quiet(&mut node_b, response).await.expect("B records A's acknowledgement");
+    assert!(noop.next.log.last().is_some_and(ReplicatedEntry::is_leader_noop));
+    assert_eq!(noop.next.commit_index, FIRST_REQUEST_INDEX + 1);
     let (_, append_a, _) = turn_to_two(&mut node_b, propose("live-after-step-down"), &mut node_a, &mut node_c)
         .await
         .expect("B proposes");
     let (_, response) = turn_to_one(&mut node_a, append_a, &mut node_b).await.expect("A replicates");
     let committed = quiet(&mut node_b, response).await.expect("B commits with A");
-    assert_eq!(committed.next.commit_index, INITIAL_LOG_INDEX + 1);
+    assert_eq!(committed.next.commit_index, FIRST_REQUEST_INDEX + 2);
     close(node_a, node_b, node_c).await;
 }
 
@@ -138,12 +141,12 @@ async fn replicas_ignore_timers_queued_before_a_role_change_and_keep_serving() {
 async fn a_lagging_follower_acknowledges_a_read_probe_that_completes_a_quorum_read() {
     let (mut node_a, mut node_b, mut node_c) = three_nodes().await;
     workflow::elect_node_a(&mut node_a, &mut node_b, &mut node_c).await.expect("live election");
-    // A commits index 1 with B; the append to C is dropped, so C lags the read index.
+    // A commits its no-op and a request with B; the append to C is dropped, so C lags the read index.
     let request_ref = super::super::tests::test_ref("live-lagging-follower-write");
     workflow::replicate_until_commit(&mut node_a, &mut node_b, &mut node_c, &request_ref)
         .await
         .expect("commit with B");
-    assert_eq!(node_a.service.state().commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(node_a.service.state().commit_index, FIRST_REQUEST_INDEX);
     assert!(node_c.service.state().log.is_empty());
 
     let read = ReplicaEvent::Read {
@@ -154,7 +157,7 @@ async fn a_lagging_follower_acknowledges_a_read_probe_that_completes_a_quorum_re
     assert!(matches!(&probe_c, ReplicaEvent::Message {
         envelope: ReplicaMessageEnvelope {
             message: Message::ReadProbe {
-                required_index: INITIAL_LOG_INDEX,
+                required_index: FIRST_REQUEST_INDEX,
                 ..
             },
             ..
@@ -180,18 +183,21 @@ async fn a_healed_old_leader_durably_truncates_its_uncommitted_suffix_for_the_co
     let (mut node_a, mut node_b, mut node_c) = three_nodes().await;
     workflow::elect_node_a(&mut node_a, &mut node_b, &mut node_c).await.expect("live election");
     let retried_ref = super::super::tests::test_ref("live-partition-retried-request");
-    // A is partitioned: both appends are dropped, leaving (1, 1, R0) and (2, 1, R1) uncommitted.
+    // A is partitioned: both appends are dropped, leaving its no-op (1, 1) and (2, 1, R0) and
+    // (3, 1, R1) uncommitted.
     for label in ["live-partition-isolated-request", "live-partition-retried-request"] {
         turn_to_two(&mut node_a, propose(label), &mut node_b, &mut node_c).await.expect("isolated proposal");
     }
-    assert_eq!(node_a.service.state().log[1].request_ref, retried_ref);
+    assert_eq!(node_a.service.state().log[2].request_ref, retried_ref);
 
-    // B leads term 2 with C's vote and commits the client's retry at index 1.
+    // B leads term 2 with C's vote, commits its own no-op with C, then the client's retry at index 2.
     let timeout_b = campaign(&node_b);
     let (_, vote_request_a, vote_request_c) =
         turn_to_two(&mut node_b, timeout_b, &mut node_a, &mut node_c).await.expect("B campaigns");
     let (_, grant) = turn_to_one(&mut node_c, vote_request_c, &mut node_b).await.expect("C votes");
-    let (_, initial_a, initial_c) = turn_to_two(&mut node_b, grant, &mut node_a, &mut node_c).await.expect("B wins");
+    // B's initial append to A, carrying only B's no-op, is lost.
+    let (_, _lost_initial_a, initial_c) =
+        turn_to_two(&mut node_b, grant, &mut node_a, &mut node_c).await.expect("B wins");
     let (_, response) = turn_to_one(&mut node_c, initial_c, &mut node_b).await.expect("C follows B");
     quiet(&mut node_b, response).await.expect("B records C");
     let (_, append_a, append_c) =
@@ -199,24 +205,28 @@ async fn a_healed_old_leader_durably_truncates_its_uncommitted_suffix_for_the_co
             .await
             .expect("retry at B");
     let (_, response) = turn_to_one(&mut node_c, append_c, &mut node_b).await.expect("C replicates");
-    assert_eq!(quiet(&mut node_b, response).await.expect("B commits").next.commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(quiet(&mut node_b, response).await.expect("B commits").next.commit_index, FIRST_REQUEST_INDEX);
 
-    // The partition heals: A sees B's term, then B's appends.
+    // The partition heals: A sees B's term, then B's append of its no-op and the retry, which
+    // conflicts with A's suffix from index 1 on; the retry's request ref matches A's (3, 1, R1),
+    // which that append replaces.
     let (_, refusal) = turn_to_one(&mut node_a, vote_request_a, &mut node_b).await.expect("A steps down");
     quiet(&mut node_b, refusal).await.expect("B ignores the late vote");
-    let (_, response) = turn_to_one(&mut node_a, initial_a, &mut node_b).await.expect("A accepts B");
-    quiet(&mut node_b, response).await.expect("B records A");
     let (_, response) = turn_to_one(&mut node_a, append_a, &mut node_b)
         .await
         .expect("A truncates its suffix and accepts the retry");
-    assert_eq!(log_identities(&node_a), vec![(INITIAL_LOG_INDEX, LIVE_TERM + 1, retried_ref.clone())]);
+    let new_term = LIVE_TERM + 1;
+    assert_eq!(log_identities(&node_a), vec![
+        (INITIAL_LOG_INDEX, new_term, LEADER_NOOP_REQUEST_REF.to_string()),
+        (FIRST_REQUEST_INDEX, new_term, retried_ref.clone())
+    ]);
     quiet(&mut node_b, response).await.expect("B records A's match");
 
     let (_, heartbeat_a, _) = turn_to_two(&mut node_b, ReplicaEvent::HeartbeatTimeout, &mut node_a, &mut node_c)
         .await
         .expect("tick");
     let (applied, response) = turn_to_one(&mut node_a, heartbeat_a, &mut node_b).await.expect("A applies");
-    assert_eq!(applied.next.commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(applied.next.commit_index, FIRST_REQUEST_INDEX);
     assert_eq!(node_a.service.ports().application.handler().applied_request_refs, vec![retried_ref]);
     quiet(&mut node_b, response).await.expect("B records A's commit");
     close(node_a, node_b, node_c).await;

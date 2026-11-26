@@ -35,9 +35,7 @@ pub(super) async fn leader(
             )?;
             is_proposed = true;
         }
-        if node.service.state().commit_index >= crate::fabric_consistency::raft::INITIAL_LOG_INDEX
-            && !is_catch_up_started
-        {
+        if node.service.state().commit_index >= super::REQUEST_INDEX && !is_catch_up_started {
             super::super::super::peer::write_value(
                 &run_directory.join(super::super::receipt::CATCH_UP_FILE),
                 &super::super::receipt::signal("catch-up"),
@@ -61,11 +59,9 @@ pub(super) async fn leader(
 /// Whether both followers acknowledged the committed entry.
 fn is_caught_up(node: &super::Node) -> bool {
     let match_index = &node.service.state().match_index;
-    [super::super::fixture::NODE_B, super::super::fixture::NODE_C].iter().all(|peer| {
-        match_index
-            .get(*peer)
-            .is_some_and(|index| *index >= crate::fabric_consistency::raft::INITIAL_LOG_INDEX)
-    })
+    [super::super::fixture::NODE_B, super::super::fixture::NODE_C]
+        .iter()
+        .all(|peer| match_index.get(*peer).is_some_and(|index| *index >= super::REQUEST_INDEX))
 }
 
 /// Nodes B and C follow; node C withholds every entry-carrying or
@@ -107,8 +103,8 @@ fn checkpoint_if_requested(node: &super::Node, run_directory: &std::path::Path) 
     let state = node.service.state();
     if !run_directory.join(super::super::receipt::CHECKPOINT_FILE).is_file()
         || output.is_file()
-        || state.commit_index < crate::fabric_consistency::raft::INITIAL_LOG_INDEX
-        || state.last_applied < crate::fabric_consistency::raft::INITIAL_LOG_INDEX
+        || state.commit_index < super::REQUEST_INDEX
+        || state.last_applied < super::REQUEST_INDEX
     {
         return Ok(());
     }

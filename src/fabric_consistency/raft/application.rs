@@ -13,10 +13,42 @@ pub struct SnapshotRestore {
     pub application_state_ref: String,
 }
 
+/// A committed client command and the log index Raft committed it at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommittedCommand {
+    pub log_index: u64,
+    pub command: Command,
+}
+
+/// Every log entry through `last_index` that one application step applies.
+///
+/// Leader no-ops count toward `last_index` but are never commands, so a batch holding only
+/// no-ops arrives with no commands. A handler that tracks its own applied index advances it to
+/// `last_index` for every batch, which keeps it equal to the Raft applied index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommittedBatch {
+    pub last_index: u64,
+    pub commands: Vec<CommittedCommand>,
+}
+
+impl CommittedBatch {
+    /// A batch of `commands` committed at consecutive indices from `first_index`, with no no-op.
+    #[cfg(test)]
+    pub(crate) fn contiguous(first_index: u64, commands: impl IntoIterator<Item = Command>) -> Self {
+        let commands = (first_index..)
+            .zip(commands)
+            .map(|(log_index, command)| CommittedCommand { log_index, command })
+            .collect::<Vec<_>>();
+        let last_index = commands.last().map_or(first_index.saturating_sub(1), |command| command.log_index);
+        Self { last_index, commands }
+    }
+}
+
 pub trait CommittedBatchHandler {
     fn restore_snapshot(&mut self, snapshot: &SnapshotRestore) -> crate::error::Result<String>;
 
-    fn apply_batch(&mut self, commands: &[Command]) -> crate::error::Result<String>;
+    /// Apply one committed batch, including a batch of leader no-ops alone.
+    fn apply_batch(&mut self, batch: &CommittedBatch) -> crate::error::Result<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,19 +121,29 @@ impl<H: CommittedBatchHandler> ReplicaApplicationEffects for AdmittedReplicaPort
         Ok(receipt_ref)
     }
 
+    /// Apply a committed batch. Every batch reaches the handler with its last log index; leader
+    /// no-ops are never handed over as commands, so a batch of no-ops alone arrives empty.
+    // r[impl molten.consensus.raft_replication_and_recovery_liveness]
     fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::error::Result<String> {
         let plan = plan_batch(self.last_applied_index, &self.config.command_schema_refs, entries)?;
-        let commands = entries
-            .iter()
-            .map(|entry| Command {
-                request_ref: entry.request_ref.clone(),
-                command_ref: entry.command_ref.clone(),
-                command_schema_ref: entry.command_schema_ref.clone(),
-            })
-            .collect::<Vec<_>>();
-        let handler_evidence_ref = self.handler.apply_batch(&commands)?;
+        let command_entries = entries.iter().filter(|entry| !entry.is_leader_noop()).collect::<Vec<_>>();
+        let batch = CommittedBatch {
+            last_index: plan.last_index,
+            commands: command_entries
+                .iter()
+                .map(|entry| CommittedCommand {
+                    log_index: entry.index,
+                    command: Command {
+                        request_ref: entry.request_ref.clone(),
+                        command_ref: entry.command_ref.clone(),
+                        command_schema_ref: entry.command_schema_ref.clone(),
+                    },
+                })
+                .collect(),
+        };
+        let handler_evidence_ref = self.handler.apply_batch(&batch)?;
         crate::preserves_rail::validate_content_ref(&handler_evidence_ref)?;
-        let receipt_ref = receipt_ref(&self.config, &plan, entries, &handler_evidence_ref)?;
+        let receipt_ref = receipt_ref(&self.config, &plan, &command_entries, &handler_evidence_ref)?;
         self.last_applied_index = plan.last_index;
         Ok(receipt_ref)
     }
@@ -171,7 +213,7 @@ fn plan_batch(
         if entry.index != expected_index {
             return Err(crate::error::Failure::invalid_harness("live Raft application batch contains an index gap"));
         }
-        if !command_schema_refs.contains(&entry.command_schema_ref) {
+        if !entry.is_leader_noop() && !command_schema_refs.contains(&entry.command_schema_ref) {
             return Err(crate::error::Failure::invalid_harness("live Raft application command schema is not admitted"));
         }
         for reference in [&entry.request_ref, &entry.command_ref, &entry.command_schema_ref] {
@@ -191,10 +233,11 @@ fn plan_batch(
     })
 }
 
+/// The receipt of a batch's command entries; batches without a no-op keep their exact bytes.
 fn receipt_ref(
     config: &ServiceReplicaConfig,
     plan: &BatchPlan,
-    entries: &[ReplicatedEntry],
+    entries: &[&ReplicatedEntry],
     handler_evidence_ref: &str,
 ) -> crate::error::Result<String> {
     let entry_refs = entries

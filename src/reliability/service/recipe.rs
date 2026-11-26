@@ -1,7 +1,7 @@
 //! Deterministic three-node configuration materialization. Output remains unsigned and
 //! unprovisioned.
 mod network;
-mod node;
+pub(super) mod node;
 #[cfg(test)]
 mod tests;
 mod validation;

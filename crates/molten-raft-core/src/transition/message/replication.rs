@@ -219,10 +219,13 @@ fn advance_leader_commit(transition: &mut MessagePlan<'_>) {
     transition.effects.push(ReplicaEffect::ApplyCommitted {
         entries: entries.clone(),
     });
-    transition.effects.extend(entries.into_iter().map(|entry| ReplicaEffect::ProposalOutcome {
-        request_ref: entry.request_ref,
-        disposition: ProposalDisposition::Committed,
-        committed_index: Some(entry.index),
+    // A leader no-op answers no client, so it has no proposal outcome.
+    transition.effects.extend(entries.into_iter().filter(|entry| !entry.is_leader_noop()).map(|entry| {
+        ReplicaEffect::ProposalOutcome {
+            request_ref: entry.request_ref,
+            disposition: ProposalDisposition::Committed,
+            committed_index: Some(entry.index),
+        }
     }));
 }
 

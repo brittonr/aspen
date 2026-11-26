@@ -75,17 +75,22 @@ impl ReplicaDurabilityEffects for RecordingPorts {
     }
 }
 
+impl RecordingPorts {
+    fn send(&mut self, envelope: &ReplicaMessageEnvelope) -> crate::error::Result<String> {
+        if self.unavailable_peer.as_deref() == Some(envelope.to.as_str()) {
+            self.executed.push(ReplicaEffectKind::Send);
+            return Err(crate::error::Failure::invalid_harness("peer unavailable"));
+        }
+        let reference = self.record(ReplicaEffectKind::Send)?;
+        self.sent.push(envelope.clone());
+        Ok(reference)
+    }
+}
+
 impl ReplicaTransportEffects for RecordingPorts {
-    fn send<'a>(&'a mut self, envelope: &'a ReplicaMessageEnvelope) -> ReplicaTransportFuture<'a> {
-        Box::pin(async move {
-            if self.unavailable_peer.as_deref() == Some(envelope.to.as_str()) {
-                self.executed.push(ReplicaEffectKind::Send);
-                return Err(crate::error::Failure::invalid_harness("peer unavailable"));
-            }
-            let reference = self.record(ReplicaEffectKind::Send)?;
-            self.sent.push(envelope.clone());
-            Ok(reference)
-        })
+    fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
+        let results: Vec<crate::error::Result<String>> = envelopes.iter().map(|envelope| self.send(envelope)).collect();
+        Box::pin(async move { results })
     }
 }
 

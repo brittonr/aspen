@@ -17,6 +17,10 @@ pub const TEST_REQUEST_RETENTION_ENTRIES: u64 = 2_048;
 pub const NODE_A: &str = "node-a";
 pub const NODE_B: &str = "node-b";
 pub const NODE_C: &str = "node-c";
+/// A leader elected from an empty log appends its no-op here.
+pub const LEADER_NOOP_INDEX: u64 = INITIAL_LOG_INDEX;
+/// The first client entry a leader elected from an empty log appends.
+pub const FIRST_PROPOSAL_INDEX: u64 = LEADER_NOOP_INDEX + NEXT_LOG_INDEX_STEP;
 
 /// A deterministic identity port: BLAKE3 over a domain tag and length-framed fields. It is not the
 /// shell's canonical Preserves identity, but it is injective over the same facts, which is all the
@@ -212,6 +216,18 @@ pub fn elect_node_a() -> (ReplicaState, ReplicaState) {
     .expect("node A leadership");
     assert_eq!(leader.next.role, ReplicaRole::Leader);
     (leader.next, vote.next)
+}
+
+/// Commit the leader's election no-op through `follower`, as the leader's first heartbeat round
+/// does; returns the leader and follower after the commit.
+pub fn commit_leader_noop(leader: &ReplicaState, follower: &ReplicaState) -> (ReplicaState, ReplicaState) {
+    let heartbeat = apply_replica_event(leader, ReplicaEvent::HeartbeatTimeout).expect("no-op heartbeat");
+    let append = sent_envelope_to(&heartbeat, &follower.node_id);
+    let replicated = apply_replica_event(follower, ReplicaEvent::Message { envelope: append }).expect("no-op append");
+    let response = sent_envelope_to(&replicated, &leader.node_id);
+    let committed =
+        apply_replica_event(&heartbeat.next, ReplicaEvent::Message { envelope: response }).expect("no-op commit");
+    (committed.next, replicated.next)
 }
 
 pub fn committed_leader() -> ReplicaState {

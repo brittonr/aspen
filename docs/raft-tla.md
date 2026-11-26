@@ -23,7 +23,7 @@ logs, nobody leading. Nothing about leaders, logs or commitment is assumed in
 | --- | --- | --- |
 | `election::handle_timeout` | `Timeout`, `SendRequestVote` | Candidate in the next term, votes for itself; RequestVote carries last index/term. |
 | `election::handle_request_vote` | `HandleRequestVote` | Grants only with no or the same vote and an up-to-date log (`candidate_log_is_up_to_date`). |
-| `election::handle_vote_response`, `become_leader` | `HandleVoteResponse` | Leader once `STATIC_QUORUM_COUNT` votes; `nextIndex` = last + 1. No no-op entry is appended, as in the code. |
+| `election::handle_vote_response`, `become_leader`, `append_leader_noop` | `HandleVoteResponse` | Leader once `STATIC_QUORUM_COUNT` votes; `nextIndex` = last + 1 before the win appends its current-term no-op (Raft §5.4.2 and §8). A log at its bound (`MaxLogLen`, as for `ClientRequest`) appends none. Entries are terms only, so the no-op is an entry like any other here; the Rust kernel never applies or answers it as a command. |
 | `client::handle_proposal` | `ClientRequest` | Leader appends a current-term entry. |
 | `support::append_effect_for` | `SendAppend` | InstallSnapshot when `nextIndex` is at or below the snapshot boundary, else AppendEntries with `prev_log_term = term_at(...).unwrap_or(0)`. |
 | `replication::handle_append_entries`, `merge_entries`, `apply_leader_commit` | `HandleAppendEntries` | Steps down; rejects a mismatched previous entry; truncates the conflicting suffix; an overwrite at or below the commit index is an `Err` (the transition is rejected); commit = min(leader commit, last new index). |
@@ -103,27 +103,30 @@ each run's raw stdout/stderr. TLC's state store is scratch, never evidence.
 
 ## Results
 
-Observed on 2026-11-26 by building the check on an x86_64 Linux builder
-(TLC 2.19, 642 s of checker time in total):
+Observed on 2026-11-26 by building the check on an x86_64 Linux builder, with
+the leader no-op in `HandleVoteResponse` (TLC 2.19, 596 s of campaign time in
+total):
 
 | Run | Workers | Generated | Distinct | Verdict |
 | --- | --- | --- | --- | --- |
-| `AspenRaft.cfg` | all cores | 12,094,701 | 1,465,811 | pass, empty queue, depth 41 (33 s) |
-| `AspenRaftCommitPreviousTerm.cfg` | 1 | 14,600,870 | 1,910,923 | `LeaderCompleteness`, 29-state trace (260 s) |
-| `AspenRaftVoteWithoutUpToDate.cfg` | 1 | 107,231 | 21,464 | `LeaderCompleteness`, 13-state trace |
-| `AspenRaftReplication.cfg` | all cores | 44,361,336 | 5,360,916 | pass, empty queue, depth 51 (80 s) |
-| `AspenRaftAppendWithoutPrevMatch.cfg` | 1 | 1,316,819 | 237,401 | `LogMatching`, 19-state trace |
-| `AspenRaftReads.cfg` | all cores | 29,642,788 | 3,670,825 | pass, empty queue, depth 49 (51 s) |
-| `AspenRaftReadWithoutCurrentCommit.cfg` | 1 | 466,976 | 90,410 | `ReadIndexLinearizable`, 17-state trace |
-| `AspenRaftMinorityQuorum.cfg` | 1 | 4,225 | 1,129 | `ElectionSafety`, 9-state trace |
-| `AspenRaftReordering.cfg` | all cores | 119,345,678 | 11,413,773 | pass, empty queue, depth 42 (163 s) |
+| `AspenRaft.cfg` | all cores | 11,442,835 | 1,384,693 | pass, empty queue, depth 41 (29 s) |
+| `AspenRaftCommitPreviousTerm.cfg` | 1 | 12,596,149 | 1,674,829 | `LeaderCompleteness`, 27-state trace (230 s) |
+| `AspenRaftVoteWithoutUpToDate.cfg` | 1 | 64,327 | 14,225 | `LeaderCompleteness`, 12-state trace |
+| `AspenRaftReplication.cfg` | all cores | 40,094,877 | 4,833,758 | pass, empty queue, depth 51 (68 s) |
+| `AspenRaftAppendWithoutPrevMatch.cfg` | 1 | 473,390 | 93,064 | `LogMatching`, 16-state trace |
+| `AspenRaftReads.cfg` | all cores | 19,511,210 | 2,391,041 | pass, empty queue, depth 50 (40 s) |
+| `AspenRaftReadWithoutCurrentCommit.cfg` | 1 | 405,378 | 80,223 | `ReadIndexLinearizable`, 16-state trace |
+| `AspenRaftMinorityQuorum.cfg` | 1 | 3,841 | 970 | `ElectionSafety`, 9-state trace |
+| `AspenRaftReordering.cfg` | all cores | 64,014,912 | 6,085,625 | pass, empty queue, depth 42 (197 s) |
 | `RaftReadIndexWindow.cfg` | all cores | 81 | 69 | pass, empty queue |
 
 Mutant counts are the prefix explored up to the first violation. The
 previous-term mutant needs all four terms: two competing leaders each append
-at index 1, the earlier entry is re-replicated and counted as committed by a
-later leader, and the holder of the newer conflicting entry is then elected
-without it. No baseline found a counterexample in the current transition
+at index 1 (with the no-op, their election entries), the earlier entry is
+re-replicated and counted as committed by a later leader whose log bound
+leaves no room for its own no-op, and the holder of the newer conflicting
+entry is then elected without it. Every mutant is still caught with the no-op
+in place. No baseline found a counterexample in the current transition
 function at these bounds.
 
 ## Non-claims

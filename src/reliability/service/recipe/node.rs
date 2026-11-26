@@ -67,8 +67,8 @@ fn replica(
     mechanisms: &super::super::profiles::Experimental,
 ) -> crate::error::Result<super::super::consensus::Replica> {
     let protocol_ref = super::identity(&mechanisms.protocol)?;
-    let durable_log_ref = store_ref("log", node, mechanisms)?;
-    let snapshot_store_ref = store_ref("snapshot", node, mechanisms)?;
+    let durable_log_ref = store_ref("log", &mechanisms.namespace, &node.storage_namespace, &node.node_id)?;
+    let snapshot_store_ref = store_ref("snapshot", &mechanisms.namespace, &node.storage_namespace, &node.node_id)?;
     let entropy_profile_ref = super::identity(&serde_json::json!({
         "schema": "molten.experimental-os-entropy-binding.v1", "time_profile_ref": mechanisms.time.profile_ref,
         "capability_ref": node.time_capability_ref, "source_binding_ref": node.source_binding_ref,
@@ -88,33 +88,67 @@ fn replica(
         supervision_ref: node.supervision_ref.clone(),
         resource_profile_ref: input.group.resource_profile_ref.clone(),
         heartbeat_ticks: 5,
-        election_min_ticks: 20,
-        election_max_ticks: 40,
+        election_min_ticks: ELECTION_MIN_TICKS,
+        election_max_ticks: ELECTION_MAX_TICKS,
         max_log_entries: RELIABILITY_MAX_LOG_ENTRIES,
         snapshot_threshold_entries: RELIABILITY_SNAPSHOT_THRESHOLD_ENTRIES,
         request_retention_entries: RELIABILITY_REQUEST_RETENTION_ENTRIES,
         max_message_entries: 128,
         max_effects_per_step: 128,
     };
-    let mut definition = serde_json::to_value(&profile).map_err(|error| super::invalid(error.to_string()))?;
+    profile.profile_ref = definition_ref(&profile)?;
+    Ok(profile)
+}
+
+/// Identity of the replica definition: every field except the reference itself.
+fn definition_ref(profile: &super::super::consensus::Replica) -> crate::error::Result<String> {
+    let mut definition = serde_json::to_value(profile).map_err(|error| super::invalid(error.to_string()))?;
     definition
         .as_object_mut()
         .ok_or_else(|| super::invalid("replica definition must be a map"))?
         .remove("profile_ref");
-    profile.profile_ref = super::identity(&serde_json::json!({
-        "schema": "molten.experimental-replica-definition.v1", "profile": definition }))?;
-    Ok(profile)
+    super::identity(&serde_json::json!({
+        "schema": "molten.experimental-replica-definition.v1", "profile": definition }))
 }
 
 fn store_ref(
     kind: &str,
-    node: &super::NodeInput,
-    mechanisms: &super::super::profiles::Experimental,
+    namespace: &super::super::profiles::DurableNamespaceDescriptorDto,
+    storage_namespace: &str,
+    node_id: &str,
 ) -> crate::error::Result<String> {
     super::identity(&serde_json::json!({ "schema": "molten.experimental-replica-store.v1", "kind": kind,
-        "namespace": mechanisms.namespace, "storage_namespace": node.storage_namespace, "node_id": node.node_id }))
+        "namespace": namespace, "storage_namespace": storage_namespace, "node_id": node_id }))
 }
 
+/// Test-only: give one node's configuration another durable log record capacity, re-deriving every
+/// identity bound to it with the recipe's own rules (the durable mechanism definition, its
+/// namespace binding, both store references and the replica definition), so a harness can sign a
+/// node whose durable log fills.
+#[cfg(test)]
+pub(in crate::live_reliability::service) fn rebind_durable_log_records(
+    config: &mut super::super::decoder::Configuration,
+    max_log_records: u64,
+) -> crate::error::Result<()> {
+    let mut definition =
+        serde_json::to_value(&config.durability.profile).map_err(|error| super::invalid(error.to_string()))?;
+    let fields = definition.as_object_mut().ok_or_else(|| super::invalid("durable definition must be a map"))?;
+    fields.remove("profile_ref");
+    fields.insert("max_log_records".into(), max_log_records.into());
+    config.durability.profile = serde_json::from_value(super::super::profiles::referenced(definition)?)
+        .map_err(|error| super::invalid(error.to_string()))?;
+    config.durability.namespace.profile_ref.clone_from(&config.durability.profile.profile_ref);
+    let durability = &config.durability;
+    config.replica.durable_log_ref =
+        store_ref("log", &durability.namespace, &durability.storage_namespace, &config.node_id)?;
+    config.replica.snapshot_store_ref =
+        store_ref("snapshot", &durability.namespace, &durability.storage_namespace, &config.node_id)?;
+    config.replica.profile_ref = definition_ref(&config.replica)?;
+    Ok(())
+}
+
+pub(super) const ELECTION_MIN_TICKS: u64 = 20;
+const ELECTION_MAX_TICKS: u64 = 40;
 // The reliability registry is a long-running service: these are rates, concurrency and retention
 // bounds, not lifetime totals.
 const RELIABILITY_MAX_CONCURRENT_CONNECTIONS: u64 = 16;

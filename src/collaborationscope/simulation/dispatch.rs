@@ -44,7 +44,11 @@ pub(super) fn deliver(
     network.deliver(&id, plan.transition.next.virtual_tick).map_err(|_| denied(Denial::Partition))?;
     let before = domain_ref(nodes[node].state())?;
     let epoch = nodes[node].state().scopes[&fixtures::space_ref()].membership_epoch;
-    let receipt = nodes[node].apply_batch(std::slice::from_ref(command))?;
+    // The recorded committed log holds no leader no-op, so command `sequence` sits at index `sequence +
+    // 1`.
+    let log_index = u64::try_from(sequence).map_err(|_| denied(Denial::Bound))? + 1;
+    let batch = crate::fabric_consistency::raft::CommittedBatch::contiguous(log_index, [command.clone()]);
+    let receipt = nodes[node].apply_batch(&batch)?;
     verify_domain(nodes[node].state(), &before, epoch, sequence)?;
     events.push(crate::preserves_rail::record("collaboration-simulation-event-v1", vec![
         crate::preserves_rail::string(id),

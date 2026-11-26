@@ -112,10 +112,17 @@ It emits three serializable service configurations, unsigned policy/grants for s
 independently derived `readiness_admission` expectations; generating the recipe grants no effect authority.
 `molten reliability mechanism-profile --input MECHANISMS.json --out PROFILES.json` exports only the admitted
 transport/protocol/time/durable namespace mechanism bundle. Neither command creates implicit trust.
+The durable store admits `buffered` and `machine-loss`: the live Raft port appends log mutations buffered and
+acknowledges or commits them only after its `machine-loss` `FlushLog`; a store lacking either level denies the
+append or the flush, and the host fail-stops.
 After explicit policy review and provisioning, the actual service lifecycle is
 `molten reliability service init|serve|status|stop --state-root ROOT`.
 Serve runs actual Iroh peer transport, rooted Redb recovery, admitted timers, the scoped live replica, and the
 bounded public socket. The endpoint descriptor is published as `ROOT/coordination-endpoint.json` after bind.
+Outbound Raft frames egress from one persistent Iroh client endpoint (`ClientEndpoint`) bound once to the node's
+explicit `client_bind_addr` and owned by `ReplicaTransportPort`; each send dials and closes only its own connection
+within the transport timeout, so a send to a stopped voter never makes the next voter's send rebind that address.
+A closed endpoint is rebuilt with a bounded bind retry that fails as a classified transport failure.
 The native node unit remains the separate current source/startup prerequisite; process faults target the real
 coordination unit, not only the local callback host.
 

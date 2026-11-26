@@ -4,9 +4,10 @@ mod quorum;
 
 use super::*;
 
-const EXPECTED_SINGLE_LOG_ENTRY: usize = 1;
+/// The leader's election no-op and one client entry.
+const EXPECTED_LOG_ENTRIES_AFTER_PROPOSAL: usize = 2;
 const STALE_EPOCH_STEP: u64 = 1;
-const NEXT_INDEX_AFTER_FIRST_ENTRY: u64 = 2;
+const NEXT_INDEX_AFTER_FIRST_ENTRY: u64 = FIRST_PROPOSAL_INDEX + NEXT_LOG_INDEX_STEP;
 
 // r[verify molten.fabric_consistency.live_raft]
 #[test]
@@ -31,12 +32,12 @@ fn live_majority_replication_commits_and_applies_in_effect_order() {
     })
     .expect("leader majority commit");
 
-    assert_eq!(committed.next.commit_index, INITIAL_LOG_INDEX);
-    assert_eq!(committed.next.last_applied, INITIAL_LOG_INDEX);
+    assert_eq!(committed.next.commit_index, FIRST_PROPOSAL_INDEX);
+    assert_eq!(committed.next.last_applied, FIRST_PROPOSAL_INDEX);
     assert!(committed.effects.iter().any(|effect| matches!(effect, ReplicaEffect::ApplyCommitted { .. })));
     assert!(committed.effects.iter().any(|effect| matches!(effect, ReplicaEffect::ProposalOutcome {
         disposition: ProposalDisposition::Committed,
-        committed_index: Some(INITIAL_LOG_INDEX),
+        committed_index: Some(FIRST_PROPOSAL_INDEX),
         ..
     })));
 
@@ -46,7 +47,7 @@ fn live_majority_replication_commits_and_applies_in_effect_order() {
         envelope: commit_notice,
     })
     .expect("follower commit application");
-    assert_eq!(follower_commit.next.commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(follower_commit.next.commit_index, FIRST_PROPOSAL_INDEX);
     assert!(follower_commit.effects.iter().any(|effect| matches!(effect, ReplicaEffect::ApplyCommitted { .. })));
 }
 
@@ -62,7 +63,7 @@ fn live_minority_and_duplicate_proposals_cannot_advance_commit() {
     })
     .expect("minority proposal");
     assert_eq!(proposal.next.commit_index, INITIAL_COMMIT_INDEX);
-    assert_eq!(proposal.next.log.len(), EXPECTED_SINGLE_LOG_ENTRY);
+    assert_eq!(proposal.next.log.len(), EXPECTED_LOG_ENTRIES_AFTER_PROPOSAL);
 
     let duplicate = apply_replica_event(&proposal.next, ReplicaEvent::Propose {
         request_ref,
@@ -71,7 +72,7 @@ fn live_minority_and_duplicate_proposals_cannot_advance_commit() {
     })
     .expect("duplicate proposal outcome");
     assert_eq!(duplicate.next.commit_index, INITIAL_COMMIT_INDEX);
-    assert_eq!(duplicate.next.log.len(), EXPECTED_SINGLE_LOG_ENTRY);
+    assert_eq!(duplicate.next.log.len(), EXPECTED_LOG_ENTRIES_AFTER_PROPOSAL);
     assert!(duplicate.effects.iter().any(|effect| matches!(effect, ReplicaEffect::ProposalOutcome {
         disposition: ProposalDisposition::Retryable,
         committed_index: None,
@@ -102,7 +103,7 @@ fn live_snapshot_compacts_only_through_committed_application_state() {
     .expect("compacted duplicate outcome");
     assert!(matches!(duplicate.effects.as_slice(), [ReplicaEffect::ProposalOutcome {
         disposition: ProposalDisposition::Committed,
-        committed_index: Some(INITIAL_LOG_INDEX),
+        committed_index: Some(FIRST_PROPOSAL_INDEX),
         ..
     }]));
 
@@ -149,8 +150,8 @@ fn live_installs_bound_snapshots_before_acknowledging_catch_up() {
 
     let installed =
         apply_replica_event(&follower, ReplicaEvent::Message { envelope: install }).expect("follower snapshot install");
-    assert_eq!(installed.next.commit_index, INITIAL_LOG_INDEX);
-    assert_eq!(installed.next.last_applied, INITIAL_LOG_INDEX);
+    assert_eq!(installed.next.commit_index, FIRST_PROPOSAL_INDEX);
+    assert_eq!(installed.next.last_applied, FIRST_PROPOSAL_INDEX);
     let persist_position = installed
         .effects
         .iter()
@@ -172,7 +173,7 @@ fn live_installs_bound_snapshots_before_acknowledging_catch_up() {
     let response = sent_envelope_to(&installed, NODE_A);
     let accepted = apply_replica_event(&snapshot.next, ReplicaEvent::Message { envelope: response })
         .expect("leader snapshot acknowledgement");
-    assert_eq!(accepted.next.match_index.get(NODE_C), Some(&INITIAL_LOG_INDEX));
+    assert_eq!(accepted.next.match_index.get(NODE_C), Some(&FIRST_PROPOSAL_INDEX));
     assert_eq!(accepted.next.next_index.get(NODE_C), Some(&NEXT_INDEX_AFTER_FIRST_ENTRY));
 }
 

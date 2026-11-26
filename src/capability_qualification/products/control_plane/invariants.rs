@@ -41,7 +41,7 @@ pub(super) fn check_fresh(
         .ok_or_else(|| super::super::super::invalid("live Raft leader recorded no commit quorum evidence"))?;
     evidence.check(
         "entry-committed-with-quorum",
-        quorum.index == crate::fabric_consistency::raft::INITIAL_LOG_INDEX
+        quorum.index == super::replica::REQUEST_INDEX
             && quorum.members.len() >= crate::fabric_consistency::raft::STATIC_QUORUM_COUNT,
     );
     evidence.check(
@@ -171,11 +171,11 @@ pub(super) fn false_quorums(
     ]
 }
 
-/// The committed log every replica must hold: the fixed request at the first
-/// index, in the term the fresh leader committed it.
+/// The committed commands every replica must hold: the fixed request after the fresh leader's
+/// no-op, in the term the fresh leader committed it.
 pub(super) fn committed_log(term: u64) -> preserves::IOValue {
     super::replica::committed_log_value(&[crate::fabric_consistency::raft::ReplicatedEntry {
-        index: crate::fabric_consistency::raft::INITIAL_LOG_INDEX,
+        index: super::replica::REQUEST_INDEX,
         term,
         request_ref: super::replica::request_ref(),
         command_ref: super::replica::command_ref(),

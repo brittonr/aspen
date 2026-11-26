@@ -53,7 +53,19 @@ async fn candidate_can_win_with_one_unavailable_peer() {
     assert_eq!(leader.next.role, ReplicaRole::Leader);
     assert_eq!(leader.next.lifecycle, ReplicaLifecycle::Running);
     assert_eq!(leader.next.current_term, candidate.next.current_term);
-    assert_eq!(ports.executed.last(), Some(&ReplicaEffectKind::ArmHeartbeatTimer));
+    // The win durably appends the leader's no-op inside the durable-intent fence, sends it to both
+    // peers (one unavailable), arms the heartbeat timer, and then clears the intent.
+    let win = &ports.executed[ports.executed.len() - 6..];
+    assert_eq!(win, [
+        ReplicaEffectKind::PersistEntries,
+        ReplicaEffectKind::FlushLog,
+        ReplicaEffectKind::Send,
+        ReplicaEffectKind::Send,
+        ReplicaEffectKind::ArmHeartbeatTimer,
+        ReplicaEffectKind::PersistHardState,
+    ]);
+    assert!(leader.next.log.last().is_some_and(ReplicatedEntry::is_leader_noop));
+    assert!(ports.hard_states.last().is_some_and(|state| !state.2), "the win clears its durable intent");
 }
 
 #[tokio::test]

@@ -91,12 +91,10 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Registry {
         self.state_ref()
     }
 
-    fn apply_batch(&mut self, commands: &[crate::fabric_consistency::raft::Command]) -> crate::error::Result<String> {
-        if commands.is_empty() {
-            return Err(crate::error::Failure::invalid_harness("empty registry commit"));
-        }
+    /// A batch of leader no-ops alone carries no command and leaves the register unchanged.
+    fn apply_batch(&mut self, batch: &crate::fabric_consistency::raft::CommittedBatch) -> crate::error::Result<String> {
         let mut next = self.current;
-        for command in commands {
+        for crate::fabric_consistency::raft::CommittedCommand { command, .. } in &batch.commands {
             if command.command_schema_ref != self.admission.command_schema_ref {
                 return Err(crate::error::Failure::invalid_harness("registry command schema mismatch"));
             }

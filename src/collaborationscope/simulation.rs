@@ -173,7 +173,10 @@ fn actual_simulated_response_loss_quarantines_reloads_and_snapshot_admission() {
     let command = authority.stage(&mut node, admission, mutation, &replay).expect("actual signature");
     node.inject_simulated_fault(crate::fabric_durability::SimulatedFault::ResponseLostAfterCommit)
         .expect("actual storage fault");
-    assert!(node.apply_batch(&[command]).is_err());
+    assert!(
+        node.apply_batch(&crate::fabric_consistency::raft::CommittedBatch::contiguous(1, [command]))
+            .is_err()
+    );
     assert_eq!(node.state(), &original);
     assert!(node.reload_durable().is_err());
     assert!(authority.snapshot(&node, current(&node), &replay).is_err());

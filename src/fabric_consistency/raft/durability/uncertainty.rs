@@ -87,7 +87,7 @@ async fn successful_leader_batches_clear_the_durable_intent_only_after_applicati
             panic!("healthy commit and application must finish");
         };
     assert_eq!(ports.applied, committed.next.log);
-    assert_eq!(committed.next.commit_index, ENTRY_INDEX);
+    assert_eq!(committed.next.commit_index, proposed.next.log.last().expect("the proposal").index);
     let disk = ports.disk.clone();
     let root = ports.root.clone();
     drop(ports);
@@ -136,6 +136,9 @@ impl UncertaintyPorts {
         let mut durable = uncertainty_port(&root, &disk);
         durable.persist_hard_state(leader.current_term, leader.voted_for.as_deref(), false)
             .expect("healthy leader's acknowledged election");
+        // The election win durably appended the leader's no-op.
+        durable.persist_entries(None, &leader.log).expect("the leader's no-op");
+        durable.flush_log(leader.log.last().expect("the leader's no-op").index).expect("durable no-op");
         Self { durable, disk, root, fail_flush, sent: Vec::new(), applied: Vec::new() }
     }
 
@@ -192,9 +195,11 @@ impl ReplicaDurabilityEffects for UncertaintyPorts {
 }
 
 impl ReplicaTransportEffects for UncertaintyPorts {
-    fn send<'a>(&'a mut self, envelope: &'a ReplicaMessageEnvelope) -> ReplicaTransportFuture<'a> {
-        self.sent.push(envelope.clone());
-        Box::pin(async { Ok(super::tests::test_ref("uncertainty-send")) })
+    fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
+        self.sent.extend(envelopes.iter().map(|envelope| (*envelope).clone()));
+        let results: Vec<crate::error::Result<String>> =
+            envelopes.iter().map(|_| Ok(super::tests::test_ref("uncertainty-send"))).collect();
+        Box::pin(async move { results })
     }
 }
 

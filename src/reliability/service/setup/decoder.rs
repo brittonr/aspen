@@ -55,6 +55,7 @@ impl Configuration {
             return Err(crate::error::Failure::invalid_harness("invalid bounded coordination service configuration"));
         }
         configuration.admission.validate()?;
+        admit_failover(&configuration)?;
         super::snapshot::admit_configuration(&configuration)?;
         crate::node_state::RelativePath::parse(&configuration.health_path)?;
         let group = configuration.group.open(authority.grant.grant_ref())?;
@@ -146,4 +147,23 @@ impl Configuration {
         })
         .await
     }
+}
+
+/// Diagnostic code of a configuration whose peer exchange timeout is not below its minimum
+/// election timeout.
+pub(super) const TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION: &str = "transport-timeout-not-below-election-timeout";
+
+/// A Raft step that sends to a stopped voter waits up to one exchange timeout, so a timeout at or
+/// above the minimum election timeout lets the survivors time out before they hear the leader:
+/// such a cohort cannot fail over.
+// r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
+pub(super) fn admit_failover(configuration: &Configuration) -> crate::error::Result<()> {
+    let election_ms = configuration.replica.election_min_ticks.saturating_mul(configuration.time.tick_ms);
+    if configuration.transport.timeout_ms >= election_ms {
+        return Err(crate::error::Failure::invalid_harness(format!(
+            "{TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION}: transport timeout {} ms, minimum election timeout {election_ms} ms",
+            configuration.transport.timeout_ms
+        )));
+    }
+    Ok(())
 }

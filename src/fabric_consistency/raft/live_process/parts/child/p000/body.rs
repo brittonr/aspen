@@ -152,7 +152,7 @@ async fn run_leader(
             propose(node).await?;
             is_proposal_started = true;
         }
-        if node.service.state().commit_index == INITIAL_LOG_INDEX && !is_read_started {
+        if node.service.state().commit_index == REQUEST_INDEX && !is_read_started {
             super::client_projection::duplicate_if_requested(node, run_directory)?;
             begin_read(node).await?;
             is_read_started = true;
@@ -163,7 +163,7 @@ async fn run_leader(
         }
         if is_snapshot_started
             && !is_quorum_loss_started
-            && node.service.state().match_index.get(super::super::tests::NODE_C) == Some(&INITIAL_LOG_INDEX)
+            && node.service.state().match_index.get(super::super::tests::NODE_C) == Some(&REQUEST_INDEX)
         {
             begin_quorum_loss(node, run_directory).await?;
             is_quorum_loss_started = true;

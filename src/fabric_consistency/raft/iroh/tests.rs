@@ -2,6 +2,10 @@
 mod auth;
 #[path = "tests/budget.rs"]
 mod budget;
+#[path = "tests/egress.rs"]
+mod egress;
+#[path = "tests/heartbeat.rs"]
+mod heartbeat;
 #[path = "tests/malformed.rs"]
 mod malformed;
 

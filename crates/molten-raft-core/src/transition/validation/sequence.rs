@@ -51,21 +51,42 @@ fn validate_incoming_entry<'a>(
     validate_content_ref(&entry.request_ref, "Raft log request ref")?;
     validate_content_ref(&entry.command_ref, "Raft log command ref")?;
     validate_content_ref(&entry.command_schema_ref, "Raft log command schema ref")?;
+    validate_entry_kind(entry)?;
     let window = state.profile.request_retention_entries;
     if !admit_request_ref(request_refs, entry, window) {
         return Err(crate::denial::ReplicaError::Denied(
             "Raft append entries repeat a request ref within its duplicate window",
         ));
     }
-    if state.log.iter().any(|existing| {
+    if reuses_retained_request_ref(state, batch, entry, window) {
+        return Err(crate::denial::ReplicaError::Denied(
+            "Raft append reuses a request ref within its duplicate window",
+        ));
+    }
+    Ok(())
+}
+
+fn reuses_retained_request_ref(
+    state: &ReplicaState,
+    batch: &IncomingBatch<'_>,
+    entry: &ReplicatedEntry,
+    window: u64,
+) -> bool {
+    if entry.is_leader_noop() {
+        return false;
+    }
+    state.log.iter().any(|existing| {
         batch.retained_before.is_none_or(|boundary| existing.index < boundary)
             && existing.request_ref == entry.request_ref
             && existing.index != entry.index
             && existing.index.abs_diff(entry.index) <= window
-    }) {
-        return Err(crate::denial::ReplicaError::Denied(
-            "Raft append reuses a request ref within its duplicate window",
-        ));
+    })
+}
+
+/// An entry either uses every reserved no-op ref (a leader no-op) or none (a client command).
+fn validate_entry_kind(entry: &ReplicatedEntry) -> crate::denial::Result<()> {
+    if entry.kind() == EntryKind::Malformed {
+        return Err(crate::denial::ReplicaError::Denied("Raft log entry uses only some reserved no-op refs"));
     }
     Ok(())
 }
@@ -109,6 +130,7 @@ fn validate_state_entry<'a>(
     validate_content_ref(&entry.request_ref, "Raft state request ref")?;
     validate_content_ref(&entry.command_ref, "Raft state command ref")?;
     validate_content_ref(&entry.command_schema_ref, "Raft state command schema ref")?;
+    validate_entry_kind(entry)?;
     if !admit_request_ref(request_refs, entry, window) {
         return Err(crate::denial::ReplicaError::Denied("Raft log repeats a request ref within its duplicate window"));
     }
@@ -117,13 +139,16 @@ fn validate_state_entry<'a>(
 
 /// A leader appends a request ref only when no copy is pending or committed within the last W
 /// applied entries, so two copies of one ref in a log are always more than W indices apart.
-/// Entries arrive in increasing index order.
+/// Entries arrive in increasing index order. Leader no-ops carry no request and are exempt.
 // r[impl molten.consensus.bounded_request_dedup]
 fn admit_request_ref<'a>(
     request_refs: &mut alloc::collections::BTreeMap<&'a str, u64>,
     entry: &'a ReplicatedEntry,
     window: u64,
 ) -> bool {
+    if entry.is_leader_noop() {
+        return true;
+    }
     let previous = request_refs.insert(entry.request_ref.as_str(), entry.index);
     previous.is_none_or(|previous| entry.index.saturating_sub(previous) > window)
 }

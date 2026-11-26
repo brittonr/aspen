@@ -38,6 +38,18 @@ pub(crate) fn run_local_with_root_fixture_for_tests(
     run_local_with_source(root, super::source_binding::tests::fixture()?)
 }
 
+/// Test-only validated gate over the explicit fixture source
+/// `run_local_with_root_fixture_for_tests` starts a node with; no producer is authenticated.
+#[cfg(test)]
+pub(crate) fn fixture_source_gate_for_tests() -> crate::error::Result<crate::node_runtime::ValidatedNodeSourceGate> {
+    let source = super::source_binding::tests::fixture()?;
+    Ok(crate::kernel::ValidatedNodeSourceGate {
+        binding_ref: source.binding_ref,
+        gate_ref: source.gate_ref,
+        validation_ref: source.validation_ref,
+    })
+}
+
 fn run_local_with_source(
     root: &crate::node_state::DirectoryRoot,
     source: super::source_binding::Accepted,

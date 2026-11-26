@@ -51,7 +51,7 @@ fn validate_completed_requests(state: &ReplicaState) -> crate::denial::Result<()
         state
             .log
             .iter()
-            .filter(|entry| entry.index > floor && entry.index <= state.last_applied)
+            .filter(|entry| entry.index > floor && entry.index <= state.last_applied && !entry.is_leader_noop())
             .map(|entry| (entry.request_ref.as_str(), entry.index)),
     );
     let is_equal = expected.len() == state.completed_requests.len()

@@ -2,24 +2,22 @@
 //! re-elected leader, how that leader handles each, and the answers the stale
 //! process receives.
 
-use crate::fabric_consistency::raft::ReplicaTransportEffects as _;
-
 pub(super) async fn send_probes(node: &mut super::Node, stale_term: u64) -> crate::error::Result<()> {
     let state = node.service.state();
     let append = crate::fabric_consistency::raft::Message::AppendEntries {
         term: stale_term,
         leader_id: super::super::fixture::NODE_A.to_string(),
-        prev_log_index: crate::fabric_consistency::raft::INITIAL_LOG_INDEX,
+        prev_log_index: super::REQUEST_INDEX,
         prev_log_term: stale_term,
         entries: Vec::new(),
-        leader_commit: crate::fabric_consistency::raft::INITIAL_LOG_INDEX,
+        leader_commit: super::REQUEST_INDEX,
         config_epoch: state.membership.config_epoch,
         fencing_epoch: state.profile.fencing_epoch,
     };
     let vote = crate::fabric_consistency::raft::Message::RequestVote {
         term: stale_term,
         candidate_id: super::super::fixture::NODE_A.to_string(),
-        last_log_index: crate::fabric_consistency::raft::INITIAL_LOG_INDEX,
+        last_log_index: super::REQUEST_INDEX,
         last_log_term: stale_term,
         config_epoch: state.membership.config_epoch,
         fencing_epoch: state.profile.fencing_epoch,
@@ -27,10 +25,10 @@ pub(super) async fn send_probes(node: &mut super::Node, stale_term: u64) -> crat
     let stale_fencing = crate::fabric_consistency::raft::Message::AppendEntries {
         term: stale_term,
         leader_id: super::super::fixture::NODE_A.to_string(),
-        prev_log_index: crate::fabric_consistency::raft::INITIAL_LOG_INDEX,
+        prev_log_index: super::REQUEST_INDEX,
         prev_log_term: stale_term,
         entries: Vec::new(),
-        leader_commit: crate::fabric_consistency::raft::INITIAL_LOG_INDEX,
+        leader_commit: super::REQUEST_INDEX,
         config_epoch: state.membership.config_epoch,
         fencing_epoch: state.profile.fencing_epoch - 1,
     };

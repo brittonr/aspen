@@ -1,11 +1,15 @@
+mod egress;
 mod pump;
 
 use super::*;
 
+/// Outbound Raft transport. Every exchange egresses from one persistent client endpoint bound to
+/// the node's client address, so a send to a stopped voter never makes the next send rebind it.
 #[derive(Debug)]
 pub struct ReplicaTransportPort {
     protocol_ref: String,
     peers: std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>,
+    client: crate::fabric_transport::ClientEndpoint,
     timeout: std::time::Duration,
 }
 
@@ -115,17 +119,25 @@ impl ReplicaTransportPort {
             return Err(crate::error::Failure::invalid_harness("live Raft Iroh transport timeout must be positive"));
         }
         for peer in peers.keys() {
-            validate_peer_id(peer)?;
+            egress::validate_peer_id(peer)?;
         }
+        let client = egress::shared_client_endpoint(&peers)?;
         Ok(Self {
             protocol_ref,
             peers,
+            client,
             timeout,
         })
     }
 
     pub fn protocol_ref(&self) -> &str {
         &self.protocol_ref
+    }
+
+    /// Send one envelope to its admitted peer and return the acknowledgement ref.
+    pub async fn send(&mut self, envelope: &ReplicaMessageEnvelope) -> crate::error::Result<String> {
+        let (input, message) = egress::prepare_send(&self.peers, envelope)?;
+        egress::deliver(&self.client, input, &message, self.timeout).await
     }
 }
 
@@ -139,18 +151,8 @@ impl ReplicaIngressPump {
 }
 
 impl ReplicaTransportEffects for ReplicaTransportPort {
-    fn send<'a>(&'a mut self, envelope: &'a ReplicaMessageEnvelope) -> ReplicaTransportFuture<'a> {
-        let prepared = prepare_send(&self.peers, self.timeout, envelope);
-        Box::pin(async move {
-            let (input, message, timeout) = prepared?;
-            let evidence = crate::fabric_transport::exchange_frame(input, &message.bytes, timeout).await?;
-            if evidence.delivery != crate::fabric_transport::DeliveryOutcome::Delivered {
-                return Err(crate::error::Failure::invalid_harness(
-                    "live Raft Iroh transport completed without delivered frame evidence",
-                ));
-            }
-            Ok(evidence.acknowledgement_ref)
-        })
+    fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
+        Box::pin(egress::send_round(&self.client, &self.peers, envelopes, self.timeout))
     }
 }
 
@@ -242,19 +244,6 @@ pub fn replica_transport_refs(envelope: &ReplicaMessageEnvelope) -> crate::error
     })
 }
 
-fn prepare_send(
-    peers: &std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>,
-    timeout: std::time::Duration,
-    envelope: &ReplicaMessageEnvelope,
-) -> crate::error::Result<(crate::fabric_transport::ClientInput, ReplicaMessage, std::time::Duration)> {
-    let message = replica_message(envelope)?;
-    let mut input = peers.get(&envelope.to).cloned().ok_or_else(|| {
-        crate::error::Failure::invalid_harness("live Raft Iroh transport has no admitted endpoint for peer")
-    })?;
-    input.request_ref.clone_from(&message.envelope_ref);
-    Ok((input, message, timeout))
-}
-
 pub(super) fn validate_ingress_config(config: &ReplicaIngressConfig) -> crate::error::Result<()> {
     crate::preserves_rail::validate_content_ref(&config.session_ref)?;
     if config.accept_timeout.is_zero() {
@@ -272,15 +261,6 @@ pub(super) fn validate_ingress_config(config: &ReplicaIngressConfig) -> crate::e
         return Err(crate::error::Failure::invalid_harness(
             "live Raft ingress delivery window is outside its static bound",
         ));
-    }
-    Ok(())
-}
-
-fn validate_peer_id(peer: &str) -> crate::error::Result<()> {
-    if peer.is_empty()
-        || !peer.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
-    {
-        return Err(crate::error::Failure::invalid_harness("live Raft Iroh peer id is empty or malformed"));
     }
     Ok(())
 }

@@ -111,12 +111,12 @@ fn threshold_snapshots_let_more_writes_than_the_log_bound_commit() {
     let mut pair = Pair::elected(SMALL_LOG_ENTRIES);
     for write in 1..=WRITES_BEYOND_CAPACITY {
         let outcome = pair.commit(&format!("bounded-write-{write}"), true);
-        assert_eq!(outcome, (ProposalDisposition::Committed, Some(write)));
+        assert_eq!(outcome, (ProposalDisposition::Committed, Some(support::LEADER_NOOP_INDEX + write)));
         assert!(pair.leader.log.len() < SMALL_LOG_ENTRIES);
         assert!(pair.follower.log.len() < SMALL_LOG_ENTRIES);
     }
-    assert_eq!(pair.leader.commit_index, WRITES_BEYOND_CAPACITY);
-    assert_eq!(pair.follower.last_applied, WRITES_BEYOND_CAPACITY);
+    assert_eq!(pair.leader.commit_index, support::LEADER_NOOP_INDEX + WRITES_BEYOND_CAPACITY);
+    assert_eq!(pair.follower.last_applied, support::LEADER_NOOP_INDEX + WRITES_BEYOND_CAPACITY);
 }
 
 // r[verify molten.consensus.snapshot_threshold]
@@ -125,7 +125,8 @@ fn without_snapshots_a_full_log_denies_new_proposals() {
     let (leader, follower) = support::elect_node_a();
     let mut leader = bounded(leader, SMALL_LOG_ENTRIES);
     let mut follower = bounded(follower, SMALL_LOG_ENTRIES);
-    for write in 0..SMALL_LOG_ENTRIES {
+    // The leader's election no-op already holds one slot; fill the rest.
+    for write in leader.log.len()..SMALL_LOG_ENTRIES {
         let proposal = propose(&leader, &format!("unsnapshotted-{write}"));
         let replicated = apply(&follower, ReplicaEvent::Message {
             envelope: support::sent_envelope_to(&proposal, support::NODE_B),
@@ -144,9 +145,10 @@ fn without_snapshots_a_full_log_denies_new_proposals() {
 // r[verify molten.consensus.raft_replication_and_recovery_liveness]
 #[test]
 fn a_follower_at_its_log_bound_acknowledges_what_fits_and_compacts_before_accepting_more() {
-    // The follower has not snapshotted yet, so committed entries fill its log to the bound.
+    // The follower has not snapshotted yet, so the leader's no-op and committed entries fill its log
+    // to the bound.
     let mut pair = Pair::elected(SMALL_LOG_ENTRIES);
-    for write in 1..=SMALL_LOG_ENTRIES {
+    for write in 1..SMALL_LOG_ENTRIES {
         pair.commit(&format!("follower-bound-write-{write}"), false);
     }
     assert_eq!(pair.follower.log.len(), SMALL_LOG_ENTRIES);

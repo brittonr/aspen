@@ -6,6 +6,7 @@ use super::*;
 #[test]
 fn live_completes_linearizable_reads_only_after_a_current_term_majority() {
     let (leader, follower) = elect_node_a();
+    let (leader, follower) = commit_leader_noop(&leader, &follower);
     let request_ref = test_ref("linearizable-read");
     let pending = apply_replica_event(&leader, ReplicaEvent::Read {
         request_ref: request_ref.clone(),
@@ -102,7 +103,7 @@ fn live_does_not_complete_stale_read_after_leader_change() {
 
     let committed = apply_replica_event(&proposal.next, ReplicaEvent::Message { envelope: response })
         .expect("initial leader commit");
-    assert_eq!(committed.next.commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(committed.next.commit_index, FIRST_PROPOSAL_INDEX);
 
     let vote_request = sent_envelope_to(&b_timeout, NODE_A);
     let voted = apply_replica_event(&committed.next, ReplicaEvent::Message { envelope: vote_request })
@@ -155,7 +156,11 @@ fn live_does_not_complete_stale_read_after_leader_change() {
 // r[verify molten.consensus.linearizable_reads]
 #[test]
 fn live_new_leader_whose_commit_index_reaches_its_log_serves_read_index_reads() {
-    let (initial_leader, follower_b) = elect_node_a();
+    // Both voters sit at a two-entry log bound, so the challenger appends no election no-op and its
+    // commit index already reaches its last entry.
+    let (mut initial_leader, mut follower_b) = elect_node_a();
+    initial_leader.profile.max_log_entries = EXPECTED_LOG_ENTRIES_AFTER_PROPOSAL;
+    follower_b.profile.max_log_entries = EXPECTED_LOG_ENTRIES_AFTER_PROPOSAL;
     let proposal = apply_replica_event(&initial_leader, ReplicaEvent::Propose {
         request_ref: test_ref("caught-up-request"),
         command_ref: test_ref("caught-up-command"),
@@ -173,7 +178,7 @@ fn live_new_leader_whose_commit_index_reaches_its_log_serves_read_index_reads() 
         envelope: sent_envelope_to(&heartbeat, NODE_B),
     })
     .expect("follower learns the commit index");
-    assert_eq!(informed.next.commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(informed.next.commit_index, FIRST_PROPOSAL_INDEX);
 
     let b_timeout = apply_replica_event(&informed.next, ReplicaEvent::ElectionTimeout {
         timer_ref: informed.next.active_election_timer_ref.clone(),
@@ -189,7 +194,8 @@ fn live_new_leader_whose_commit_index_reaches_its_log_serves_read_index_reads() 
     .expect("challenger leadership");
     assert_eq!(new_leader.next.role, ReplicaRole::Leader);
     // No current-term entry has committed, but every entry the new leader holds is known committed.
-    assert_eq!(new_leader.next.commit_index, INITIAL_LOG_INDEX);
+    assert_eq!(new_leader.next.log.len(), EXPECTED_LOG_ENTRIES_AFTER_PROPOSAL);
+    assert_eq!(new_leader.next.commit_index, FIRST_PROPOSAL_INDEX);
 
     let read_ref = test_ref("caught-up-read");
     let read = apply_replica_event(&new_leader.next, ReplicaEvent::Read {
@@ -199,7 +205,7 @@ fn live_new_leader_whose_commit_index_reaches_its_log_serves_read_index_reads() 
     .expect("caught-up read handling");
     assert_eq!(
         read.next.pending_reads.get(&read_ref).map(|pending| pending.required_index),
-        Some(INITIAL_LOG_INDEX)
+        Some(FIRST_PROPOSAL_INDEX)
     );
     assert!(!read.effects.iter().any(|effect| matches!(effect, ReplicaEffect::ReadOutcome { .. })));
 }

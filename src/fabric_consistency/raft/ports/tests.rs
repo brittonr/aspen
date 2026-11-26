@@ -9,6 +9,7 @@ const CONTROL_TEST_CAPACITY: usize = 2;
 struct RecordingBatchHandler {
     calls: usize,
     fail: bool,
+    batches: Vec<CommittedBatch>,
 }
 
 impl CommittedBatchHandler for RecordingBatchHandler {
@@ -20,11 +21,12 @@ impl CommittedBatchHandler for RecordingBatchHandler {
         Ok(super::tests::test_ref("application-snapshot-handler-evidence"))
     }
 
-    fn apply_batch(&mut self, _commands: &[Command]) -> crate::error::Result<String> {
+    fn apply_batch(&mut self, batch: &CommittedBatch) -> crate::error::Result<String> {
         self.calls += 1;
         if self.fail {
             return Err(crate::error::Failure::invalid_harness("injected application failure"));
         }
+        self.batches.push(batch.clone());
         Ok(super::tests::test_ref("application-handler-evidence"))
     }
 }
@@ -41,6 +43,67 @@ fn application_applies_one_contiguous_admitted_batch() {
     assert!(receipt_ref.starts_with("blake3:"));
     assert_eq!(port.last_applied_index(), SECOND_INDEX);
     assert_eq!(port.handler().calls, 1);
+}
+
+// r[verify molten.consensus.raft_replication_and_recovery_liveness]
+#[test]
+fn application_hands_every_batch_its_last_index_and_never_a_noop_as_a_command() {
+    let schema_ref = super::tests::test_ref("application-noop-schema");
+    let mut port = application(schema_ref.clone(), RecordingBatchHandler::default()).expect("application port");
+    port.apply_committed(&[ReplicatedEntry::leader_noop(FIRST_INDEX, SERVICE_GENERATION)])
+        .expect("no-op batch");
+    let command = entry(SECOND_INDEX + 1, &schema_ref);
+    let noop = ReplicatedEntry::leader_noop(SECOND_INDEX, SERVICE_GENERATION + 1);
+    port.apply_committed(&[noop, command.clone()]).expect("failover batch");
+
+    assert_eq!(port.last_applied_index(), SECOND_INDEX + 1);
+    assert_eq!(port.handler().batches, vec![
+        CommittedBatch {
+            last_index: FIRST_INDEX,
+            commands: Vec::new(),
+        },
+        CommittedBatch {
+            last_index: SECOND_INDEX + 1,
+            commands: vec![CommittedCommand {
+                log_index: command.index,
+                command: Command {
+                    request_ref: command.request_ref,
+                    command_ref: command.command_ref,
+                    command_schema_ref: command.command_schema_ref,
+                },
+            }],
+        },
+    ]);
+}
+
+// r[verify molten.fabric_consistency.live_service_ports]
+#[test]
+fn application_receipt_of_a_batch_without_a_noop_keeps_its_exact_bytes() {
+    let schema_ref = super::tests::test_ref("application-receipt-schema");
+    let mut port = application(schema_ref.clone(), RecordingBatchHandler::default()).expect("application port");
+    let entries = [entry(FIRST_INDEX, &schema_ref), entry(SECOND_INDEX, &schema_ref)];
+    let receipt_ref = port.apply_committed(&entries).expect("committed batch");
+
+    let entry_values = entries
+        .iter()
+        .map(|entry| {
+            crate::preserves_rail::record("entry", vec![
+                crate::preserves_rail::u64_value(entry.index),
+                crate::preserves_rail::string(&entry.request_ref),
+                crate::preserves_rail::string(&entry.command_ref),
+                crate::preserves_rail::string(&entry.command_schema_ref),
+            ])
+        })
+        .collect();
+    let expected = crate::preserves_rail::record("raft-application-batch-v1", vec![
+        crate::preserves_rail::string(super::tests::test_ref("application-manifest")),
+        crate::preserves_rail::string(super::tests::test_ref("application-handler")),
+        crate::preserves_rail::u64_value(FIRST_INDEX),
+        crate::preserves_rail::u64_value(SECOND_INDEX),
+        crate::preserves_rail::sequence(entry_values),
+        crate::preserves_rail::string(super::tests::test_ref("application-handler-evidence")),
+    ]);
+    assert_eq!(receipt_ref, crate::preserves_rail::canonical_hash(&expected).expect("expected receipt"));
 }
 
 // r[verify molten.fabric_consistency.live_service_ports]
@@ -85,7 +148,10 @@ fn application_denies_gap_and_handler_failure_without_advancing_index() {
     assert_eq!(gap_port.handler().calls, 0);
     assert_eq!(gap_port.last_applied_index(), 0);
 
-    let failing_handler = RecordingBatchHandler { calls: 0, fail: true };
+    let failing_handler = RecordingBatchHandler {
+        fail: true,
+        ..RecordingBatchHandler::default()
+    };
     let mut failing_port = application(schema_ref.clone(), failing_handler).expect("failing application port");
     let failure = failing_port
         .apply_committed(&[entry(FIRST_INDEX, &schema_ref)])

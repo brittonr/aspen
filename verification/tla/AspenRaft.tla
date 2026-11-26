@@ -288,13 +288,16 @@ HandleRequestVote(s, m, keep) ==
                                            mdest |-> m.msource, mgranted |-> granted])
        /\ UNCHANGED <<logVars, readSeq, ghostVars>>
 
-\* election::handle_vote_response and become_leader.
+\* election::handle_vote_response and become_leader. A win appends the
+\* current-term no-op (append_leader_noop, Raft 5.4.2 and 8) unless the log is
+\* at its bound, which MaxLogLen stands for as it does for ClientRequest.
 HandleVoteResponse(s, m, keep) ==
     LET t == Term1(s, m)
         votes == Votes1(s, m) \cup (IF m.mgranted THEN {m.msource} ELSE {})
     IN /\ messages' = Base(m, keep)
        /\ IF m.mterm < t \/ Role1(s, m) # Candidate
              THEN /\ ObserveOnly(s, m)
+                  /\ UNCHANGED log
              ELSE IF Cardinality(votes) >= QuorumCount
              THEN /\ currentTerm' = [currentTerm EXCEPT ![s] = t]
                   /\ votedFor' = [votedFor EXCEPT ![s] = Voted1(s, m)]
@@ -304,10 +307,11 @@ HandleVoteResponse(s, m, keep) ==
                          [p \in Server |-> IF p = s THEN 0 ELSE LastIndex(s) + 1]]
                   /\ matchIndex' = [matchIndex EXCEPT ![s] = Cleared]
                   /\ pendingRead' = [pendingRead EXCEPT ![s] = NoRead]
+                  /\ log' = [log EXCEPT ![s] = IF Len(@) < MaxLogLen THEN Append(@, t) ELSE @]
              ELSE /\ votesGranted' = [votesGranted EXCEPT ![s] = votes]
                   /\ UNCHANGED <<currentTerm, votedFor, role, nextIndex, matchIndex,
-                                 pendingRead>>
-       /\ UNCHANGED <<logVars, readSeq, committed, applied, reads>>
+                                 pendingRead, log>>
+       /\ UNCHANGED <<snapIdx, commitIndex, readSeq, committed, applied, reads>>
 
 \* Entry at index i of the receiver as merge_entries sees it (compacted
 \* entries are absent from the retained log).

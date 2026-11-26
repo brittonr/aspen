@@ -24,6 +24,9 @@ const INGRESS_DELIVERY_WINDOW: std::time::Duration = std::time::Duration::from_s
 /// so the phase deadline passes before this many turns.
 const PHASE_TURNS: u64 = PHASE_BOUND_SECONDS * 1_000 / EVENT_POLL_MILLISECONDS
     + (PHASE_BOUND_SECONDS / INGRESS_DELIVERY_WINDOW_SECONDS + 1) * INGRESS_DELIVERY_LIMIT;
+/// The index of the fixed request: the fresh leader's election no-op holds the first index.
+pub(super) const REQUEST_INDEX: u64 =
+    crate::fabric_consistency::raft::INITIAL_LOG_INDEX + crate::fabric_consistency::raft::NEXT_LOG_INDEX_STEP;
 
 type Ports = crate::fabric_consistency::raft::ConcreteReplicaPortBundle<
     crate::fabric_time::OperatingSystemEntropySource,
@@ -59,8 +62,9 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for AppliedCommands 
         ))
     }
 
-    fn apply_batch(&mut self, commands: &[crate::fabric_consistency::raft::Command]) -> crate::error::Result<String> {
-        self.request_refs.extend(commands.iter().map(|command| command.request_ref.clone()));
+    fn apply_batch(&mut self, batch: &crate::fabric_consistency::raft::CommittedBatch) -> crate::error::Result<String> {
+        self.request_refs
+            .extend(batch.commands.iter().map(|committed| committed.command.request_ref.clone()));
         self.state_ref()
     }
 }
@@ -148,14 +152,24 @@ fn exceeded_bound() -> crate::error::Failure {
 
 fn node_receipt(node: &Node) -> crate::error::Result<super::receipt::Replica> {
     let state = node.service.state();
-    let committed = state.log.iter().filter(|entry| entry.index <= state.commit_index).cloned().collect::<Vec<_>>();
+    // The committed commands, without leader no-ops: every replica commits the same commands, while
+    // whether a re-elected leader's no-op has committed yet depends on when the receipt is taken.
+    let committed = state
+        .log
+        .iter()
+        .filter(|entry| entry.index <= state.commit_index && !entry.is_leader_noop())
+        .cloned()
+        .collect::<Vec<_>>();
     let handler = node.service.ports().application.handler();
+    // The commit that first covered the fixed request; the no-op may have committed on its own first.
     let commit_quorum = node
         .service
         .evidence()
         .records()
         .iter()
-        .find(|record| record.kind == crate::fabric_consistency::raft::ReplicaKind::Commit)
+        .find(|record| {
+            record.kind == crate::fabric_consistency::raft::ReplicaKind::Commit && record.index >= REQUEST_INDEX
+        })
         .map(|record| super::receipt::CommitQuorum {
             term: record.term,
             index: record.index,

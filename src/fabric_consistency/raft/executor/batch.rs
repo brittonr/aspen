@@ -6,6 +6,18 @@ struct IntentAdmission {
     effect_count: usize,
 }
 
+/// Completed observations and tolerated send failures of one fenced batch, in effect order.
+struct Progress {
+    completed: Vec<ReplicaEffectObservation>,
+    transport_failures: Vec<ReplicaSendFailureObservation>,
+}
+
+/// An effect that failed in a way Raft cannot tolerate: its kind and diagnostic.
+struct EffectFailure {
+    kind: ReplicaEffectKind,
+    diagnostic: String,
+}
+
 pub(super) async fn execute_planned_transition<P: LiveReplicaEffectPorts>(
     retained: &ReplicaState,
     planned: ReplicaTransition,
@@ -34,70 +46,142 @@ pub(super) async fn execute_planned_transition<P: LiveReplicaEffectPorts>(
     .await
 }
 
+/// Run the fenced batch in order. Every effect other than a send is an ordering barrier; the
+/// consecutive sends between two barriers run as one round, concurrently across peers.
 async fn execute_intents<P: LiveReplicaEffectPorts>(
     retained: &ReplicaState,
     planned: ReplicaTransition,
     ports: &mut P,
     admission: IntentAdmission,
 ) -> ReplicaExecutionOutcome {
-    let mut completed = Vec::with_capacity(admission.effect_count);
-    let mut transport_failures = Vec::with_capacity(admission.effect_count);
-    for index in 0..admission.effect_count {
-        let effect =
-            index.checked_sub(usize::from(admission.has_prepend)).and_then(|offset| planned.effects.get(offset));
-        let kind = effect.map_or(ReplicaEffectKind::PersistHardState, effects::effect_kind);
-        // Admission checked the entire fenced batch fits the sequence domain.
-        let sequence = index as u32;
-        let result = match effect {
-            Some(effect) => effects::execute_effect(ports, effect, admission.is_guarded, &planned.next).await,
-            None if admission.has_prepend && index == 0 => {
-                ports.persist_hard_state(retained.current_term, retained.voted_for.as_deref(), true)
-            }
-            None => ports.persist_hard_state(planned.next.current_term, planned.next.voted_for.as_deref(), false),
+    let mut progress = Progress {
+        completed: Vec::with_capacity(admission.effect_count),
+        transport_failures: Vec::with_capacity(admission.effect_count),
+    };
+    let mut index = 0;
+    while index < admission.effect_count {
+        let round = send_round_at(&planned, &admission, index);
+        let executed = if round.is_empty() {
+            let result = barrier_effect(retained, &planned, ports, &admission, index);
+            progress.record(index, effect_kind_at(&planned, &admission, index), result).map(|()| 1)
+        } else {
+            let results = ports.send_round(&round).await;
+            progress.record_round(index, round.len(), results).map(|()| round.len())
         };
-        let evidence_ref = match result {
-            Ok(reference) => reference,
-            Err(error) if kind == ReplicaEffectKind::Send => {
-                // Raft tolerates message loss. Keep the planned authority and run later
-                // effects, especially timers, without claiming successful delivery.
-                if transport_failures.len() < admission.effect_count {
-                    transport_failures.push(ReplicaSendFailureObservation {
-                        sequence,
-                        diagnostic: effects::bounded_transport_diagnostic(&error),
-                    });
-                }
-                continue;
-            }
-            Err(error) => {
+        match executed {
+            Ok(count) => index = index.saturating_add(count),
+            Err(failure) => {
                 return ReplicaExecutionOutcome::Failed(Box::new(FailedReplicaTransition {
                     retained: effects::quarantine(retained),
                     planned: planned.next,
-                    completed,
-                    transport_failures,
-                    failed_kind: kind,
-                    diagnostic: error.to_string(),
+                    completed: progress.completed,
+                    transport_failures: progress.transport_failures,
+                    failed_kind: failure.kind,
+                    diagnostic: failure.diagnostic,
                 }));
             }
-        };
-        if let Err(error) = crate::preserves_rail::validate_content_ref(&evidence_ref) {
-            return ReplicaExecutionOutcome::Failed(Box::new(FailedReplicaTransition {
-                retained: effects::quarantine(retained),
-                planned: planned.next,
-                completed,
-                transport_failures,
-                failed_kind: kind,
-                diagnostic: format!("live Raft effect returned invalid evidence ref: {error}"),
-            }));
         }
-        completed.push(ReplicaEffectObservation {
+    }
+    ReplicaExecutionOutcome::Applied(ExecutedReplicaTransition {
+        next: planned.next,
+        observations: progress.completed,
+        transport_failures: progress.transport_failures,
+    })
+}
+
+/// The planned effect at fenced position `index`; the prepended intent and the trailing clear
+/// have none.
+fn effect_at<'a>(
+    planned: &'a ReplicaTransition,
+    admission: &IntentAdmission,
+    index: usize,
+) -> Option<&'a ReplicaEffect> {
+    index.checked_sub(usize::from(admission.has_prepend)).and_then(|offset| planned.effects.get(offset))
+}
+
+fn effect_kind_at(planned: &ReplicaTransition, admission: &IntentAdmission, index: usize) -> ReplicaEffectKind {
+    effect_at(planned, admission, index).map_or(ReplicaEffectKind::PersistHardState, effects::effect_kind)
+}
+
+/// The envelopes of the consecutive sends starting at `index`; empty when that effect is a barrier.
+fn send_round_at<'a>(
+    planned: &'a ReplicaTransition,
+    admission: &IntentAdmission,
+    index: usize,
+) -> Vec<&'a ReplicaMessageEnvelope> {
+    (index..admission.effect_count)
+        .map_while(|position| {
+            let Some(ReplicaEffect::Send { envelope }) = effect_at(planned, admission, position) else {
+                return None;
+            };
+            Some(envelope)
+        })
+        .collect()
+}
+
+fn barrier_effect<P: LiveReplicaEffectPorts>(
+    retained: &ReplicaState,
+    planned: &ReplicaTransition,
+    ports: &mut P,
+    admission: &IntentAdmission,
+    index: usize,
+) -> crate::error::Result<String> {
+    match effect_at(planned, admission, index) {
+        Some(effect) => effects::execute_effect(ports, effect, admission.is_guarded, &planned.next),
+        None if admission.has_prepend && index == 0 => {
+            ports.persist_hard_state(retained.current_term, retained.voted_for.as_deref(), true)
+        }
+        None => ports.persist_hard_state(planned.next.current_term, planned.next.voted_for.as_deref(), false),
+    }
+}
+
+impl Progress {
+    fn record(
+        &mut self,
+        index: usize,
+        kind: ReplicaEffectKind,
+        result: crate::error::Result<String>,
+    ) -> std::result::Result<(), EffectFailure> {
+        // Admission checked the entire fenced batch fits the sequence domain.
+        let sequence = index as u32;
+        let evidence_ref = result.map_err(|error| EffectFailure {
+            kind,
+            diagnostic: error.to_string(),
+        })?;
+        crate::preserves_rail::validate_content_ref(&evidence_ref).map_err(|error| EffectFailure {
+            kind,
+            diagnostic: format!("live Raft effect returned invalid evidence ref: {error}"),
+        })?;
+        self.completed.push(ReplicaEffectObservation {
             sequence,
             kind,
             evidence_ref,
         });
+        Ok(())
     }
-    ReplicaExecutionOutcome::Applied(ExecutedReplicaTransition {
-        next: planned.next,
-        observations: completed,
-        transport_failures,
-    })
+
+    /// Raft tolerates message loss: a failed send keeps the planned authority and later effects,
+    /// especially timers, run without claiming its delivery.
+    fn record_round(
+        &mut self,
+        index: usize,
+        round_len: usize,
+        results: Vec<crate::error::Result<String>>,
+    ) -> std::result::Result<(), EffectFailure> {
+        let mut results = results.into_iter();
+        for offset in 0..round_len {
+            let position = index.saturating_add(offset);
+            let result = results.next().unwrap_or_else(|| {
+                Err(crate::error::Failure::invalid_harness("live Raft send round returned no result for an envelope"))
+            });
+            match result {
+                Ok(evidence_ref) => self.record(position, ReplicaEffectKind::Send, Ok(evidence_ref))?,
+                Err(error) => self.transport_failures.push(ReplicaSendFailureObservation {
+                    sequence: position as u32,
+                    diagnostic: effects::bounded_transport_diagnostic(&error),
+                }),
+            }
+        }
+        Ok(())
+    }
 }

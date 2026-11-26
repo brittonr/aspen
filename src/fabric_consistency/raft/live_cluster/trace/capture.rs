@@ -68,15 +68,7 @@ async fn run_turns(
     let (first_leader, earlier_index, earlier_ack) = write_before_change(a, b, c, &earlier_request).await;
 
     super::workflow::elect_node_a(b, a, c).await.expect("trace elect B");
-    let checkpoint = LeaderBoundary::observe(b.service.state());
-    assert_eq!(checkpoint.node_id, super::super::tests::NODE_B);
-    assert!(checkpoint.term > first_leader.term);
-    assert_eq!(checkpoint.last_log_index, earlier_index);
-    assert_eq!(checkpoint.last_log_term, first_leader.commit_term);
-    assert_eq!(b.service.state().log.last().expect("B's replicated write").request_ref, earlier_request);
-    assert!(checkpoint.commit_index < earlier_index);
-    assert_ne!(checkpoint.commit_term, checkpoint.term);
-    assert!(b.service.state().pending_reads.is_empty());
+    let checkpoint = observe_new_leader(b.service.state(), &first_leader, earlier_index, &earlier_request);
 
     let outcome = b
         .service
@@ -131,6 +123,32 @@ async fn run_turns(
         started,
         current,
     ]
+}
+
+/// B's boundary right after its election. B's winning step appended its current-term no-op after
+/// the replicated earlier write: the window model's log end is that no-op, and its prior
+/// acknowledgement is the write, which B does not yet know committed.
+fn observe_new_leader(
+    state: &super::super::ReplicaState,
+    first_leader: &LeaderBoundary,
+    earlier_index: u64,
+    earlier_request: &str,
+) -> LeaderBoundary {
+    let checkpoint = LeaderBoundary::observe(state);
+    assert_eq!(checkpoint.node_id, super::super::tests::NODE_B);
+    assert!(checkpoint.term > first_leader.term);
+    assert_eq!(checkpoint.last_log_index, earlier_index + 1);
+    assert_eq!(checkpoint.last_log_term, checkpoint.term);
+    let [.., replicated_write, noop] = state.log.as_slice() else {
+        panic!("B holds the replicated write and its no-op");
+    };
+    assert_eq!(replicated_write.request_ref, earlier_request);
+    assert_eq!(replicated_write.term, first_leader.commit_term);
+    assert!(noop.is_leader_noop());
+    assert!(checkpoint.commit_index < earlier_index);
+    assert_ne!(checkpoint.commit_term, checkpoint.term);
+    assert!(state.pending_reads.is_empty());
+    checkpoint
 }
 
 async fn write_before_change(

@@ -55,7 +55,9 @@ fn decode<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> crate::er
 }
 
 /// Identity covers the entire domain-separated definition, before its own reference is inserted.
-fn referenced(mut definition: serde_json::Value) -> crate::error::Result<serde_json::Value> {
+pub(in crate::live_reliability::service) fn referenced(
+    mut definition: serde_json::Value,
+) -> crate::error::Result<serde_json::Value> {
     let projection = super::super::super::checker::canonical_value(&definition).map_err(super::invalid)?;
     let value = crate::preserves_rail::record("molten.experimental.mechanism-definition.v1", vec![projection]);
     definition["profile_ref"] = serde_json::json!(crate::preserves_rail::canonical_hash(&value)?);
@@ -74,10 +76,12 @@ fn transport_definition(input: &ExperimentalInput) -> crate::error::Result<serde
     }))
 }
 
+/// The live Raft port appends log mutations at `buffered` and makes them durable with a
+/// `machine-loss` flush, so the store admits both levels.
 fn durable_definition(input: &ExperimentalInput) -> crate::error::Result<serde_json::Value> {
     referenced(serde_json::json!({
         "schema": crate::fabric_durability::DURABLE_STATE_PROFILE_SCHEMA, "profile_id": input.service_id,
-        "adapter_kind": "live-redb", "supported_levels": ["machine-loss"],
+        "adapter_kind": "live-redb", "supported_levels": ["buffered", "machine-loss"],
         "max_namespaces": 1, "max_log_records": 65536, "max_ordered_entries": 65536,
         "max_operation_bytes": 65536, "max_namespace_bytes": 67108864,
         "max_batch_operations": 64, "max_snapshots": 8, "max_effect_transactions": 128,
@@ -130,7 +134,7 @@ fn namespace_definition(
         "atomicity_domain": { "domain_id": input.namespace_id, "adapter_id": input.adapter_id,
             "namespace_id": input.namespace_id, "generation": 1,
             "object_classes": ["log-record", "ordered-value", "snapshot", "checkpoint", "effect-transaction"],
-            "max_operations": 64, "max_bytes": 67108864, "supported_levels": ["machine-loss"] }
+            "max_operations": 64, "max_bytes": 67108864, "supported_levels": ["buffered", "machine-loss"] }
     }))
 }
 

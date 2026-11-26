@@ -17,8 +17,7 @@ pub(super) fn failover_commit_survives(
     evidence.check(
         "commit-replicated-to-every-process",
         fresh.replicas.iter().all(|replica| {
-            replica.commit_index == crate::fabric_consistency::raft::INITIAL_LOG_INDEX
-                && replica.committed_log_ref == expected_log_ref
+            replica.commit_index == super::replica::REQUEST_INDEX && replica.committed_log_ref == expected_log_ref
         }),
     );
     evidence.check(
@@ -31,11 +30,13 @@ pub(super) fn failover_commit_survives(
     evidence.check(
         "every-replica-recovered-durable-commit",
         recovered.started.iter().all(|replica| {
+            // Recovery replays the fresh leader's no-op and the request; the application state
+            // checks below show only the request is applied.
             replica.recovery.as_ref().is_some_and(|recovery| {
-                recovery.durable_commit_index == crate::fabric_consistency::raft::INITIAL_LOG_INDEX
-                    && recovery.replay_entry_count == 1
-            }) && replica.commit_index == crate::fabric_consistency::raft::INITIAL_LOG_INDEX
-                && replica.last_applied == crate::fabric_consistency::raft::INITIAL_LOG_INDEX
+                recovery.durable_commit_index == super::replica::REQUEST_INDEX
+                    && recovery.replay_entry_count == super::replica::REQUEST_INDEX
+            }) && replica.commit_index == super::replica::REQUEST_INDEX
+                && replica.last_applied == super::replica::REQUEST_INDEX
                 && replica.committed_log_ref == expected_log_ref
         }),
     );
@@ -45,9 +46,10 @@ pub(super) fn failover_commit_survives(
     );
     evidence.check(
         "committed-entry-survives-reelection",
+        // The re-elected leader's own no-op may or may not have committed when the stop arrives.
         recovered.terminal.iter().all(|replica| {
-            replica.commit_index == crate::fabric_consistency::raft::INITIAL_LOG_INDEX
-                && replica.last_applied == crate::fabric_consistency::raft::INITIAL_LOG_INDEX
+            replica.commit_index >= super::replica::REQUEST_INDEX
+                && replica.last_applied == replica.commit_index
                 && replica.committed_log_ref == expected_log_ref
                 && replica.application_state_ref == expected_state_ref
         }),
