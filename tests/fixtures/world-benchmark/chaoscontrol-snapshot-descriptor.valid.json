@@ -1,8 +1,8 @@
 {
   "schema": "chaoscontrol-snapshot-descriptor-v1",
   "descriptor_version": 1,
-  "completeness_profile": "exact-x86-kvm-v1",
-  "state_schema_version": 2,
+  "completeness_profile": "exact-x86-kvm-v2",
+  "state_schema_version": 4,
   "architecture": "x86_64",
   "runtime": {
     "runtime_build": {
@@ -51,16 +51,20 @@
     ]
   },
   "state_owners": [
+    { "owner_id": "available-delivery", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "counters", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "coverage", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "deterministic-time", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "entropy", "schema_id": "chaoscontrol-state-owner-v1" },
+    { "owner_id": "execution-descriptor", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "fault-engine", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "guest-memory", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "in-kernel-clock", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "in-kernel-irqchip", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "in-kernel-pit", "schema_id": "chaoscontrol-state-owner-v1" },
+    { "owner_id": "injection-ledger", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "panic-detector", "schema_id": "chaoscontrol-state-owner-v1" },
+    { "owner_id": "pending-io-settlement", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "scheduler", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "serial", "schema_id": "chaoscontrol-state-owner-v1" },
     { "owner_id": "timer", "schema_id": "chaoscontrol-state-owner-v1" },
@@ -106,7 +110,7 @@
     "logical_payload": {
       "digest": { "algorithm": "sha256", "hex": "686c354c499261c330176d9df93d721e24c9f55eb67eac921e74cd9e42807939" },
       "length_bytes": 38,
-      "codec": "simulation-snapshot-cbor-zstd-v2"
+      "codec": "simulation-snapshot-cbor-zstd-v4"
     },
     "manifest": null,
     "members": [
@@ -116,7 +120,7 @@
         "content": {
           "digest": { "algorithm": "sha256", "hex": "686c354c499261c330176d9df93d721e24c9f55eb67eac921e74cd9e42807939" },
           "length_bytes": 38,
-          "codec": "simulation-snapshot-cbor-zstd-v2"
+          "codec": "simulation-snapshot-cbor-zstd-v4"
         }
       }
     ]

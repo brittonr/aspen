@@ -1394,7 +1394,7 @@
   },
   "function_address_gate": {
     "accepted_valence_policy_hashes": [
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      "62c88a0263720dea4c37a48ef46921c46e5dd3e4924fff096b84a65d5738a412"
     ],
     "allowed_claim_scopes": [
       "function_address.v1.lifecycle_policy_conformance"
@@ -1494,6 +1494,58 @@
       "max_path_bytes": 4096,
       "max_text_bytes": 4096
     },
+    "command_catalog": [
+      {
+        "command_class": "change-create",
+        "id": "change-create",
+        "invocation": "cairn change create <name> --profile <profile> --root PATH"
+      },
+      {
+        "command_class": "status",
+        "id": "change-list",
+        "invocation": "cairn change list --root PATH"
+      },
+      {
+        "command_class": "context",
+        "id": "context",
+        "invocation": "cairn context --root PATH [--profile ID] [--artifact ID] [--operation ID]"
+      },
+      {
+        "command_class": "status",
+        "id": "doctor",
+        "invocation": "cairn doctor --root PATH"
+      },
+      {
+        "command_class": "gate",
+        "id": "gate-tasks",
+        "invocation": "cairn gate tasks <change> --root PATH"
+      },
+      {
+        "command_class": "gate",
+        "id": "readiness",
+        "invocation": "cairn readiness <change> --root PATH"
+      },
+      {
+        "command_class": "status",
+        "id": "status",
+        "invocation": "cairn status --root PATH"
+      },
+      {
+        "command_class": "status",
+        "id": "validate",
+        "invocation": "cairn validate --root PATH"
+      },
+      {
+        "command_class": "workflow-inspect",
+        "id": "workflow-instructions",
+        "invocation": "cairn workflow instructions <artifact> --change <change> --root PATH"
+      },
+      {
+        "command_class": "workflow-inspect",
+        "id": "workflow-status",
+        "invocation": "cairn workflow status <change> --root PATH"
+      }
+    ],
     "command_classes": [
       {
         "id": "archive-execute",
@@ -1513,6 +1565,10 @@
       },
       {
         "id": "gate",
+        "permission": "read"
+      },
+      {
+        "id": "readiness",
         "permission": "read"
       },
       {
@@ -1545,6 +1601,7 @@
         "command_classes": [
           "artifact-edit",
           "context",
+          "readiness",
           "workflow-inspect"
         ],
         "constraints": [
@@ -1555,19 +1612,21 @@
         ],
         "goal": "Implement the accepted change without weakening its requirements or policy boundaries.",
         "id": "apply",
-        "immediate_action": "Run cairn workflow instructions for the selected change, then inspect its accepted artifacts before editing files.",
+        "immediate_action": "Run cairn readiness CHANGE, then follow cairn workflow instructions ARTIFACT --change CHANGE for the accepted artifacts before editing files.",
         "mutation_class": "preview_first",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
           "an adapter changes representation but does not add authority or lifecycle semantics",
           "generated guidance does not grant command, filesystem, network, model, gate, or release authority",
-          "workflow success depends on checked project evidence and does not follow from generated text alone"
+          "workflow success depends on checked project evidence and does not follow from generated text alone",
+          "a workflow descriptor requests readiness as an input route; it never promotes an unavailable observation to authority"
         ],
         "output_shape": "Return the result, checked evidence, blockers, and the next safe action. Keep paths and command names exact.",
         "progress_rule": "For work with multiple steps, state the next action and report checked evidence after each major step.",
         "required_evidence": [
           "Accepted proposal, design, specifications, and tasks",
-          "Baseline and final check results"
+          "Baseline and final check results",
+          "Current readiness observation for the selected change"
         ],
         "success_evidence": [
           "Changed code and tests map to accepted requirements.",
@@ -1579,6 +1638,7 @@
         "command_classes": [
           "archive-execute",
           "gate",
+          "readiness",
           "sync-execute",
           "workflow-inspect"
         ],
@@ -1590,20 +1650,22 @@
         ],
         "goal": "Archive a completed change only after required gates, sync, and evidence checks pass.",
         "id": "archive",
-        "immediate_action": "Run the required gates, preview sync and archive plans, then execute only their unchanged plan hashes.",
+        "immediate_action": "Run cairn readiness CHANGE, then preview its sync and archive plans and execute only their unchanged plan hashes.",
         "mutation_class": "preview_first",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
           "an adapter changes representation but does not add authority or lifecycle semantics",
           "generated guidance does not grant command, filesystem, network, model, gate, or release authority",
-          "workflow success depends on checked project evidence and does not follow from generated text alone"
+          "workflow success depends on checked project evidence and does not follow from generated text alone",
+          "a workflow descriptor requests readiness as an input route; it never promotes an unavailable observation to authority"
         ],
         "output_shape": "Return the result, checked evidence, blockers, and the next safe action. Keep paths and command names exact.",
         "progress_rule": "For work with multiple steps, state the next action and report checked evidence after each major step.",
         "required_evidence": [
           "Passing required gates",
           "Fresh sync and archive plans",
-          "Completed task evidence"
+          "Completed task evidence",
+          "Current readiness observation for the selected change"
         ],
         "success_evidence": [
           "Accepted specification deltas are synchronized.",
@@ -1617,6 +1679,7 @@
           "artifact-edit",
           "context",
           "gate",
+          "readiness",
           "sync-execute",
           "workflow-inspect"
         ],
@@ -1628,20 +1691,22 @@
         ],
         "goal": "Complete each active change through implementation, validation, sync, and archive with bounded evidence.",
         "id": "drain",
-        "immediate_action": "Run cairn workflow status, select the first unblocked change, and inspect its instructions and task evidence.",
+        "immediate_action": "Run cairn workflow status, then cairn drain-plan --view readiness for the next change and follow cairn workflow instructions ARTIFACT --change CHANGE.",
         "mutation_class": "preview_first",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
           "an adapter changes representation but does not add authority or lifecycle semantics",
           "generated guidance does not grant command, filesystem, network, model, gate, or release authority",
-          "workflow success depends on checked project evidence and does not follow from generated text alone"
+          "workflow success depends on checked project evidence and does not follow from generated text alone",
+          "a workflow descriptor requests readiness as an input route; it never promotes an unavailable observation to authority"
         ],
         "output_shape": "Return the result, checked evidence, blockers, and the next safe action. Keep paths and command names exact.",
         "progress_rule": "For work with multiple steps, state the next action and report checked evidence after each major step.",
         "required_evidence": [
           "Dependency order and active status",
           "Implementation and gate receipts",
-          "Fresh sync and archive plans"
+          "Fresh sync and archive plans",
+          "Current readiness observation for each selected change"
         ],
         "success_evidence": [
           "Each selected task is complete or has an exact blocker.",
@@ -1670,7 +1735,8 @@
           "deterministic generation proves only a bounded transformation of admitted policy",
           "an adapter changes representation but does not add authority or lifecycle semantics",
           "generated guidance does not grant command, filesystem, network, model, gate, or release authority",
-          "workflow success depends on checked project evidence and does not follow from generated text alone"
+          "workflow success depends on checked project evidence and does not follow from generated text alone",
+          "a workflow descriptor requests readiness as an input route; it never promotes an unavailable observation to authority"
         ],
         "output_shape": "Return the result, checked evidence, blockers, and the next safe action. Keep paths and command names exact.",
         "progress_rule": "For work with multiple steps, state the next action and report checked evidence after each major step.",
@@ -1706,7 +1772,8 @@
           "deterministic generation proves only a bounded transformation of admitted policy",
           "an adapter changes representation but does not add authority or lifecycle semantics",
           "generated guidance does not grant command, filesystem, network, model, gate, or release authority",
-          "workflow success depends on checked project evidence and does not follow from generated text alone"
+          "workflow success depends on checked project evidence and does not follow from generated text alone",
+          "a workflow descriptor requests readiness as an input route; it never promotes an unavailable observation to authority"
         ],
         "output_shape": "Return the result, checked evidence, blockers, and the next safe action. Keep paths and command names exact.",
         "progress_rule": "For work with multiple steps, state the next action and report checked evidence after each major step.",
@@ -1723,6 +1790,7 @@
       {
         "command_classes": [
           "gate",
+          "readiness",
           "receipt-inspect",
           "traceability",
           "workflow-inspect"
@@ -1734,20 +1802,23 @@
         ],
         "goal": "Check requirement coverage, gates, tests, and receipts without changing lifecycle artifacts.",
         "id": "verify",
-        "immediate_action": "Run the smallest required gate and traceability check for the selected change before broad validation.",
+        "immediate_action": "Run cairn readiness CHANGE, then follow cairn workflow instructions ARTIFACT --change CHANGE for the recorded verification inputs.",
         "mutation_class": "read_only",
         "non_claims": [
           "deterministic generation proves only a bounded transformation of admitted policy",
           "an adapter changes representation but does not add authority or lifecycle semantics",
           "generated guidance does not grant command, filesystem, network, model, gate, or release authority",
-          "workflow success depends on checked project evidence and does not follow from generated text alone"
+          "workflow success depends on checked project evidence and does not follow from generated text alone",
+          "a workflow descriptor requests readiness as an input route; it never promotes an unavailable observation to authority"
         ],
         "output_shape": "Return the result, checked evidence, blockers, and the next safe action. Keep paths and command names exact.",
         "progress_rule": "For work with multiple steps, state the next action and report checked evidence after each major step.",
         "required_evidence": [
           "Gate and test outputs",
           "Traceability and receipt identities",
-          "Known blockers and non-claims"
+          "Known blockers and non-claims",
+          "Current readiness observation for the selected change",
+          "Declared completion inputs and subject identity"
         ],
         "success_evidence": [
           "Required checks pass or return exact diagnostics.",
@@ -1756,6 +1827,43 @@
         "version": 1
       }
     ],
+    "entry": {
+      "boundaries": [
+        "Generated guidance does not grant command, filesystem, network, model, gate, or release authority.",
+        "Report checked evidence or an exact blocker; generated text alone never proves implementation, gate passage, or release eligibility.",
+        "Use only explicit project roots and policy-known Cairn command classes."
+      ],
+      "discovery_routes": [
+        "status",
+        "change-list",
+        "workflow-status",
+        "context"
+      ],
+      "goal": "Find the current Cairn project state, then request one artifact's current stage instructions.",
+      "id": "entry",
+      "layout": ".cairn",
+      "max_bytes": 3072,
+      "max_stage_route_bytes": 512,
+      "profile_route": "change-create",
+      "profiles": [
+        "spec-driven",
+        "assurance",
+        "no-spec-delta",
+        "outcome-machine"
+      ],
+      "readiness_routes": [
+        "doctor",
+        "validate",
+        "readiness",
+        "gate-tasks"
+      ],
+      "required_evidence": [
+        "Current status and workflow receipts",
+        "The selected stage instructions and their declared evidence prerequisites"
+      ],
+      "stage_route": "workflow-instructions",
+      "version": 1
+    },
     "generator_version": "cairn-agent-workflow.v1",
     "receipt_fields": [
       "adapter",
@@ -1770,7 +1878,8 @@
       "deterministic generation proves only a bounded transformation of admitted policy",
       "an adapter changes representation but does not add authority or lifecycle semantics",
       "generated guidance does not grant command, filesystem, network, model, gate, or release authority",
-      "workflow success depends on checked project evidence and does not follow from generated text alone"
+      "workflow success depends on checked project evidence and does not follow from generated text alone",
+      "a workflow descriptor requests readiness as an input route; it never promotes an unavailable observation to authority"
     ],
     "schema": "cairn.generated-agent-workflow-policy.v1"
   },
@@ -5732,7 +5841,7 @@
   ],
   "stack_provenance_gate": {
     "accepted_valence_policy_hashes": [
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      "93993e99e87206d232b64efcc8631611aad3b5b0c4b81855e7e1a0cdcc391cff"
     ],
     "allowed_claim_scopes": [
       "stack_provenance.v1.lifecycle_policy_conformance"

@@ -8,8 +8,7 @@ let ChoregraphRevision = "318d4932d743fe4a583691efb54c070e351b0c1b" in
 let ChoregraphSource = "https://github.com/OnixResearch/choregraph.git" in
 let NickelEvalRevision = "2d1fb2b59f373967cc69e13ec289759d9cd4df46" in
 let NickelEvalSource = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5fdG9F.git" in
-let ChaosControlRevision = "b8c440ea3b19df796542e58e8ee36200e1c3db85" in
-let ChaosControlConformanceRevision = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7" in
+let ChaosControlRevision = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7" in
 let ChaosControlSource = "https://github.com/brittonr/chaoscontrol.git" in
 let ExecutableExtentRevision = "025d9636f0161777710dac37b3c210ca0ad9483f" in
 let ExecutableExtentSource = "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git" in
@@ -311,8 +310,8 @@ in
       package_version = "0.1.0",
       source_kind = "git",
       source_coordinate = ChaosControlSource,
-      immutable_revision = ChaosControlConformanceRevision,
-      nix_input = "chaoscontrol-conformance-src",
+      immutable_revision = ChaosControlRevision,
+      nix_input = "chaoscontrol-src",
       transport_policy = "https",
       disposition = "optional-runtime",
     },
@@ -335,17 +334,6 @@ in
       source_coordinate = "https://github.com/OnixResearch/basalt.git",
       immutable_revision = "89675cd4f585f837323c049e4a25f7b94c903038",
       nix_input = "basalt-src",
-      transport_policy = "https",
-      disposition = "runtime",
-    },
-    {
-      manifest_dependency = "cairn",
-      package_name = "cairn-core",
-      package_version = "0.1.0",
-      source_kind = "git",
-      source_coordinate = "https://github.com/OnixResearch/cairn.git",
-      immutable_revision = "3b4c280b893f2709aebea21fc51a4f9eeba3fe3b",
-      nix_input = "cairn-src",
       transport_policy = "https",
       disposition = "runtime",
     },
@@ -602,18 +590,18 @@ in
     {
       id = "octet-cutover",
       source_coordinate = "https://github.com/OnixResearch/octet.git",
-      source_revision = "4367300e10740ecc99ba4b2171ace561b4787327",
-      nix_input = "octet-cutover-src",
-      archive_path = "cairn/archive/1970-01-01-complete-standalone-valence-cutover",
+      source_revision = "3f7abb641ee604f54629da415bc7686f89662065",
+      nix_input = "octet-toolchain",
+      archive_path = ".cairn/archive/1970-01-01-complete-standalone-valence-cutover",
       status = "archived",
       evidence_files = [
         {
-          relative_path = "cairn/archive/1970-01-01-complete-standalone-valence-cutover/tasks.md",
+          relative_path = ".cairn/archive/1970-01-01-complete-standalone-valence-cutover/tasks.md",
           blake3 = "b3ac48ea0a241194d86293473facd24b3f380beb264a05f0334c002bb0ca2f34",
         },
         {
           relative_path = "standards/valence-core-cutover/generated-manifest.json",
-          blake3 = "811bf0ce699b31f981ee4dfcdae40f5b3a2152e47e607f70dfaa5b7ff0483439",
+          blake3 = "15073f183fe2ac94db83a52eb68b47dc9cb1b9f143297a861154d78f5faf5302",
         },
       ],
       non_claims = ArchiveNonClaims,

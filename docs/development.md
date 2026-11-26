@@ -45,7 +45,6 @@ When running the VM check from a sibling checkout workspace, pass explicit local
 ```sh
 nix build .#checks.x86_64-linux.nixos-vm-multinode -L \
   --override-input basalt-src path:../basalt \
-  --override-input cairn-src path:../cairn \
   --override-input valence-src path:../valence \
   --override-input onixpkgs path:../onixpkgs
 ```
@@ -111,7 +110,7 @@ explicitly alongside source directories so `replay.command` retains their input
 selection. Include the owning `crates/*/src` directories for touched workspace
 packages. Missing scope inventory must remain a gate denial.
 
-The strict gate is fail-closed: `warning-only` denies even when `cargo-octet` exits `0`, and `command.txt`, `status.json`, `summary.txt`, structured finding keys, object corpus receipts, and fingerprint evidence are bound by canonical refs in the Octet receipt. The dev shell provides `cargo-octet` from the catalogued `octet-toolchain` flake input (`OnixResearch/octet` `3f7abb641ee604f54629da415bc7686f89662065`, toolchain `nightly-2026-03-21`); an ambient `cargo-octet` elsewhere on `PATH` is not Octet evidence. The [nominal adoption record](../docs/nominal-authority-references.md#result-and-adoption-status) separates the approved focused acceptance from retained whole-core warning debt. The frozen verifier pilot independently retains its original Octet cohort through `verified-node-replication-octet`; see its [exact inputs](../docs/verified-node-replication-pilot.md#exact-inputs). The quarantine commands below are historical burn-down tooling: their example expiry dates have passed, and no baseline or review receipt admits current findings.
+The strict gate is fail-closed: `warning-only` denies even when `cargo-octet` exits `0`, and `command.txt`, `status.json`, `summary.txt`, structured finding keys, object corpus receipts, and fingerprint evidence are bound by canonical refs in the Octet receipt. The dev shell provides `cargo-octet` from the catalogued `octet-toolchain` flake input (`OnixResearch/octet` `3f7abb641ee604f54629da415bc7686f89662065`, toolchain `nightly-2026-03-21`); an ambient `cargo-octet` elsewhere on `PATH` is not Octet evidence. That input is the root flake's only Octet pin: the focused `*-octet-deny-all` checks and the archived cutover evidence use it too, and `checks.governance-pins` rejects a second Octet, Cairn or ChaosControl revision (see [single governance pins](reproducible-dependencies.md#single-governance-pins)). The [nominal adoption record](../docs/nominal-authority-references.md#result-and-adoption-status) separates the approved focused acceptance from retained whole-core warning debt. The frozen verifier pilot retains its original Octet cohort in its own flake under `verification/verified-node-replication-pilot/`; see its [exact inputs](../docs/verified-node-replication-pilot.md#exact-inputs). The quarantine commands below are historical burn-down tooling: their example expiry dates have passed, and no baseline or review receipt admits current findings.
 
 The [2026-10-15 local source checkpoint](../docs/octet-burndown-handoff.md#current-source-checkpoint)
 records clean configured workspace/library producers and a passing unchanged
@@ -249,8 +248,8 @@ nix flake check
 # Formal models: production Raft (TLC) and the blocked fast-path package (TLC/TLA-ts/Dive).
 nix build .#checks.x86_64-linux.production-raft-model --no-link -L
 nix build .#checks.x86_64-linux.consensus-fastpath-model-parity --no-link -L
-# Opt-in research pilot, not part of `nix flake check`.
-nix build .#packages.x86_64-linux.verified-node-replication-pilot --no-link -L
+# Opt-in research pilot in its own flake, not part of `nix flake check`.
+nix build ./verification/verified-node-replication-pilot --no-link -L
 ```
 
 See [production Raft model](raft-tla.md) and [fast-path model](consensus-fastpath-tla.md) for scope and non-claims.

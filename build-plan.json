@@ -1,44 +1,44 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-composition-core#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-fastpath-core#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-node-host#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-raft-core#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-release-policy#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-release-policy#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-reliability-model-core#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0",
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-composition-core#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-core#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-fastpath-core#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-node-host#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-preserves-core#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-raft-core#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-release-policy#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-release-policy#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-reliability-model-core#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-runtime-admission-core#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-wasm-policy-core#0.1.0",
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
-    "molten-composition-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-composition-core#0.1.0",
-    "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
-    "molten-fastpath-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-fastpath-core#0.1.0",
-    "molten-node-host": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-node-host#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
-    "molten-raft-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-raft-core#0.1.0",
-    "molten-release-policy": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-release-policy#0.1.0",
-    "molten-reliability-model-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-reliability-model-core#0.1.0",
-    "molten-runtime-admission-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0",
-    "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0",
-    "vm-cohort-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
+    "molten": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0",
+    "molten-composition-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-composition-core#0.1.0",
+    "molten-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-core#0.1.0",
+    "molten-fastpath-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-fastpath-core#0.1.0",
+    "molten-node-host": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-node-host#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-preserves-core#0.1.0",
+    "molten-raft-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-raft-core#0.1.0",
+    "molten-release-policy": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-release-policy#0.1.0",
+    "molten-reliability-model-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-reliability-model-core#0.1.0",
+    "molten-runtime-admission-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-runtime-admission-core#0.1.0",
+    "molten-wasm-policy-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-wasm-policy-core#0.1.0",
+    "vm-cohort-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "605010694242a648d6246d7c22976b1c457f218df618feb5efcb524655bd80b7",
-  "inputsHash": "9525682069052c54535a6f60f6b180c8b68cfa9c0d65b5bb0f7914bfc6833676",
+  "cargoLockHash": "09df8bc685b2ee0976c7fb5a760e4e63a45255e278a9d9c6849892c9c3ab475e",
+  "inputsHash": "cad1e4a99a66111990c0b96cf8bb01c135d24fe2aa878b0cb4345143ac302401",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -433,46 +433,6 @@
       "description": "Bounded child-process execution with concurrent capture, deadlines, cancellation, and owned teardown.",
       "license": "AGPL-3.0-or-later",
       "repository": "https://github.com/OnixResearch/bounded-exec"
-    },
-    "git+https://github.com/OnixResearch/cairn.git?rev=3b4c280b893f2709aebea21fc51a4f9eeba3fe3b#cairn-core@0.1.0": {
-      "crateName": "cairn-core",
-      "version": "0.1.0",
-      "edition": "2021",
-      "sha256": null,
-      "source": {
-        "type": "git",
-        "url": "https://github.com/OnixResearch/cairn.git",
-        "rev": "3b4c280b893f2709aebea21fc51a4f9eeba3fe3b",
-        "subDir": "crates/cairn-core",
-        "sha256": "sha256-F1J1IE0gquK3y0F99MPNQGV9gxwNB8TGNKR9FEgB0nw="
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
-          "externCrateName": "blake3"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@4.996.0",
-          "externCrateName": "preserves"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
-          "externCrateName": "serde_json"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/onixresearch/cairn"
     },
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
@@ -914,7 +874,7 @@
       "license": "MPL-2.0",
       "repository": "https://github.com/OnixResearch/valence"
     },
-    "git+https://github.com/brittonr/chaoscontrol.git?rev=b8c440ea3b19df796542e58e8ee36200e1c3db85#chaoscontrol-snapshot-descriptor@0.1.0": {
+    "git+https://github.com/brittonr/chaoscontrol.git?rev=ec8aa799bad4735bf1028a092ca39feb08fb4bb7#chaoscontrol-snapshot-descriptor@0.1.0": {
       "crateName": "chaoscontrol-snapshot-descriptor",
       "version": "0.1.0",
       "edition": "2021",
@@ -922,9 +882,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/brittonr/chaoscontrol.git",
-        "rev": "b8c440ea3b19df796542e58e8ee36200e1c3db85",
+        "rev": "ec8aa799bad4735bf1028a092ca39feb08fb4bb7",
         "subDir": "crates/chaoscontrol-snapshot-descriptor",
-        "sha256": "sha256-rFuxBDZY7Z9v1/KDT/C4jZJqXSOxa4XI5AQoC0pgrEU="
+        "sha256": "sha256-BE2LOEEOiKEtMbttrpR4qRRh00eFlBlGL45E7epz5VE="
       },
       "features": [],
       "dependencies": [
@@ -2016,7 +1976,7 @@
       "license": "AGPL-3.0-or-later",
       "repository": "rad:zqhtZvsteJhxCJE96dMAZSZ9y1PX"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins#molten@0.1.0": {
       "crateName": "molten",
       "version": "0.1.0",
       "edition": "2024",
@@ -2058,10 +2018,6 @@
           "externCrateName": "bounded_exec"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/cairn.git?rev=3b4c280b893f2709aebea21fc51a4f9eeba3fe3b#cairn-core@0.1.0",
-          "externCrateName": "cairn"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-fs-ext@3.4.5",
           "externCrateName": "cap_fs_ext"
         },
@@ -2070,7 +2026,7 @@
           "externCrateName": "cap_std"
         },
         {
-          "packageId": "git+https://github.com/brittonr/chaoscontrol.git?rev=b8c440ea3b19df796542e58e8ee36200e1c3db85#chaoscontrol-snapshot-descriptor@0.1.0",
+          "packageId": "git+https://github.com/brittonr/chaoscontrol.git?rev=ec8aa799bad4735bf1028a092ca39feb08fb4bb7#chaoscontrol-snapshot-descriptor@0.1.0",
           "externCrateName": "chaoscontrol_snapshot_descriptor"
         },
         {
@@ -2134,39 +2090,39 @@
           "externCrateName": "mantle_wasm_consumer_verifier"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-composition-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-composition-core#0.1.0",
           "externCrateName": "molten_composition_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-fastpath-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-fastpath-core#0.1.0",
           "externCrateName": "molten_fastpath_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-node-host#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-node-host#0.1.0",
           "externCrateName": "molten_node_host"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-raft-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-raft-core#0.1.0",
           "externCrateName": "molten_raft_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-reliability-model-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-reliability-model-core#0.1.0",
           "externCrateName": "molten_reliability_model_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-runtime-admission-core#0.1.0",
           "externCrateName": "molten_runtime_admission_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-wasm-policy-core#0.1.0",
           "externCrateName": "molten_wasm_policy_core"
         },
         {
@@ -2374,7 +2330,7 @@
       "description": "Aspen: a Rust runtime for distributed systems with explicit authority, bounded effects, and deterministic replay",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-composition-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-composition-core#0.1.0": {
       "crateName": "molten-composition-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2404,7 +2360,7 @@
       "description": "no_std service recovery composition vocabulary and property evaluation for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2486,7 +2442,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-fastpath-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-fastpath-core#0.1.0": {
       "crateName": "molten-fastpath-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2516,7 +2472,7 @@
       "description": "no_std bounded consensus fast-path design model for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-node-host#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-node-host#0.1.0": {
       "crateName": "molten-node-host",
       "version": "0.1.0",
       "edition": "2024",
@@ -2538,11 +2494,11 @@
           "externCrateName": "cap_std"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2569,7 +2525,7 @@
       "description": "Capability-rooted node host boundary for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2604,7 +2560,7 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-raft-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-raft-core#0.1.0": {
       "crateName": "molten-raft-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2616,7 +2572,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         }
       ],
@@ -2643,7 +2599,7 @@
       "description": "no_std replicated Raft state machine, transitions, and effect plans for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-release-policy#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-release-policy#0.1.0": {
       "crateName": "molten-release-policy",
       "version": "0.1.0",
       "edition": "2024",
@@ -2659,7 +2615,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
@@ -2687,7 +2643,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-reliability-model-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-reliability-model-core#0.1.0": {
       "crateName": "molten-reliability-model-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2730,7 +2686,7 @@
       "description": "no_std register workload, history, and fault-profile models for Aspen live reliability",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2760,7 +2716,7 @@
       "description": "no_std runtime capability and deny-rule admission for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/crates/molten-wasm-policy-core#0.1.0": {
       "crateName": "molten-wasm-policy-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2803,7 +2759,7 @@
       "description": "no_std Wasm component admission, profile, and optimization policy for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/vendor/vm-cohort/crates/vm-cohort-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-governance-pins/vendor/vm-cohort/crates/vm-cohort-core#0.1.0": {
       "crateName": "vm-cohort-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -18945,41 +18901,6 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-num/num-bigint"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#num-complex@0.4.6": {
-      "crateName": "num-complex",
-      "version": "0.4.6",
-      "edition": "2021",
-      "sha256": "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-traits@0.2.19",
-          "externCrateName": "num_traits"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "The Rust Project Developers"
-      ],
-      "description": "Complex numbers implementation for Rust",
-      "homepage": "https://github.com/rust-num/num-complex",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/rust-num/num-complex"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#num-conv@0.2.2": {
       "crateName": "num-conv",
       "version": "0.2.2",
@@ -19052,10 +18973,7 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [
-        "i128",
-        "std"
-      ],
+      "features": [],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-integer@0.1.46",
@@ -19148,7 +19066,6 @@
       "features": [
         "default",
         "num-bigint",
-        "num-bigint-std",
         "std"
       ],
       "dependencies": [
@@ -19225,63 +19142,6 @@
       "homepage": "https://github.com/rust-num/num-traits",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-num/num-traits"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#num@0.4.3": {
-      "crateName": "num",
-      "version": "0.4.3",
-      "edition": "2021",
-      "sha256": "35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "default",
-        "num-bigint",
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-bigint@0.4.6",
-          "externCrateName": "num_bigint"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-complex@0.4.6",
-          "externCrateName": "num_complex"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-integer@0.1.46",
-          "externCrateName": "num_integer"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-iter@0.1.45",
-          "externCrateName": "num_iter"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-rational@0.4.2",
-          "externCrateName": "num_rational"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-traits@0.2.19",
-          "externCrateName": "num_traits"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "The Rust Project Developers"
-      ],
-      "description": "A collection of numeric types and traits for Rust, including bigint, complex, rational, range iterators, generic integers, and more! ",
-      "homepage": "https://github.com/rust-num/num",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/rust-num/num"
     },
     "registry+https://github.com/rust-lang/crates.io-index#num_enum@0.7.6": {
       "crateName": "num_enum",
@@ -21128,63 +20988,6 @@
         "Tony Garnock-Jones <tonyg@leastfixedpoint.com>"
       ],
       "description": "Implementation of Preserves Schema code generation and support for Rust.",
-      "homepage": "https://preserves.dev/",
-      "license": "Apache-2.0",
-      "repository": "https://gitlab.com/preserves/preserves-rs"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#preserves@4.996.0": {
-      "crateName": "preserves",
-      "version": "4.996.0",
-      "edition": "2018",
-      "sha256": "6c921411091a6e538644181cee222cf93963bf792d2ed22dc072a7df9361cc12",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.13.1",
-          "externCrateName": "base64"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#dtoa@0.4.8",
-          "externCrateName": "dtoa"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#lazy_static@1.5.0",
-          "externCrateName": "lazy_static"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num@0.4.3",
-          "externCrateName": "num"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#regex@1.12.3",
-          "externCrateName": "regex"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
-          "externCrateName": "serde"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_bytes@0.11.19",
-          "externCrateName": "serde_bytes"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Tony Garnock-Jones <tonyg@leastfixedpoint.com>"
-      ],
-      "description": "Implementation of the Preserves serialization format via serde.",
       "homepage": "https://preserves.dev/",
       "license": "Apache-2.0",
       "repository": "https://gitlab.com/preserves/preserves-rs"

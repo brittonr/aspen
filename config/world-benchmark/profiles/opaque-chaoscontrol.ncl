@@ -43,7 +43,7 @@ let MaxPeakMemoryBytes = 536870912 in
       max_peak_memory_bytes = MaxPeakMemoryBytes,
     },
     repetitions = Repetitions,
-    hardware_cohort = "chaoscontrol-exact-x86-kvm-v1",
+    hardware_cohort = "chaoscontrol-exact-x86-kvm-v2",
     thresholds = [
       {
         name = "snapshot-copied-page-ceiling",

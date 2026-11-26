@@ -102,10 +102,6 @@ fn parse_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> Resul
             other => return Err(format!("unknown argument: {other}")),
         }
     }
-    if evidence_sources.is_empty() {
-        evidence_sources.insert("valence-integrity".to_owned(), root.join("../valence"));
-        evidence_sources.insert("octet-cutover".to_owned(), root.join("../octet"));
-    }
     Ok(Arguments {
         root,
         profile,
@@ -145,9 +141,9 @@ mod tests {
             "--root",
             "fixture",
             "--evidence-source",
-            "valence-integrity=../valence",
+            "valence-integrity=/nix/store/valence-src",
             "--evidence-source",
-            "octet-cutover=../octet",
+            "octet-cutover=/nix/store/octet-toolchain",
         ];
         let parsed = parse_arguments(arguments.into_iter().map(std::ffi::OsString::from)).expect("arguments parse");
         assert_eq!(parsed.root, Path::new("fixture"));
@@ -160,5 +156,12 @@ mod tests {
         assert!(parse_arguments(duplicate.into_iter().map(std::ffi::OsString::from)).is_err());
         let malformed = ["--evidence-source", "missing-separator"];
         assert!(parse_arguments(malformed.into_iter().map(std::ffi::OsString::from)).is_err());
+    }
+
+    #[test]
+    fn argument_parser_never_substitutes_sibling_checkouts_for_missing_evidence_sources() {
+        let parsed =
+            parse_arguments(["--root", "fixture"].into_iter().map(std::ffi::OsString::from)).expect("arguments parse");
+        assert!(parsed.evidence_sources.is_empty());
     }
 }

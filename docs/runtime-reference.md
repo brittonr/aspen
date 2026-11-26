@@ -222,7 +222,6 @@ For an existing development workspace, explicit sibling overrides select local i
 ```sh
 nix run \
   --override-input basalt-src path:../basalt \
-  --override-input cairn-src path:../cairn \
   --override-input valence-src path:../valence \
   --override-input onixpkgs path:../onixpkgs \
   .#molten -- cluster status --state-root target/cluster

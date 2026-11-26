@@ -80,7 +80,7 @@ the measured guest/campaign task remains unchecked and the change stays active.
 
 The first requested executor profile is single-vCPU per guest, not SMP. Use the existing ChaosControl Rust guest image/process bundle and `chaoscontrol_smr::observation::guest::MultiNodeGuestIntake`, not a new control service or qualification report. At reviewed ChaosControl source ec8aa799bad4735bf1028a092ca39feb08fb4bb7 (issue baseline), GuestSource binds guest_id, executable_ref, source_revision_ref, adapter_ref and launch_contract_ref. The intake requires at least two distinct guest IDs and exact participant-source membership. Its shell must independently remeasure retained artifact bytes, emit actual protocol observations plus complete drains, and run the existing cohort/history validators. Those validators do not attest to execution or grant replay promotion.
 
-Carry exact client source, binary, image/initrd, kernel, complete build/runtime closure, adapter, independent oracle, property catalog, generator and workload schema identities into that existing evidence path. `guest_dependency_blockers` checks identity availability and the single-vCPU prerequisite only; empty blockers is preflight, never guest qualification. The existing root Cargo/Nix pin `b8c440ea3b19df796542e58e8ee36200e1c3db85` still supplies snapshot descriptors only. The separate optional offline consumer below pins `chaoscontrol-smr` at `ec8aa799bad4735bf1028a092ca39feb08fb4bb7`; neither input is guest-execution evidence.
+Carry exact client source, binary, image/initrd, kernel, complete build/runtime closure, adapter, independent oracle, property catalog, generator and workload schema identities into that existing evidence path. `guest_dependency_blockers` checks identity availability and the single-vCPU prerequisite only; empty blockers is preflight, never guest qualification. Aspen pins one ChaosControl revision, `ec8aa799bad4735bf1028a092ca39feb08fb4bb7`, in Cargo and Nix: it supplies the snapshot descriptors and, for the optional offline consumer below, `chaoscontrol-smr`. Neither package is guest-execution evidence.
 
 ### Exact remaining prerequisites
 
@@ -95,9 +95,9 @@ The native boundary needs no guest package aliases or new runtime dependencies. 
 
 The opt-in `chaoscontrol-conformance` feature exposes
 `molten::fabric_consistency::chaoscontrol::conformance::{wire, admission}` and
-`molten test chaoscontrol`. It uses `chaoscontrol-smr` at immutable revision
-`ec8aa799bad4735bf1028a092ca39feb08fb4bb7` through the distinct
-`chaoscontrol-conformance-src` Nix input. Default packages and backends are unchanged.
+`molten test chaoscontrol`. It uses `chaoscontrol-smr` at the single reviewed ChaosControl
+revision `ec8aa799bad4735bf1028a092ca39feb08fb4bb7`, the same `chaoscontrol-src` Nix input
+that supplies the snapshot descriptor. Default packages and backends are unchanged.
 Aspen consensus/evidence maintainers own this consumer; ChaosControl owns the
 producer validators and their versioned projection/chain domains.
 
