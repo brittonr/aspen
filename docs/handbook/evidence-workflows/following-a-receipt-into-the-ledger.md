@@ -24,7 +24,7 @@ The link has its own canonical Preserves+BLAKE3 identity. It names the payload w
 
 ## 3. Follow append through storage
 
-The [append implementation](../../../src/evidence/parts/chain/p009/body.rs) parses the link, builds the existing chain index, and reads the payload through `ledger::read_artifact`. An unavailable or hash-mismatched payload stops this path. For a new link, it obtains the prior head through the chain admission path and imports the link itself.
+The [append implementation](../../../crates/molten-evidence-proof-core/src/chain/admission/admit.rs) parses the link, builds the existing chain index, and reads the payload through the chain artifact store, which the shell binds to `ledger::read_artifact`. An unavailable or hash-mismatched payload stops this path. For a new link, it obtains the prior head through the chain admission path and imports the link itself.
 
 The [ledger import implementation](../../../src/ledger/parts/mod/p000/body.rs) derives canonical bytes and a canonical ref. An existing content file is parsed and rehashed before reuse; a missing file is written. Content naming is handled by the ledger rather than by an operator fabricating a pathname.
 
@@ -57,5 +57,6 @@ A useful handoff records the scope tuple, payload ref, link ref, append receipt 
 - [Proof workflow](../../proof-workflow.md)
 - [Checked-in chain fixture](../../../src/evidence/parts/chain/tests/m000/p000/body.rs)
 - [Fixture payload helper](../../../src/evidence/parts/chain/tests/m000/p005/body.rs)
-- [Chain append implementation](../../../src/evidence/parts/chain/p009/body.rs)
+- [Chain append implementation](../../../crates/molten-evidence-proof-core/src/chain/admission/admit.rs)
+- [Ledger chain store](../../../src/evidence/chain.rs)
 - [Ledger import and readback](../../../src/ledger/parts/mod/p000/body.rs)

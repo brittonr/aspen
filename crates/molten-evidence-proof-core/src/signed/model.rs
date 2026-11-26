@@ -1,6 +1,17 @@
 //! Parsed signed receipts and keys, and the borrowed inputs and policies that produce or check
 //! them.
 
+/// The receipt to sign and the signer's identity. `V` is the receipt's value type: the kernel signs
+/// packed values; the shell keeps its `IOValue` form of this input.
+pub struct SignReceiptInput<'a, V = molten_preserves_core::model::PackedValue> {
+    pub receipt: &'a V,
+    pub signer: &'a str,
+    pub purpose: &'a str,
+    pub trust_root: &'a str,
+    pub key: &'a str,
+    pub parents: &'a [String],
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignedReceipt {
     pub envelope_ref: String,

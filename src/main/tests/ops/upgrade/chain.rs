@@ -48,7 +48,7 @@ fn append_genesis_chain_link(ledger: &Path, chain: &molten::evidence_chain::Chai
         molten::evidence_chain::ChainProducer::new("node:cli", test_ref("producer-key")),
         test_ref("genesis-input"),
     );
-    let link_value = molten::evidence_chain::chain_link_value(&input);
+    let link_value = molten::evidence_chain::chain_link_value(&input).expect("encode chain link");
     let link = molten::evidence_chain::parse_chain_link(&link_value).expect("parse chain link");
     molten::evidence_chain::append_chain_link(ledger, &link_value).expect("append chain link");
     link.link_ref

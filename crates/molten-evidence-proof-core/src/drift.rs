@@ -1,13 +1,15 @@
 //! Deterministic drift comparison: two evidence summaries of one workflow must agree on every field
 //! that is not a declared, explicitly volatile variance. The first unexplained difference denies.
 
-mod normalize;
+mod intake;
+mod receipt;
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
+pub use receipt::Comparison;
+pub use receipt::artifact_summary;
+pub use receipt::compare;
+pub use receipt::comparison_value;
 
-use crate::error::EvidenceError;
-use crate::error::Result;
+use crate::error::*;
 
 pub const DRIFT_COMPARISON_SCHEMA: &str = "molten.testing.deterministic-drift.comparison.v1";
 pub const MAX_DRIFT_FIELDS: usize = 512;
@@ -61,7 +63,7 @@ pub struct Assessment {
 /// Normalizes both summaries and reports the first unexplained divergence, if any.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn assess(input: &ComparisonInput) -> Result<Assessment> {
-    let normalized = normalize::normalize_input(input)?;
+    let normalized = intake::normalize_input(input)?;
     let diagnostics = first_divergence(&normalized)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_owned();
     Ok(Assessment {
@@ -79,16 +81,16 @@ pub fn validate_comparison_parts(
     diagnostics: &[Diagnostic],
     normalized_fields: &[EvidenceField],
 ) -> Result<()> {
-    normalize::validate_text("workflow", workflow)?;
+    intake::validate_text("workflow", workflow)?;
     validate_decision(decision)?;
     ensure_bound("drift normalized field count", normalized_fields.len())?;
     for field in normalized_fields {
-        normalize::validate_field(field)?;
+        intake::validate_field(field)?;
     }
     ensure_bound("drift diagnostic count", diagnostics.len())?;
     for diagnostic in diagnostics {
-        normalize::validate_text("diagnostic path", &diagnostic.path)?;
-        normalize::validate_text("diagnostic kind", &diagnostic.kind)?;
+        intake::validate_text("diagnostic path", &diagnostic.path)?;
+        intake::validate_text("diagnostic kind", &diagnostic.kind)?;
     }
     Ok(())
 }
@@ -108,8 +110,8 @@ fn validate_decision(decision: &str) -> Result<()> {
     }
 }
 
-fn first_divergence(normalized: &normalize::NormalizedInput) -> Result<Vec<Diagnostic>> {
-    let mut paths = BTreeSet::new();
+fn first_divergence(normalized: &intake::NormalizedInput) -> Result<Vec<Diagnostic>> {
+    let mut paths = alloc::collections::BTreeSet::new();
     paths.extend(normalized.left_fields.keys().cloned());
     paths.extend(normalized.right_fields.keys().cloned());
     for path in paths {
@@ -125,8 +127,8 @@ fn first_divergence(normalized: &normalize::NormalizedInput) -> Result<Vec<Diagn
 
 fn field_divergence(
     path: &str,
-    left_fields: &BTreeMap<String, EvidenceField>,
-    right_fields: &BTreeMap<String, EvidenceField>,
+    left_fields: &alloc::collections::BTreeMap<String, EvidenceField>,
+    right_fields: &alloc::collections::BTreeMap<String, EvidenceField>,
 ) -> Result<Option<Diagnostic>> {
     match (left_fields.get(path), right_fields.get(path)) {
         (Some(left), Some(right)) if left.is_ref != right.is_ref => {

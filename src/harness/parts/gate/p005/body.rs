@@ -5,7 +5,7 @@ fn verify_value(
     payload_refs: &[String],
     ends: &LinkEnds<'_>,
     predicate_receipt_refs: &[String],
-) -> IoValue {
+) -> Result<IoValue> {
     let verify_diagnostics = Vec::new();
     let verify_receipt = crate::evidence_chain::ChainVerifyReceiptValueInput {
         decision: "pass",

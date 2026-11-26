@@ -27,35 +27,35 @@ fn pass_predicates(link: &PassLink) -> Result<PassPredicates> {
             input_refs: &link.payload_refs,
             context_refs: &link.context_refs,
             checks: &genesis_checks,
-        }),
+        })?,
         pass_predicate(Pred {
             predicate: crate::evidence_chain::SEGMENT_NO_GAP_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.payload_refs,
             context_refs: &link.context_refs,
             checks: &segment_checks,
-        }),
+        })?,
         pass_predicate(Pred {
             predicate: crate::evidence_chain::SEGMENT_NO_FORK_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.subject_refs,
             context_refs: &link.context_refs,
             checks: &fork_checks,
-        }),
+        })?,
         pass_predicate(Pred {
             predicate: crate::evidence_chain::DESCENDS_FROM_ANCHOR_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.subject_refs,
             context_refs: &link.context_refs,
             checks: &anchor_checks,
-        }),
+        })?,
         pass_predicate(Pred {
             predicate: crate::evidence_chain::CHECKPOINT_COVERS_RANGE_PREDICATE,
             subject_refs: &link.subject_refs,
             input_refs: &link.payload_refs,
             context_refs: &link.context_refs,
             checks: &checkpoint_checks,
-        }),
+        })?,
     ];
     let (refs, range_ref) = pass_predicate_refs(&values)?;
     Ok(PassPredicates {
@@ -83,7 +83,7 @@ fn pass_predicate_refs(values: &[IoValue]) -> Result<(Vec<String>, String)> {
     ))
 }
 
-fn pass_verify_value(link: &PassLink, predicates: &PassPredicates) -> IoValue {
+fn pass_verify_value(link: &PassLink, predicates: &PassPredicates) -> Result<IoValue> {
     let diagnostics = Vec::new();
     let receipt = crate::evidence_chain::ChainVerifyReceiptValueInput {
         decision: "pass",
@@ -107,9 +107,9 @@ fn pass_verify_value(link: &PassLink, predicates: &PassPredicates) -> IoValue {
 fn pass_artifacts(link: &PassLink, predicates: &PassPredicates, suite_ref: &str) -> Result<PassArtifacts> {
     let policy_refs = vec![suite_ref.to_string()];
     let anchor_value =
-        crate::evidence_chain::chain_anchor_value(&link.chain, &link.link_ref, &policy_refs, &link.producer);
+        crate::evidence_chain::chain_anchor_value(&link.chain, &link.link_ref, &policy_refs, &link.producer)?;
     let anchor_ref = canonical_hash(&anchor_value)?;
-    let verify_value = pass_verify_value(link, predicates);
+    let verify_value = pass_verify_value(link, predicates)?;
     let verify_ref = canonical_hash(&verify_value)?;
     let checkpoint_value =
         crate::evidence_chain::chain_checkpoint_value(&crate::evidence_chain::ChainCheckpointInput {
@@ -127,7 +127,7 @@ fn pass_artifacts(link: &PassLink, predicates: &PassPredicates, suite_ref: &str)
                 crate::evidence_chain::ChainCheck::pass("verified-range"),
                 crate::evidence_chain::ChainCheck::pass("checkpoint-freshness"),
             ],
-        });
+        })?;
     let checkpoint_ref = canonical_hash(&checkpoint_value)?;
     Ok(PassArtifacts {
         anchor_ref,

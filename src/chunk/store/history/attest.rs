@@ -25,7 +25,7 @@ pub(super) fn pass_evidence(
         link_refs,
         receipt_refs,
         ends: &ends,
-    });
+    })?;
     let predicate_refs = predicate_values
         .iter()
         .map(crate::evidence_chain::parse_chain_predicate_receipt)
@@ -39,7 +39,7 @@ pub(super) fn pass_evidence(
         receipt_refs,
         ends: &ends,
         predicate_refs: &predicate_refs,
-    });
+    })?;
     let verify_ref = crate::preserves_rail::canonical_hash(&verify_value)?;
     Ok(PassEvidence {
         predicate_values,
@@ -68,7 +68,7 @@ struct PredicateInput<'a> {
     ends: &'a Ends,
 }
 
-fn predicate_set(input: PredicateInput<'_>) -> Vec<preserves::IOValue> {
+fn predicate_set(input: PredicateInput<'_>) -> crate::error::Result<Vec<preserves::IOValue>> {
     let context_refs = vec![
         input.manifest.manifest_ref.clone(),
         input.manifest.root_ref.clone(),
@@ -91,40 +91,48 @@ fn predicate_set(input: PredicateInput<'_>) -> Vec<preserves::IOValue> {
         crate::evidence_chain::ChainCheck::pass("checkpoint-range-coverage"),
         crate::evidence_chain::ChainCheck::pass("verified-range"),
     ];
-    vec![
-        crate::evidence_chain::chain_predicate_receipt_value(&crate::evidence_chain::ChainPredicateReceiptValueInput {
-            predicate: crate::evidence_chain::SEGMENT_NO_GAP_PREDICATE,
-            decision: "pass",
-            subject_refs: input.link_refs,
-            input_refs: input.receipt_refs,
-            context_refs: &context_refs,
-            checks: &segment_checks,
-        }),
-        crate::evidence_chain::chain_predicate_receipt_value(&crate::evidence_chain::ChainPredicateReceiptValueInput {
-            predicate: crate::evidence_chain::SEGMENT_NO_FORK_PREDICATE,
-            decision: "pass",
-            subject_refs: std::slice::from_ref(&input.ends.head_ref),
-            input_refs: input.link_refs,
-            context_refs: &context_refs,
-            checks: &fork_checks,
-        }),
-        crate::evidence_chain::chain_predicate_receipt_value(&crate::evidence_chain::ChainPredicateReceiptValueInput {
-            predicate: crate::evidence_chain::DESCENDS_FROM_ANCHOR_PREDICATE,
-            decision: "pass",
-            subject_refs: &anchor_subject_refs,
-            input_refs: input.link_refs,
-            context_refs: &context_refs,
-            checks: &anchor_checks,
-        }),
-        crate::evidence_chain::chain_predicate_receipt_value(&crate::evidence_chain::ChainPredicateReceiptValueInput {
-            predicate: crate::evidence_chain::CHECKPOINT_COVERS_RANGE_PREDICATE,
-            decision: "pass",
-            subject_refs: input.link_refs,
-            input_refs: input.receipt_refs,
-            context_refs: &context_refs,
-            checks: &checkpoint_checks,
-        }),
-    ]
+    Ok(vec![
+        crate::evidence_chain::chain_predicate_receipt_value(
+            &crate::evidence_chain::ChainPredicateReceiptValueInput {
+                predicate: crate::evidence_chain::SEGMENT_NO_GAP_PREDICATE,
+                decision: "pass",
+                subject_refs: input.link_refs,
+                input_refs: input.receipt_refs,
+                context_refs: &context_refs,
+                checks: &segment_checks,
+            },
+        )?,
+        crate::evidence_chain::chain_predicate_receipt_value(
+            &crate::evidence_chain::ChainPredicateReceiptValueInput {
+                predicate: crate::evidence_chain::SEGMENT_NO_FORK_PREDICATE,
+                decision: "pass",
+                subject_refs: std::slice::from_ref(&input.ends.head_ref),
+                input_refs: input.link_refs,
+                context_refs: &context_refs,
+                checks: &fork_checks,
+            },
+        )?,
+        crate::evidence_chain::chain_predicate_receipt_value(
+            &crate::evidence_chain::ChainPredicateReceiptValueInput {
+                predicate: crate::evidence_chain::DESCENDS_FROM_ANCHOR_PREDICATE,
+                decision: "pass",
+                subject_refs: &anchor_subject_refs,
+                input_refs: input.link_refs,
+                context_refs: &context_refs,
+                checks: &anchor_checks,
+            },
+        )?,
+        crate::evidence_chain::chain_predicate_receipt_value(
+            &crate::evidence_chain::ChainPredicateReceiptValueInput {
+                predicate: crate::evidence_chain::CHECKPOINT_COVERS_RANGE_PREDICATE,
+                decision: "pass",
+                subject_refs: input.link_refs,
+                input_refs: input.receipt_refs,
+                context_refs: &context_refs,
+                checks: &checkpoint_checks,
+            },
+        )?,
+    ])
 }
 
 struct VerifyInput<'a> {
@@ -135,7 +143,7 @@ struct VerifyInput<'a> {
     predicate_refs: &'a [String],
 }
 
-fn verify_value(input: VerifyInput<'_>) -> preserves::IOValue {
+fn verify_value(input: VerifyInput<'_>) -> crate::error::Result<preserves::IOValue> {
     let verify_diagnostics = Vec::new();
     let verify_receipt = crate::evidence_chain::ChainVerifyReceiptValueInput {
         decision: "pass",

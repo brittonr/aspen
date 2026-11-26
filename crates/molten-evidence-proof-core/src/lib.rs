@@ -41,9 +41,39 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub mod chain;
+/// Publishes `$target`, a module mounted under a name its items do not repeat, at the path callers
+/// use, as the root crate's `compat_module!` facade does.
+macro_rules! compat_module {
+    ($name:ident, $target:ident) => {
+        pub mod $name {
+            pub use super::$target::*;
+        }
+    };
+}
+
+#[doc(hidden)]
+#[path = "signed/mod.rs"]
+pub mod attestation;
+#[doc(hidden)]
+#[path = "traceability/mod.rs"]
+pub mod conformance;
+#[doc(hidden)]
+#[path = "error.rs"]
+pub mod denial;
 pub mod drift;
-pub mod error;
+pub mod hardening;
+#[doc(hidden)]
+#[path = "chain/mod.rs"]
+pub mod lineage;
+#[doc(hidden)]
+#[path = "provenance/mod.rs"]
+pub mod origin;
+mod packed;
 pub mod prooftrace;
 pub mod refs;
-pub mod signed;
+
+compat_module!(chain, lineage);
+compat_module!(error, denial);
+compat_module!(provenance, origin);
+compat_module!(signed, attestation);
+compat_module!(traceability, conformance);

@@ -231,7 +231,7 @@
         })
         .expect("verify reproducible build");
         let pass = evaluate(&EvaluationInput {
-            operation: OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
+            operation: molten_evidence_proof_core::provenance::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
             profile: "node-control",
             artifact_ref: &case.artifact_ref,
             provenance_values: std::slice::from_ref(&case.provenance),
@@ -259,7 +259,7 @@
         })
         .expect("verify wrong artifact");
         let eval = evaluate(&EvaluationInput {
-            operation: OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
+            operation: molten_evidence_proof_core::provenance::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
             profile: "node-control",
             artifact_ref: &case.artifact_ref,
             provenance_values: std::slice::from_ref(&case.provenance),

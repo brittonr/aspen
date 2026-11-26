@@ -1,16 +1,14 @@
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 
-use molten_preserves_core::identity::ContentRef;
-
-use super::append::prior_head;
-use super::checkpoint::validate_checkpoint_against_index;
-use super::diagnose::select_head_for_verification;
-use super::diagnose::validate_verified_segment;
+use super::admission::append::*;
+use super::admission::succession::*;
+use super::inspection::diagnose::*;
 use super::*;
-use crate::error::EvidenceError;
+
+mod walkers;
 
 fn reference(label: &str) -> String {
-    ContentRef::of_bytes(label.as_bytes()).into_string()
+    molten_preserves_core::identity::ContentRef::of_bytes(label.as_bytes()).into_string()
 }
 
 fn scope() -> ChainScope {
@@ -125,22 +123,19 @@ fn verification_selects_heads_and_flags_gaps() {
     let second = successor(&first, "b");
     let index = indexed(&[&first, &second]);
     let heads = index.heads_for_chain(&scope());
-    let mut diagnostics = Vec::new();
-    let selected = select_head_for_verification(Some(&first.link_ref), &heads, &index, &scope(), &mut diagnostics);
+    let (selected, diagnostic) = select_head_for_verification(Some(&first.link_ref), &heads, &index, &scope());
     assert_eq!(selected.as_deref(), Some(first.link_ref.as_str()));
-    assert_eq!(diagnostics[0].kind, "stale-head");
+    assert_eq!(diagnostic.map(|diagnostic| diagnostic.kind).as_deref(), Some("stale-head"));
 
-    let mut clean = Vec::new();
-    validate_verified_segment(&index, None, &[first.link_ref.clone(), second.link_ref.clone()], &mut clean);
+    let clean = validate_verified_segment(&index, None, &[first.link_ref.clone(), second.link_ref.clone()]);
     assert!(clean.is_empty());
-    let mut gap = Vec::new();
-    validate_verified_segment(&index, None, &[first.link_ref.clone(), reference("missing")], &mut gap);
+    let gap = validate_verified_segment(&index, None, &[first.link_ref.clone(), reference("missing")]);
     assert_eq!(gap[0].kind, "gap");
-    assert_eq!(diagnose::predicate_decision(&gap, ChainForkPolicy::RetainForkEvidence, diagnose::GAP_KINDS), "fail");
+    assert_eq!(predicate_decision(&gap, ChainForkPolicy::RetainForkEvidence, GAP_KINDS), "fail");
     let fork = vec![ChainDiagnostic::new("fork", "two heads", Vec::new())];
-    assert_eq!(diagnose::segment_decision(&fork, ChainForkPolicy::RetainForkEvidence), "pass");
-    assert_eq!(diagnose::fork_decision(&fork, ChainForkPolicy::RetainForkEvidence), "retained");
-    assert_eq!(diagnose::segment_decision(&fork, ChainForkPolicy::RejectUnexpectedForks), "fail");
+    assert_eq!(segment_decision(&fork, ChainForkPolicy::RetainForkEvidence), "pass");
+    assert_eq!(fork_decision(&fork, ChainForkPolicy::RetainForkEvidence), "retained");
+    assert_eq!(segment_decision(&fork, ChainForkPolicy::RejectUnexpectedForks), "fail");
 }
 
 #[test]

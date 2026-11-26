@@ -7,7 +7,7 @@
 
 mod checks;
 
-use checks::StepFailure;
+use checks::*;
 
 const MAX_STEPS: usize = 128;
 

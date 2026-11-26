@@ -18,7 +18,7 @@
         payload_label: &str,
     ) -> IoValue {
         let payload = stored_payload(root, payload_label);
-        match previous {
+        let value = match previous {
             Some(previous) => crate::evidence_chain::chain_link_value(&crate::evidence_chain::ChainLinkInput::append(
                 previous,
                 payload,
@@ -33,7 +33,8 @@
                 sample_producer(),
                 ref_for(&format!("genesis-input-{payload_label}")),
             )),
-        }
+        };
+        value.expect("test chain link value")
     }
 
     fn stored_payload(root: &Path, label: &str) -> crate::evidence_chain::ChainPayload {

@@ -1,7 +1,5 @@
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 
-use molten_preserves_core::identity::ContentRef;
-
 use super::*;
 
 /// Receipt evidence that already names what it binds; `None` models a receipt the verifier rejects.
@@ -18,7 +16,7 @@ impl StepReceiptVerifier<FakeReceipt> for FakeVerifier {
 }
 
 fn reference(name: &str) -> String {
-    ContentRef::of_bytes(name.as_bytes()).into_string()
+    molten_preserves_core::identity::ContentRef::of_bytes(name.as_bytes()).into_string()
 }
 
 fn step(before: &str, after: &str, transition: &str) -> Step<FakeReceipt> {

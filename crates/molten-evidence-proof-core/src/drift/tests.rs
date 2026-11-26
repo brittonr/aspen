@@ -1,13 +1,11 @@
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 
-use molten_preserves_core::identity::ContentRef;
-
 use super::*;
 
 const WORKFLOW: &str = "release-evidence-fixture";
 
 fn local_ref(label: &str) -> String {
-    ContentRef::of_bytes(label.as_bytes()).into_string()
+    molten_preserves_core::identity::ContentRef::of_bytes(label.as_bytes()).into_string()
 }
 
 fn field(path: &str, value: &str, is_ref: bool) -> EvidenceField {
@@ -76,7 +74,7 @@ fn first_unexplained_divergence_denies() {
 }
 
 #[test]
-fn kind_and_presence_drift_are_reported() {
+fn kind_and_presence_changes_are_reported() {
     let reference = local_ref("same");
     let kind = assess(&input(vec![field("a", &reference, true)], vec![field("a", &reference, false)], &[]))
         .expect("assess kind drift");

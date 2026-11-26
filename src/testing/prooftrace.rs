@@ -4,10 +4,10 @@
 //! evidence the root crate carries (`preserves::IOValue` lifecycle records) and verifies it with
 //! the lifecycle transition-receipt validator.
 
-use molten_evidence_proof_core::prooftrace::ReceiptBinding;
 pub use molten_evidence_proof_core::prooftrace::Validation;
 
 type IoValue = preserves::IOValue;
+type ReceiptBinding = molten_evidence_proof_core::prooftrace::ReceiptBinding;
 
 /// The receipt evidence one proof-trace step carries.
 #[derive(Debug, Clone, PartialEq, Eq)]

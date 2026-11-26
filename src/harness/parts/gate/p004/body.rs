@@ -166,7 +166,7 @@ fn append_turn_journal_observation(
             trellis_input_ref,
         )
     };
-    let link_value = crate::evidence_chain::chain_link_value(&input);
+    let link_value = crate::evidence_chain::chain_link_value(&input)?;
     let link = crate::evidence_chain::parse_chain_link(&link_value)?;
     builder.payload_refs.push(observation_ref);
     builder.link_values.push(link_value);
@@ -193,10 +193,10 @@ fn build_turn_journal_chain(
     let link_refs = builder.links.iter().map(|link| link.link_ref.clone()).collect::<Vec<_>>();
     let ends = link_ends(&link_refs)?;
     let context_refs = actor_refs(report, &builder.actor_id)?;
-    let predicate_values = predicate_values(&link_refs, &builder.payload_refs, &context_refs, &ends);
+    let predicate_values = predicate_values(&link_refs, &builder.payload_refs, &context_refs, &ends)?;
     let predicate_receipt_refs = predicate_refs(&predicate_values)?;
     let verify_receipt_value =
-        verify_value(&builder.chain, &link_refs, &builder.payload_refs, &ends, &predicate_receipt_refs);
+        verify_value(&builder.chain, &link_refs, &builder.payload_refs, &ends, &predicate_receipt_refs)?;
     let verify_receipt_ref = canonical_hash(&verify_receipt_value)?;
     Ok(TurnJournalChainEvidence {
         actor_id: builder.actor_id,
@@ -233,7 +233,7 @@ fn predicate_values(
     payload_refs: &[String],
     context_refs: &[String],
     ends: &LinkEnds<'_>,
-) -> Vec<IoValue> {
+) -> Result<Vec<IoValue>> {
     let segment_checks = vec![
         crate::evidence_chain::ChainCheck::pass("segment-contiguity"),
         crate::evidence_chain::ChainCheck::pass("canonical-link-order"),
@@ -247,7 +247,7 @@ fn predicate_values(
         crate::evidence_chain::ChainCheck::pass("anchor-descent"),
         crate::evidence_chain::ChainCheck::pass("head-binding"),
     ];
-    vec![
+    Ok(vec![
         crate::evidence_chain::chain_predicate_receipt_value(&crate::evidence_chain::ChainPredicateReceiptValueInput {
             predicate: crate::evidence_chain::SEGMENT_NO_GAP_PREDICATE,
             decision: "pass",
@@ -255,7 +255,7 @@ fn predicate_values(
             input_refs: payload_refs,
             context_refs,
             checks: &segment_checks,
-        }),
+        })?,
         crate::evidence_chain::chain_predicate_receipt_value(&crate::evidence_chain::ChainPredicateReceiptValueInput {
             predicate: crate::evidence_chain::SEGMENT_NO_FORK_PREDICATE,
             decision: "pass",
@@ -263,7 +263,7 @@ fn predicate_values(
             input_refs: link_refs,
             context_refs,
             checks: &fork_checks,
-        }),
+        })?,
         crate::evidence_chain::chain_predicate_receipt_value(&crate::evidence_chain::ChainPredicateReceiptValueInput {
             predicate: crate::evidence_chain::DESCENDS_FROM_ANCHOR_PREDICATE,
             decision: "pass",
@@ -271,8 +271,8 @@ fn predicate_values(
             input_refs: link_refs,
             context_refs,
             checks: &anchor_checks,
-        }),
-    ]
+        })?,
+    ])
 }
 
 fn predicate_refs(values: &[IoValue]) -> Result<Vec<String>> {

@@ -1,7 +1,5 @@
 //! Per-step contract checks: canonical refs, decision vocabulary, check-name order and bounds.
 
-use super::Step;
-
 const MAX_CHECKS: usize = 32;
 const MAX_DIAGNOSTICS: usize = 32;
 
@@ -26,7 +24,7 @@ impl StepFailure {
 pub(super) fn validate_step_contract<R>(
     index: usize,
     final_state_ref: &str,
-    step: &Step<R>,
+    step: &super::Step<R>,
 ) -> Result<(), StepFailure> {
     validate_ref(&step.before_state_ref, "proof trace before state", index, final_state_ref)?;
     validate_ref(&step.transition_ref, "proof trace transition", index, final_state_ref)?;
@@ -47,7 +45,7 @@ pub(super) fn validate_ref(
     final_state_ref: &str,
 ) -> Result<(), StepFailure> {
     crate::refs::validate_content_ref(reference).map_err(|error| {
-        StepFailure::new(accepted_steps, final_state_ref, format!("{label} ref is not canonical: {error}"))
+        StepFailure::new(accepted_steps, final_state_ref, format!("{label} ref is not canonical: {}", error.nested()))
     })
 }
 

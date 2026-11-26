@@ -1,20 +1,17 @@
 //! Content-reference validation reported with the shell's established diagnostics.
 
-use molten_preserves_core::identity::BLAKE3_REF_PREFIX;
-use molten_preserves_core::identity::RefError;
+use molten_preserves_core::identity::*;
 
-use crate::error::EvidenceError;
-use crate::error::Result;
+use crate::error::*;
 
 /// Accepts exactly a canonical `blake3:<64 lowercase hex>` content reference.
 pub fn validate_content_ref(value: &str) -> Result<()> {
-    molten_preserves_core::identity::validate_ref(value)
-        .map_err(|error| EvidenceError::Invalid(ref_diagnostic(value, error)))
+    validate_ref(value).map_err(|error| EvidenceError::Invalid(ref_diagnostic(value, error)))
 }
 
 /// Whether `value` is a canonical content reference.
 pub fn is_content_ref(value: &str) -> bool {
-    molten_preserves_core::identity::validate_ref(value).is_ok()
+    validate_ref(value).is_ok()
 }
 
 fn ref_diagnostic(value: &str, error: RefError) -> String {
