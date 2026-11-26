@@ -5,16 +5,13 @@
 //! demand assertion is owned by the demanding scope, so retracting it withdraws the demand and
 //! owner-scope cleanup removes a dead demander's facts with the rest of its scope.
 
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
-use molten_preserves_core::view::required_string_field;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
+use molten_preserves_core::view::*;
 
-use crate::error::DataspaceError;
-use crate::error::Result;
-use crate::turn::RuntimeAssertion;
-use crate::value::RuntimeValue;
+use crate::datum::*;
+use crate::denial::*;
+use crate::journal::*;
 
 pub const SERVICE_DEMAND_SCHEMA: &str = "runtime-service-demand-v1";
 const SERVICE_DEMAND_RECORD: &str = "runtime-service-demand-v1";
@@ -137,8 +134,9 @@ impl ServiceDemandSet {
     /// is the shell message of the denial.
     pub fn derive(assertions: &[RuntimeAssertion]) -> core::result::Result<Self, Vec<String>> {
         let mut diagnostics = Vec::with_capacity(4);
-        let mut demands: Vec<ServiceDemandAssertion> =
-            Vec::with_capacity(MAX_SERVICE_DEMAND_RECORDS.min(assertions.len()));
+        let mut set = Self {
+            demands: Vec::with_capacity(MAX_SERVICE_DEMAND_RECORDS.min(assertions.len())),
+        };
         let records = assertions
             .iter()
             .map(|assertion| assertion.value.as_packed())
@@ -147,7 +145,7 @@ impl ServiceDemandSet {
             match ServiceDemandAssertion::from_value(value) {
                 // r[impl molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
                 Ok(demand) => {
-                    if !merge_demand(&mut demands, demand) {
+                    if !set.merge(demand) {
                         diagnostics.push("the live service demand set exceeds its bound".to_string());
                         break;
                     }
@@ -156,9 +154,30 @@ impl ServiceDemandSet {
             }
         }
         if diagnostics.is_empty() {
-            Ok(Self { demands })
+            Ok(set)
         } else {
             Err(diagnostics)
+        }
+    }
+
+    /// Merges one demand: a higher-precedence form replaces the same demander's demand for the same
+    /// service. False when a new demand would exceed the bound.
+    fn merge(&mut self, demand: ServiceDemandAssertion) -> bool {
+        let position = self.demands.iter().position(|existing| {
+            existing.demander_ref == demand.demander_ref && existing.service_ref == demand.service_ref
+        });
+        match position {
+            Some(index) => {
+                if demand.kind.precedence() > self.demands[index].kind.precedence() {
+                    self.demands[index] = demand;
+                }
+                true
+            }
+            None if self.demands.len() >= MAX_SERVICE_DEMAND_RECORDS => false,
+            None => {
+                self.demands.push(demand);
+                true
+            }
         }
     }
 
@@ -197,36 +216,8 @@ impl ServiceDemandSet {
     }
 }
 
-/// Merges one demand: a higher-precedence form replaces the same demander's demand for the same
-/// service. False when a new demand would exceed the bound.
-fn merge_demand(demands: &mut Vec<ServiceDemandAssertion>, demand: ServiceDemandAssertion) -> bool {
-    let position = demands.iter().position(|existing| {
-        existing.demander_ref == demand.demander_ref && existing.service_ref == demand.service_ref
-    });
-    match position {
-        Some(index) => {
-            if demand.kind.precedence() > demands[index].kind.precedence() {
-                demands[index] = demand;
-            }
-            true
-        }
-        None if demands.len() >= MAX_SERVICE_DEMAND_RECORDS => false,
-        None => {
-            demands.push(demand);
-            true
-        }
-    }
-}
-
 fn sorted_unique<'a>(refs: impl Iterator<Item = &'a String>) -> Vec<String> {
-    let mut unique: Vec<String> = Vec::new();
-    for reference in refs {
-        if !unique.contains(reference) {
-            unique.push(reference.clone());
-        }
-    }
-    unique.sort();
-    unique
+    refs.cloned().collect::<alloc::collections::BTreeSet<String>>().into_iter().collect()
 }
 
 fn is_demand_record(value: &PackedValue) -> bool {

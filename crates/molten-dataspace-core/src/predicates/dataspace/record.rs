@@ -9,19 +9,13 @@
 //! canonical value ref.
 // r[impl molten.runtime_spine.record_pattern_subset]
 
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::sequence;
-use molten_preserves_core::build::string;
-use molten_preserves_core::build::u64_value;
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::view::required_sequence_field;
-use molten_preserves_core::view::required_string_field;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
+use molten_preserves_core::view::*;
 
-use super::pattern::PatternBindings;
-use super::pattern::RuntimePattern;
-use super::pattern::pattern_error;
-use crate::error::Result;
-use crate::value::RuntimeValue;
+use super::matcher::*;
+use crate::datum::*;
+use crate::denial::*;
 
 pub(crate) const RUNTIME_PATTERN_RECORD_LABEL: &str = "runtime-pattern-record-v1";
 pub(crate) const PATTERN_RECORD_ARITY: u64 = 2;

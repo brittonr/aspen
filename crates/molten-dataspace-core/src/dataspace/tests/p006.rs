@@ -32,7 +32,7 @@ fn hegel_recorded_clock_responses_never_regress_or_exhaust_logical_time(tc: hege
     let recorded = draw_recorded_clock_value(&tc, logical_time);
     let mut state = determinism_state_with_counters(logical_time, 0);
     let request = state
-        .begin_effect_for_step(&Step::Clock {
+        .begin_effect_for_step(&RuntimeStep::Clock {
             actor: "clock-actor".into(),
         })
         .expect("checked sequence")
@@ -60,7 +60,7 @@ fn hegel_recorded_random_values_replay_only_inside_their_range(tc: hegel::TestCa
     };
     let mut state = RuntimeState::new(DETERMINISM_SEED);
     let request = state
-        .begin_effect_for_step(&Step::Random {
+        .begin_effect_for_step(&RuntimeStep::Random {
             actor: "random-actor".into(),
             upper,
         })
@@ -72,8 +72,8 @@ fn hegel_recorded_random_values_replay_only_inside_their_range(tc: hegel::TestCa
     assert_eq!(replayed.is_ok(), recorded < upper, "recorded {recorded} for range 0..{upper}");
 }
 
-pub(super) fn property_demand(kind: ServiceDemandKind, index: usize) -> Assertion {
-    Assertion {
+pub(super) fn property_demand(kind: ServiceDemandKind, index: usize) -> RuntimeAssertion {
+    RuntimeAssertion {
         actor: DETERMINISM_DEMANDER_REF.to_string(),
         value: ServiceDemandAssertion {
             service_ref: DETERMINISM_SERVICE_REF.to_string(),

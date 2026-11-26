@@ -1,16 +1,10 @@
 //! Predicate receipts keep the refs the shell computed before extraction.
 
-use alloc::collections::BTreeSet;
+use alloc::collections::*;
 
-use super::content;
-use super::demo_value;
-use super::goldens::golden;
-use crate::dataspace::RuntimeState;
-use crate::predicates::RecordPatternEntry;
-use crate::predicates::RuntimePattern;
-use crate::predicates::RuntimeServiceDependenciesState;
-use crate::predicates::RuntimeVatRollbackCleanupState;
-use crate::turn::RuntimeStep;
+use super::goldens::*;
+use super::*;
+use crate::predicates::*;
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]

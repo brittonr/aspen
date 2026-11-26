@@ -3,79 +3,85 @@ use super::*;
 #[test]
 fn observer_notifications_coalesce_equal_assertions() {
     // r[verify molten.runtime_spine.assertion_notification_coalescing]
-    let ready = Value::string("service.ready");
-    let pattern = Value::new(RuntimePattern::exact(ready.clone()).to_value());
+    let ready = RuntimeValue::string("service.ready");
+    let pattern = RuntimeValue::new(RuntimePattern::exact(ready.clone()).to_value());
     let mut state = RuntimeState::new(1);
-    let observed = state.apply_step(&Step::Observe {
+    let observed = state.apply_step(&RuntimeStep::Observe {
         actor: "observer-a".into(),
         pattern,
     });
-    assert!(matches!(observed.as_slice(), [Event::ObserveRegistered { .. }, Event::TurnCommitted { .. }]));
+    assert!(matches!(observed.as_slice(), [
+        RuntimeEvent::ObserveRegistered { .. },
+        RuntimeEvent::TurnCommitted { .. }
+    ]));
 
-    let first = state.apply_step(&Step::Assert {
+    let first = state.apply_step(&RuntimeStep::Assert {
         actor: "owner-a".into(),
         value: ready.clone(),
     });
     assert!(matches!(first.as_slice(), [
-        Event::AssertionCommitted { .. },
-        Event::AssertionObserved { .. },
-        Event::TurnCommitted { .. }
+        RuntimeEvent::AssertionCommitted { .. },
+        RuntimeEvent::AssertionObserved { .. },
+        RuntimeEvent::TurnCommitted { .. }
     ]));
 
-    let duplicate_owner = state.apply_step(&Step::Assert {
+    let duplicate_owner = state.apply_step(&RuntimeStep::Assert {
         actor: "owner-b".into(),
         value: ready.clone(),
     });
     assert!(matches!(duplicate_owner.as_slice(), [
-        Event::AssertionCommitted { .. },
-        Event::TurnCommitted { .. }
+        RuntimeEvent::AssertionCommitted { .. },
+        RuntimeEvent::TurnCommitted { .. }
     ]));
 
-    let duplicate_owner_again = state.apply_step(&Step::Assert {
+    let duplicate_owner_again = state.apply_step(&RuntimeStep::Assert {
         actor: "owner-b".into(),
         value: ready,
     });
     assert!(matches!(duplicate_owner_again.as_slice(), [
-        Event::AssertionCommitted { .. },
-        Event::TurnCommitted { .. }
+        RuntimeEvent::AssertionCommitted { .. },
+        RuntimeEvent::TurnCommitted { .. }
     ]));
 }
 
 #[test]
 fn retraction_notifies_only_after_the_last_owner_withdraws() {
     // r[verify molten.runtime_spine.assertion_notification_coalescing]
-    let ready = Value::string("service.ready");
-    let pattern = Value::new(RuntimePattern::exact(ready.clone()).to_value());
+    let ready = RuntimeValue::string("service.ready");
+    let pattern = RuntimeValue::new(RuntimePattern::exact(ready.clone()).to_value());
     let mut state = RuntimeState::new(1);
-    state.apply_step(&Step::Observe {
+    state.apply_step(&RuntimeStep::Observe {
         actor: "observer-a".into(),
         pattern,
     });
-    state.apply_step(&Step::Assert {
+    state.apply_step(&RuntimeStep::Assert {
         actor: "owner-a".into(),
         value: ready.clone(),
     });
-    state.apply_step(&Step::Assert {
+    state.apply_step(&RuntimeStep::Assert {
         actor: "owner-b".into(),
         value: ready.clone(),
     });
 
-    let first = state.apply_step(&Step::Retract {
+    let first = state.apply_step(&RuntimeStep::Retract {
         actor: "owner-a".into(),
         value: ready.clone(),
     });
-    assert!(matches!(first.as_slice(), [Event::AssertionRetracted { .. }, Event::TurnCommitted { .. }]));
+    assert!(matches!(first.as_slice(), [
+        RuntimeEvent::AssertionRetracted { .. },
+        RuntimeEvent::TurnCommitted { .. }
+    ]));
     assert_eq!(state.snapshot().assertions.len(), 1);
     assert!(state.snapshot().assertions.iter().any(|assertion| assertion.actor == "owner-b"));
 
-    let last = state.apply_step(&Step::Retract {
+    let last = state.apply_step(&RuntimeStep::Retract {
         actor: "owner-b".into(),
         value: ready,
     });
     assert!(matches!(last.as_slice(), [
-        Event::AssertionRetracted { .. },
-        Event::AssertionRetractionObserved { .. },
-        Event::TurnCommitted { .. }
+        RuntimeEvent::AssertionRetracted { .. },
+        RuntimeEvent::AssertionRetractionObserved { .. },
+        RuntimeEvent::TurnCommitted { .. }
     ]));
     assert!(state.snapshot().assertions.is_empty());
 }
@@ -83,22 +89,22 @@ fn retraction_notifies_only_after_the_last_owner_withdraws() {
 #[test]
 fn distinct_assertion_values_notify_separately() {
     // r[verify molten.runtime_spine.assertion_notification_coalescing]
-    let pattern = Value::new(RuntimePattern::wildcard("subject").to_value());
+    let pattern = RuntimeValue::new(RuntimePattern::wildcard("subject").to_value());
     let mut state = RuntimeState::new(1);
-    state.apply_step(&Step::Observe {
+    state.apply_step(&RuntimeStep::Observe {
         actor: "observer-a".into(),
         pattern,
     });
 
     for value in ["service.ready", "service.ready.extra"] {
-        let events = state.apply_step(&Step::Assert {
+        let events = state.apply_step(&RuntimeStep::Assert {
             actor: "owner-a".into(),
-            value: Value::string(value),
+            value: RuntimeValue::string(value),
         });
         assert!(matches!(events.as_slice(), [
-            Event::AssertionCommitted { .. },
-            Event::AssertionObserved { .. },
-            Event::TurnCommitted { .. }
+            RuntimeEvent::AssertionCommitted { .. },
+            RuntimeEvent::AssertionObserved { .. },
+            RuntimeEvent::TurnCommitted { .. }
         ]));
     }
 }
@@ -106,18 +112,18 @@ fn distinct_assertion_values_notify_separately() {
 #[test]
 fn owner_scope_cleanup_keeps_a_value_visible_while_another_owner_remains() {
     // r[verify molten.runtime_spine.assertion_notification_coalescing]
-    let ready = Value::string("service.ready");
-    let pattern = Value::new(RuntimePattern::exact(ready.clone()).to_value());
+    let ready = RuntimeValue::string("service.ready");
+    let pattern = RuntimeValue::new(RuntimePattern::exact(ready.clone()).to_value());
     let mut state = RuntimeState::new(1);
-    state.apply_step(&Step::Observe {
+    state.apply_step(&RuntimeStep::Observe {
         actor: "observer-a".into(),
         pattern,
     });
-    state.apply_step(&Step::Assert {
+    state.apply_step(&RuntimeStep::Assert {
         actor: "owner-a".into(),
         value: ready.clone(),
     });
-    state.apply_step(&Step::Assert {
+    state.apply_step(&RuntimeStep::Assert {
         actor: "owner-b".into(),
         value: ready,
     });
@@ -133,16 +139,16 @@ fn owner_scope_cleanup_keeps_a_value_visible_while_another_owner_remains() {
 #[test]
 fn retracting_an_unheld_assertion_rolls_back_before_commit() {
     // r[verify molten.runtime_spine.assertion_notification_coalescing]
-    let ready = Value::string("service.ready");
+    let ready = RuntimeValue::string("service.ready");
     let mut state = RuntimeState::new(1);
     let before = state.snapshot();
 
-    let events = state.apply_step(&Step::Retract {
+    let events = state.apply_step(&RuntimeStep::Retract {
         actor: "owner-a".into(),
         value: ready,
     });
 
-    assert!(matches!(events.as_slice(), [Event::TurnRolledBack { reason, .. }]
+    assert!(matches!(events.as_slice(), [RuntimeEvent::TurnRolledBack { reason, .. }]
         if reason == "runtime retraction requires a committed assertion"));
     assert_eq!(state.snapshot(), before);
 }
@@ -150,8 +156,8 @@ fn retracting_an_unheld_assertion_rolls_back_before_commit() {
 #[test]
 fn facet_stop_orders_children_before_parent_and_runs_handlers_last() {
     // r[verify molten.runtime_spine.facet_owner_scopes]
-    let parent_value = Value::string("parent.ready");
-    let child_value = Value::string("child.ready");
+    let parent_value = RuntimeValue::string("parent.ready");
+    let child_value = RuntimeValue::string("child.ready");
     let mut state = RuntimeState::new(1);
     state
         .apply_facet_create("actor-1", "facet:parent", None, Some("handler:parent"))
@@ -167,30 +173,30 @@ fn facet_stop_orders_children_before_parent_and_runs_handlers_last() {
     assert_eq!(receipt.decision, PredicateDecision::Pass);
     let (facet_events, turn_record) = events.split_at(6);
     assert_eq!(facet_events, vec![
-        Event::AssertionRetracted {
+        RuntimeEvent::AssertionRetracted {
             actor: "actor-1".to_string(),
             value: child_value,
         },
-        Event::FacetStopped {
+        RuntimeEvent::FacetStopped {
             facet_id: "facet:child".to_string(),
         },
-        Event::FacetStopHandlerRan {
+        RuntimeEvent::FacetStopHandlerRan {
             facet_id: "facet:child".to_string(),
             handler_ref: "handler:child".to_string(),
         },
-        Event::AssertionRetracted {
+        RuntimeEvent::AssertionRetracted {
             actor: "actor-1".to_string(),
             value: parent_value,
         },
-        Event::FacetStopped {
+        RuntimeEvent::FacetStopped {
             facet_id: "facet:parent".to_string(),
         },
-        Event::FacetStopHandlerRan {
+        RuntimeEvent::FacetStopHandlerRan {
             facet_id: "facet:parent".to_string(),
             handler_ref: "handler:parent".to_string(),
         },
     ]);
-    assert!(matches!(turn_record, [Event::TurnCommitted { .. }]));
+    assert!(matches!(turn_record, [RuntimeEvent::TurnCommitted { .. }]));
     let snapshot = state.snapshot();
     assert!(snapshot.assertions.is_empty());
     assert_eq!(
@@ -206,8 +212,8 @@ fn facet_stop_orders_children_before_parent_and_runs_handlers_last() {
 #[test]
 fn stopped_facet_denies_late_assertions_observers_and_children() {
     // r[verify molten.runtime_spine.facet_owner_scopes]
-    let value = Value::string("service.ready");
-    let pattern = Value::new(RuntimePattern::exact(value.clone()).to_value());
+    let value = RuntimeValue::string("service.ready");
+    let pattern = RuntimeValue::new(RuntimePattern::exact(value.clone()).to_value());
     let mut state = RuntimeState::new(1);
     state.apply_facet_create("actor-1", "facet:parent", None, None).expect("create parent facet");
     state.apply_facet_stop("actor-1", "facet:parent").expect("stop parent facet");
@@ -225,9 +231,9 @@ fn stopped_facet_denies_late_assertions_observers_and_children() {
 #[test]
 fn crash_cleanup_removes_facet_state_without_running_handlers() {
     // r[verify molten.runtime_spine.facet_owner_scopes]
-    let parent_value = Value::string("parent.ready");
-    let child_value = Value::string("child.ready");
-    let pattern = Value::new(RuntimePattern::wildcard("subject").to_value());
+    let parent_value = RuntimeValue::string("parent.ready");
+    let child_value = RuntimeValue::string("child.ready");
+    let pattern = RuntimeValue::new(RuntimePattern::wildcard("subject").to_value());
     let mut state = RuntimeState::new(1);
     state
         .apply_facet_create("actor-1", "facet:parent", None, Some("handler:parent"))

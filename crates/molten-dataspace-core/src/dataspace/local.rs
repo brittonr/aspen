@@ -3,15 +3,12 @@
 //! Tracing of routing decisions stays in the `molten` shell, which logs the route this module
 //! returns.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
+use alloc::collections::*;
 
-use crate::envelope::ActorId;
-use crate::envelope::Envelope;
-use crate::envelope::EnvelopeBoundary;
-use crate::error::Result;
-use crate::predicates::RuntimePattern;
-use crate::value::RuntimeValue;
+use crate::carrier::*;
+use crate::datum::*;
+use crate::denial::*;
+use crate::predicates::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalDelivery {

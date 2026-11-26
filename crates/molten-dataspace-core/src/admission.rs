@@ -4,8 +4,8 @@
 pub use molten_runtime_admission_core::ingress::AdmissionAction;
 pub use molten_runtime_admission_core::ingress::AdmissionDecision;
 
-use crate::turn::RuntimeStep;
-use crate::value::RuntimeValue;
+use crate::datum::*;
+use crate::journal::*;
 
 pub type AdmissionPolicy = molten_runtime_admission_core::ingress::AdmissionPolicy<RuntimeValue>;
 pub type CapabilityContext = molten_runtime_admission_core::ingress::CapabilityContext<RuntimeValue>;
@@ -45,8 +45,7 @@ impl molten_runtime_admission_core::ingress::AdmissionStep<RuntimeValue> for Run
 
 #[cfg(test)]
 mod tests {
-    use crate::turn::RuntimeStep;
-    use crate::value::RuntimeValue;
+    use super::*;
 
     #[test]
     fn shape_valid_pattern_evidence_does_not_grant_authority() {

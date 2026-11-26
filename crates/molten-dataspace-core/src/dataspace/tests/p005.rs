@@ -17,23 +17,26 @@ pub(super) fn determinism_state_with_counters(logical_time: u64, effect_sequence
     RuntimeState::from_snapshot(snapshot).expect("restorable counters")
 }
 
-pub(super) fn determinism_ready_value() -> Value {
-    Value::string("service.ready")
+pub(super) fn determinism_ready_value() -> RuntimeValue {
+    RuntimeValue::string("service.ready")
 }
 
-pub(super) fn determinism_exact_pattern(value: &Value) -> Value {
-    Value::new(RuntimePattern::exact(value.clone()).to_value())
+pub(super) fn determinism_exact_pattern(value: &RuntimeValue) -> RuntimeValue {
+    RuntimeValue::new(RuntimePattern::exact(value.clone()).to_value())
 }
 
-pub(super) fn determinism_retraction_notices(events: &[Event]) -> Vec<&Event> {
-    events.iter().filter(|event| matches!(event, Event::AssertionRetractionObserved { .. })).collect()
+pub(super) fn determinism_retraction_notices(events: &[RuntimeEvent]) -> Vec<&RuntimeEvent> {
+    events
+        .iter()
+        .filter(|event| matches!(event, RuntimeEvent::AssertionRetractionObserved { .. }))
+        .collect()
 }
 
-pub(super) fn determinism_committed_actor(events: &[Event]) -> String {
+pub(super) fn determinism_committed_actor(events: &[RuntimeEvent]) -> String {
     events
         .iter()
         .find_map(|event| match event {
-            Event::TurnCommitted { actor, .. } => Some(actor.clone()),
+            RuntimeEvent::TurnCommitted { actor, .. } => Some(actor.clone()),
             _ => None,
         })
         .expect("the committed turn record")
@@ -44,7 +47,7 @@ fn recorded_clock_regression_and_exhaustion_are_denied() {
     // r[verify molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
     let mut state = determinism_state_with_counters(40, 0);
     let request = state
-        .begin_effect_for_step(&Step::Clock {
+        .begin_effect_for_step(&RuntimeStep::Clock {
             actor: "clock-actor".into(),
         })
         .expect("checked sequence")
@@ -70,7 +73,7 @@ fn recorded_random_value_must_lie_below_its_upper_bound() {
     // r[verify molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
     let mut state = RuntimeState::new(DETERMINISM_SEED);
     let request = state
-        .begin_effect_for_step(&Step::Random {
+        .begin_effect_for_step(&RuntimeStep::Random {
             actor: "random-actor".into(),
             upper: DETERMINISM_RANDOM_UPPER,
         })
@@ -86,8 +89,8 @@ fn recorded_random_value_must_lie_below_its_upper_bound() {
         .expect("in-range value replays");
     assert_ne!(accepted.after.rng_state, before.rng_state);
 
-    let empty_range = Event::EffectRequest {
-        effect: Effect::Random,
+    let empty_range = RuntimeEvent::EffectRequest {
+        effect: RuntimeEffect::Random,
         actor: "random-actor".into(),
         sequence: before.effect_sequence,
         upper: Some(0),
@@ -95,7 +98,7 @@ fn recorded_random_value_must_lie_below_its_upper_bound() {
     recorded_effect_response_transition(&before, &empty_range, 0).expect_err("an empty range admits no value");
     let mut live = RuntimeState::new(DETERMINISM_SEED);
     let live_before = live.snapshot();
-    live.apply_step_with_predicate_receipt(&Step::Random {
+    live.apply_step_with_predicate_receipt(&RuntimeStep::Random {
         actor: "random-actor".into(),
         upper: 0,
     })
@@ -106,10 +109,10 @@ fn recorded_random_value_must_lie_below_its_upper_bound() {
 #[test]
 fn live_counters_never_reach_an_unrestorable_maximum() {
     // r[verify molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
-    let clock = Step::Clock {
+    let clock = RuntimeStep::Clock {
         actor: "clock-actor".into(),
     };
-    let random = Step::Random {
+    let random = RuntimeStep::Random {
         actor: "random-actor".into(),
         upper: DETERMINISM_RANDOM_UPPER,
     };
@@ -119,7 +122,7 @@ fn live_counters_never_reach_an_unrestorable_maximum() {
     let error = time_exhausted.apply_step_with_predicate_receipt(&clock).expect_err("logical time exhausted");
     assert!(error.to_string().contains("logical time is exhausted"), "{error}");
     assert_eq!(time_exhausted.snapshot(), before, "no partial counter advance");
-    assert!(matches!(time_exhausted.apply_step(&clock).as_slice(), [Event::TurnRolledBack { .. }]));
+    assert!(matches!(time_exhausted.apply_step(&clock).as_slice(), [RuntimeEvent::TurnRolledBack { .. }]));
     assert_eq!(time_exhausted.snapshot(), before);
 
     let mut sequence_exhausted = determinism_state_with_counters(0, u64::MAX - 1);
@@ -137,8 +140,8 @@ fn live_counters_never_reach_an_unrestorable_maximum() {
     let (events, receipt) = last_tick.apply_step_with_predicate_receipt(&clock).expect("last restorable tick");
     assert!(receipt.is_none());
     assert!(matches!(events.as_slice(), [
-        Event::EffectRequest { sequence, .. },
-        Event::EffectResponse { value, .. }
+        RuntimeEvent::EffectRequest { sequence, .. },
+        RuntimeEvent::EffectResponse { value, .. }
     ] if *sequence == u64::MAX - 2 && *value == u64::MAX - 2));
     let snapshot = last_tick.snapshot();
     assert_eq!((snapshot.logical_time, snapshot.effect_sequence), (u64::MAX - 1, u64::MAX - 1));
@@ -149,7 +152,7 @@ fn live_counters_never_reach_an_unrestorable_maximum() {
 fn rolled_back_retraction_returns_only_a_rollback_receipt() {
     // r[verify molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
     let ready = determinism_ready_value();
-    let step = Step::Retract {
+    let step = RuntimeStep::Retract {
         actor: "owner-a".into(),
         value: ready.clone(),
     };
@@ -159,7 +162,7 @@ fn rolled_back_retraction_returns_only_a_rollback_receipt() {
 
     let (events, receipt) = state.apply_step_with_predicate_receipt(&step).expect("rollback is an outcome");
     let receipt = receipt.expect("rollback receipt");
-    assert_eq!(events, vec![Event::TurnRolledBack {
+    assert_eq!(events, vec![RuntimeEvent::TurnRolledBack {
         actor: "owner-a".to_string(),
         reason: RETRACTION_WITHOUT_ASSERTION.to_string(),
     }]);
@@ -170,18 +173,21 @@ fn rolled_back_retraction_returns_only_a_rollback_receipt() {
     assert_eq!(state.snapshot(), before);
 
     let (direct_events, _) = state.commit_turn_with_predicate_receipt(turn).expect("direct staged rollback");
-    assert!(matches!(direct_events.as_slice(), [Event::TurnRolledBack { .. }]));
+    assert!(matches!(direct_events.as_slice(), [RuntimeEvent::TurnRolledBack { .. }]));
 
     state.apply_facet_create("owner-a", "facet:owner", None, None).expect("facet");
     let (facet_events, _) = state.apply_facet_retract("owner-a", "facet:owner", &ready).expect("facet rollback");
-    assert!(matches!(facet_events.as_slice(), [Event::TurnRolledBack { .. }]));
+    assert!(matches!(facet_events.as_slice(), [RuntimeEvent::TurnRolledBack { .. }]));
 
-    state.apply_step(&Step::Assert {
+    state.apply_step(&RuntimeStep::Assert {
         actor: "owner-a".into(),
         value: ready.clone(),
     });
     let (held_events, held_receipt) = state.apply_step_with_predicate_receipt(&step).expect("held retraction");
-    assert!(matches!(held_events.as_slice(), [Event::AssertionRetracted { .. }, Event::TurnCommitted { .. }]));
+    assert!(matches!(held_events.as_slice(), [
+        RuntimeEvent::AssertionRetracted { .. },
+        RuntimeEvent::TurnCommitted { .. }
+    ]));
     assert_eq!(held_receipt.expect("commit receipt").decision, PredicateDecision::Pass);
 }
 
@@ -209,7 +215,7 @@ fn facet_stop_notifies_observers_when_the_last_owner_retracts() {
     let ready = determinism_ready_value();
     let pattern = determinism_exact_pattern(&ready);
     let mut state = RuntimeState::new(DETERMINISM_SEED);
-    state.apply_step(&Step::Observe {
+    state.apply_step(&RuntimeStep::Observe {
         actor: "watcher".into(),
         pattern: pattern.clone(),
     });
@@ -220,7 +226,7 @@ fn facet_stop_notifies_observers_when_the_last_owner_retracts() {
     state.apply_facet_assert("actor-1", "facet:child", &ready).expect("child assertion");
 
     let (events, _) = state.apply_facet_stop("actor-1", "facet:parent").expect("stop");
-    assert_eq!(determinism_retraction_notices(&events), vec![&Event::AssertionRetractionObserved {
+    assert_eq!(determinism_retraction_notices(&events), vec![&RuntimeEvent::AssertionRetractionObserved {
         observer: "watcher".to_string(),
         owner: "actor-1".to_string(),
         value: ready.clone(),
@@ -228,11 +234,11 @@ fn facet_stop_notifies_observers_when_the_last_owner_retracts() {
     assert!(state.snapshot().assertions.is_empty());
 
     let mut shared = RuntimeState::new(DETERMINISM_SEED);
-    shared.apply_step(&Step::Observe {
+    shared.apply_step(&RuntimeStep::Observe {
         actor: "watcher".into(),
         pattern,
     });
-    shared.apply_step(&Step::Assert {
+    shared.apply_step(&RuntimeStep::Assert {
         actor: "other-owner".into(),
         value: ready.clone(),
     });
@@ -245,7 +251,7 @@ fn facet_stop_notifies_observers_when_the_last_owner_retracts() {
 #[test]
 fn force_run_demand_outranks_dependency_gated_in_any_order() {
     // r[verify molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
-    let demand_assertion = |kind: ServiceDemandKind, operation: &str| Assertion {
+    let demand_assertion = |kind: ServiceDemandKind, operation: &str| RuntimeAssertion {
         actor: DETERMINISM_DEMANDER_REF.to_string(),
         value: ServiceDemandAssertion {
             service_ref: DETERMINISM_SERVICE_REF.to_string(),
@@ -266,7 +272,7 @@ fn force_run_demand_outranks_dependency_gated_in_any_order() {
 
     let mut state = RuntimeState::new(DETERMINISM_SEED);
     for assertion in [&gated, &forced] {
-        state.apply_step(&Step::Assert {
+        state.apply_step(&RuntimeStep::Assert {
             actor: assertion.actor.clone(),
             value: assertion.value.clone(),
         });

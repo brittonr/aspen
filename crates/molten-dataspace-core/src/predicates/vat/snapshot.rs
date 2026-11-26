@@ -1,25 +1,11 @@
 //! The snapshot-authority predicate and its receipt check labels.
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::receipt::ReceiptInput;
-use super::receipt::RuntimePredicateReceipt;
-use super::receipt::build_receipt;
-use super::receipt::canonical_state_refs;
-use super::receipt::decision_for;
-use super::receipt::keyed_input;
-use super::receipt::ref_list_value;
-use super::receipt::ref_record;
-use super::sets::has_set_intersection;
-use super::sets::is_subset;
-use super::sets::normalized;
-use super::sets::require_canonical;
-use super::sets::string_set;
-use super::sets::validate_sorted_content_refs;
-use crate::error::DataspaceError;
-use crate::error::Result;
+use super::attestation::*;
+use super::sets::*;
+use crate::denial::*;
 
 const SNAPSHOT_AUTHORITY_PREDICATE: &str = "molten.trellis-runtime.snapshot-authority.v2";
 /// Snapshot-authority receipts before the readable-assertions check was relabelled. Their
@@ -143,8 +129,9 @@ pub fn evaluate_snapshot_authority(state: &RuntimeSnapshotAuthorityState) -> Sna
     SnapshotAuthorityResult { is_allowed, receipt }
 }
 
-fn validate_snapshot_refs(state: &RuntimeSnapshotAuthorityState, diagnostics: &mut Vec<String>) {
-    require_canonical(diagnostics, &state.snapshot_ref, "snapshot-ref-noncanonical");
+fn validate_snapshot_refs(state: &RuntimeSnapshotAuthorityState) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(24);
+    diagnostics.extend(noncanonical_diagnostic(&state.snapshot_ref, "snapshot-ref-noncanonical"));
     let lists = [
         (&state.admitted_authority_refs, "admitted-authority"),
         (&state.claimed_authority_refs, "claimed-authority"),
@@ -155,11 +142,11 @@ fn validate_snapshot_refs(state: &RuntimeSnapshotAuthorityState, diagnostics: &m
     for (refs, field) in lists {
         diagnostics.extend(validate_sorted_content_refs(refs, "snapshot", field));
     }
+    diagnostics
 }
 
 fn validate_snapshot_authority(state: &RuntimeSnapshotAuthorityState) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(24);
-    validate_snapshot_refs(state, &mut diagnostics);
+    let mut diagnostics = validate_snapshot_refs(state);
     let admitted_refs = string_set(&state.admitted_authority_refs);
     let readable_refs = string_set(&state.readable_assertion_refs);
     let redacted_refs = string_set(&state.redacted_assertion_refs);

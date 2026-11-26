@@ -16,20 +16,20 @@ fn demand(service_ref: &str, kind: ServiceDemandKind, demander_ref: &str) -> Ser
 }
 
 fn assert_demand(state: &mut RuntimeState, demand: &ServiceDemandAssertion) {
-    state.apply_step(&Step::Assert {
+    state.apply_step(&RuntimeStep::Assert {
         actor: demand.demander_ref.clone(),
         value: demand.to_assertion_value(),
     });
 }
 
 fn retract_demand(state: &mut RuntimeState, demand: &ServiceDemandAssertion) {
-    state.apply_step(&Step::Retract {
+    state.apply_step(&RuntimeStep::Retract {
         actor: demand.demander_ref.clone(),
         value: demand.to_assertion_value(),
     });
 }
 
-fn live_assertions(state: &RuntimeState) -> Vec<Assertion> {
+fn live_assertions(state: &RuntimeState) -> Vec<RuntimeAssertion> {
     state.assertions.iter().cloned().collect()
 }
 
@@ -104,10 +104,10 @@ fn force_run_demand_is_explicit_in_the_derived_facts() {
 fn a_malformed_demand_record_is_a_typed_failure() {
     // r[verify molten.runtime_spine.demand_assertion_lifetime]
     let mut state = RuntimeState::new(23);
-    let malformed = Value::new(molten_preserves_core::build::record("runtime-service-demand-v1", vec![
+    let malformed = RuntimeValue::new(molten_preserves_core::build::record("runtime-service-demand-v1", vec![
         molten_preserves_core::build::string("runtime-service-demand.v1"),
     ]));
-    state.apply_step(&Step::Assert {
+    state.apply_step(&RuntimeStep::Assert {
         actor: DEMANDER_REF.to_string(),
         value: malformed,
     });
@@ -119,10 +119,10 @@ fn a_malformed_demand_record_is_a_typed_failure() {
 fn a_restart_message_creates_no_demand_state() {
     // r[verify molten.runtime_spine.demand_assertion_lifetime]
     let mut state = RuntimeState::new(29);
-    state.apply_step(&Step::Send {
+    state.apply_step(&RuntimeStep::Send {
         from: DEMANDER_REF.to_string(),
         to: DEMAND_SERVICE_REF.to_string(),
-        body: Value::string("restart"),
+        body: RuntimeValue::string("restart"),
     });
     let demands = ServiceDemandSet::derive(&live_assertions(&state)).expect("the demand set derives");
     assert!(demands.demanded_service_refs().is_empty());

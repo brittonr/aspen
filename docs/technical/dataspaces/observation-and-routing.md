@@ -4,7 +4,7 @@ Molten's local dataspace exposes both observation of maintained assertions and r
 
 ## The inspected pattern language
 
-`RuntimePattern` currently has two variants: `Exact(RuntimeValue)` and `Wildcard { binding }`. Exact matching uses runtime-value equality, which compares canonical Preserves bytes. Wildcard matching validates its binding name, matches the entire candidate, and returns a binding paired with the candidate's value reference. This is not a general destructuring language or an arbitrary predicate evaluator. The [pattern implementation](../../../crates/molten-dataspace-core/src/predicates/pattern.rs) explicitly rejects unsupported AST forms.
+`RuntimePattern` currently has two variants: `Exact(RuntimeValue)` and `Wildcard { binding }`. Exact matching uses runtime-value equality, which compares canonical Preserves bytes. Wildcard matching validates its binding name, matches the entire candidate, and returns a binding paired with the candidate's value reference. This is not a general destructuring language or an arbitrary predicate evaluator. The [pattern implementation](../../../crates/molten-dataspace-core/src/predicates/dataspace/pattern.rs) explicitly rejects unsupported AST forms.
 
 The exact AST carries both a value and a declared value reference. Parsing recomputes the reference and rejects mismatch, avoiding acceptance of an AST that names one value while carrying another. Wildcard binding names must be nonempty, within the implementation's byte bound, and use ASCII alphanumeric, underscore, or dash bytes. Those checks concern representation and determinism; they do not authorize access to the matched value.
 
@@ -46,7 +46,7 @@ No routing result establishes freshness, remote availability, exactly-once handl
 
 - [Architecture and envelope spine](../../architecture.md)
 - [Syndicate reference harness boundary](../../syndicate-reference-harness.md)
-- [Pattern parsing and matching](../../../crates/molten-dataspace-core/src/predicates/pattern.rs)
+- [Pattern parsing and matching](../../../crates/molten-dataspace-core/src/predicates/dataspace/pattern.rs)
 - [State observation staging](../../../crates/molten-dataspace-core/src/dataspace/staging.rs)
 - [Local envelope adapter](../../../src/runtime/dataspace/mod.rs)
 - [Reference admission and fanout](../../../src/runtime/dataspace/parts/syndicate/p001/body.rs)

@@ -1,8 +1,5 @@
 use super::*;
 
-pub(super) type RuntimeEvent = crate::turn::RuntimeEvent;
-pub(super) type RuntimeState = crate::dataspace::RuntimeState;
-pub(super) type RuntimeStep = crate::turn::RuntimeStep;
 pub(super) type TestCase = hegel::TestCase;
 
 pub(super) const PROPERTY_MAX_COLLECTION_LEN: usize = 4;
@@ -85,7 +82,7 @@ fn assertion_visibility_preserves_duplicates_until_final_owner() {
         actor: "owner-b".into(),
         value: ready.clone(),
     });
-    let mut live = OrderedSet::new();
+    let mut live = BTreeSet::new();
     live.insert("owner-a".to_string());
     live.insert("owner-b".to_string());
     let both = evaluate_assertion_visibility(&state.snapshot(), &ready, &live);
@@ -111,7 +108,7 @@ fn assertion_visibility_preserves_duplicates_until_final_owner() {
 }
 
 #[test]
-fn turn_commit_and_rollback_predicates_bind_state_transition() {
+fn turn_commit_and_rollback_receipts_bind_state_transition() {
     // r[verify molten.runtime_state_machine_proof.turn_commit_delta]
     // r[verify molten.runtime_state_machine_proof.turn_rollback_no_mutation]
     // r[verify molten.runtime_state_machine_proof.turn_predicate_receipts]

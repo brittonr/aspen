@@ -4,8 +4,7 @@
 //! [`Classified`] names its shell failure class, so `Failure::from_kernel` restores the exact
 //! `Failure` the shell used to return.
 
-use molten_preserves_core::fault::Classified;
-use molten_preserves_core::fault::FailureKind;
+use molten_preserves_core::fault::*;
 
 /// The `Display` of the shell's `Failure::Preserves`.
 pub const NESTED_PRESERVES_PREFIX: &str = "preserves error: ";
@@ -122,7 +121,7 @@ pub type Result<T, E = DataspaceError> = core::result::Result<T, E>;
 
 #[cfg(test)]
 mod tests {
-    use super::DataspaceError;
+    use super::*;
 
     // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
     #[test]

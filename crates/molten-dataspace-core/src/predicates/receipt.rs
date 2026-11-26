@@ -1,13 +1,9 @@
 //! Predicate receipts and the value helpers predicate inputs share.
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::refs_sequence;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::schema::RUNTIME_PREDICATE_RECEIPT_SCHEMA;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::PredicateDecision;
+use super::vocabulary::*;
 
 const PREDICATE_ENGINE: &str = "trellis-bounded-local";
 
@@ -38,7 +34,7 @@ pub(crate) fn build_receipt(input: ReceiptInput) -> RuntimePredicateReceipt {
     let input_ref = canonical_hash(&input.input_value);
     let checks: Vec<String> = input.checks.iter().map(|check| (*check).to_string()).collect();
     let value = record("runtime-predicate-receipt-v1", vec![
-        string(RUNTIME_PREDICATE_RECEIPT_SCHEMA),
+        string(molten_preserves_core::schema::RUNTIME_PREDICATE_RECEIPT_SCHEMA),
         string(input.predicate),
         string(PREDICATE_ENGINE),
         record("input-ref", vec![string(&input_ref)]),

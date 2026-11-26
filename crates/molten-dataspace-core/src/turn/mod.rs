@@ -1,19 +1,23 @@
 //! Turn vocabulary: steps, staged actions, committed records, events and causes.
 
 pub mod causality;
+#[doc(hidden)]
+#[path = "step.rs"]
+pub mod command;
 pub mod events;
 pub mod records;
-pub mod step;
+
+compat_module!(step, command);
 
 pub use causality::RuntimeCauseIssue;
 pub use causality::RuntimeTurnCause;
 pub use causality::TaskReleaseReason;
+pub use command::RuntimeStep;
 pub use events::RuntimeEvent;
 pub use records::RuntimeAssertion;
 pub use records::RuntimeFacet;
 pub use records::RuntimeMessage;
 pub use records::RuntimeObserver;
-pub use step::RuntimeStep;
 
 /// The lifecycle state of a facet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

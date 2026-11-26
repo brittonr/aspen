@@ -1,18 +1,22 @@
 //! Runtime spine records: contract selection, Basalt UCAN authority inputs, policy gates and
 //! integration evidence.
 
-pub mod basalt;
+#[doc(hidden)]
+#[path = "basalt.rs"]
+pub mod delegation;
 pub mod gates;
 pub mod records;
 
-pub use basalt::BasaltUcanAuthorityReceipt;
-pub use basalt::evaluate_basalt_request;
-pub use basalt::evaluate_basalt_ucan_authority;
+compat_module!(basalt, delegation);
+
+pub use delegation::BasaltUcanAuthorityReceipt;
+pub use delegation::evaluate_basalt_request;
+pub use delegation::evaluate_basalt_ucan_authority;
 pub use gates::ReceiptIndex;
 pub use gates::policy_gate_receipt;
 pub use gates::valence_evidence_ref;
 pub use gates::validate_cairn_receipt_ref;
-use molten_preserves_core::build::content_ref_from_bytes;
+use molten_preserves_core::build::*;
 pub use records::BasaltRequest;
 pub use records::BasaltUcanAuthorityInput;
 pub use records::ContractBackend;

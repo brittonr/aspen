@@ -1,29 +1,13 @@
 //! Reference predicates: near/far call modes and distributed far-ref lifetimes.
 
-use alloc::collections::BTreeSet;
+use alloc::collections::*;
 
-use molten_preserves_core::build::bool_value;
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::RuntimeReferenceCallMode;
-use super::RuntimeReferenceKind;
-use super::receipt::ReceiptInput;
-use super::receipt::RuntimePredicateReceipt;
-use super::receipt::build_receipt;
-use super::receipt::canonical_state_refs;
-use super::receipt::decision_for;
-use super::receipt::keyed_input;
-use super::receipt::optional_ref_record;
-use super::receipt::ref_list_value;
-use super::receipt::ref_record;
-use super::sets::is_subset;
-use super::sets::normalized;
-use super::sets::require_canonical;
-use super::sets::string_set;
-use super::sets::validate_sorted_content_refs;
+use super::attestation::*;
+use super::sets::*;
+use super::*;
 
 const NEAR_FAR_REFS_PREDICATE: &str = "molten.trellis-runtime.near-far-refs.v1";
 const DISTRIBUTED_REF_LIFETIME_PREDICATE: &str = "molten.trellis-runtime.distributed-ref-lifetime.v1";
@@ -152,7 +136,7 @@ pub fn evaluate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeSt
 
 fn validate_near_far_refs(state: &RuntimeNearFarRefState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(8);
-    require_canonical(&mut diagnostics, &state.reference_ref, "reference-ref-noncanonical");
+    diagnostics.extend(noncanonical_diagnostic(&state.reference_ref, "reference-ref-noncanonical"));
     if state.caller_vat_id.is_empty() {
         diagnostics.push("caller-vat-id-empty".to_string());
     }
@@ -178,11 +162,12 @@ fn validate_near_far_refs(state: &RuntimeNearFarRefState) -> Vec<String> {
     normalized(diagnostics)
 }
 
-fn validate_lifetime_refs(state: &RuntimeDistributedRefLifetimeState, diagnostics: &mut Vec<String>) {
-    require_canonical(diagnostics, &state.far_ref, "distributed-ref-far-ref-noncanonical");
-    require_canonical(diagnostics, &state.session_ref, "distributed-ref-session-ref-noncanonical");
+fn validate_lifetime_refs(state: &RuntimeDistributedRefLifetimeState) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(24);
+    diagnostics.extend(noncanonical_diagnostic(&state.far_ref, "distributed-ref-far-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(&state.session_ref, "distributed-ref-session-ref-noncanonical"));
     if let Some(replacement_ref) = state.replacement_ref.as_deref() {
-        require_canonical(diagnostics, replacement_ref, "distributed-ref-replacement-ref-noncanonical");
+        diagnostics.extend(noncanonical_diagnostic(replacement_ref, "distributed-ref-replacement-ref-noncanonical"));
     }
     diagnostics.extend(validate_sorted_content_refs(&state.pending_call_refs, "distributed-ref", "pending-call"));
     diagnostics.extend(validate_sorted_content_refs(
@@ -191,11 +176,11 @@ fn validate_lifetime_refs(state: &RuntimeDistributedRefLifetimeState, diagnostic
         "failed-pending-call",
     ));
     diagnostics.extend(validate_sorted_content_refs(&state.attempted_use_refs, "distributed-ref", "attempted-use"));
+    diagnostics
 }
 
 fn validate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeState) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(24);
-    validate_lifetime_refs(state, &mut diagnostics);
+    let mut diagnostics = validate_lifetime_refs(state);
     let pending_refs = string_set(&state.pending_call_refs);
     let failed_refs = string_set(&state.failed_pending_call_refs);
     let attempted_refs = string_set(&state.attempted_use_refs);
@@ -213,18 +198,15 @@ fn validate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeState)
         diagnostics.push("distributed-ref-stale-descriptor-used".to_string());
     }
     if state.is_handoff_admitted {
-        validate_handoff(state.replacement_ref.as_deref(), &attempted_refs, &mut diagnostics);
+        diagnostics.extend(validate_handoff(state.replacement_ref.as_deref(), &attempted_refs));
     }
     diagnostics
 }
 
-fn validate_handoff(replacement_ref: Option<&str>, attempted_refs: &BTreeSet<&str>, diagnostics: &mut Vec<String>) {
+fn validate_handoff(replacement_ref: Option<&str>, attempted_refs: &BTreeSet<&str>) -> Option<String> {
     let Some(replacement_ref) = replacement_ref else {
-        diagnostics.push("distributed-ref-handoff-replacement-missing".to_string());
-        return;
+        return Some("distributed-ref-handoff-replacement-missing".to_string());
     };
     let replacement_refs: BTreeSet<&str> = [replacement_ref].into_iter().collect();
-    if !is_subset(attempted_refs, &replacement_refs) {
-        diagnostics.push("distributed-ref-handoff-use-not-replacement".to_string());
-    }
+    (!is_subset(attempted_refs, &replacement_refs)).then(|| "distributed-ref-handoff-use-not-replacement".to_string())
 }

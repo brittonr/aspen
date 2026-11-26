@@ -1,25 +1,15 @@
 //! Strict canonical decoding of a runtime snapshot.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
+use alloc::collections::*;
 
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::reader::DecodeLimits;
-use molten_preserves_core::reader::decode_canonical;
-use molten_preserves_core::reader::failure::DecodeError;
-use molten_preserves_core::reader::failure::DecodeErrorClass;
-use molten_preserves_core::view::simple_record_fields;
+use molten_preserves_core::model::*;
+use molten_preserves_core::reader::failure::*;
+use molten_preserves_core::reader::*;
+use molten_preserves_core::view::*;
 
-use super::MAX_SNAPSHOT_ENTRIES;
-use super::RuntimeSnapshot;
-use crate::error::DataspaceError;
-use crate::error::Result;
-use crate::turn::RuntimeAssertion;
-use crate::turn::RuntimeFacet;
-use crate::turn::RuntimeFacetState;
-use crate::turn::RuntimeMessage;
-use crate::turn::RuntimeObserver;
-use crate::value::RuntimeValue;
+use super::*;
+use crate::datum::*;
+use crate::denial::*;
 
 /// Strict canonical decode, keeping the shell's failure classes: bytes no Preserves reader accepts
 /// are `Preserves` failures; parseable bytes that are not the canonical encoding of their value,

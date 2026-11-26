@@ -1,22 +1,10 @@
 //! Cleanup predicates: revocation cleanup and vat rollback cleanup.
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::receipt::ReceiptInput;
-use super::receipt::RuntimePredicateReceipt;
-use super::receipt::build_receipt;
-use super::receipt::canonical_state_refs;
-use super::receipt::decision_for;
-use super::receipt::keyed_input;
-use super::receipt::ref_list_value;
-use super::receipt::ref_record;
-use super::sets::has_revoked_intersection;
-use super::sets::normalized;
-use super::sets::require_canonical;
-use super::sets::string_set;
-use super::sets::validate_sorted_content_refs;
+use super::attestation::*;
+use super::sets::*;
 
 const REVOCATION_CLEANUP_PREDICATE: &str = "molten.trellis-runtime.revocation-cleanup.v1";
 const VAT_ROLLBACK_CLEANUP_PREDICATE: &str = "molten.trellis-runtime.vat-rollback-cleanup.v1";
@@ -177,10 +165,12 @@ fn validate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> Vec<Str
 }
 
 fn validate_vat_rollback_cleanup(state: &RuntimeVatRollbackCleanupState) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    require_canonical(&mut diagnostics, &state.rollback_receipt_ref, "vat-rollback-receipt-ref-noncanonical");
-    require_canonical(&mut diagnostics, &state.before_snapshot_ref, "vat-rollback-before-snapshot-ref-noncanonical");
-    require_canonical(&mut diagnostics, &state.final_snapshot_ref, "vat-rollback-final-snapshot-ref-noncanonical");
+    let mut diagnostics = Vec::with_capacity(16);
+    diagnostics.extend(noncanonical_diagnostic(&state.rollback_receipt_ref, "vat-rollback-receipt-ref-noncanonical"));
+    diagnostics
+        .extend(noncanonical_diagnostic(&state.before_snapshot_ref, "vat-rollback-before-snapshot-ref-noncanonical"));
+    diagnostics
+        .extend(noncanonical_diagnostic(&state.final_snapshot_ref, "vat-rollback-final-snapshot-ref-noncanonical"));
     let lists = [
         (&state.rolled_back_refs, "rolled-back", ""),
         (&state.remaining_assertion_refs, "remaining-assertion", "vat-rollback-assertion-leak"),

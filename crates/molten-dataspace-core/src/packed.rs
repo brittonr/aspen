@@ -4,8 +4,8 @@
 //! is the given symbol, and an integer read as `u64` reports a value outside the range with the
 //! crate's `The value {n} is out of range` text.
 
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::model::signed::PackedInteger;
+use molten_preserves_core::model::signed::*;
+use molten_preserves_core::model::*;
 
 /// The fields of a record labelled by the symbol `label`, of any arity.
 pub(crate) fn symbol_record_any<'a>(value: &'a PackedValue, label: &str) -> Option<&'a [PackedValue]> {
@@ -69,15 +69,23 @@ fn divide_by_ten(magnitude: &mut [u8]) -> u8 {
     let mut remainder = 0_u16;
     for byte in magnitude.iter_mut() {
         let current = (remainder << 8) | u16::from(*byte);
-        *byte = u8::try_from(current / 10).unwrap_or(u8::MAX);
+        // `remainder < 10`, so `current < 2560` and the quotient fits one byte.
+        *byte = low_byte(current / 10);
         remainder = current % 10;
     }
-    b'0' + u8::try_from(remainder).unwrap_or(0)
+    b'0' + low_byte(remainder)
+}
+
+/// The low byte of `value`, which the caller keeps below 256.
+fn low_byte(value: u16) -> u8 {
+    let [high, low] = value.to_be_bytes();
+    debug_assert_eq!(high, 0, "the value fits one byte");
+    low
 }
 
 #[cfg(test)]
 mod tests {
-    use molten_preserves_core::model::PackedValue;
+    use molten_preserves_core::model::*;
 
     #[test]
     fn integers_outside_u64_render_the_preserves_out_of_range_text() {

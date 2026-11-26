@@ -1,23 +1,11 @@
 //! Authority predicates: object authority endowment and rights amplification.
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::RuntimeObjectAuthorityKind;
-use super::receipt::ReceiptInput;
-use super::receipt::RuntimePredicateReceipt;
-use super::receipt::build_receipt;
-use super::receipt::canonical_state_refs;
-use super::receipt::decision_for;
-use super::receipt::keyed_input;
-use super::receipt::ref_list_value;
-use super::receipt::ref_record;
-use super::sets::is_subset;
-use super::sets::require_canonical;
-use super::sets::string_set;
-use super::sets::validate_sorted_content_refs;
+use super::attestation::*;
+use super::sets::*;
+use super::*;
 
 const OBJECT_AUTHORITY_PREDICATE: &str = "molten.trellis-runtime.object-authority.v1";
 const RIGHTS_AMPLIFICATION_PREDICATE: &str = "molten.trellis-runtime.rights-amplification.v1";
@@ -144,8 +132,11 @@ pub fn evaluate_rights_amplification(state: &RuntimeRightsAmplificationState) ->
 
 fn validate_object_authority(state: &RuntimeObjectAuthorityState) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(16);
-    require_canonical(&mut diagnostics, &state.object_ref, "object-authority-object-ref-noncanonical");
-    require_canonical(&mut diagnostics, &state.requested_authority_ref, "object-authority-requested-ref-noncanonical");
+    diagnostics.extend(noncanonical_diagnostic(&state.object_ref, "object-authority-object-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.requested_authority_ref,
+        "object-authority-requested-ref-noncanonical",
+    ));
     diagnostics.extend(validate_sorted_content_refs(&state.endowed_authority_refs, "object-authority", "endowed"));
     diagnostics.extend(validate_sorted_content_refs(&state.admitted_authority_refs, "object-authority", "admitted"));
     let requested_ref = state.requested_authority_ref.as_str();
@@ -163,11 +154,22 @@ fn validate_object_authority(state: &RuntimeObjectAuthorityState) -> Vec<String>
     diagnostics
 }
 
-fn validate_amplification_refs(state: &RuntimeRightsAmplificationState, diagnostics: &mut Vec<String>) {
-    require_canonical(diagnostics, &state.holder_object_ref, "rights-amplification-holder-ref-noncanonical");
-    require_canonical(diagnostics, &state.sealed_value_ref, "rights-amplification-sealed-value-ref-noncanonical");
-    require_canonical(diagnostics, &state.sealer_brand_ref, "rights-amplification-sealer-brand-ref-noncanonical");
-    require_canonical(diagnostics, &state.unsealer_brand_ref, "rights-amplification-unsealer-brand-ref-noncanonical");
+fn validate_amplification_refs(state: &RuntimeRightsAmplificationState) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(16);
+    diagnostics
+        .extend(noncanonical_diagnostic(&state.holder_object_ref, "rights-amplification-holder-ref-noncanonical"));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.sealed_value_ref,
+        "rights-amplification-sealed-value-ref-noncanonical",
+    ));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.sealer_brand_ref,
+        "rights-amplification-sealer-brand-ref-noncanonical",
+    ));
+    diagnostics.extend(noncanonical_diagnostic(
+        &state.unsealer_brand_ref,
+        "rights-amplification-unsealer-brand-ref-noncanonical",
+    ));
     diagnostics.extend(validate_sorted_content_refs(
         &state.sealed_authority_refs,
         "rights-amplification",
@@ -178,11 +180,11 @@ fn validate_amplification_refs(state: &RuntimeRightsAmplificationState, diagnost
         "rights-amplification",
         "recovered-authority",
     ));
+    diagnostics
 }
 
 fn validate_rights_amplification(state: &RuntimeRightsAmplificationState) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(16);
-    validate_amplification_refs(state, &mut diagnostics);
+    let mut diagnostics = validate_amplification_refs(state);
     if state.sealed_authority_refs.is_empty() {
         diagnostics.push("rights-amplification-empty-sealed-authority".to_string());
     }

@@ -1,22 +1,16 @@
 //! Dataspace predicates: assertion visibility, pattern matching and initial observe delivery.
 
-use alloc::collections::BTreeSet;
+use alloc::collections::*;
 
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::refs_sequence;
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::PredicateDecision;
-use super::pattern::PatternBindings;
-use super::pattern::RuntimePattern;
-use super::receipt::ReceiptInput;
-use super::receipt::RuntimePredicateReceipt;
-use super::receipt::build_receipt;
-use super::receipt::ref_record;
-use crate::dataspace::RuntimeSnapshot;
-use crate::error::Result;
-use crate::turn::RuntimeObserver;
-use crate::value::RuntimeValue;
+use super::attestation::*;
+use super::*;
+use crate::dataspace::*;
+use crate::datum::*;
+use crate::denial::*;
+use crate::journal::*;
 
 const ASSERTION_VISIBILITY_PREDICATE: &str = "molten.trellis-runtime.assertion-visibility.v1";
 const PRESERVES_PATTERN_PREDICATE: &str = "molten.trellis-runtime.preserves-pattern.v1";

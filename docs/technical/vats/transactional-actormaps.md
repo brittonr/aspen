@@ -12,7 +12,7 @@ This is local transactional reasoning, not a distributed transaction protocol. A
 
 ## The implemented finite law
 
-The inspected implementation exposes `evaluate_actormap_transaction`, which validates an explicitly supplied `RuntimeActormapTransactionState` and constructs a predicate receipt. It does not execute arbitrary object behaviors. Its [validator](../../../crates/molten-dataspace-core/src/predicates/actormap.rs) checks canonical, sorted reference collections before applying set relationships.
+The inspected implementation exposes `evaluate_actormap_transaction`, which validates an explicitly supplied `RuntimeActormapTransactionState` and constructs a predicate receipt. It does not execute arbitrary object behaviors. Its [validator](../../../crates/molten-dataspace-core/src/predicates/vat/actormap.rs) checks canonical, sorted reference collections before applying set relationships.
 
 Let `B` be `before_object_refs`, `A` the after set, `S` the spawned set, and `R` the removed set. For a committed transaction, the implemented membership equation is:
 
@@ -22,7 +22,7 @@ Spawns cannot already belong to `B`, and removals must belong to `B`. Every spaw
 
 For rollback, the validator requires `A = B`. Spawned references cannot appear in the visible or used sets. The attempted spawn list can remain in the evidence describing the aborted transition; that does not make those objects live. This distinction lets an auditor explain an attempted change without confusing its description with its publication.
 
-The related [rollback-cleanup validator](../../../crates/molten-dataspace-core/src/predicates/cleanup.rs) checks equality of before and final snapshot references and rejects intersections between rolled-back references and remaining assertions, observers, pending calls, or authority snapshots. These are checks over supplied collections. They do not discover a hidden dependency graph or scan an external runtime for leaked references.
+The related [rollback-cleanup validator](../../../crates/molten-dataspace-core/src/predicates/vat/cleanup.rs) checks equality of before and final snapshot references and rejects intersections between rolled-back references and remaining assertions, observers, pending calls, or authority snapshots. These are checks over supplied collections. They do not discover a hidden dependency graph or scan an external runtime for leaked references.
 
 ## Worked example: replacing a session helper
 
@@ -41,7 +41,7 @@ Now suppose admission fails after `new` is constructed. A valid rollback descrip
 
 ## Reviewing evidence and behavior
 
-The [predicate evaluator](../../../crates/molten-dataspace-core/src/predicates/actormap.rs) hashes the transaction representation and binds it into the receipt input. Its check labels describe canonical references, delta commit, rollback preservation, spawn visibility, and removal invalidation. A canonical receipt preserves what was checked; it is not authorization to publish the described state.
+The [predicate evaluator](../../../crates/molten-dataspace-core/src/predicates/vat/actormap.rs) hashes the transaction representation and binds it into the receipt input. Its check labels describe canonical references, delta commit, rollback preservation, spawn visibility, and removal invalidation. A canonical receipt preserves what was checked; it is not authorization to publish the described state.
 
 The existing [vat property tests](../../../src/runtime/vat/parts/mod/tests/m000/p001/body.rs) generate spawn counts and cover successful commit, preserved rollback, and leaked-spawn denial. Suggested review extends beyond a happy-path receipt: compare object membership, reference visibility, and pending-action cleanup separately. The architecture documents `molten test vat run-fixture --out target/vat.preserves` and `molten test vat show target/vat.preserves` as fixture entry points. Those commands were not executed for this article.
 
@@ -54,7 +54,7 @@ The reference-set predicate does not inspect arbitrary behavior-state mutations,
 - [Technical companion](../README.md)
 - [Architecture: vat/object layer](../../architecture.md#vatobject-layer-goblins-inspired)
 - [Addressable actor runtime](../../addressable-actor-runtime.md)
-- [Actormap membership and rollback laws](../../../crates/molten-dataspace-core/src/predicates/actormap.rs)
-- [Rollback cleanup checks](../../../crates/molten-dataspace-core/src/predicates/cleanup.rs)
-- [Predicate receipt construction](../../../crates/molten-dataspace-core/src/predicates/actormap.rs)
+- [Actormap membership and rollback laws](../../../crates/molten-dataspace-core/src/predicates/vat/actormap.rs)
+- [Rollback cleanup checks](../../../crates/molten-dataspace-core/src/predicates/vat/cleanup.rs)
+- [Predicate receipt construction](../../../crates/molten-dataspace-core/src/predicates/vat/actormap.rs)
 - [Vat property tests](../../../src/runtime/vat/parts/mod/tests/m000/p001/body.rs)

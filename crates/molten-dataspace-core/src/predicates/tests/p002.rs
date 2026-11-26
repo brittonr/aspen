@@ -47,7 +47,7 @@ fn hegel_assertion_turn_and_pattern_predicates_are_bounded_and_deterministic(tc:
     let retract_count = draw_property_collection_len(&tc);
     let value = RuntimeValue::string(format!("property-ready-{salt}"));
     let mut state = RuntimeState::new(salt);
-    let mut live = OrderedSet::new();
+    let mut live = BTreeSet::new();
     for index in 0..owner_count {
         let actor = format!("owner-{salt}-{index}");
         live.insert(actor.clone());

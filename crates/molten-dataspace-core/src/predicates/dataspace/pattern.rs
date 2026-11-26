@@ -1,25 +1,13 @@
 //! Routing patterns: exact values, wildcard bindings and bounded record patterns.
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
-use molten_preserves_core::view::record_content_ref_string;
-use molten_preserves_core::view::required_string_field;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
+use molten_preserves_core::view::*;
 
-use super::record_pattern::MAX_PATTERN_RECORD_DEPTH;
-use super::record_pattern::PATTERN_RECORD_ARITY;
-use super::record_pattern::RUNTIME_PATTERN_RECORD_LABEL;
-use super::record_pattern::RecordPatternEntry;
-use super::record_pattern::record_pattern_depth;
-use super::record_pattern::record_pattern_from_ast;
-use super::record_pattern::record_pattern_matches;
-use super::record_pattern::record_pattern_to_value;
-use super::record_pattern::record_pattern_validate;
-use crate::error::DataspaceError;
-use crate::error::Result;
-use crate::packed::is_symbol_record;
-use crate::value::RuntimeValue;
+use super::shapes::*;
+use crate::datum::*;
+use crate::denial::*;
+use crate::packed::*;
 
 const RUNTIME_PATTERN_EXACT_LABEL: &str = "runtime-pattern-exact-v1";
 const RUNTIME_PATTERN_WILDCARD_LABEL: &str = "runtime-pattern-wildcard-v1";

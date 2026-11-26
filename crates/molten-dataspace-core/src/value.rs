@@ -1,6 +1,6 @@
 //! The canonical runtime value: a packed Preserves value with its canonical bytes and identity.
 
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::model::*;
 
 /// A runtime value, compared and ordered by its canonical packed bytes.
 // r[impl molten.runtime_spine.canonical_content_refs.runtime_values]
@@ -76,7 +76,7 @@ impl Ord for RuntimeValue {
 
 #[cfg(test)]
 mod tests {
-    use super::RuntimeValue;
+    use super::*;
 
     // r[verify molten.runtime_spine.canonical_content_refs.runtime_values]
     #[test]

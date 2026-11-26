@@ -94,8 +94,7 @@ impl core::error::Error for RuntimeBoundaryError {}
 
 #[cfg(test)]
 mod tests {
-    use super::RuntimeBoundaryError;
-    use super::RuntimeErrorCategory;
+    use super::*;
 
     // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
     #[test]

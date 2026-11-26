@@ -1,6 +1,6 @@
 //! Ref-set helpers the predicate validators share.
 
-use alloc::collections::BTreeSet;
+use alloc::collections::*;
 
 pub(crate) fn is_canonical_ref(reference: &str) -> bool {
     molten_preserves_core::identity::validate_ref(reference).is_ok()
@@ -45,11 +45,9 @@ pub(crate) fn validate_sorted_content_refs(refs: &[String], label: &str, field: 
     diagnostics
 }
 
-/// Pushes `diagnostic` when `reference` is not a canonical ref.
-pub(crate) fn require_canonical(diagnostics: &mut Vec<String>, reference: &str, diagnostic: &str) {
-    if !is_canonical_ref(reference) {
-        diagnostics.push(diagnostic.to_string());
-    }
+/// `diagnostic` when `reference` is not a canonical ref.
+pub(crate) fn noncanonical_diagnostic(reference: &str, diagnostic: &str) -> Option<String> {
+    (!is_canonical_ref(reference)).then(|| diagnostic.to_string())
 }
 
 /// Sorts and deduplicates the diagnostics a validator raised.

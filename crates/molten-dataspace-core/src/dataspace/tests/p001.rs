@@ -3,24 +3,24 @@ use super::*;
 #[test]
 fn snapshot_model_covers_handler_state_indexes() {
     let mut state = RuntimeState::new(7);
-    let message = Value::string("hello");
-    state.apply_step(&Step::Send {
+    let message = RuntimeValue::string("hello");
+    state.apply_step(&RuntimeStep::Send {
         from: "producer".into(),
         to: "consumer".into(),
         body: message,
     });
-    state.apply_step(&Step::Observe {
+    state.apply_step(&RuntimeStep::Observe {
         actor: "consumer".into(),
-        pattern: Value::string("service.ready"),
+        pattern: RuntimeValue::string("service.ready"),
     });
-    state.apply_step(&Step::Assert {
+    state.apply_step(&RuntimeStep::Assert {
         actor: "producer".into(),
-        value: Value::string("service.ready"),
+        value: RuntimeValue::string("service.ready"),
     });
-    state.apply_step(&Step::Clock {
+    state.apply_step(&RuntimeStep::Clock {
         actor: "producer".into(),
     });
-    state.apply_step(&Step::Random {
+    state.apply_step(&RuntimeStep::Random {
         actor: "producer".into(),
         upper: 100,
     });
@@ -37,18 +37,18 @@ fn snapshot_model_covers_handler_state_indexes() {
 #[test]
 fn transition_is_deterministic_from_explicit_seed() {
     let steps = [
-        Step::Observe {
+        RuntimeStep::Observe {
             actor: "consumer".into(),
-            pattern: Value::string("service.ready"),
+            pattern: RuntimeValue::string("service.ready"),
         },
-        Step::Assert {
+        RuntimeStep::Assert {
             actor: "producer".into(),
-            value: Value::string("service.ready"),
+            value: RuntimeValue::string("service.ready"),
         },
-        Step::Clock {
+        RuntimeStep::Clock {
             actor: "producer".into(),
         },
-        Step::Random {
+        RuntimeStep::Random {
             actor: "producer".into(),
             upper: 100,
         },
@@ -64,23 +64,26 @@ fn transition_is_deterministic_from_explicit_seed() {
 #[test]
 fn clock_and_random_emit_request_response_pairs() {
     let mut state = RuntimeState::new(7);
-    let clock = state.apply_step(&Step::Clock { actor: "a".into() });
-    assert!(matches!(clock.as_slice(), [Event::EffectRequest { sequence: 0, .. }, Event::EffectResponse {
-        sequence: 0,
-        value: 0,
-        ..
-    }]));
-    let random = state.apply_step(&Step::Random {
+    let clock = state.apply_step(&RuntimeStep::Clock { actor: "a".into() });
+    assert!(matches!(clock.as_slice(), [
+        RuntimeEvent::EffectRequest { sequence: 0, .. },
+        RuntimeEvent::EffectResponse {
+            sequence: 0,
+            value: 0,
+            ..
+        }
+    ]));
+    let random = state.apply_step(&RuntimeStep::Random {
         actor: "a".into(),
         upper: 10,
     });
     assert!(matches!(random.as_slice(), [
-        Event::EffectRequest {
+        RuntimeEvent::EffectRequest {
             sequence: 1,
             upper: Some(10),
             ..
         },
-        Event::EffectResponse {
+        RuntimeEvent::EffectResponse {
             sequence: 1,
             upper: Some(10),
             ..
@@ -88,10 +91,10 @@ fn clock_and_random_emit_request_response_pairs() {
     ]));
 
     let mut replay = RuntimeState::new(7);
-    assert_eq!(clock, replay.apply_step(&Step::Clock { actor: "a".into() }));
+    assert_eq!(clock, replay.apply_step(&RuntimeStep::Clock { actor: "a".into() }));
     assert_eq!(
         random,
-        replay.apply_step(&Step::Random {
+        replay.apply_step(&RuntimeStep::Random {
             actor: "a".into(),
             upper: 10
         })
@@ -103,7 +106,7 @@ fn recorded_effect_response_transition_is_pure_and_validated() {
     // r[verify molten.runtime_state_machine_proof.turn_commit_delta]
     let mut state = RuntimeState::new(RECORDED_EFFECT_TEST_SEED);
     let clock_request = state
-        .begin_effect_for_step(&Step::Clock {
+        .begin_effect_for_step(&RuntimeStep::Clock {
             actor: "clock-actor".into(),
         })
         .expect("checked effect sequence")
@@ -119,7 +122,7 @@ fn recorded_effect_response_transition_is_pure_and_validated() {
     assert_eq!(state.snapshot().logical_time, RECORDED_CLOCK_VALUE + 1);
 
     let random_request = state
-        .begin_effect_for_step(&Step::Random {
+        .begin_effect_for_step(&RuntimeStep::Random {
             actor: "random-actor".into(),
             upper: RECORDED_RANDOM_UPPER,
         })
@@ -135,8 +138,8 @@ fn recorded_effect_response_transition_is_pure_and_validated() {
     assert_eq!(state.snapshot(), random_law.after);
     assert_ne!(state.snapshot().rng_state, before_random.rng_state);
 
-    let malformed_random = Event::EffectRequest {
-        effect: Effect::Random,
+    let malformed_random = RuntimeEvent::EffectRequest {
+        effect: RuntimeEffect::Random,
         actor: "random-actor".into(),
         sequence: before_random.effect_sequence,
         upper: None,
@@ -145,7 +148,7 @@ fn recorded_effect_response_transition_is_pure_and_validated() {
         .expect_err("missing upper is denied");
     assert!(missing_upper.to_string().contains("recorded random effect request missing upper bound"));
 
-    let non_effect_request = Event::TurnRolledBack {
+    let non_effect_request = RuntimeEvent::TurnRolledBack {
         actor: "svc".into(),
         reason: "not an effect request".into(),
     };
@@ -158,33 +161,39 @@ fn recorded_effect_response_transition_is_pure_and_validated() {
 fn rollback_leaves_staged_actions_uncommitted() {
     let mut state = RuntimeState::new(1);
     let before = state.snapshot();
-    let step = Step::Assert {
+    let step = RuntimeStep::Assert {
         actor: "producer".into(),
-        value: Value::string("service.ready"),
+        value: RuntimeValue::string("service.ready"),
     };
     let turn = state.begin_turn(&step);
     assert_eq!(state.snapshot(), before);
     let events = state.rollback_turn(turn, step.primary_actor(), "policy denied");
     assert_eq!(state.snapshot(), before);
-    assert!(matches!(events.as_slice(), [Event::TurnRolledBack { .. }]));
+    assert!(matches!(events.as_slice(), [RuntimeEvent::TurnRolledBack { .. }]));
 
     let committed = state.apply_step(&step);
-    assert!(matches!(committed.as_slice(), [Event::AssertionCommitted { .. }, Event::TurnCommitted { .. }]));
+    assert!(matches!(committed.as_slice(), [
+        RuntimeEvent::AssertionCommitted { .. },
+        RuntimeEvent::TurnCommitted { .. }
+    ]));
     assert_ne!(state.snapshot(), before);
 }
 
 #[test]
 fn apply_step_with_predicate_receipt_gates_commit() {
     let mut state = RuntimeState::new(1);
-    let value = Value::string("service.ready");
-    let step = Step::Assert {
+    let value = RuntimeValue::string("service.ready");
+    let step = RuntimeStep::Assert {
         actor: "producer".into(),
         value,
     };
 
     let (events, receipt) = state.apply_step_with_predicate_receipt(&step).expect("predicate-gated apply succeeds");
 
-    assert!(matches!(events.as_slice(), [Event::AssertionCommitted { .. }, Event::TurnCommitted { .. }]));
+    assert!(matches!(events.as_slice(), [
+        RuntimeEvent::AssertionCommitted { .. },
+        RuntimeEvent::TurnCommitted { .. }
+    ]));
     let receipt = receipt.expect("dataspace turn returns predicate receipt");
     assert_eq!(receipt.decision, PredicateDecision::Pass);
     assert!(state.assertions.iter().any(|assertion| assertion.actor == "producer"));

@@ -1,38 +1,41 @@
 //! The dataspace state machine: committed snapshots, staged turns, facets and recorded effects.
 
-pub mod decode;
-pub mod demand;
 pub mod effects;
 pub mod facets;
-pub mod local;
+#[doc(hidden)]
+#[path = "demand.rs"]
+pub mod liveness;
+#[doc(hidden)]
+#[path = "local.rs"]
+pub mod loopback;
+#[doc(hidden)]
+#[path = "snapshot/decode.rs"]
+pub mod parsing;
+#[path = "snapshot/restore.rs"]
 pub mod restore;
 pub mod staging;
 pub mod turns;
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
+compat_module!(decode, parsing);
+compat_module!(demand, liveness);
+compat_module!(local, loopback);
 
-pub use demand::SERVICE_DEMAND_SCHEMA;
-pub use demand::ServiceDemandAssertion;
-pub use demand::ServiceDemandKind;
-pub use demand::ServiceDemandSet;
+use alloc::collections::*;
+
 pub use effects::RuntimeRecordedEffectTransition;
 pub use effects::recorded_effect_response_transition;
-pub use local::LocalAdapter;
-pub use local::LocalDelivery;
-pub use local::LocalRoute;
-pub use local::LocalRouteMatch;
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::sequence;
-use molten_preserves_core::build::u64_value;
-use molten_preserves_core::model::PackedValue;
+pub use liveness::SERVICE_DEMAND_SCHEMA;
+pub use liveness::ServiceDemandAssertion;
+pub use liveness::ServiceDemandKind;
+pub use liveness::ServiceDemandSet;
+pub use loopback::LocalAdapter;
+pub use loopback::LocalDelivery;
+pub use loopback::LocalRoute;
+pub use loopback::LocalRouteMatch;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use crate::turn::RuntimeAssertion;
-use crate::turn::RuntimeFacet;
-use crate::turn::RuntimeMessage;
-use crate::turn::RuntimeObserver;
-use crate::turn::RuntimeTurnCause;
+use crate::journal::*;
 
 /// The rollback reason of a retraction the actor does not hold.
 pub const RETRACTION_WITHOUT_ASSERTION: &str = "runtime retraction requires a committed assertion";

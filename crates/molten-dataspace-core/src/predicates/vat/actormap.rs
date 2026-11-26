@@ -1,24 +1,13 @@
 //! The actormap transaction predicate: object-set deltas under commit and rollback.
 
-use alloc::collections::BTreeSet;
+use alloc::collections::*;
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::RuntimeActormapTransactionOutcome;
-use super::receipt::ReceiptInput;
-use super::receipt::RuntimePredicateReceipt;
-use super::receipt::build_receipt;
-use super::receipt::decision_for;
-use super::receipt::keyed_input;
-use super::receipt::ref_list_value;
-use super::sets::has_set_intersection;
-use super::sets::is_subset;
-use super::sets::normalized;
-use super::sets::string_set;
-use super::sets::validate_sorted_content_refs;
+use super::attestation::*;
+use super::sets::*;
+use super::*;
 
 const ACTORMAP_TRANSACTION_PREDICATE: &str = "molten.trellis-runtime.actormap-transaction.v1";
 const ACTORMAP_CHECKS: &[&str] = &[
@@ -122,14 +111,15 @@ fn validate_actormap_transaction(state: &RuntimeActormapTransactionState) -> Vec
     if !is_subset(&sets.removed, &sets.before) {
         diagnostics.push("removed-object-missing-before".to_string());
     }
-    match state.outcome {
-        RuntimeActormapTransactionOutcome::Committed => validate_commit(&sets, &mut diagnostics),
-        RuntimeActormapTransactionOutcome::RolledBack => validate_rollback(&sets, &mut diagnostics),
-    }
+    diagnostics.extend(match state.outcome {
+        RuntimeActormapTransactionOutcome::Committed => validate_commit(&sets),
+        RuntimeActormapTransactionOutcome::RolledBack => validate_rollback(&sets),
+    });
     normalized(diagnostics)
 }
 
-fn validate_commit(sets: &ObjectSets<'_>, diagnostics: &mut Vec<String>) {
+fn validate_commit(sets: &ObjectSets<'_>) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(6);
     let expected_after: BTreeSet<&str> =
         sets.before.difference(&sets.removed).copied().chain(sets.spawned.iter().copied()).collect();
     if expected_after != sets.after {
@@ -150,9 +140,11 @@ fn validate_commit(sets: &ObjectSets<'_>, diagnostics: &mut Vec<String>) {
     if has_set_intersection(&sets.removed, &sets.used) {
         diagnostics.push("removed-object-used-after-removal".to_string());
     }
+    diagnostics
 }
 
-fn validate_rollback(sets: &ObjectSets<'_>, diagnostics: &mut Vec<String>) {
+fn validate_rollback(sets: &ObjectSets<'_>) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(3);
     if sets.before != sets.after {
         diagnostics.push("actormap-rollback-state-changed".to_string());
     }
@@ -162,4 +154,5 @@ fn validate_rollback(sets: &ObjectSets<'_>, diagnostics: &mut Vec<String>) {
     if has_set_intersection(&sets.spawned, &sets.used) {
         diagnostics.push("spawned-object-used-after-rollback".to_string());
     }
+    diagnostics
 }

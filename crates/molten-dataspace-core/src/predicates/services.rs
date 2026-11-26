@@ -1,25 +1,11 @@
 //! The service dependency predicate over demand-derived facts.
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::receipt::ReceiptInput;
-use super::receipt::RuntimePredicateReceipt;
-use super::receipt::build_receipt;
-use super::receipt::canonical_state_refs;
-use super::receipt::decision_for;
-use super::receipt::keyed_input;
-use super::receipt::ref_list_value;
-use super::receipt::ref_record;
-use super::sets::has_set_intersection;
-use super::sets::is_subset;
-use super::sets::normalized;
-use super::sets::require_canonical;
-use super::sets::set_intersection;
-use super::sets::string_set;
-use super::sets::validate_sorted_content_refs;
-use crate::dataspace::ServiceDemandSet;
+use super::attestation::*;
+use super::sets::*;
+use crate::dataspace::*;
 
 const SERVICE_DEPENDENCIES_PREDICATE: &str = "molten.trellis-runtime.service-dependencies.v1";
 const SERVICE_CHECKS: &[&str] = &[
@@ -106,8 +92,9 @@ pub fn evaluate_service_dependencies(state: &RuntimeServiceDependenciesState) ->
     ServiceDependenciesResult { is_allowed, receipt }
 }
 
-fn validate_service_refs(state: &RuntimeServiceDependenciesState, diagnostics: &mut Vec<String>) {
-    require_canonical(diagnostics, &state.service_ref, "service-ref-noncanonical");
+fn validate_service_refs(state: &RuntimeServiceDependenciesState) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(32);
+    diagnostics.extend(noncanonical_diagnostic(&state.service_ref, "service-ref-noncanonical"));
     let lists = [
         (&state.demanded_service_refs, "demanded"),
         (&state.dependency_refs, "dependency"),
@@ -124,11 +111,11 @@ fn validate_service_refs(state: &RuntimeServiceDependenciesState, diagnostics: &
     if state.live_demand_demanders.iter().any(|demander| demander.trim().is_empty()) {
         diagnostics.push("service-live-demand-demander-empty".to_string());
     }
+    diagnostics
 }
 
 fn validate_service_dependencies(state: &RuntimeServiceDependenciesState) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(32);
-    validate_service_refs(state, &mut diagnostics);
+    let mut diagnostics = validate_service_refs(state);
     let service_ref = state.service_ref.as_str();
     let dependency_refs = string_set(&state.dependency_refs);
     let ready_refs = string_set(&state.ready_service_refs);

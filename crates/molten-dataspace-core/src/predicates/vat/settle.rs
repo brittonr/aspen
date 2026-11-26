@@ -1,26 +1,13 @@
 //! Promise predicates: state transitions, pipeline forwarding and promise use.
 
-use alloc::collections::BTreeSet;
+use alloc::collections::*;
 
-use molten_preserves_core::build::record;
+use molten_preserves_core::build::*;
 
-use super::RuntimePromiseStatus;
-use super::RuntimePromiseUseKind;
-use super::promise::PromisePipelineResult;
-use super::promise::PromiseStateResult;
-use super::promise::PromiseUseResult;
-use super::promise::RuntimePromisePipelineState;
-use super::promise::RuntimePromiseState;
-use super::promise::RuntimePromiseUseState;
-use super::receipt::ReceiptInput;
-use super::receipt::build_receipt;
-use super::receipt::canonical_state_refs;
-use super::receipt::decision_for;
-use super::receipt::ref_record;
-use super::sets::is_canonical_ref;
-use super::sets::normalized;
-use super::sets::require_canonical;
-use super::sets::validate_sorted_content_refs;
+use super::attestation::*;
+use super::eventual::*;
+use super::sets::*;
+use super::*;
 
 const PROMISE_STATE_PREDICATE: &str = "molten.trellis-runtime.promise-state.v1";
 const PROMISE_PIPELINE_PREDICATE: &str = "molten.trellis-runtime.promise-pipeline.v1";
@@ -152,28 +139,30 @@ fn validate_promise_pipeline(state: &RuntimePromisePipelineState) -> Vec<String>
         if entry.operation.is_empty() {
             diagnostics.push("pipeline-operation-empty".to_string());
         }
-        require_canonical(&mut diagnostics, &entry.target_ref, "pipeline-target-ref-noncanonical");
+        diagnostics.extend(noncanonical_diagnostic(&entry.target_ref, "pipeline-target-ref-noncanonical"));
     }
     normalized(diagnostics)
 }
 
 fn validate_promise_use(state: &RuntimePromiseUseState) -> Vec<String> {
     let mut diagnostics = validate_promise_shape(&state.source, "source");
-    require_canonical(&mut diagnostics, &state.dependent_call_ref, "promise-use-dependent-call-ref-noncanonical");
+    diagnostics
+        .extend(noncanonical_diagnostic(&state.dependent_call_ref, "promise-use-dependent-call-ref-noncanonical"));
     if let Some(admitted_resolution_ref) = state.admitted_resolution_ref.as_deref() {
-        require_canonical(&mut diagnostics, admitted_resolution_ref, "promise-use-resolution-ref-noncanonical");
+        diagnostics.extend(noncanonical_diagnostic(admitted_resolution_ref, "promise-use-resolution-ref-noncanonical"));
     }
     if let Some(admitted_pipeline_ref) = state.admitted_pipeline_ref.as_deref() {
-        require_canonical(&mut diagnostics, admitted_pipeline_ref, "promise-use-pipeline-ref-noncanonical");
+        diagnostics.extend(noncanonical_diagnostic(admitted_pipeline_ref, "promise-use-pipeline-ref-noncanonical"));
     }
-    match state.use_kind {
-        RuntimePromiseUseKind::ResolvedValue => validate_resolved_promise_use(state, &mut diagnostics),
-        RuntimePromiseUseKind::PipelineForward => validate_pipeline_promise_use(state, &mut diagnostics),
-    }
+    diagnostics.extend(match state.use_kind {
+        RuntimePromiseUseKind::ResolvedValue => validate_resolved_promise_use(state),
+        RuntimePromiseUseKind::PipelineForward => validate_pipeline_promise_use(state),
+    });
     normalized(diagnostics)
 }
 
-fn validate_resolved_promise_use(state: &RuntimePromiseUseState, diagnostics: &mut Vec<String>) {
+fn validate_resolved_promise_use(state: &RuntimePromiseUseState) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(3);
     if state.source.status != RuntimePromiseStatus::Resolved {
         diagnostics.push("promise-use-requires-resolved-source".to_string());
     }
@@ -186,9 +175,11 @@ fn validate_resolved_promise_use(state: &RuntimePromiseUseState, diagnostics: &m
     if state.admitted_pipeline_ref.is_some() {
         diagnostics.push("promise-use-resolution-has-pipeline-proof".to_string());
     }
+    diagnostics
 }
 
-fn validate_pipeline_promise_use(state: &RuntimePromiseUseState, diagnostics: &mut Vec<String>) {
+fn validate_pipeline_promise_use(state: &RuntimePromiseUseState) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(3);
     if state.source.status != RuntimePromiseStatus::Pending {
         diagnostics.push("promise-pipeline-forward-requires-pending-source".to_string());
     }
@@ -198,6 +189,7 @@ fn validate_pipeline_promise_use(state: &RuntimePromiseUseState, diagnostics: &m
     if state.admitted_pipeline_ref.is_none() {
         diagnostics.push("promise-use-pipeline-proof-missing".to_string());
     }
+    diagnostics
 }
 
 pub(crate) fn validate_promise_shape(state: &RuntimePromiseState, label: &str) -> Vec<String> {
@@ -211,7 +203,7 @@ pub(crate) fn validate_promise_shape(state: &RuntimePromiseState, label: &str) -
                 diagnostics.push(format!("{label}-pending-promise-has-terminal-data"));
             }
         }
-        RuntimePromiseStatus::Resolved => validate_resolved_shape(state, label, &mut diagnostics),
+        RuntimePromiseStatus::Resolved => diagnostics.extend(validate_resolved_shape(state, label)),
         RuntimePromiseStatus::Broken => {
             if state.value_ref.is_some() {
                 diagnostics.push(format!("{label}-broken-promise-has-value"));
@@ -233,7 +225,8 @@ pub(crate) fn validate_promise_shape(state: &RuntimePromiseState, label: &str) -
     diagnostics
 }
 
-fn validate_resolved_shape(state: &RuntimePromiseState, label: &str, diagnostics: &mut Vec<String>) {
+fn validate_resolved_shape(state: &RuntimePromiseState, label: &str) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(2);
     if !state.caused_by.is_empty() || state.reason.is_some() {
         diagnostics.push(format!("{label}-resolved-promise-has-failure-data"));
     }
@@ -242,4 +235,5 @@ fn validate_resolved_shape(state: &RuntimePromiseState, label: &str, diagnostics
         Some(_) => diagnostics.push(format!("{label}-resolved-value-ref-noncanonical")),
         None => diagnostics.push(format!("{label}-resolved-value-ref-missing")),
     }
+    diagnostics
 }

@@ -1,15 +1,11 @@
 //! Basalt contract authority: bare UCAN refs never authorize; verified grants bound to UCAN
 //! verification receipts produce an evidence-only authority receipt.
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::refs_sequence;
-use molten_preserves_core::build::string;
-use molten_preserves_core::model::PackedValue;
+use molten_preserves_core::build::*;
+use molten_preserves_core::model::*;
 
-use super::records::BasaltRequest;
-use super::records::BasaltUcanAuthorityInput;
-use crate::boundary::RuntimeBoundaryError;
+use super::records::*;
+use crate::fault::*;
 
 const BASALT_UCAN_AUTHORITY_RECEIPT_SCHEMA: &str = "molten.runtime.basalt-ucan-authority-receipt.v1";
 const DECISION_PASS: &str = "pass";

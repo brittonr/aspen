@@ -2,14 +2,8 @@
 //! causes and service demand.
 
 use super::*;
-use crate::predicates::PredicateDecision;
-use crate::predicates::RuntimePattern;
-use crate::predicates::TurnOutcome;
-use crate::turn::RuntimeAssertion as Assertion;
-use crate::turn::RuntimeEffect as Effect;
-use crate::turn::RuntimeEvent as Event;
-use crate::turn::RuntimeStep as Step;
-use crate::value::RuntimeValue as Value;
+use crate::datum::*;
+use crate::predicates::*;
 
 const RECORDED_EFFECT_TEST_SEED: u64 = 7;
 const RECORDED_CLOCK_VALUE: u64 = 42;

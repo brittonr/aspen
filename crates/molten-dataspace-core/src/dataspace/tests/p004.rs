@@ -8,17 +8,17 @@ const TURN_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const OTHER_TURN_REF: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const CAUSE_TEXT: &str = "runtime-turn-cause-v1";
 
-fn assert_step(actor: &str) -> Step {
-    Step::Assert {
+fn assert_step(actor: &str) -> RuntimeStep {
+    RuntimeStep::Assert {
         actor: actor.to_string(),
-        value: Value::string("service.ready"),
+        value: RuntimeValue::string("service.ready"),
     }
 }
 
-fn committed_turn_record(events: &[Event]) -> &Event {
+fn committed_turn_record(events: &[RuntimeEvent]) -> &RuntimeEvent {
     events
         .iter()
-        .find(|event| matches!(event, Event::TurnCommitted { .. }))
+        .find(|event| matches!(event, RuntimeEvent::TurnCommitted { .. }))
         .expect("the committed turn record")
 }
 
@@ -31,7 +31,7 @@ fn a_dependency_driven_turn_names_the_releasing_turn() {
     };
     let (events, _receipt) = state.apply_step_with_cause(&assert_step("actor:a"), &cause).expect("the turn commits");
     let record = committed_turn_record(&events);
-    let Event::TurnCommitted { cause: recorded, .. } = record else {
+    let RuntimeEvent::TurnCommitted { cause: recorded, .. } = record else {
         panic!("the committed turn record");
     };
     assert_eq!(recorded.as_str(), "prior-turn");
@@ -58,7 +58,7 @@ fn a_delayed_turn_names_its_causing_turn_and_amount() {
         amount_ticks: 25,
     };
     let (events, _receipt) = state.apply_step_with_cause(&assert_step("actor:a"), &cause).expect("the turn commits");
-    let Event::TurnCommitted { cause: recorded, .. } = committed_turn_record(&events) else {
+    let RuntimeEvent::TurnCommitted { cause: recorded, .. } = committed_turn_record(&events) else {
         panic!("the committed turn record");
     };
     assert_eq!(recorded, &cause);

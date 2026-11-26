@@ -5,19 +5,13 @@
 //! denial text that enters a value changes one of them.
 
 mod goldens;
-mod predicate_parity;
+mod parity;
 
-use molten_preserves_core::build::canonical_hash;
-use molten_preserves_core::build::content_ref_from_bytes;
-use molten_preserves_core::build::record;
-use molten_preserves_core::build::string;
-use molten_preserves_core::build::u64_value;
+use molten_preserves_core::build::*;
 
-use crate::dataspace::RuntimeSnapshot;
-use crate::dataspace::RuntimeState;
-use crate::turn::RuntimeEvent;
-use crate::turn::RuntimeStep;
-use crate::value::RuntimeValue;
+use crate::dataspace::*;
+use crate::datum::*;
+use crate::journal::*;
 
 pub(crate) fn demo_value(text: &str) -> RuntimeValue {
     RuntimeValue::new(record("demo", vec![string(text), u64_value(7)]))

@@ -8,7 +8,7 @@ An assertion is maintained state with an owner, not an unqualified historical ev
 
 That distinction prevents one owner's withdrawal from erasing another owner's contribution. The relevant unit for retraction is the actor/value pair, not only the value reference. Conversely, the same owner repeating the same assertion does not create a stack of independently retractable leases in this model. Applications requiring distinct lifetimes cannot infer them from repeated insertion of an identical pair.
 
-Visibility is a separate computation. `evaluate_assertion_visibility` receives a snapshot, a value, and an explicit set of live owner identifiers. It collects matching assertion references only when their actors appear in that set, sorts those references, and declares visibility when the collection is nonempty. It does not discover liveness through a clock, socket, process table, or remote failure detector. The [visibility predicate](../../../crates/molten-dataspace-core/src/predicates/visibility.rs) makes that input dependency explicit.
+Visibility is a separate computation. `evaluate_assertion_visibility` receives a snapshot, a value, and an explicit set of live owner identifiers. It collects matching assertion references only when their actors appear in that set, sorts those references, and declares visibility when the collection is nonempty. It does not discover liveness through a clock, socket, process table, or remote failure detector. The [visibility predicate](../../../crates/molten-dataspace-core/src/predicates/dataspace/visibility.rs) makes that input dependency explicit.
 
 ## Explicit retraction versus scope cleanup
 
@@ -46,6 +46,6 @@ The local actor string is an ownership key, not independent capability proof. Ca
 - [Syndicate reference boundary](../../syndicate-reference-harness.md)
 - [Canonical assertion and value types](../../../crates/molten-dataspace-core/src/turn/records.rs)
 - [Actor-scope cleanup and retraction staging](../../../crates/molten-dataspace-core/src/dataspace/turns.rs)
-- [Live-owner visibility predicate](../../../crates/molten-dataspace-core/src/predicates/visibility.rs)
+- [Live-owner visibility predicate](../../../crates/molten-dataspace-core/src/predicates/dataspace/visibility.rs)
 - [Ownership visibility tests](../../../crates/molten-dataspace-core/src/predicates/tests/p000.rs)
 - [Reference-harness cleanup tests](../../../src/runtime/dataspace/parts/tests/p000/body.rs)

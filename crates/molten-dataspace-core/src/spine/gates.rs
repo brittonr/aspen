@@ -1,12 +1,11 @@
 //! Policy gate receipts, the receipt index, and evidence refs.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::*;
 
-use super::records::PolicyGateReceipt;
-use super::records::ValenceEvidenceRef;
-use crate::boundary::RuntimeBoundaryError;
-use crate::envelope::Envelope;
-use crate::error::Result;
+use super::records::*;
+use crate::carrier::*;
+use crate::denial::*;
+use crate::fault::*;
 
 /// The runtime spine policy gate: an envelope passes only when it carries the required capability.
 pub fn policy_gate_receipt(envelope: &Envelope, required_capability: &str) -> PolicyGateReceipt {
@@ -26,7 +25,7 @@ pub fn policy_gate_receipt(envelope: &Envelope, required_capability: &str) -> Po
 }
 
 pub fn validate_cairn_receipt_ref(reference: &str) -> core::result::Result<(), RuntimeBoundaryError> {
-    super::basalt::invalid_ref("cairn-receipt", reference)
+    super::delegation::invalid_ref("cairn-receipt", reference)
 }
 
 pub fn valence_evidence_ref(reference: impl Into<String>, claim: impl Into<String>) -> Result<ValenceEvidenceRef> {
