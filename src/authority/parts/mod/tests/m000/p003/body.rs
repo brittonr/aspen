@@ -68,7 +68,7 @@
         .expect("revocation");
         let assertion = RuntimeAssertion {
             actor: "authority".to_string(),
-            value: RuntimeValue::new(crate::preserves_rail::record("authority-bound-assertion", vec![
+            value: crate::runtime::runtime_value(&crate::preserves_rail::record("authority-bound-assertion", vec![
                 crate::preserves_rail::record("authority", vec![crate::preserves_rail::string(&context.context_ref)]),
                 crate::preserves_rail::record("value", vec![crate::preserves_rail::string("x")]),
             ]))

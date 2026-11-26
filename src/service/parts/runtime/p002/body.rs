@@ -123,7 +123,7 @@ fn start_outcome(
     let replay_identity_ref = canonical_hash(&replay_identity)?;
     let readiness = readiness_assertion_value(demand, manifest, &dependency_status_refs)?;
     let readiness_ref = canonical_hash(&readiness)?;
-    let runtime_value = crate::runtime::RuntimeValue::new(readiness.clone())?;
+    let runtime_value = crate::runtime::runtime_value(&readiness)?;
     let step = crate::runtime::RuntimeStep::Assert {
         actor: manifest.service_id.clone(),
         value: runtime_value,

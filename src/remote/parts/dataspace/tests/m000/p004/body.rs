@@ -24,8 +24,7 @@
                     }],
                 )
                 .to_value(),
-            )
-            .expect("service ready pattern"),
+            ),
         });
         let payload = record("service-ready", vec![string("db"), string("zone-a")]);
         let envelope = assert_envelope(AssertEnvelopeInput {

@@ -68,7 +68,7 @@ fn denied_event(step: &Step, reason: &str) -> Event {
 }
 
 fn flow_control_receipt(step: &Step, fanout: usize, budget: ResourceBudget) -> Result<FlowControlReceipt> {
-    let step_ref = step.step_ref()?;
+    let step_ref = step.step_ref();
     let account_value = crate::preserves_rail::record("syndicate-account-observation-v1", vec![
         crate::preserves_rail::record("surface", vec![crate::preserves_rail::string(SYNDICATE_REFERENCE_SURFACE)]),
         crate::preserves_rail::record("syndicate-version", vec![crate::preserves_rail::string(
@@ -127,8 +127,8 @@ fn parity_receipt(molten_events: &[Event], syndicate_events: &[Event]) -> Result
         .filter(|event| !matches!(event, Event::TurnCommitted { .. }))
         .cloned()
         .collect();
-    let molten_event_refs = event_refs(&semantic_events)?;
-    let syndicate_event_refs = event_refs(syndicate_events)?;
+    let molten_event_refs = event_refs(&semantic_events);
+    let syndicate_event_refs = event_refs(syndicate_events);
     let diagnostics = parity_diagnostics(&molten_event_refs, &syndicate_event_refs)?;
     let decision = if diagnostics.is_empty() {
         SYNDICATE_DECISION_PASS.to_string()
@@ -159,7 +159,7 @@ fn parity_receipt(molten_events: &[Event], syndicate_events: &[Event]) -> Result
 }
 
 fn trace_evidence(events: &[Event]) -> Result<TraceEvidence> {
-    let event_refs = event_refs(events)?;
+    let event_refs = event_refs(events);
     let (replayability_status, diagnostics) = if event_refs.is_empty() {
         (SYNDICATE_DIAGNOSTIC_ONLY.to_string(), vec![
             "syndicate-trace-has-no-committed-action-refs".to_string(),
@@ -188,12 +188,8 @@ fn trace_evidence(events: &[Event]) -> Result<TraceEvidence> {
     })
 }
 
-fn event_refs(events: &[Event]) -> Result<Vec<String>> {
-    let mut refs = Vec::with_capacity(events.len());
-    for event in events {
-        refs.push(event.event_ref()?);
-    }
-    Ok(refs)
+fn event_refs(events: &[Event]) -> Vec<String> {
+    events.iter().map(Event::event_ref).collect()
 }
 
 fn parity_diagnostics(left: &[String], right: &[String]) -> Result<Vec<String>> {

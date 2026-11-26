@@ -30,7 +30,7 @@
     fn remote_assertion_applies_through_local_observer_semantics() {
         let root = temp_dir("remote-dataspace-observe");
         let payload_value = record("service-ready", vec![string("db")]);
-        let pattern = RuntimeValue::new(payload_value.clone()).expect("runtime value");
+        let pattern = crate::runtime::runtime_value(&payload_value).expect("runtime value");
         let mut peer_b = RuntimeState::new(1);
         peer_b.apply_step(&RuntimeStep::Observe {
             actor: "consumer".to_owned(),
@@ -225,11 +225,11 @@
         std::fs::remove_dir_all(root.join("gossip")).expect("remove live transport bytes");
         let mut observed_state = RuntimeState::new(REPLAY_SEED);
         let observed_events = apply_delivered_envelope(&mut observed_state, &delivery.envelope).expect("observed apply");
-        let observed_state_ref = observed_state.snapshot().snapshot_ref().expect("observed state ref");
+        let observed_state_ref = observed_state.snapshot().snapshot_ref();
         let mut replay_state = RuntimeState::new(REPLAY_SEED);
         let replayed_events = replay_delivery_log(&mut replay_state, &log).expect("replay from recorded log");
         assert_eq!(replayed_events, observed_events);
-        assert_eq!(replay_state.snapshot().snapshot_ref().expect("replayed state ref"), observed_state_ref);
+        assert_eq!(replay_state.snapshot().snapshot_ref(), observed_state_ref);
         assert!(replayed_events.iter().any(|event| matches!(event, RuntimeEvent::AssertionCommitted { .. })));
 
         let non_replayable = delivery_log(std::slice::from_ref(&delivery), false).expect("non replayable log");

@@ -18,7 +18,7 @@ pub(super) fn step_schema_ref() -> String {
 
 pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::error::Result<Recording> {
     let mut store = super::super::runtime::commit_store(source)?;
-    let initial = super::super::runtime::CommittedState::committed()?;
+    let initial = super::super::runtime::CommittedState::committed();
     let mut world = initial.clone();
     let (initial_commit, _) = super::super::runtime::capture(&mut store, &world, Vec::new())?;
     let profile = super::super::runtime::logical_profile()?;
@@ -29,7 +29,7 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::error:
         snapshot_descriptor_ref: None,
     };
     let mut commits = vec![initial_commit];
-    let recorded_inputs = super::super::runtime::replay_inputs()?;
+    let recorded_inputs = super::super::runtime::replay_inputs();
     let mut steps = Vec::with_capacity(recorded_inputs.len());
     let mut inputs = Vec::with_capacity(recorded_inputs.len());
     for (position, input) in (0_u64..).zip(recorded_inputs) {
@@ -39,8 +39,8 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::error:
             .ok_or_else(|| super::super::invalid("recording lost its parent commit"))?;
         world.apply(&input);
         let (successor, _) = super::super::runtime::capture(&mut store, &world, vec![parent.clone()])?;
-        let input_bytes = crate::preserves_rail::canonical_bytes(&input.to_value())?;
-        let input_ref = input.step_ref()?;
+        let input_bytes = molten_preserves_core::writer::encode_canonical(&input.to_value());
+        let input_ref = input.step_ref();
         steps.push(molten_core::world_replay::WorldTransitionStep {
             position,
             expected_parent: parent,

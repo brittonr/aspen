@@ -128,7 +128,7 @@
 
         state.apply_step(&RuntimeStep::Retract {
             actor: session.owner.clone(),
-            value: RuntimeValue::new(introduction_payload(&reference)).expect("runtime value"),
+            value: crate::runtime::runtime_value(&introduction_payload(&reference)).expect("runtime value"),
         });
         let introduced = IntroducedReferences::derive(&state, &session.owner, &session.bootstrap_references);
         assert!(!introduced.contains(&reference), "the withdrawn assertion no longer introduces");

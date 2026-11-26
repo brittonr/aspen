@@ -4,7 +4,7 @@ Molten's local dataspace exposes both observation of maintained assertions and r
 
 ## The inspected pattern language
 
-`RuntimePattern` currently has two variants: `Exact(RuntimeValue)` and `Wildcard { binding }`. Exact matching uses runtime-value equality, which compares canonical Preserves bytes. Wildcard matching validates its binding name, matches the entire candidate, and returns a binding paired with the candidate's value reference. This is not a general destructuring language or an arbitrary predicate evaluator. The [pattern implementation](../../../src/runtime/predicates/parts/mod/p000/body.rs) explicitly rejects unsupported AST forms.
+`RuntimePattern` currently has two variants: `Exact(RuntimeValue)` and `Wildcard { binding }`. Exact matching uses runtime-value equality, which compares canonical Preserves bytes. Wildcard matching validates its binding name, matches the entire candidate, and returns a binding paired with the candidate's value reference. This is not a general destructuring language or an arbitrary predicate evaluator. The [pattern implementation](../../../crates/molten-dataspace-core/src/predicates/dataspace/pattern.rs) explicitly rejects unsupported AST forms.
 
 The exact AST carries both a value and a declared value reference. Parsing recomputes the reference and rejects mismatch, avoiding acceptance of an AST that names one value while carrying another. Wildcard binding names must be nonempty, within the implementation's byte bound, and use ASCII alphanumeric, underscore, or dash bytes. Those checks concern representation and determinism; they do not authorize access to the matched value.
 
@@ -12,7 +12,7 @@ The exact AST carries both a value and a declared value reference. Parsing recom
 
 ## Current facts and subsequent changes
 
-For a local `Observe` step, staging records the observer and walks the current assertion set, creating `AssertionObserved` events for matching assertions. For a later `Assert`, staging walks the current observers and creates matching observation events. `Retract` similarly creates `AssertionRetractionObserved` events. These events become successful turn output through the commit path, not merely because matching ran. See [state staging](../../../src/runtime/dataspace/parts/state/p001/body.rs).
+For a local `Observe` step, staging records the observer and walks the current assertion set, creating `AssertionObserved` events for matching assertions. For a later `Assert`, staging walks the current observers and creates matching observation events. `Retract` similarly creates `AssertionRetractionObserved` events. These events become successful turn output through the commit path, not merely because matching ran. See [state staging](../../../crates/molten-dataspace-core/src/dataspace/staging.rs).
 
 The three operations explain why observation differs from a mailbox subscription that only notices future sends. A new observer can receive already maintained facts. It also explains why an owner field matters: two owners can maintain the same value, and the notification records which owner contributed it. Nothing here warrants collapsing all equal-valued owner events into one notification without checking the consumer's intended semantics.
 
@@ -46,8 +46,8 @@ No routing result establishes freshness, remote availability, exactly-once handl
 
 - [Architecture and envelope spine](../../architecture.md)
 - [Syndicate reference harness boundary](../../syndicate-reference-harness.md)
-- [Pattern parsing and matching](../../../src/runtime/predicates/parts/mod/p000/body.rs)
-- [State observation staging](../../../src/runtime/dataspace/parts/state/p001/body.rs)
+- [Pattern parsing and matching](../../../crates/molten-dataspace-core/src/predicates/dataspace/pattern.rs)
+- [State observation staging](../../../crates/molten-dataspace-core/src/dataspace/staging.rs)
 - [Local envelope adapter](../../../src/runtime/dataspace/mod.rs)
 - [Reference admission and fanout](../../../src/runtime/dataspace/parts/syndicate/p001/body.rs)
 - [Routing and observation tests](../../../src/runtime/dataspace/parts/tests/p000/body.rs)

@@ -35,9 +35,9 @@ fn nickel_optional_runtime_value(
 ) -> crate::error::Result<String> {
     match value {
         Some(value) => {
-            let text = crate::preserves_rail::to_text(value.as_iovalue())?;
-            let value_ref = crate::preserves_rail::canonical_hash(value.as_iovalue())?;
-            Ok(format!("{{ preserves = {}, ref = {} }}", nickel_string(&text), nickel_string(&value_ref)))
+            let text = crate::preserves_rail::to_text(&crate::runtime::runtime_value_iovalue(value)?)?;
+            let value_ref = value.value_ref();
+            Ok(format!("{{ preserves = {}, ref = {} }}", nickel_string(&text), nickel_string(value_ref)))
         }
         None => Ok("null".to_string()),
     }

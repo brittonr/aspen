@@ -13,7 +13,7 @@
         let state = crate::runtime::RuntimeState::new(1);
         let step = crate::runtime::RuntimeStep::Assert {
             actor: "actor-1".to_owned(),
-            value: crate::runtime::RuntimeValue::string("service.ready").expect("runtime value"),
+            value: crate::runtime::RuntimeValue::string("service.ready"),
         };
         let before = state.snapshot();
         let turn = state.begin_turn(&step);
@@ -49,7 +49,7 @@
         let mut state = crate::runtime::RuntimeState::new(1);
         let step = crate::runtime::RuntimeStep::Assert {
             actor: "actor-1".to_owned(),
-            value: crate::runtime::RuntimeValue::string("service.ready").expect("runtime value"),
+            value: crate::runtime::RuntimeValue::string("service.ready"),
         };
         let before = state.snapshot();
         let turn = state.begin_turn(&step);
@@ -78,7 +78,7 @@
     #[test]
     fn scope_cleanup_retracts_owned_assertions_subscriptions_and_messages() {
         let mut state = crate::runtime::RuntimeState::new(1);
-        let ready = crate::runtime::RuntimeValue::string("service.ready").expect("runtime value");
+        let ready = crate::runtime::RuntimeValue::string("service.ready");
         state.apply_step(&crate::runtime::RuntimeStep::Observe {
             actor: "actor-1".to_owned(),
             pattern: ready.clone(),
@@ -93,7 +93,7 @@
             body: ready,
         });
         let before = state.snapshot();
-        let cleanup = state.cleanup_actor_scope("actor-1").expect("cleanup scope");
+        let cleanup = state.cleanup_actor_scope("actor-1");
         let after = state.snapshot();
         let evidence_ref = content_ref_from_bytes(b"cleanup-evidence");
         let receipt = super::scope_cleanup_receipt(&super::ScopeCleanupInput {
@@ -125,13 +125,13 @@
     #[test]
     fn scope_cleanup_is_idempotent_and_receipt_backed() {
         let mut state = crate::runtime::RuntimeState::new(1);
-        let ready = crate::runtime::RuntimeValue::string("service.ready").expect("runtime value");
+        let ready = crate::runtime::RuntimeValue::string("service.ready");
         state.apply_step(&crate::runtime::RuntimeStep::Assert {
             actor: "actor-1".to_owned(),
             value: ready,
         });
         let before_first = state.snapshot();
-        let first_cleanup = state.cleanup_actor_scope("actor-1").expect("first cleanup");
+        let first_cleanup = state.cleanup_actor_scope("actor-1");
         let after_first = state.snapshot();
         let first_receipt = super::scope_cleanup_receipt(&super::ScopeCleanupInput {
             entity_kind: super::EntityKind::Actor,
@@ -148,7 +148,7 @@
         .expect("first cleanup receipt");
 
         let before_second = state.snapshot();
-        let second_cleanup = state.cleanup_actor_scope("actor-1").expect("second cleanup");
+        let second_cleanup = state.cleanup_actor_scope("actor-1");
         let after_second = state.snapshot();
         let second_receipt = super::scope_cleanup_receipt(&super::ScopeCleanupInput {
             entity_kind: super::EntityKind::Actor,

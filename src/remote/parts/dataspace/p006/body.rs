@@ -140,7 +140,7 @@ pub fn apply_delivered_envelope_owned_by(
     owner: &str,
 ) -> Result<Vec<RuntimeEvent>> {
     validate_envelope_identity(envelope)?;
-    let payload = RuntimeValue::new(envelope.payload.clone())?;
+    let payload = crate::runtime::runtime_value(&envelope.payload)?;
     let step = remote_operation_step(envelope, owner, payload)?;
     Ok(state.apply_step(&step))
 }
@@ -262,7 +262,7 @@ struct AppliedAssertionInput<'a> {
 }
 
 fn applied_assertion_value(input: AppliedAssertionInput<'_>) -> Result<IoValue> {
-    let value = RuntimeValue::new(input.payload.clone())?;
+    let value = crate::runtime::runtime_value(input.payload)?;
     let assertion = crate::runtime::RuntimeAssertion {
         actor: input.owner.to_owned(),
         value,
@@ -270,7 +270,7 @@ fn applied_assertion_value(input: AppliedAssertionInput<'_>) -> Result<IoValue> 
     };
     Ok(record("remote-dataspace-applied-assertion-v1", vec![
         string(crate::preserves_rail::REMOTE_DATASPACE_APPLIED_ASSERTION_SCHEMA),
-        record("assertion-ref", vec![string(&assertion.assertion_ref()?)]),
+        record("assertion-ref", vec![string(assertion.assertion_ref())]),
         record("owner", vec![string(input.owner)]),
         record("session-ref", vec![string(input.session_ref)]),
         record("session-state", vec![string(input.session_state.as_str())]),

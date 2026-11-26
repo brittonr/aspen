@@ -53,7 +53,8 @@
         let mut state = RuntimeState::new(1);
         let applied = session_admit(&mut state, &sessions, &session.session_ref, &delivery);
         assert_eq!(applied.owner, remote_session_owner(session_fixture_peer(), session_fixture_topic(), 1));
-        let asserted_value = RuntimeValue::new(record("service-ready", vec![string("db")])).expect("runtime value");
+        let asserted_value =
+            crate::runtime::runtime_value(&record("service-ready", vec![string("db")])).expect("runtime value");
         assert!(applied.events.iter().any(|event| matches!(event, RuntimeEvent::AssertionCommitted { actor, value }
             if actor == &applied.owner && value == &asserted_value)));
         let snapshot = state.snapshot();
@@ -79,7 +80,7 @@
         // r[verify molten.runtime_spine.remote_assertion_ownership]
         let root = temp_dir("remote-dataspace-session-close");
         let payload = record("service-ready", vec![string("db")]);
-        let pattern = RuntimeValue::new(payload.clone()).expect("observer pattern");
+        let pattern = crate::runtime::runtime_value(&payload).expect("observer pattern");
         let delivery = session_assert_delivery(&root, payload);
         let mut sessions = RemoteSessionRegistry::new();
         let session = sessions
@@ -126,7 +127,7 @@
         close_remote_session_for_disconnect(&mut state, &mut sessions, &session.session_ref)
             .expect("close session before late delivery");
         let late = session_assert_delivery(&root, record("service-ready", vec![string("cache")]));
-        let before_ref = state.snapshot().snapshot_ref().expect("state before late delivery");
+        let before_ref = state.snapshot().snapshot_ref();
         match admit_and_apply_delivered_envelope_for_session(
             &mut state,
             &sessions,
@@ -149,7 +150,7 @@
             }
             SessionAdmission::Applied(applied) => panic!("late delivery must not apply: {:?}", applied.events),
         }
-        assert_eq!(state.snapshot().snapshot_ref().expect("state after late delivery"), before_ref);
+        assert_eq!(state.snapshot().snapshot_ref(), before_ref);
     }
 
     #[test]
@@ -160,7 +161,7 @@
         let unknown_ref = crate::preserves_rail::canonical_hash(&record("unknown-session", vec![string("peer:b")]))
             .expect("unknown session ref");
         let mut state = RuntimeState::new(1);
-        let before_ref = state.snapshot().snapshot_ref().expect("state before unknown owner");
+        let before_ref = state.snapshot().snapshot_ref();
         match admit_and_apply_delivered_envelope_for_session(
             &mut state,
             &sessions,
@@ -176,7 +177,7 @@
             }
             SessionAdmission::Applied(applied) => panic!("unknown owner must not apply: {:?}", applied.events),
         }
-        assert_eq!(state.snapshot().snapshot_ref().expect("state after unknown owner"), before_ref);
+        assert_eq!(state.snapshot().snapshot_ref(), before_ref);
     }
 
     #[test]
@@ -212,7 +213,7 @@
         session_admit(&mut state, &sessions, &session.session_ref, &delivery);
         let log = delivery_log(std::slice::from_ref(&delivery), true).expect("delivery log");
         close_remote_session_for_disconnect(&mut state, &mut sessions, &session.session_ref).expect("close session");
-        let after_close_ref = state.snapshot().snapshot_ref().expect("state after close");
+        let after_close_ref = state.snapshot().snapshot_ref();
         let replayed = replay_delivery_log_for_session(&mut state, &sessions, &session.session_ref, &log)
             .expect("closed-session replay");
         assert!(replayed.is_diagnostic_only);
@@ -221,7 +222,7 @@
             .diagnostics
             .iter()
             .any(|diagnostic| diagnostic.contains("must re-assert")), "{:?}", replayed.diagnostics);
-        assert_eq!(state.snapshot().snapshot_ref().expect("state after replay"), after_close_ref);
+        assert_eq!(state.snapshot().snapshot_ref(), after_close_ref);
 
         let reconnect = sessions
             .open_session(session_fixture_peer(), session_fixture_topic(), 2)
@@ -247,7 +248,7 @@
             .expect("open session");
         let mut observed_state = RuntimeState::new(REPLAY_SEED);
         let observed = session_admit(&mut observed_state, &sessions, &session.session_ref, &delivery);
-        let observed_state_ref = observed_state.snapshot().snapshot_ref().expect("observed state ref");
+        let observed_state_ref = observed_state.snapshot().snapshot_ref();
         let log = delivery_log(std::slice::from_ref(&delivery), true).expect("delivery log");
         let mut replay_state = RuntimeState::new(REPLAY_SEED);
         let replayed = replay_delivery_log_for_session(&mut replay_state, &sessions, &session.session_ref, &log)
@@ -255,7 +256,7 @@
         assert!(!replayed.is_diagnostic_only);
         assert_eq!(replayed.events, observed.events);
         assert_eq!(
-            replay_state.snapshot().snapshot_ref().expect("replayed state ref"),
+            replay_state.snapshot().snapshot_ref(),
             observed_state_ref
         );
     }

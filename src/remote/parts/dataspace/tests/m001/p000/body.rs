@@ -110,7 +110,8 @@
             .expect("actual local delivery");
         store.receive(admitted.generation, &delivered.envelope).expect("receiver commits known message");
         assert!(view.snapshot().expect("committed receiver state").messages.iter().any(|message|
-            message.to == "node:recorded-receiver:inbox" && message.body.as_iovalue() == &delivered.envelope.payload));
+            message.to == "node:recorded-receiver:inbox"
+                && message.body == crate::runtime::runtime_value(&delivered.envelope.payload).expect("payload")));
         store.commit("node:recorded-sender", "recorded-services", admitted.generation, Operation::Retract, &payload)
             .expect("committed retraction");
         assert_denied(message(), Some(&view), &reference);

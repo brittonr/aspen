@@ -60,7 +60,7 @@ impl RuntimeStartupConfig {
             )));
         }
         for subscription in &self.subscriptions {
-            super::RuntimeValue::new(crate::preserves_rail::parse_text(&subscription.subject_preserves)?)?;
+            super::runtime_value(&crate::preserves_rail::parse_text(&subscription.subject_preserves)?)?;
             if !self.actors.iter().any(|actor| actor.id == subscription.actor) {
                 return Err(crate::error::Failure::invalid_harness(format!(
                     "subscription actor {} is not declared",

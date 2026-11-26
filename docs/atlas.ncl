@@ -130,7 +130,7 @@
       payload = {
         type = "PendingTurn",
         fields = [ "actions", "events", "actor", "cause" ],
-        source = "src/runtime/turn/mod.rs",
+        source = "crates/molten-dataspace-core/src/turn/mod.rs",
       },
       chapter = "turn-runtime",
     },

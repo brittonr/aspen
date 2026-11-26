@@ -98,8 +98,8 @@ pub fn trace_event(input: &TransitionInput) -> Result<TraceEvent> {
 
 pub fn turn_failure_receipt(input: &TurnFailureInput<'_>) -> Result<TurnFailureReceipt> {
     validate_turn_failure_input(input)?;
-    let before_ref = input.before.snapshot_ref()?;
-    let after_ref = input.after_rollback.snapshot_ref()?;
+    let before_ref = input.before.snapshot_ref();
+    let after_ref = input.after_rollback.snapshot_ref();
     let pending_turn = pending_turn_value(input.pending_turn)?;
     let pending_turn_ref = canonical_hash(&pending_turn)?;
     let discarded_action_refs = pending_action_refs(input.pending_turn)?;
@@ -138,8 +138,8 @@ pub fn turn_failure_receipt(input: &TurnFailureInput<'_>) -> Result<TurnFailureR
 
 pub fn scope_cleanup_receipt(input: &ScopeCleanupInput<'_>) -> Result<ScopeCleanupReceipt> {
     validate_scope_cleanup_input(input)?;
-    let before_ref = input.before.snapshot_ref()?;
-    let after_ref = input.after_cleanup.snapshot_ref()?;
+    let before_ref = input.before.snapshot_ref();
+    let after_ref = input.after_cleanup.snapshot_ref();
     let mut diagnostics = Vec::with_capacity(MAX_DIAGNOSTICS.min(2));
     if before_ref == after_ref && cleanup_removed_anything(input.cleanup) {
         diagnostics.push("cleanup refs were reported but state did not change".to_owned());

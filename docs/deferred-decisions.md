@@ -14,10 +14,10 @@ landed: the `record-turn-causality-in-traces` change is archived with every task
 complete (`.cairn/archive/1970-01-01-record-turn-causality-in-traces/`), and
 `r[molten.runtime_spine.turn_causality]` is an accepted requirement. Every
 `RuntimeEvent::TurnCommitted` now carries `actor`, `cause` and `event_refs`
-([`chronicle.rs`](../src/runtime/turn/chronicle.rs)); the cause is one of the
+([`events.rs`](../crates/molten-dataspace-core/src/turn/events.rs)); the cause is one of the
 closed `RuntimeTurnCause` variants (prior turn, cleanup, linked-task release,
 periodic activation, delay, external) in
-[`causality.rs`](../src/runtime/turn/causality.rs). The earlier statement that
+[`causality.rs`](../crates/molten-dataspace-core/src/turn/causality.rs). The earlier statement that
 committed events lack a cause field is superseded.
 
 **Still missing for a tree-clock evaluation:**

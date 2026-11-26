@@ -151,7 +151,7 @@ pub fn status_assertions(pull: &Pull) -> Result<Vec<RuntimeAssertion>> {
         &mut assertions,
         RuntimeAssertion {
             actor: "federation".to_string(),
-            value: RuntimeValue::new(record("federation-sync-status", vec![
+            value: crate::runtime::runtime_value(&record("federation-sync-status", vec![
                 record("peer", vec![string(&pull.peer)]),
                 record("imported", vec![sequence(pull.imported_refs.iter().map(string).collect())]),
                 record("skipped", vec![sequence(pull.skipped_refs.iter().map(string).collect())]),
@@ -167,7 +167,7 @@ pub fn status_assertions(pull: &Pull) -> Result<Vec<RuntimeAssertion>> {
             &mut assertions,
             RuntimeAssertion {
                 actor: "federation".to_string(),
-                value: RuntimeValue::new(record("federation-imported-resource", vec![
+                value: crate::runtime::runtime_value(&record("federation-imported-resource", vec![
                     record("peer", vec![string(&pull.peer)]),
                     record("ref", vec![string(imported)]),
                 ]))?,
@@ -182,7 +182,7 @@ pub fn status_assertions(pull: &Pull) -> Result<Vec<RuntimeAssertion>> {
             &mut assertions,
             RuntimeAssertion {
                 actor: "federation".to_string(),
-                value: RuntimeValue::new(record("federation-denied-resource", vec![
+                value: crate::runtime::runtime_value(&record("federation-denied-resource", vec![
                     record("peer", vec![string(&pull.peer)]),
                     record("ref", vec![string(denied)]),
                 ]))?,

@@ -206,7 +206,7 @@ fn restore(
     println!("profile={}", molten::world_snapshot::LOCAL_LOGICAL_RUNTIME_PROFILE);
     println!("descriptor_ref={}", canonical_descriptor.artifact_ref);
     println!("receipt_ref={}", outcome.restore.receipt.artifact_ref);
-    println!("runtime_state_ref={}", outcome.runtime.snapshot().snapshot_ref()?);
+    println!("runtime_state_ref={}", outcome.runtime.snapshot().snapshot_ref());
     println!("observation_count={}", outcome.restore.observations.len());
     Ok(())
 }
@@ -241,7 +241,7 @@ fn readback(state_root: &Path, out: &Path) -> Result<()> {
     std::fs::write(out, &readback.canonical_image).map_err(Failure::from)?;
     println!("descriptor_ref={}", readback.descriptor_ref);
     println!("activation_ref={}", readback.activation_ref);
-    println!("runtime_state_ref={}", readback.runtime.snapshot().snapshot_ref()?);
+    println!("runtime_state_ref={}", readback.runtime.snapshot().snapshot_ref());
     println!("unresolved_effects={} dispatched_effects=0", readback.unresolved_effects.len());
     Ok(())
 }

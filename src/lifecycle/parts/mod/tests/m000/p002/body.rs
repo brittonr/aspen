@@ -74,13 +74,13 @@
     #[test]
     fn service_scope_cleanup_is_idempotent_and_ownership_bound() {
         let mut state = crate::runtime::RuntimeState::new(1);
-        let ready = crate::runtime::RuntimeValue::string("service.ready").expect("runtime value");
+        let ready = crate::runtime::RuntimeValue::string("service.ready");
         state.apply_step(&crate::runtime::RuntimeStep::Assert {
             actor: "service:frontend".to_owned(),
             value: ready,
         });
         let before_first = state.snapshot();
-        let first_cleanup = state.cleanup_actor_scope("service:frontend").expect("first cleanup");
+        let first_cleanup = state.cleanup_actor_scope("service:frontend");
         let after_first = state.snapshot();
         let first_input = super::ScopeCleanupInput {
             entity_kind: super::EntityKind::Service,
@@ -97,7 +97,7 @@
         let first_receipt = super::scope_cleanup_receipt(&first_input)
         .expect("first service cleanup receipt");
         let before_second = state.snapshot();
-        let second_cleanup = state.cleanup_actor_scope("service:frontend").expect("second cleanup");
+        let second_cleanup = state.cleanup_actor_scope("service:frontend");
         let after_second = state.snapshot();
         let second_receipt = super::scope_cleanup_receipt(&super::ScopeCleanupInput { before: &before_second, after_cleanup: &after_second, cleanup: &second_cleanup, logical_step: 13, ..first_input })
         .expect("second service cleanup receipt");
@@ -144,7 +144,7 @@
 
         assert_eq!(state.snapshot().assertions.len(), 1);
         assert!(
-            to_text(assertion.as_iovalue())
+            to_text(&crate::runtime::runtime_value_iovalue(&assertion).expect("assertion iovalue"))
                 .expect("render assertion")
                 .contains("lifecycle-service-assertion-v1")
         );

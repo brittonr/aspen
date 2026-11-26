@@ -12,7 +12,7 @@ The fixture includes a far-object descriptor in its enclosing value even though 
 
 ## Authority and visibility set constraints
 
-The [snapshot-authority validator](../../../src/runtime/predicates/parts/mod/p004/body.rs) checks a canonical snapshot reference and canonical sorted collections for admitted authority, claimed authority, requested assertions, readable assertions, and redacted assertions. Its implemented relations are:
+The [snapshot-authority validator](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs) checks a canonical snapshot reference and canonical sorted collections for admitted authority, claimed authority, requested assertions, readable assertions, and redacted assertions. Its implemented relations are:
 
 - claimed authority is a subset of admitted authority;
 - readable assertions are a subset of admitted authority;
@@ -25,7 +25,7 @@ These are supplied-reference checks. The validator does not traverse the snapsho
 
 ## Receipt labels name the evaluated predicate
 
-The [snapshot evaluator](../../../src/runtime/predicates/parts/mod/p003/body.rs) emits one check label per relation the [validator](../../../src/runtime/predicates/parts/mod/p004/body.rs) evaluates, so the readable-assertions check is labelled `readable-assertions-subset-admitted`: readable assertions are compared with the **admitted** references, not the claimed ones. Receipts with that label use the `molten.trellis-runtime.snapshot-authority.v2` predicate. Earlier `v1` receipts labelled the same check `readable-assertions-subset-claimed`; they keep their canonical identity, and [`parse_snapshot_authority_check`](../../../src/runtime/predicates/parts/mod/p012/body.rs) reads that label only in a `v1` receipt and only as an alias of the admitted-set check. Neither label is evidence that readable references are contained in the claimed set.
+The [snapshot evaluator](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs) emits one check label per relation the [validator](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs) evaluates, so the readable-assertions check is labelled `readable-assertions-subset-admitted`: readable assertions are compared with the **admitted** references, not the claimed ones. Receipts with that label use the `molten.trellis-runtime.snapshot-authority.v2` predicate. Earlier `v1` receipts labelled the same check `readable-assertions-subset-claimed`; they keep their canonical identity, and [`parse_snapshot_authority_check`](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs) reads that label only in a `v1` receipt and only as an alias of the admitted-set check. Neither label is evidence that readable references are contained in the claimed set.
 
 ## Worked example: safe redaction, unsafe resurrection
 
@@ -51,7 +51,7 @@ For actual recovery, the [survival matrix](../../addressable-actor-runtime.md#su
 - [Architecture: vat/object layer](../../architecture.md#vatobject-layer-goblins-inspired)
 - [Addressable actor recovery and survival](../../addressable-actor-runtime.md)
 - [Snapshot fixture representation](../../../src/runtime/vat/parts/mod/p001/body.rs)
-- [Snapshot-authority validator](../../../src/runtime/predicates/parts/mod/p004/body.rs)
-- [Snapshot receipt labels](../../../src/runtime/predicates/parts/mod/p003/body.rs)
-- [Snapshot receipt check parsing](../../../src/runtime/predicates/parts/mod/p012/body.rs)
+- [Snapshot-authority validator](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs)
+- [Snapshot receipt labels](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs)
+- [Snapshot receipt check parsing](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs)
 - [Schema-rename restore fixture](../../../src/runtime/vat/parts/mod/p002/body.rs)

@@ -1,10 +1,13 @@
 use preserves::ValueImpl;
 
-pub fn capabilities_value(capabilities: &crate::runtime::CapabilityContext) -> preserves::IOValue {
-    crate::preserves_rail::record("capabilities-v1", vec![
+pub fn capabilities_value(
+    capabilities: &crate::runtime::CapabilityContext,
+) -> crate::error::Result<preserves::IOValue> {
+    let grants = capabilities.grants().iter().map(capability_grant_value).collect::<crate::error::Result<Vec<_>>>()?;
+    Ok(crate::preserves_rail::record("capabilities-v1", vec![
         crate::preserves_rail::string(crate::preserves_rail::HARNESS_CAPABILITIES_SCHEMA),
-        crate::preserves_rail::sequence(capabilities.grants().iter().map(capability_grant_value).collect()),
-    ])
+        crate::preserves_rail::sequence(grants),
+    ]))
 }
 
 pub fn capability_gate_value(
@@ -107,7 +110,7 @@ pub fn validate_capability_gate_evidence(
             "missing capability gate evidence; authority context must pass preflight before side effects",
         )
     })?;
-    let expected_ref = crate::preserves_rail::canonical_hash(&capabilities_value(&suite.capabilities))?;
+    let expected_ref = crate::preserves_rail::canonical_hash(&capabilities_value(&suite.capabilities)?)?;
     require_capability_gate_check(&capability_gate.checks, "explicit-capability-fixture")?;
     require_capability_gate_check(&capability_gate.checks, "no-implicit-authority")?;
     if capability_gate.capability_ref != expected_ref {
@@ -146,7 +149,7 @@ pub(super) fn capability_grant_refs(
     capabilities
         .grants()
         .iter()
-        .map(|grant| crate::preserves_rail::canonical_hash(&capability_grant_value(grant)))
+        .map(|grant| crate::preserves_rail::canonical_hash(&capability_grant_value(grant)?))
         .collect()
 }
 
@@ -174,13 +177,15 @@ pub fn parse_capabilities(value: &preserves::IOValue) -> crate::error::Result<cr
     Ok(crate::runtime::CapabilityContext::from_grants(grants))
 }
 
-pub(super) fn capability_grant_value(grant: &crate::runtime::CapabilityGrant) -> preserves::IOValue {
-    crate::preserves_rail::record("grant", vec![
+pub(super) fn capability_grant_value(
+    grant: &crate::runtime::CapabilityGrant,
+) -> crate::error::Result<preserves::IOValue> {
+    Ok(crate::preserves_rail::record("grant", vec![
         super::rules::optional_policy_string(grant.actor.as_deref()),
         super::rules::optional_policy_action(grant.action.as_ref()),
         super::rules::optional_policy_string(grant.target.as_deref()),
-        super::rules::optional_policy_runtime_value(grant.value.as_ref()),
-    ])
+        super::rules::optional_policy_runtime_value(grant.value.as_ref())?,
+    ]))
 }
 
 fn capability_gate_checks_value() -> preserves::IOValue {

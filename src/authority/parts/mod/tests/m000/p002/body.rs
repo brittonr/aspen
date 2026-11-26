@@ -175,7 +175,7 @@
     fn bound_assertion(authority_ref: &str) -> RuntimeAssertion {
         RuntimeAssertion {
             actor: "authority".to_string(),
-            value: RuntimeValue::new(crate::preserves_rail::record("authority-bound-assertion", vec![
+            value: crate::runtime::runtime_value(&crate::preserves_rail::record("authority-bound-assertion", vec![
                 crate::preserves_rail::record("authority", vec![crate::preserves_rail::string(authority_ref)]),
                 crate::preserves_rail::record("value", vec![crate::preserves_rail::string("visible")]),
             ]))

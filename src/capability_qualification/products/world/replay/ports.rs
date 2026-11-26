@@ -116,8 +116,8 @@ impl WorldReplayTransitionPort for RuntimeTransitions {
             .inputs
             .get(&step.input.input_ref)
             .ok_or_else(|| super::super::invalid("replay input is absent from the recorded inputs"))?;
-        let bytes = crate::preserves_rail::canonical_bytes(&input.to_value())?;
-        if input.step_ref()? != step.input.input_ref
+        let bytes = molten_preserves_core::writer::encode_canonical(&input.to_value());
+        if input.step_ref() != step.input.input_ref
             || step.input.schema_ref != super::history::step_schema_ref()
             || u64::try_from(bytes.len()).ok() != Some(step.input.byte_length)
         {
@@ -132,16 +132,16 @@ impl WorldReplayTransitionPort for RuntimeTransitions {
         let events = world.apply(input);
         destination.executed.push(step.position);
         Ok(crate::world_replay::WorldReplayExecutionObservation {
-            observation_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
+            observation_ref: molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::record(
                 "aspen-runtime-turn-observation-v1",
                 vec![
-                    crate::preserves_rail::u64_value(step.position),
-                    crate::preserves_rail::string(&step.input.input_ref),
-                    crate::preserves_rail::sequence(
+                    molten_preserves_core::build::u64_value(step.position),
+                    molten_preserves_core::build::string(&step.input.input_ref),
+                    molten_preserves_core::build::sequence(
                         events.iter().map(crate::runtime::RuntimeEvent::to_value).collect(),
                     ),
                 ],
-            ))?,
+            )),
             position: step.position,
             input_ref: step.input.input_ref.clone(),
         })

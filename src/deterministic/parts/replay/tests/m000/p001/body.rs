@@ -82,7 +82,7 @@
             redacted_assertion_refs: vec![redacted_ref],
         };
         let snapshot =
-            crate::runtime::evaluate_snapshot_authority(&snapshot_state).expect("snapshot authority predicate");
+            crate::runtime::evaluate_snapshot_authority(&snapshot_state);
         assert!(snapshot.is_allowed);
         assert_eq!(snapshot.receipt.decision, PredicateDecision::Pass);
     }

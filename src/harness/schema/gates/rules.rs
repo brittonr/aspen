@@ -1,10 +1,11 @@
 use preserves::ValueImpl;
 
-pub fn policy_value(policy: &crate::runtime::AdmissionPolicy) -> preserves::IOValue {
-    crate::preserves_rail::record("policy-v1", vec![
+pub fn policy_value(policy: &crate::runtime::AdmissionPolicy) -> crate::error::Result<preserves::IOValue> {
+    let rules = policy.deny_rules().iter().map(deny_rule_value).collect::<crate::error::Result<Vec<_>>>()?;
+    Ok(crate::preserves_rail::record("policy-v1", vec![
         crate::preserves_rail::string(crate::preserves_rail::HARNESS_POLICY_SCHEMA),
-        crate::preserves_rail::sequence(policy.deny_rules().iter().map(deny_rule_value).collect()),
-    ])
+        crate::preserves_rail::sequence(rules),
+    ]))
 }
 
 pub fn policy_gate_value(policy: &crate::runtime::AdmissionPolicy) -> crate::error::Result<preserves::IOValue> {
@@ -96,7 +97,7 @@ pub fn validate_policy_gate_evidence(
             "missing policy gate evidence; policy must pass preflight before side effects",
         )
     })?;
-    let expected_ref = crate::preserves_rail::canonical_hash(&policy_value(&suite.policy))?;
+    let expected_ref = crate::preserves_rail::canonical_hash(&policy_value(&suite.policy)?)?;
     if policy_gate.policy_ref != expected_ref {
         return Err(crate::error::Failure::invalid_harness(format!(
             "policy gate ref mismatch: gate has {}, embedded policy hashes to {expected_ref}",
@@ -114,14 +115,14 @@ pub fn validate_policy_gate_evidence(
     Ok(())
 }
 
-fn deny_rule_value(rule: &crate::runtime::AdmissionDenyRule) -> preserves::IOValue {
-    crate::preserves_rail::record("deny", vec![
+fn deny_rule_value(rule: &crate::runtime::AdmissionDenyRule) -> crate::error::Result<preserves::IOValue> {
+    Ok(crate::preserves_rail::record("deny", vec![
         optional_policy_string(rule.actor.as_deref()),
         optional_policy_action(rule.action.as_ref()),
         optional_policy_string(rule.target.as_deref()),
-        optional_policy_runtime_value(rule.value.as_ref()),
+        optional_policy_runtime_value(rule.value.as_ref())?,
         crate::preserves_rail::string(&rule.reason),
-    ])
+    ]))
 }
 
 pub(super) fn optional_policy_string(value: Option<&str>) -> preserves::IOValue {
@@ -137,8 +138,8 @@ pub(super) fn optional_policy_action(value: Option<&crate::runtime::AdmissionAct
 
 pub(super) fn optional_policy_runtime_value(
     value: Option<&crate::harness::nucleus::RuntimeValue>,
-) -> preserves::IOValue {
-    value.map_or_else(|| crate::preserves_rail::bool_value(false), |value| value.as_iovalue().clone())
+) -> crate::error::Result<preserves::IOValue> {
+    value.map_or_else(|| Ok(crate::preserves_rail::bool_value(false)), crate::runtime::runtime_value_iovalue)
 }
 
 fn policy_gate_checks_value() -> preserves::IOValue {

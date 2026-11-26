@@ -15,8 +15,7 @@
             crate::runtime::RuntimePromiseState::pending("promise:hegel"),
             PIPELINE_MAX_QUEUE,
             queue,
-        ))
-        .expect("pending pipeline");
+        ));
         assert_eq!(pending.receipt.decision, crate::runtime::PredicateDecision::Pass);
 
         let overflow_len = tc.draw(hegel::generators::integers::<u64>().min_value(5).max_value(8));
@@ -33,8 +32,7 @@
             crate::runtime::RuntimePromiseState::pending("promise:overflow"),
             PIPELINE_MAX_QUEUE,
             overflow_queue,
-        ))
-        .expect("overflow pipeline");
+        ));
         assert_eq!(overflow.receipt.decision, crate::runtime::PredicateDecision::Deny);
 
         let terminal = crate::runtime::evaluate_promise_pipeline(&crate::runtime::RuntimePromisePipelineState::new(
@@ -45,8 +43,7 @@
                 vat_test_ref("stale-terminal"),
                 "late-call",
             )],
-        ))
-        .expect("terminal pipeline");
+        ));
         assert_eq!(terminal.receipt.decision, crate::runtime::PredicateDecision::Deny);
     }
 
@@ -66,8 +63,7 @@
                 removed_object_refs: Vec::new(),
                 visible_object_refs: after,
                 used_object_refs: vec![before[0].clone()],
-            })
-            .expect("commit");
+            });
         assert_eq!(committed.receipt.decision, crate::runtime::PredicateDecision::Pass);
 
         let rollback =
@@ -79,8 +75,7 @@
                 removed_object_refs: Vec::new(),
                 visible_object_refs: before.clone(),
                 used_object_refs: Vec::new(),
-            })
-            .expect("rollback");
+            });
         assert_eq!(rollback.receipt.decision, crate::runtime::PredicateDecision::Pass);
 
         let leaked_spawn =
@@ -92,8 +87,7 @@
                 removed_object_refs: Vec::new(),
                 visible_object_refs: spawned,
                 used_object_refs: Vec::new(),
-            })
-            .expect("leaked rollback");
+            });
         assert_eq!(leaked_spawn.receipt.decision, crate::runtime::PredicateDecision::Deny);
     }
 
