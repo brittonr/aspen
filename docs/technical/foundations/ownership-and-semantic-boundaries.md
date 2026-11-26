@@ -12,9 +12,9 @@ Workload neutrality is not the absence of semantics. It is the placement of sema
 
 ## A concrete executable boundary
 
-Retention's [destructive admission](../../../src/retention/parts/mod/p035/body.rs) makes the distinction concrete. `admit_destructive_evidence_with_root` reads the referenced authority, policy, supporting-evidence, reference-index, and remote-clearance records through the capability-scoped retention root and returns a decision with diagnostics and `has_delete_authority`. It does not delete anything.
+Retention's [destructive admission](../../../crates/molten-retention-core/src/screen/gatekeeper.rs) makes the distinction concrete. `admit_destructive_evidence_with_root` reads the referenced authority, policy, supporting-evidence, reference-index, and remote-clearance records through the capability-scoped retention root and returns a decision with diagnostics and `has_delete_authority`. It does not delete anything.
 
-[`apply_gc_plan_with_root`](../../../src/retention/parts/mod/p014/body.rs) recomputes the stored plan and re-runs that admission before writing an apply receipt and tombstone. A stale plan or missing clearance yields a denied apply receipt and no destructive effect. Admission, execution, and evidence of execution are different stages, as described by the [modularity workflow](../../modularity-boundaries.md#evidence-policy-runtime-and-adapter-ownership). The store adapter's responsibility begins after this decision; it cannot treat a locally available delete API as substitute clearance.
+[`apply_gc_plan_with_root`](../../../crates/molten-retention-core/src/sweep/commit/mod.rs) recomputes the stored plan and re-runs that admission before writing an apply receipt and tombstone. A stale plan or missing clearance yields a denied apply receipt and no destructive effect. Admission, execution, and evidence of execution are different stages, as described by the [modularity workflow](../../modularity-boundaries.md#evidence-policy-runtime-and-adapter-ownership). The store adapter's responsibility begins after this decision; it cannot treat a locally available delete API as substitute clearance.
 
 ## Worked failure scenario: a plugin requesting storage ownership
 
@@ -44,6 +44,6 @@ This article does not establish full crate extraction, backend durability, servi
 - [Architecture and layer map](../../architecture.md)
 - [Distributed-system fabric ownership](../../distributed-system-fabric.md)
 - [Modularity boundary inventory](../../modularity-boundaries.md)
-- [Retention destructive admission](../../../src/retention/parts/mod/p035/body.rs)
+- [Retention destructive admission](../../../crates/molten-retention-core/src/screen/gatekeeper.rs)
 - [Extension tier validator and negative tests](../../../crates/molten-core/src/fabric/tier.rs)
 - [Current core dependency manifest](../../../crates/molten-core/Cargo.toml)

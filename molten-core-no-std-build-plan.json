@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-service-fsm-core",
+  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-service-fsm-core/crates/molten-core#0.1.0"
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-service-fsm-core/crates/molten-core#0.1.0"
+    "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-core#0.1.0"
   },
-  "cargoLockHash": "54633c546a27ad71e49d75f11dc315ed573cc936103c0ba9f2ad4bb520dfc92a",
-  "inputsHash": "f0293a286ee5503303619f87cabe167354f6afe6ba2551a9d70e4fcbbe36fb1d",
+  "cargoLockHash": "8591820d9cff77d7d691e60f280cb00d3c89fe5921aaa73d7dc84495efa89a34",
+  "inputsHash": "0f1bdcf0e8f34edc07b3486ce196afb8fa8f5a40226807e8ab7125e8171eb9cf",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
@@ -275,7 +275,7 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-service-fsm-core/crates/molten-core#0.1.0": {
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",

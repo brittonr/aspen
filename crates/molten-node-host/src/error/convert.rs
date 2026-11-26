@@ -37,6 +37,24 @@ impl From<molten_dataspace_core::error::DataspaceError> for super::Failure {
     }
 }
 
+/// Lets unchanged retention callers keep `?` on re-exported `molten_retention_core` functions.
+impl From<molten_retention_core::failure::KernelError> for super::Failure {
+    fn from(error: molten_retention_core::failure::KernelError) -> Self {
+        Self::from_kernel(error)
+    }
+}
+
+/// A retention kernel step over the shell store: a kernel denial keeps its class and message, and
+/// a store failure stays the shell failure it already was.
+impl From<molten_retention_core::failure::PortError<super::Failure>> for super::Failure {
+    fn from(error: molten_retention_core::failure::PortError<super::Failure>) -> Self {
+        match error {
+            molten_retention_core::failure::PortError::Kernel(denial) => Self::from_kernel(denial),
+            molten_retention_core::failure::PortError::Store(failure) => failure,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     type Failure = super::super::Failure;
@@ -83,5 +101,15 @@ mod tests {
         let failure = Failure::from_kernel(CodecDenial);
         assert_eq!(failure, Failure::Preserves("malformed packed Preserves input: truncated".into()));
         assert_ne!(failure, Failure::invalid_harness(CodecDenial.to_string()));
+    }
+
+    #[test]
+    fn retention_kernel_denials_keep_their_message_and_class() {
+        let denial = molten_retention_core::failure::KernelError::invalid_harness("unsupported retention class x");
+        assert_eq!(Failure::from(denial.clone()), Failure::invalid_harness("unsupported retention class x"));
+        let port: molten_retention_core::failure::PortError<Failure> = denial.into();
+        assert_eq!(Failure::from(port), Failure::invalid_harness("unsupported retention class x"));
+        let store = molten_retention_core::failure::PortError::Store(Failure::Io("missing pin".into()));
+        assert_eq!(Failure::from(store), Failure::Io("missing pin".into()));
     }
 }

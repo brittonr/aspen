@@ -9,8 +9,8 @@ metadata:
 files:
   - src/cli/runtime/repro/bundle.rs
   - src/cli/runtime/repro/bundle/unpack.rs
-  - src/retention/parts/mod/p028/body.rs
-  - src/retention/parts/mod/p041/body.rs
+  - src/retention/parcel/**/*.rs
+  - src/retention/rehearsal.rs
   - src/cli/ops/dogfood/archive.rs
   - src/cli/ops/dogfood/io.rs
   - src/operator/parts/dogfood/p008/body.rs

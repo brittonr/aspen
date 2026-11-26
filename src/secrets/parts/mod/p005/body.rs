@@ -82,8 +82,8 @@ fn fixture_cleanup(core: &FixtureCore, retention: &crate::retention::Evaluation)
         revocation_ref: fixture_ref("secret-revocation"),
         tombstone_ref: tombstone.tombstone_ref.clone(),
         retention_refs: vec![retention.receipt.receipt_ref.clone()],
-        retention_receipts: vec![retention.receipt.value.clone()],
-        retention_tombstones: vec![tombstone.value.clone()],
+        retention_receipts: vec![crate::preserves_rail::iovalue_from_packed(&retention.receipt.value)?],
+        retention_tombstones: vec![crate::preserves_rail::iovalue_from_packed(&tombstone.value)?],
         authority_refs: core.refs.authority.clone(),
         policy_refs: core.refs.policy.clone(),
     })?;
@@ -127,14 +127,15 @@ fn fixture_evidence_values(core: &FixtureCore, receipts: &FixtureReceipts, tail:
         receipts.decrypt_denied.value.clone(),
         receipts.decrypt_pass.value.clone(),
         receipts.replay.value.clone(),
-        tail.retention.receipt.value.clone(),
+        crate::preserves_rail::iovalue_from_packed(&tail.retention.receipt.value)?,
         tail.cleanup.value.clone(),
         tail.private_bundle.value.clone(),
     ] {
         values.push_limited(value, MAX_SECRET_MARKERS, "secrets fixture evidence")?;
     }
     if let Some(tombstone) = tail.retention.tombstone.as_ref() {
-        values.push_limited(tombstone.value.clone(), MAX_SECRET_MARKERS, "secrets fixture evidence")?;
+        let tombstone_value = crate::preserves_rail::iovalue_from_packed(&tombstone.value)?;
+        values.push_limited(tombstone_value, MAX_SECRET_MARKERS, "secrets fixture evidence")?;
     }
     Ok(values)
 }

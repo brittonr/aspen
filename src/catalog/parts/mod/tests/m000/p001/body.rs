@@ -93,10 +93,10 @@
         let ledger_root = dir.join("ledger");
         let retention_root = dir.join("retention");
         let fixture = gc_case(&retention_root, "catalog-retention-gc", "ledger-gc");
-        crate::ledger::import_artifact(&ledger_root, &fixture.plan.value).expect("import plan");
-        crate::ledger::import_artifact(&ledger_root, &fixture.apply.value).expect("import apply");
-        crate::ledger::import_artifact(&ledger_root, &fixture.execution.value).expect("import execution");
-        crate::ledger::import_artifact(&ledger_root, &fixture.audit.value).expect("import audit");
+        crate::ledger::import_artifact(&ledger_root, &crate::preserves_rail::iovalue_from_packed(&fixture.plan.value).expect("artifact value")).expect("import plan");
+        crate::ledger::import_artifact(&ledger_root, &crate::preserves_rail::iovalue_from_packed(&fixture.apply.value).expect("artifact value")).expect("import apply");
+        crate::ledger::import_artifact(&ledger_root, &crate::preserves_rail::iovalue_from_packed(&fixture.execution.value).expect("artifact value")).expect("import execution");
+        crate::ledger::import_artifact(&ledger_root, &crate::preserves_rail::iovalue_from_packed(&fixture.audit.value).expect("artifact value")).expect("import audit");
 
         let found = search(&registry, Some(&ledger_root), &SearchInput {
             root_refs: Vec::new(),
