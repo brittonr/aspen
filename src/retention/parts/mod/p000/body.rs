@@ -10,46 +10,52 @@ type Result<T> = crate::error::Result<T>;
 type Value<T> = preserves::Value<T>;
 type ValueClass = preserves::ValueClass;
 
-pub const CLASS_EPHEMERAL_CACHE: &str = "ephemeral-cache";
-pub const CLASS_DEBUG_TRACE: &str = "debug-trace";
-pub const CLASS_REPLAY_SNAPSHOT: &str = "replay-snapshot";
-pub const CLASS_AUDIT_RECEIPT: &str = "audit-receipt";
-pub const CLASS_DURABLE_VALUE: &str = "durable-value";
-pub const CLASS_PUBLIC_ARTIFACT: &str = "public-artifact";
-pub const CLASS_PRIVATE_SECRET_REF: &str = "private-secret-ref";
-pub const CLASS_UPGRADE_ROLLBACK: &str = "upgrade-rollback";
-pub const CLASS_LEGAL_HOLD: &str = "legal-hold";
-
-pub const SOURCE_ACTIVE_SESSION: &str = "active-session";
-pub const SOURCE_ARTIFACT: &str = "artifact";
-pub const SOURCE_BLOB: &str = "blob";
-pub const SOURCE_RECEIPT: &str = "receipt";
-pub const SOURCE_SNAPSHOT: &str = "snapshot";
-pub const SOURCE_TRANSCRIPT: &str = "transcript";
-pub const SOURCE_DOC: &str = "doc";
-pub const SOURCE_POLICY: &str = "policy";
-pub const SOURCE_UPGRADE: &str = "upgrade";
-pub const SOURCE_STORAGE_REF: &str = "storage-ref";
-pub const SOURCE_REMOTE_CACHE: &str = "remote-cache";
-pub const SOURCE_EVALUATION_CACHE: &str = "evaluation-cache";
-pub const SOURCE_OPERATOR_HOLD: &str = "operator-hold";
-pub const SOURCE_LEGAL_HOLD: &str = "legal-hold";
-pub const SOURCE_SECRET_REDACTION: &str = "secret-redaction";
-
-pub const ACTION_PIN: &str = "pin";
-pub const ACTION_UNPIN: &str = "unpin";
-pub const ACTION_RETAIN: &str = "retain";
-pub const ACTION_ELIGIBILITY: &str = "eligibility";
-pub const ACTION_DELETE: &str = "delete";
-pub const ACTION_TOMBSTONE: &str = "tombstone";
-pub const ACTION_REDACT: &str = "redact";
-pub const ACTION_COMPACT: &str = "compact";
-
-pub const ADMISSION_KIND_POLICY: &str = "policy";
-pub const ADMISSION_KIND_AUTHORITY: &str = "authority";
-pub const ADMISSION_KIND_SUPPORTING_EVIDENCE: &str = "supporting-evidence";
-pub const ADMISSION_KIND_REFERENCE_INDEX: &str = "reference-index";
-pub const ADMISSION_KIND_REMOTE_GC: &str = "remote-gc";
+pub use molten_retention_core::vocab::ACTION_COMPACT;
+pub use molten_retention_core::vocab::ACTION_DELETE;
+pub use molten_retention_core::vocab::ACTION_ELIGIBILITY;
+pub use molten_retention_core::vocab::ACTION_PIN;
+pub use molten_retention_core::vocab::ACTION_REDACT;
+pub use molten_retention_core::vocab::ACTION_RETAIN;
+pub use molten_retention_core::vocab::ACTION_TOMBSTONE;
+pub use molten_retention_core::vocab::ACTION_UNPIN;
+pub use molten_retention_core::vocab::ADMISSION_KIND_AUTHORITY;
+pub use molten_retention_core::vocab::ADMISSION_KIND_POLICY;
+pub use molten_retention_core::vocab::ADMISSION_KIND_REFERENCE_INDEX;
+pub use molten_retention_core::vocab::ADMISSION_KIND_REMOTE_GC;
+pub use molten_retention_core::vocab::ADMISSION_KIND_SUPPORTING_EVIDENCE;
+pub use molten_retention_core::vocab::CLASS_AUDIT_RECEIPT;
+pub use molten_retention_core::vocab::CLASS_DEBUG_TRACE;
+pub use molten_retention_core::vocab::CLASS_DURABLE_VALUE;
+pub use molten_retention_core::vocab::CLASS_EPHEMERAL_CACHE;
+pub use molten_retention_core::vocab::CLASS_LEGAL_HOLD;
+pub use molten_retention_core::vocab::CLASS_PRIVATE_SECRET_REF;
+pub use molten_retention_core::vocab::CLASS_PUBLIC_ARTIFACT;
+pub use molten_retention_core::vocab::CLASS_REPLAY_SNAPSHOT;
+pub use molten_retention_core::vocab::CLASS_UPGRADE_ROLLBACK;
+pub use molten_retention_core::vocab::SOURCE_ACTIVE_SESSION;
+pub use molten_retention_core::vocab::SOURCE_ARTIFACT;
+pub use molten_retention_core::vocab::SOURCE_BLOB;
+pub use molten_retention_core::vocab::SOURCE_DOC;
+pub use molten_retention_core::vocab::SOURCE_EVALUATION_CACHE;
+pub use molten_retention_core::vocab::SOURCE_LEGAL_HOLD;
+pub use molten_retention_core::vocab::SOURCE_OPERATOR_HOLD;
+pub use molten_retention_core::vocab::SOURCE_POLICY;
+pub use molten_retention_core::vocab::SOURCE_RECEIPT;
+pub use molten_retention_core::vocab::SOURCE_REMOTE_CACHE;
+pub use molten_retention_core::vocab::SOURCE_SECRET_REDACTION;
+pub use molten_retention_core::vocab::SOURCE_SNAPSHOT;
+pub use molten_retention_core::vocab::SOURCE_STORAGE_REF;
+pub use molten_retention_core::vocab::SOURCE_TRANSCRIPT;
+pub use molten_retention_core::vocab::SOURCE_UPGRADE;
+use molten_retention_core::vocab::ADMISSION_KINDS;
+use molten_retention_core::vocab::ACTIONS as RETENTION_ACTIONS;
+use molten_retention_core::vocab::CLASSES as RETENTION_CLASSES;
+use molten_retention_core::vocab::MAX_DIAGNOSTICS as MAX_RETENTION_DIAGNOSTICS;
+use molten_retention_core::vocab::MAX_REFS as MAX_RETENTION_REFS;
+use molten_retention_core::vocab::MAX_TEXT_LEN as MAX_RETENTION_TEXT_LEN;
+use molten_retention_core::vocab::PIN_SOURCES;
+use molten_retention_core::vocab::is_destructive_action;
+use molten_retention_core::vocab::pass_or_deny;
 
 const STORE_DIR: &str = "retention";
 const PIN_DIR: &str = "pins";
@@ -67,9 +73,6 @@ const RECEIPT_DIR: &str = "receipts";
 const TOMBSTONE_DIR: &str = "tombstones";
 const BUNDLE_PROFILE_FILE: &str = "bundle-profile.preserves";
 const BUNDLE_REDACTED_DIR: &str = "redacted";
-const MAX_RETENTION_REFS: usize = 4096;
-const MAX_RETENTION_DIAGNOSTICS: usize = 128;
-const MAX_RETENTION_TEXT_LEN: usize = 1024;
 const RETENTION_GC_LIFECYCLE_DIAGNOSTIC_CAPACITY: usize = 16;
 
 type CapabilityBundleRoot = crate::local_store::ArtifactStoreRoot;
@@ -80,9 +83,6 @@ pub fn open_capability_retention_root(root: &Path) -> Result<CapabilityRetention
 }
 const APPLY_DIAGNOSTICS: &str = "retention GC apply diagnostics";
 const MAX_REF_FILE_NAME: usize = 128;
-const _: () = assert!(MAX_RETENTION_REFS <= 100_000);
-const _: () = assert!(MAX_RETENTION_DIAGNOSTICS <= 10_000);
-const _: () = assert!(MAX_RETENTION_TEXT_LEN <= 4096);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClassProfileInput {

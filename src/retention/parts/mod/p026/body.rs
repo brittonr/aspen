@@ -33,10 +33,6 @@ fn class_profile_diagnostics(input: &ClassProfileInput) -> Result<Vec<String>> {
     Ok(diagnostics)
 }
 
-fn is_destructive_action(action: &str) -> bool {
-    matches!(action, ACTION_DELETE | ACTION_TOMBSTONE | ACTION_REDACT | ACTION_COMPACT)
-}
-
 fn validate_class_profile_input(input: &ClassProfileInput) -> Result<()> {
     validate_class(&input.class_name)?;
     require_ref(&input.deletion_authority_ref, "retention deletion authority ref")?;

@@ -165,64 +165,11 @@ where S: VecSink<(String, IoValue)> {
     push_bounded(values, (name.to_string(), value), MAX_RETENTION_REFS, "retention fixture artifacts")
 }
 
-fn pass_or_deny(value: bool) -> &'static str {
-    if value { "pass" } else { "deny" }
-}
-
 fn synthetic_ref(label: &str) -> Result<String> {
     crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("retention-synthetic-ref", vec![
         crate::preserves_rail::string(label),
     ]))
 }
-
-const RETENTION_CLASSES: &[&str] = &[
-    CLASS_EPHEMERAL_CACHE,
-    CLASS_DEBUG_TRACE,
-    CLASS_REPLAY_SNAPSHOT,
-    CLASS_AUDIT_RECEIPT,
-    CLASS_DURABLE_VALUE,
-    CLASS_PUBLIC_ARTIFACT,
-    CLASS_PRIVATE_SECRET_REF,
-    CLASS_UPGRADE_ROLLBACK,
-    CLASS_LEGAL_HOLD,
-];
-
-const PIN_SOURCES: &[&str] = &[
-    SOURCE_ACTIVE_SESSION,
-    SOURCE_ARTIFACT,
-    SOURCE_BLOB,
-    SOURCE_RECEIPT,
-    SOURCE_SNAPSHOT,
-    SOURCE_TRANSCRIPT,
-    SOURCE_DOC,
-    SOURCE_POLICY,
-    SOURCE_UPGRADE,
-    SOURCE_STORAGE_REF,
-    SOURCE_REMOTE_CACHE,
-    SOURCE_EVALUATION_CACHE,
-    SOURCE_OPERATOR_HOLD,
-    SOURCE_LEGAL_HOLD,
-    SOURCE_SECRET_REDACTION,
-];
-
-const RETENTION_ACTIONS: &[&str] = &[
-    ACTION_PIN,
-    ACTION_UNPIN,
-    ACTION_RETAIN,
-    ACTION_ELIGIBILITY,
-    ACTION_DELETE,
-    ACTION_TOMBSTONE,
-    ACTION_REDACT,
-    ACTION_COMPACT,
-];
-
-const ADMISSION_KINDS: &[&str] = &[
-    ADMISSION_KIND_POLICY,
-    ADMISSION_KIND_AUTHORITY,
-    ADMISSION_KIND_SUPPORTING_EVIDENCE,
-    ADMISSION_KIND_REFERENCE_INDEX,
-    ADMISSION_KIND_REMOTE_GC,
-];
 
 #[cfg(test)]
 mod tests {

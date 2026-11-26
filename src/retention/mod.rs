@@ -40,3 +40,7 @@ include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/retention/parts/mod/p027/body
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/retention/parts/mod/p028/body.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/retention/parts/mod/p041/body.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/retention/parts/mod/p029/body.rs"));
+
+#[cfg(test)]
+#[path = "tests/parity/mod.rs"]
+mod parity;
