@@ -1,6 +1,6 @@
 //! The base capture's pins for the stage memo keys and the loopback rows, as `(row, value)`.
 
-pub(super) const CAPTURED: &[(&str, &str)] = &[
+pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     (
         "memo_key.v1.source.input_ref",
         "blake3:cb59294223791d83282e9cc7a05ac9c6ce293f23e7ea95575df3e901a7cd34e2",

@@ -2,7 +2,6 @@
 //! the stage memo keys of their first stages, and the job tool ref those keys bind.
 
 use super::*;
-use crate::preserves_rail::u64_value;
 
 pub(super) const RUN_ROWS: &[&str] = &["run."];
 pub(super) const KEY_ROWS: &[&str] = &["memo_key.", "job_tool_"];
@@ -59,7 +58,7 @@ fn key_rows(label: &str, dag: &JobDag, node: &str, inputs: &[IoValue]) -> [(Stri
 #[test]
 fn stage_memo_keys_and_tool_ref_match_base_capture() {
     let (v1, selected) = (v1_dag(), selected_dag());
-    let source_out = [1_u64, 2, 3].map(u64_value);
+    let source_out = [1_u64, 2, 3].map(crate::preserves_rail::u64_value);
     let keys = [
         key_rows("v1.source", &v1, "source", &[]),
         key_rows("v1.map", &v1, "map", &source_out),

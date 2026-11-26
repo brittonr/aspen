@@ -1,13 +1,7 @@
 //! The remote-dataspace envelope that carries the capture's worker request: its envelope and
 //! operation refs bind the request value and its authority and evidence refs.
 
-use molten_job_dag_core::outcomes::JobAdmissionReceiptValueInput;
-use molten_job_dag_core::outcomes::job_admission_receipt_value;
-
 use super::*;
-use crate::remote_dataspace::EnvelopeInput;
-use crate::remote_dataspace::Operation;
-use crate::remote_dataspace::incoming_envelope_fixture;
 
 pub(super) const ENVELOPE_ROWS: &[&str] = &["worker_delivery."];
 
@@ -26,7 +20,7 @@ fn admission(job_ref: &str, stage_order: &[String]) -> JobAdmissionReceipt {
     })
     .expect("admission request value");
     let request = parse_job_admission_request_value(&request).expect("admission request");
-    let receipt = job_admission_receipt_value(JobAdmissionReceiptValueInput {
+    let input = molten_job_dag_core::outcomes::JobAdmissionReceiptValueInput {
         operation: "admit-loopback",
         decision: "pass",
         request: &request,
@@ -38,8 +32,8 @@ fn admission(job_ref: &str, stage_order: &[String]) -> JobAdmissionReceipt {
         resource_verdict: "pass",
         diagnostics: &[],
         checks: &[("loopback-admission", "pass"), ("no-execution", "pass")],
-    })
-    .expect("admission receipt value");
+    };
+    let receipt = molten_job_dag_core::outcomes::job_admission_receipt_value(input).expect("admission receipt value");
     let receipt = crate::workload::convert::shell(receipt).expect("admission receipt shell value");
     parse_job_admission_receipt_value(&receipt).expect("admission receipt")
 }
@@ -87,12 +81,12 @@ fn worker_request_value() -> IoValue {
 fn worker_envelope_matches_base_capture() {
     let payload = worker_request_value();
     let request = parse_job_worker_request_value(&payload).expect("worker request");
-    let envelope = incoming_envelope_fixture(EnvelopeInput {
+    let envelope = crate::remote_dataspace::incoming_envelope_fixture(crate::remote_dataspace::EnvelopeInput {
         from_peer: "peer:parity-source".to_owned(),
         from_actor: "parity-worker".to_owned(),
         to_peer: "peer:parity".to_owned(),
         topic: "molten.job.worker".to_owned(),
-        operation: Operation::Message,
+        operation: crate::remote_dataspace::Operation::Message,
         payload,
         content_refs: Vec::new(),
         capability_refs: request.authority_refs,

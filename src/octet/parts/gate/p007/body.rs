@@ -190,6 +190,9 @@ struct WorkspaceSnapshot {
 // The public gate adapters capture one capability-scoped workspace observation; metadata
 // validation consumes these bytes and never consults process environment or the filesystem.
 fn capture_workspace() -> std::result::Result<WorkspaceSnapshot, String> {
+    if let Some(snapshot) = pinned_workspace_snapshot() {
+        return Ok(snapshot);
+    }
     let root = cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority())
         .map_err(|error| format!("current_dir: {error}"))?;
     let manifest_path = PathBuf::from("Cargo.toml");

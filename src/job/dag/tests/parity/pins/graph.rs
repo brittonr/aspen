@@ -1,7 +1,7 @@
 //! The base capture's pins for the selected-sequence, tool, envelope and run rows, as
 //! `(row, value)`; list rows are `[a,b,...]`.
 
-pub(super) const CAPTURED: &[(&str, &str)] = &[
+pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     (
         "selected.sequence_schema",
         "blake3:e6d7ac3c13248087b7a6077c8d5d3e1b5ec0b6a8f773be6080f7aa6f1b15efb0",

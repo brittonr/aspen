@@ -8,19 +8,21 @@
 //! Every group rebuilds the capture's fixed inputs with the shell's public builders and must yield
 //! exactly the captured rows with its prefixes: a changed, missing or extra row fails. The eleven
 //! loopback rows downstream of an Octet-gated admission also hash the root manifest, so their
-//! groups are ignored by default (see `loopbacks`).
+//! groups pin the base commit's manifest bytes (see `loopbacks`).
 // r[verify molten.job_dag.no_std_job_dag_kernel]
 
 use super::*;
-use crate::preserves_rail::canonical_hash;
 
 mod delivery;
-mod graph_pins;
 mod graphs;
 mod loopbacks;
+/// The base capture's `(row, value)` pins, split by row family.
+mod pins {
+    pub(super) mod graph;
+    pub(super) mod state;
+}
 mod runs;
 mod selected;
-mod state_pins;
 
 use self::graphs::*;
 
@@ -51,7 +53,7 @@ fn listing(values: &[String]) -> String {
 
 /// `canonical_hash(value)`: the capture's `h(value)`.
 fn hashed(value: &IoValue) -> String {
-    canonical_hash(value).expect("parity hash")
+    crate::preserves_rail::canonical_hash(value).expect("parity hash")
 }
 
 fn is_pinned_by(name: &str, prefixes: &[&str]) -> bool {
@@ -60,7 +62,7 @@ fn is_pinned_by(name: &str, prefixes: &[&str]) -> bool {
 
 /// Every captured `(row, value)` pin.
 fn captured() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
-    graph_pins::CAPTURED.iter().chain(state_pins::CAPTURED)
+    pins::graph::CAPTURED.iter().chain(pins::state::CAPTURED)
 }
 
 /// Assert that `actual` is exactly the pinned rows whose names start with one of `prefixes`.

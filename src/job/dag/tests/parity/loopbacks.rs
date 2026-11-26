@@ -1,13 +1,12 @@
 //! The copy case's sync (denied without provenance, installing, then already present), admission
 //! and execution loopbacks, and the worker fixture's delivery, schedule receipt and replays.
 //!
-//! Admission binds the clean Octet gate fixture, whose config and profile hashes cover the bytes of
-//! the root `Cargo.toml` and `dylint.toml` read from the working directory. Every row downstream
-//! of an admission therefore matches the capture only when those two files are byte-identical to
-//! `6c0716b44`, and any later manifest edit (a new workspace member, a dependency bump) moves it.
-//! Those rows are pinned by the ignored `*_under_base_manifest` tests; run them with the compiled
-//! test binary from a directory holding the base `Cargo.toml` and `dylint.toml`:
-//! `<molten lib test binary> --ignored --exact <test>`. The other rows are pinned unconditionally.
+//! Admission binds the clean Octet gate fixture, whose config and profile hashes, and the
+//! source-gate validation that checks them, cover the bytes of the root `Cargo.toml` and
+//! `dylint.toml`. Every row downstream of an admission therefore pins the workspace those bytes
+//! came from: the gated groups pin `tests/fixtures/job-dag-parity/`, the base commit's
+//! (`6c0716b44`) two files, so later manifest edits (a new workspace member, a dependency bump)
+//! cannot move them.
 
 use super::*;
 
@@ -28,6 +27,61 @@ pub(super) const WORKER_GATED_ROWS: &[&str] = &[
     "loopback.worker.schedule.",
     "loopback.worker.replay",
 ];
+
+/// The base commit's root `Cargo.toml` and `dylint.toml`.
+const BASE_WORKSPACE: crate::quality::manifest_override::RootFiles = crate::quality::manifest_override::RootFiles {
+    cargo: include_str!("../../../../../tests/fixtures/job-dag-parity/Cargo.toml.base"),
+    dylint: include_str!("../../../../../tests/fixtures/job-dag-parity/dylint.toml.base"),
+};
+
+/// The base workspace with a `dylint.toml` no checkout holds.
+const MOVED_WORKSPACE: crate::quality::manifest_override::RootFiles = crate::quality::manifest_override::RootFiles {
+    dylint: "# moved\n",
+    ..BASE_WORKSPACE
+};
+
+/// Pins the base workspace for this thread's Octet gate fixture and validation.
+fn pin_base_manifest() -> crate::quality::manifest_override::PinGuard {
+    crate::quality::manifest_override::pin(BASE_WORKSPACE)
+}
+
+/// The clean gate fixture built under `built`, validated for job admission under `validated`.
+fn gate_decision(
+    built: crate::quality::manifest_override::RootFiles,
+    validated: crate::quality::manifest_override::RootFiles,
+) -> String {
+    let gate = {
+        let _built = crate::quality::manifest_override::pin(built);
+        crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("pinned gate fixture")
+    };
+    let _validated = crate::quality::manifest_override::pin(validated);
+    let input = crate::octet_gate::OctetSourceGateValidationInput {
+        consumer: "job-remote-admission".to_string(),
+        subject_ref: test_ref("pinned-gate-job"),
+        receipt_value: Some(gate),
+        source_scope: Vec::new(),
+    };
+    crate::octet_gate::validate_octet_source_gate(&input).expect("pinned gate validation").decision
+}
+
+#[test]
+fn pinned_manifest_binds_gate_fixture_and_validation() {
+    assert_eq!(gate_decision(BASE_WORKSPACE, BASE_WORKSPACE), "pass");
+    assert_eq!(gate_decision(MOVED_WORKSPACE, MOVED_WORKSPACE), "pass");
+    assert_eq!(gate_decision(BASE_WORKSPACE, MOVED_WORKSPACE), "deny");
+}
+
+#[test]
+fn dropped_pin_restores_live_workspace() {
+    let live = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("live gate fixture");
+    let moved = {
+        let _moved = crate::quality::manifest_override::pin(MOVED_WORKSPACE);
+        crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("moved gate fixture")
+    };
+    let restored = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("restored gate fixture");
+    assert_ne!(moved, live);
+    assert_eq!(restored, live);
+}
 
 fn sync(case: &CopyCase, provenance_values: &[IoValue]) -> JobSyncLoopback {
     sync_loopback(SyncLoopbackInput {
@@ -101,8 +155,8 @@ fn copy_sync_and_run_rows_match_base_capture() {
 }
 
 #[test]
-#[ignore = "pins hash the base root Cargo.toml and dylint.toml through the Octet gate fixture"]
 fn copy_admission_and_execution_match_base_capture_under_base_manifest() {
+    let _base = pin_base_manifest();
     let CopyRun { flow, execution, .. } = copy_run();
     let admission = &flow.admission;
     let rows = [
@@ -148,8 +202,8 @@ fn admitted_rows(fixture: &WorkerFixture) -> [(String, String); 3] {
 }
 
 #[test]
-#[ignore = "pins hash the base root Cargo.toml and dylint.toml through the Octet gate fixture"]
 fn worker_execution_and_replays_match_base_capture_under_base_manifest() {
+    let _base = pin_base_manifest();
     let fixture = worker_fixture("parity-worker");
     let worker = execute(&fixture);
     let request = parse_job_worker_request_value(&fixture.worker_request).expect("worker request");
