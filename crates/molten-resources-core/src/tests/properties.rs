@@ -1,14 +1,12 @@
-//! Bounded Hegel properties for the placement quota, status-isolation, and deletion-gate laws.
+//! Bounded Hegel properties for the budget, admission-chain, runtime-limit, placement quota,
+//! status-isolation, and deletion-gate laws.
 
-use super::support::amounts;
-use super::support::capacity;
-use super::support::clear_gate;
-use super::support::placement_request;
-use super::support::ref_for;
-use crate::admission::StatusOperationInput;
-use crate::admission::validate_status_operation;
-use crate::placement::evaluate_placement_fit;
-use crate::records::evaluate_deletion_gate;
+use super::support::*;
+use crate::budgets::*;
+use crate::grants::*;
+use crate::intake::*;
+use crate::records::*;
+use crate::scheduling::*;
 
 fn draw_small(tc: &hegel::TestCase, maximum: u64) -> u64 {
     tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(maximum))
@@ -16,6 +14,116 @@ fn draw_small(tc: &hegel::TestCase, maximum: u64) -> u64 {
 
 fn draw_flag(tc: &hegel::TestCase) -> bool {
     tc.draw(hegel::generators::booleans())
+}
+
+fn sample_grant(amount: u64) -> molten_preserves_core::model::PackedValue {
+    resource_grant_value(&ResourceGrantInput {
+        subject_ref: ref_for("subject"),
+        scope: "scope".to_string(),
+        kind: KIND_TRACE_BYTES.to_string(),
+        amount,
+        rate: None,
+        window: None,
+        not_before: None,
+        expires_at: None,
+        parent_ref: None,
+        revocation_refs: Vec::new(),
+        policy_refs: vec![ref_for("policy")],
+        evidence_refs: vec![ref_for("evidence")],
+    })
+    .expect("grant")
+}
+
+// Consumption passes exactly up to the granted amount and consumes nothing past it, and a full
+// mailbox refuses with an explicit overflow instead of dropping the message.
+#[hegel::test(test_cases = 16)]
+fn hegel_budget_monotonicity_queue_bounds_and_no_silent_drop(tc: hegel::TestCase) {
+    let amount = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(16));
+    let request = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(20));
+    let grant_value = sample_grant(amount);
+    let decision = consume_resource(&ConsumeInput {
+        grant_value: &grant_value,
+        prior_consumptions: &[],
+        amount: request,
+        logical_time: 0,
+        sequence: 0,
+        is_revoked: false,
+    })
+    .expect("consume");
+    let expected = if request <= amount {
+        ("pass", request)
+    } else {
+        ("throttle", 0)
+    };
+    assert_eq!((decision.decision.as_str(), decision.consumed), expected);
+    assert_eq!(decision.remaining, amount - decision.consumed);
+    let max_slots = draw_small(&tc, 4);
+    let queue: Vec<String> = (0..max_slots).map(|index| ref_for(&format!("queued-{index}"))).collect();
+    let mailbox = apply_mailbox_backpressure(&queue, &ref_for("new-message"), max_slots).expect("mailbox");
+    assert_eq!(mailbox.queue, queue);
+    assert!(!mailbox.accepted);
+    assert_eq!(mailbox.overflow, Some(ref_for("new-message")));
+}
+
+// A chain passes, with a commit plan, exactly when every required phase has evidence; the first
+// denied phase is followed only by skips.
+#[hegel::test(test_cases = 64)]
+fn hegel_admission_chain_skips_every_phase_after_the_first_denial(tc: hegel::TestCase) {
+    let mut present = [true; 5];
+    present.iter_mut().for_each(|is_present| *is_present = draw_flag(&tc));
+    let evidence = |is_present: bool, label: &str| {
+        is_present.then(|| PhaseEvidence {
+            evidence_refs: vec![ref_for(label)],
+        })
+    };
+    let input = AdmissionChainInput {
+        operation: ResourceOperation::Delete,
+        resource_ref: ref_for("resource"),
+        candidate_ref: ref_for("candidate"),
+        envelope_decode_passed: evidence(present[0], "env"),
+        schema_validation_passed: evidence(present[1], "schema"),
+        authority_preflight_passed: evidence(present[2], "authority"),
+        defaulting_evidence: None,
+        mutation_evidence: None,
+        final_validation_passed: evidence(present[3], "final"),
+        policy_evidence_gates: if present[4] {
+            vec![ref_for("policy")]
+        } else {
+            Vec::new()
+        },
+    };
+    let result = evaluate_admission_chain(&input);
+    let is_complete = present.iter().all(|is_present| *is_present);
+    assert_eq!(result.pass, is_complete);
+    assert_eq!(result.commit_plan_ref.is_some(), is_complete);
+    assert_eq!(result.phase_results.len(), AdmissionPhase::all().len());
+    let first_denial = result.phase_results.iter().position(|phase| phase.decision == PhaseDecision::Deny);
+    assert_eq!(first_denial.is_some(), !is_complete);
+    if let Some(index) = first_denial {
+        assert!(result.phase_results[index + 1..].iter().all(|phase| phase.decision == PhaseDecision::Skip));
+    }
+}
+
+// With widening allowed, a selected frame size is admitted exactly up to its compiled hard cap.
+#[hegel::test(test_cases = 64)]
+fn hegel_runtime_limits_deny_exactly_past_the_hard_cap(tc: hegel::TestCase) {
+    let caps = default_runtime_limit_hard_caps();
+    let frame_bytes = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(caps.frame_bytes + 16));
+    let overrides = RuntimeLimitOverrides {
+        frame_bytes: Some(frame_bytes),
+        session_bytes: Some(caps.session_bytes),
+        ..RuntimeLimitOverrides::default()
+    };
+    let admission = admit_runtime_limits(RuntimeLimitAdmissionInput {
+        profile: &default_runtime_limit_profile(),
+        hard_caps: &caps,
+        overrides: &overrides,
+        allow_widening_overrides: true,
+    })
+    .expect("limit admission");
+    let is_within_cap = frame_bytes <= caps.frame_bytes;
+    assert_eq!(admission.decision == "pass", is_within_cap);
+    assert_eq!(admission.limits.frame_bytes, frame_bytes);
 }
 
 // Placement admits a request exactly when every dimension fits, and a pass reports the capacity
@@ -29,8 +137,8 @@ fn hegel_placement_fit_is_the_quota_law(tc: hegel::TestCase) {
     let request =
         placement_request(amounts(requested_cpu, requested_memory), Some(capacity(available_cpu, available_memory)));
     let decision = evaluate_placement_fit(&request).expect("well-formed placement request");
-    let does_fit = requested_cpu <= available_cpu && requested_memory <= available_memory;
-    if does_fit {
+    let is_fitting = requested_cpu <= available_cpu && requested_memory <= available_memory;
+    if is_fitting {
         assert_eq!(decision.decision, "pass");
         assert_eq!(
             decision.quota_consumed,

@@ -1,0 +1,163 @@
+//! Deterministic backpressure: mailbox overflow, assertion and adapter bounds, round-robin
+//! scheduling, and job-stage placement. Nothing is dropped silently; every refusal is receipted.
+
+use super::*;
+
+/// Enqueue `message_ref` unless the mailbox already holds `max_slots` messages; an overflow is
+/// reported, never dropped.
+pub fn apply_mailbox_backpressure(queue: &[String], message_ref: &str, max_slots: u64) -> Result<MailboxDecision> {
+    require_ref(message_ref, "mailbox message ref")?;
+    ensure_within_bound(max_slots, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "mailbox slots")?;
+    let queue_len = count_to_u64(queue.len(), "mailbox queue")?;
+    ensure_within_bound(queue_len, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "mailbox queue")?;
+    let mut next = queue.to_vec();
+    let is_accepted = queue_len < max_slots;
+    let overflow = if is_accepted {
+        push_bounded(&mut next, message_ref.to_string(), "mailbox queue")?;
+        None
+    } else {
+        Some(message_ref.to_string())
+    };
+    let next_len = count_to_u64(next.len(), "mailbox queue")?;
+    let receipt_value = resource_receipt_value(&ReceiptValueInput {
+        operation: "mailbox-enqueue",
+        decision: if is_accepted { "pass" } else { "throttle" },
+        grant_ref: "mailbox",
+        kind: KIND_MAILBOX_SLOTS,
+        requested: 1,
+        consumed: u64::from(is_accepted),
+        remaining: max_slots.saturating_sub(next_len),
+        diagnostics: &[if is_accepted { "queued" } else { "mailbox-full" }],
+        consumption_ref: None,
+    });
+    Ok(MailboxDecision {
+        accepted: is_accepted,
+        queue: next,
+        overflow,
+        receipt_value,
+    })
+}
+
+/// Admit one more assertion unless `current` already reaches `limit`.
+pub fn enforce_assertion_bound(current: u64, limit: u64, assertion_ref: &str) -> Result<ResourceDecision> {
+    require_ref(assertion_ref, "assertion ref")?;
+    ensure_within_bound(current, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "current assertions")?;
+    ensure_within_bound(limit, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "assertion limit")?;
+    let is_over_limit = current.saturating_add(1) > limit;
+    let admitted_increment = u64::from(!is_over_limit);
+    let remaining = limit.saturating_sub(current.saturating_add(admitted_increment));
+    let decision = if is_over_limit { "deny" } else { "pass" };
+    let receipt_value = resource_receipt_value(&ReceiptValueInput {
+        operation: "assertion-bound",
+        decision,
+        grant_ref: assertion_ref,
+        kind: KIND_ASSERTIONS,
+        requested: 1,
+        consumed: admitted_increment,
+        remaining,
+        diagnostics: &[if is_over_limit {
+            "assertion-limit"
+        } else {
+            "assertion-admitted"
+        }],
+        consumption_ref: None,
+    });
+    Ok(ResourceDecision {
+        decision: decision.to_string(),
+        consumed: admitted_increment,
+        remaining,
+        receipt_value,
+    })
+}
+
+/// Round-robin over `(priority, budget class)` queues in key order, `quantum` tasks per turn, so
+/// the order depends only on the tasks, never on OS timing.
+pub fn deterministic_schedule(tasks: &[SchedulerTask], quantum: u64) -> Result<PackedValue> {
+    ensure_within_bound(
+        count_to_u64(tasks.len(), "scheduler tasks")?,
+        MAX_RESOURCE_SEQUENCE_ITEMS_U64,
+        "scheduler tasks",
+    )?;
+    let quantum_steps = bounded_positive_count(quantum, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "scheduler quantum")?;
+    let mut queues = alloc::collections::BTreeMap::<(u64, String), alloc::collections::VecDeque<&SchedulerTask>>::new();
+    for task in tasks {
+        validate_non_empty(&task.actor, "scheduler task actor")?;
+        validate_non_empty(&task.budget_class, "scheduler budget class")?;
+        queues.entry((task.priority, task.budget_class.clone())).or_default().push_back(task);
+    }
+    let mut order = Vec::with_capacity(tasks.len());
+    while queues.values().any(|queue| !queue.is_empty()) {
+        for queue in queues.values_mut() {
+            let turn = queue.len().min(quantum_steps);
+            for task in queue.drain(..turn) {
+                push_bounded(&mut order, scheduled_value(task), "scheduler order")?;
+            }
+        }
+    }
+    Ok(record("resource-scheduler-v1", vec![
+        string(molten_preserves_core::schema::RESOURCE_SCHEDULER_SCHEMA),
+        record("policy", vec![string("deterministic-round-robin")]),
+        record("order", vec![sequence(order)]),
+        checks_value(&[("os-timing-independent", "pass"), ("deterministic-fairness", "pass")]),
+    ]))
+}
+
+fn scheduled_value(task: &SchedulerTask) -> PackedValue {
+    record("scheduled", vec![
+        string(&task.actor),
+        u64_value(task.priority),
+        u64_value(task.sequence),
+        string(&task.budget_class),
+    ])
+}
+
+/// Admit an adapter's `requested` budget against its `limit`.
+pub fn adapter_budget_decision(kind: &str, requested: u64, limit: u64, context: &str) -> Result<ResourceDecision> {
+    validate_resource_kind(kind)?;
+    validate_non_empty(context, "adapter budget context")?;
+    let is_over_limit = requested > limit;
+    let consumed = if is_over_limit { 0 } else { requested };
+    let decision = if is_over_limit { "deny" } else { "pass" };
+    let receipt_value = resource_receipt_value(&ReceiptValueInput {
+        operation: context,
+        decision,
+        grant_ref: context,
+        kind,
+        requested,
+        consumed,
+        remaining: limit.saturating_sub(consumed),
+        diagnostics: &[if is_over_limit {
+            "adapter-budget-exceeded"
+        } else {
+            "adapter-budget-admitted"
+        }],
+        consumption_ref: None,
+    });
+    Ok(ResourceDecision {
+        decision: decision.to_string(),
+        consumed,
+        remaining: limit.saturating_sub(consumed),
+        receipt_value,
+    })
+}
+
+/// Place job stages in order while slots remain: `place:<stage>:<slots>` consumes the stage's
+/// slots, and a stage that does not fit is `defer:<stage>:<slots>`.
+pub fn plan_job_stages(stages: &[(&str, u64)], available_slots: u64) -> Result<Vec<String>> {
+    let stage_count = count_to_u64(stages.len(), "job stage placements")?;
+    ensure_within_bound(stage_count, MAX_RESOURCE_SEQUENCE_ITEMS_U64, "job stage placements")?;
+    let mut slots = available_slots;
+    let mut plan = Vec::with_capacity(stages.len());
+    for (stage, required) in stages {
+        validate_non_empty(stage, "job stage")?;
+        let placement = match slots.checked_sub(*required) {
+            Some(left) => {
+                slots = left;
+                format!("place:{stage}:{required}")
+            }
+            None => format!("defer:{stage}:{required}"),
+        };
+        push_bounded(&mut plan, placement, "job stage placements")?;
+    }
+    Ok(plan)
+}

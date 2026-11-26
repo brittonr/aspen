@@ -1,83 +1,42 @@
-// The pure resource kernels live in `molten-resources-core`; `kernel` binds them to the root
-// `Failure` API, and the shards below keep the Preserves value builders and parsers.
-mod kernel;
+//! Resource governance (`molten::supplies`, alias `molten::resources`).
+//!
+//! The pure kernels live in the `no_std` crate `molten-resources-core`: grants, backpressure, and
+//! receipts; runtime limit admission; declarative records and deletion gates; the admission
+//! chain; watch informers; placement; and reconcile controllers. This module re-exports them and
+//! binds every fallible kernel function to the root `crate::error::Result`, converting a kernel
+//! refusal with `Failure::from_kernel`.
 
-pub use kernel::coalesce_work_queue_item;
-pub use kernel::evaluate_deletion_gate;
-pub use kernel::evaluate_placement_fit;
-pub use kernel::evaluate_reconcile;
-pub use kernel::evaluate_taint_toleration_match;
-pub use kernel::resources_failure;
-pub use kernel::schedule_retry;
-pub use kernel::validate_cursor_freshness;
-pub use kernel::validate_metadata;
-pub use kernel::validate_resource_record;
-use kernel::validate_scoped_name;
-pub use kernel::validate_selector_authority;
-pub use kernel::validate_status_condition;
-pub use kernel::validate_watch_events;
-pub use molten_resources_core::admission::AdmissionChainInput;
-pub use molten_resources_core::admission::AdmissionChainResult;
-pub use molten_resources_core::admission::AdmissionPhase;
-pub use molten_resources_core::admission::MutationEvidence;
-pub use molten_resources_core::admission::PhaseDecision;
-pub use molten_resources_core::admission::PhaseEvidence;
-pub use molten_resources_core::admission::PhaseResult;
-pub use molten_resources_core::admission::ResourceOperation;
-pub use molten_resources_core::admission::StatusOperationDecision;
-pub use molten_resources_core::admission::StatusOperationInput;
-pub use molten_resources_core::admission::validate_status_operation;
-pub use molten_resources_core::placement::CapacityEvidence;
-pub use molten_resources_core::placement::ConstraintKind;
-pub use molten_resources_core::placement::ConstraintOperator;
-pub use molten_resources_core::placement::PlacementConstraint;
-pub use molten_resources_core::placement::PlacementDecision;
-pub use molten_resources_core::placement::PlacementRequest;
-pub use molten_resources_core::placement::ResourceAmounts;
-pub use molten_resources_core::placement::Taint;
-pub use molten_resources_core::placement::TaintEffect;
-pub use molten_resources_core::placement::Toleration;
-pub use molten_resources_core::placement::TolerationOperator;
-pub use molten_resources_core::placement::evaluate_placement;
-pub use molten_resources_core::reconcile::EffectIntent;
-pub use molten_resources_core::reconcile::ReconcileCompletionDecision;
-pub use molten_resources_core::reconcile::ReconcileCompletionInput;
-pub use molten_resources_core::reconcile::ReconcileInput;
-pub use molten_resources_core::reconcile::ReconcilePlan;
-pub use molten_resources_core::reconcile::ReconcileReceipt;
-pub use molten_resources_core::reconcile::WorkQueueDecision;
-pub use molten_resources_core::reconcile::WorkQueueItem;
-pub use molten_resources_core::reconcile::validate_reconcile_completion;
-pub use molten_resources_core::records::ConditionSeverity;
-pub use molten_resources_core::records::ConditionStatus;
-pub use molten_resources_core::records::DeletionDecision;
-pub use molten_resources_core::records::DeletionGateInput;
-pub use molten_resources_core::records::OwnerRef;
-pub use molten_resources_core::records::ResourceMetadata;
-pub use molten_resources_core::records::ResourceRecord;
-pub use molten_resources_core::records::StatusCondition;
-pub use molten_resources_core::watch::FieldSelector;
-pub use molten_resources_core::watch::InformerSnapshot;
-pub use molten_resources_core::watch::InformerValidationInput;
-pub use molten_resources_core::watch::InformerValidationResult;
-pub use molten_resources_core::watch::LabelSelector;
-pub use molten_resources_core::watch::RevisionCursor;
-pub use molten_resources_core::watch::SelectorOperator;
-pub use molten_resources_core::watch::WatchEvent;
-pub use molten_resources_core::watch::WatchEventKind;
-pub use molten_resources_core::watch::WatchSelector;
-pub use molten_resources_core::watch::validate_informer_snapshot;
+mod laws;
+#[cfg(test)]
+mod parity;
+mod values;
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p012/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p013/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p014/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p016/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p009/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p010/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources/parts/mod/p011/body.rs"));
+pub use laws::coalesce_work_queue_item;
+pub use laws::evaluate_deletion_gate;
+pub use laws::evaluate_placement_fit;
+pub use laws::evaluate_reconcile;
+pub use laws::evaluate_taint_toleration_match;
+pub use laws::schedule_retry;
+pub use laws::validate_cursor_freshness;
+pub use laws::validate_metadata;
+pub use laws::validate_resource_record;
+pub use laws::validate_selector_authority;
+pub use laws::validate_status_condition;
+pub use laws::validate_watch_events;
+pub use molten_resources_core::budgets::*;
+pub use molten_resources_core::controllers::*;
+pub use molten_resources_core::grants::*;
+pub use molten_resources_core::informers::*;
+pub use molten_resources_core::intake::*;
+pub use molten_resources_core::records::*;
+pub use molten_resources_core::scheduling::*;
+pub use values::adapter_budget_decision;
+pub use values::admit_runtime_limits;
+pub use values::apply_mailbox_backpressure;
+pub use values::consume_resource;
+pub use values::deterministic_schedule;
+pub use values::enforce_assertion_bound;
+pub use values::parse_consumption;
+pub use values::parse_resource_grant;
+pub use values::plan_job_stages;
+pub use values::resource_grant_value;

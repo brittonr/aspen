@@ -1,29 +1,19 @@
 //! Fixtures shared by the kernel tests.
 
-use alloc::collections::BTreeMap;
-
-use molten_preserves_core::identity::ContentRef;
-
-use crate::placement::CapacityEvidence;
-use crate::placement::PlacementRequest;
-use crate::placement::ResourceAmounts;
-use crate::reconcile::ReconcileInput;
-use crate::records::DeletionGateInput;
-use crate::records::ResourceMetadata;
-use crate::records::ResourceRecord;
-use crate::watch::RevisionCursor;
-use crate::watch::WatchEvent;
-use crate::watch::WatchEventKind;
+use crate::controllers::*;
+use crate::informers::*;
+use crate::records::*;
+use crate::scheduling::*;
 
 /// A canonical content ref unique to `label`.
 pub(super) fn ref_for(label: &str) -> String {
-    ContentRef::of_bytes(label.as_bytes()).into_string()
+    molten_preserves_core::build::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn empty_metadata() -> ResourceMetadata {
     ResourceMetadata {
-        labels: BTreeMap::new(),
-        annotations: BTreeMap::new(),
+        labels: alloc::collections::BTreeMap::new(),
+        annotations: alloc::collections::BTreeMap::new(),
         owner_refs: Vec::new(),
         finalizers: Vec::new(),
         evidence_refs: Vec::new(),

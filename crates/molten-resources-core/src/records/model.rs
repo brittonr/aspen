@@ -1,12 +1,19 @@
-//! Declarative resource record DTOs: metadata, owner refs, status conditions, and deletion gates.
+//! Declarative resource record DTOs: identity, metadata, owner refs, status conditions, and
+//! deletion gates.
 
-use alloc::collections::BTreeMap;
+/// Canonical resource identity components used to compute the stable resource ref.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ResourceIdentity {
+    pub resource_type: String,
+    pub scope_ref: String,
+    pub scoped_name: String,
+}
 
 /// Canonical resource metadata with labels, annotations, owner refs, finalizers, and evidence refs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResourceMetadata {
-    pub labels: BTreeMap<String, String>,
-    pub annotations: BTreeMap<String, String>,
+    pub labels: alloc::collections::BTreeMap<String, String>,
+    pub annotations: alloc::collections::BTreeMap<String, String>,
     pub owner_refs: Vec<OwnerRef>,
     pub finalizers: Vec<String>,
     pub evidence_refs: Vec<String>,

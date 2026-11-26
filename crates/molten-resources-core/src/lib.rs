@@ -7,12 +7,15 @@
 
 //! Pure resource-governance kernel for Aspen (`molten::supplies`, alias `molten::resources`).
 //!
-//! The crate owns declarative resource records and their deletion gates, the ordered admission
-//! phases and status-subresource isolation, dataspace watch cursors and informer consistency,
-//! placement fit and taint/toleration matching, and the reconcile planner and work queue. It links
-//! no clock, entropy, filesystem, network, or `preserves` code: content refs are checked with
-//! `molten-preserves-core`, and every refusal is a typed [`error::ResourceError`] that the `molten`
-//! shell (`src/resources/`) converts into its `Failure` without changing class or text.
+//! The crate owns resource grants with their consumption and backpressure receipts, runtime limit
+//! admission against compiled hard caps, declarative resource records and their deletion gates,
+//! the ordered admission chain and status-subresource isolation, dataspace watch cursors and
+//! informer consistency, placement fit and taint/toleration matching, and the reconcile planner
+//! and work queue, together with the canonical packed Preserves encodings of their records. It
+//! links no clock, entropy, filesystem, network, or `preserves` crate code: values are
+//! `molten-preserves-core` `PackedValue`s, and every refusal is a typed
+//! [`refusal::ResourceError`] that the `molten` shell (`src/resources/`) converts into its
+//! `Failure` without changing class or text.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 
 extern crate alloc;
@@ -38,13 +41,16 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub mod admission;
+pub mod budgets;
 mod checks;
-pub mod error;
-pub mod placement;
-pub mod reconcile;
+mod codec;
+pub mod controllers;
+pub mod grants;
+pub mod informers;
+pub mod intake;
 pub mod records;
-pub mod watch;
+pub mod refusal;
+pub mod scheduling;
 
 #[cfg(test)]
 mod tests;

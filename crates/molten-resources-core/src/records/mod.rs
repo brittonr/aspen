@@ -1,23 +1,20 @@
 //! Declarative resource records — canonical identity, metadata, status conditions, owner refs,
 //! finalizers, and deletion gates.
 
-mod deletion;
+mod encode;
 mod model;
-mod validate;
+mod rules;
+mod teardown;
 
-pub use deletion::evaluate_deletion_gate;
-pub use model::ConditionSeverity;
-pub use model::ConditionStatus;
-pub use model::DeletionDecision;
-pub use model::DeletionGateInput;
-pub use model::OwnerRef;
-pub use model::ResourceMetadata;
-pub use model::ResourceRecord;
-pub use model::StatusCondition;
-pub use validate::validate_metadata;
-pub use validate::validate_resource_record;
-pub use validate::validate_scoped_name;
-pub use validate::validate_status_condition;
+pub use encode::*;
+pub use model::*;
+use molten_preserves_core::build::*;
+pub use rules::*;
+pub use teardown::*;
+
+use crate::checks::*;
+use crate::codec::*;
+use crate::refusal::*;
 
 pub const MAX_LABEL_COUNT: usize = 256;
 pub const MAX_ANNOTATION_COUNT: usize = 1024;

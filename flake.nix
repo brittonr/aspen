@@ -1072,7 +1072,7 @@
           };
           # r[impl molten.resources.no_std_retention_and_resources_kernels]
           "molten-resources-core" = {
-            # molten-preserves-core supplies canonical content-ref validation.
+            # molten-preserves-core supplies the canonical packed value, builders, bounds and content refs.
             linkedAllowlist = [
               "arrayref"
               "arrayvec"
@@ -1082,8 +1082,8 @@
               "cpufeatures"
               "molten-preserves-core"
             ];
-            compileProbeModule = "src/records/validate.rs";
-            sourceProbeModule = "src/watch/events.rs";
+            compileProbeModule = "src/records/rules.rs";
+            sourceProbeModule = "src/informers/stream.rs";
           };
           "molten-runtime-admission-core" = {
             linkedAllowlist = [ ];
