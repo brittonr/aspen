@@ -51,10 +51,18 @@ macro_rules! compat_module {
     };
 }
 
+/// Builds an [`error::CoordinationError::Invalid`] from `format!` arguments. Defined before every
+/// module so textual macro scoping makes it visible crate-wide without a re-export.
+macro_rules! invalid {
+    ($($argument:tt)*) => {
+        $crate::error::CoordinationError::Invalid(alloc::format!($($argument)*))
+    };
+}
+
 // Request and state records live under `record/`, the status and report evidence under
-// `evidence/`, clock samples and basis transitions under `timing/`, and field checks under
-// `field/`. Modules whose items repeat their public module name are mounted under an internal
-// name and republished at the public path below.
+// `evidence/`, clock samples and basis transitions under `timing/`, field checks under `field/`,
+// and the control registry under `roster/`. Modules whose items repeat their public module name
+// are mounted under an internal name and republished at the public path below.
 #[doc(hidden)]
 #[path = "record/snapshot.rs"]
 pub mod capture;
@@ -108,7 +116,8 @@ pub mod refcheck;
 #[doc(hidden)]
 #[path = "timing/clock.rs"]
 pub mod regime;
-pub mod registry;
+#[doc(hidden)]
+pub mod roster;
 #[doc(hidden)]
 #[path = "fixture.rs"]
 pub mod scripted;
@@ -135,6 +144,7 @@ compat_module!(operation_id, dedup);
 compat_module!(primitive, mechanics);
 compat_module!(receipt, voucher);
 compat_module!(refs, refcheck);
+compat_module!(registry, roster);
 compat_module!(report, tally);
 compat_module!(request, petition);
 compat_module!(runtime, machine);

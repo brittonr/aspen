@@ -51,7 +51,7 @@ pub fn validate_transition_kind(value: &str) -> crate::error::Result<()> {
         | TRANSITION_KIND_DUPLICATE_REPLAY
         | TRANSITION_KIND_CONFLICTING_DUPLICATE
         | TRANSITION_KIND_READ_OBSERVE => Ok(()),
-        _ => Err(crate::error::invalid!("unsupported coordination transition kind {value}")),
+        _ => Err(invalid!("unsupported coordination transition kind {value}")),
     }
 }
 

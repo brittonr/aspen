@@ -73,7 +73,7 @@ impl<C: CoordinationClockPort> CoordinationRuntime<C> {
         let manifest = crate::manifest::parse_coordination_service_manifest(manifest_value)?;
         let control_group_ref = crate::values::canonical_hash(control_group_manifest_value);
         if manifest.control_group_ref != control_group_ref {
-            return Err(crate::error::invalid!(
+            return Err(invalid!(
                 "coordination manifest control group {} does not match the bound control-registry group {control_group_ref}",
                 manifest.control_group_ref
             ));

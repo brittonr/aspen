@@ -71,10 +71,7 @@ pub fn commit_clock_transition<C: CoordinationClockPort>(
         propose_clock_transition(runtime, &transition_ref, &before_snapshot.state_ref, authority_refs, screen)?;
     if proposal.decision != "pass" {
         let diagnostics = proposal.registry_receipt.diagnostics.join("; ");
-        return Err(crate::error::invalid!(
-            "control-plane commit denied for coordination clock transition: {diagnostics}"
-        )
-        .into());
+        return Err(invalid!("control-plane commit denied for coordination clock transition: {diagnostics}").into());
     }
     runtime.advance_sequence()?;
     runtime.state = after_state;

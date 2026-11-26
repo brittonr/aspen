@@ -38,7 +38,7 @@ pub fn validate_read_consistency_mode(value: &str) -> crate::error::Result<()> {
         crate::vocab::READ_CONSISTENCY_LINEARIZABLE
         | crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED
         | crate::vocab::READ_CONSISTENCY_LOCAL_STALE => Ok(()),
-        _ => Err(crate::error::invalid!("unsupported coordination read consistency mode {value}")),
+        _ => Err(invalid!("unsupported coordination read consistency mode {value}")),
     }
 }
 
@@ -66,7 +66,7 @@ pub fn validate_service(value: &str) -> crate::error::Result<()> {
     if SERVICE_OPERATIONS.iter().any(|(service, _)| *service == value) {
         return Ok(());
     }
-    Err(crate::error::invalid!("unsupported coordination service {value}"))
+    Err(invalid!("unsupported coordination service {value}"))
 }
 
 pub fn validate_operation(service: &str, operation: &str) -> crate::error::Result<()> {
@@ -76,7 +76,7 @@ pub fn validate_operation(service: &str, operation: &str) -> crate::error::Resul
     if is_valid {
         return Ok(());
     }
-    Err(crate::error::invalid!("unsupported coordination operation {operation} for service {service}"))
+    Err(invalid!("unsupported coordination operation {operation} for service {service}"))
 }
 
 pub fn validate_key(value: &str) -> crate::error::Result<()> {
@@ -96,7 +96,7 @@ pub fn validate_capacity(value: u64, label: &str) -> crate::error::Result<()> {
     if value > 0 {
         return Ok(());
     }
-    Err(crate::error::invalid!("{label} must be positive"))
+    Err(invalid!("{label} must be positive"))
 }
 
 pub fn validate_decision(value: &str) -> crate::error::Result<()> {

@@ -4,16 +4,13 @@ pub(crate) fn payload_token(request: &crate::request::CoordinationRequest) -> cr
     let payload = request
         .payload
         .as_ref()
-        .ok_or_else(|| crate::error::invalid!("coordination {} requires token payload", request.operation))?;
+        .ok_or_else(|| invalid!("coordination {} requires token payload", request.operation))?;
     let fields = crate::values::simple_record(payload, "token", 1)?;
     crate::values::required_u64(&fields[0], "coordination token")
 }
 
 pub(crate) fn payload_text(request: &crate::request::CoordinationRequest, label: &str) -> crate::error::Result<String> {
-    let payload = request
-        .payload
-        .as_ref()
-        .ok_or_else(|| crate::error::invalid!("coordination request requires {label} payload"))?;
+    let payload = request.payload.as_ref().ok_or_else(|| invalid!("coordination request requires {label} payload"))?;
     simple_payload_text(payload, label)
 }
 

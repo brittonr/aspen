@@ -40,7 +40,7 @@
     "vm-cohort-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-coordination-core/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
   "cargoLockHash": "9d7b4e9b1fe234b1f71a586839ba8d0485e8619bdae829e0da73aef53b4356c6",
-  "inputsHash": "b0e7a44499f1caee28b32819996e76bd0a30fa3a170ca1f6c7dd09515c875caa",
+  "inputsHash": "910afadce0c686c513924df21e450665871ffd9049b2bd2a010697b5eead8693",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2419,7 +2419,9 @@
         "type": "local",
         "path": "crates/molten-coordination-core"
       },
-      "features": [],
+      "features": [
+        "test-fixtures"
+      ],
       "dependencies": [
         {
           "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-coordination-core/crates/molten-preserves-core#0.1.0",

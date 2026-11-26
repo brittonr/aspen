@@ -1,0 +1,21 @@
+//! Registry kernel tests driven through the pure `PackedValue` functions: proposals and their
+//! idempotency, reads, snapshots and recovery, consensus profiles, placement and simulation, the
+//! engine registry, and the exact denial texts the shell relies on.
+
+mod duplicates;
+// Configuration-side tests (engine registry, denial texts, placement, profiles) live under
+// `config/`. Test modules are mounted under names their test functions do not repeat.
+#[path = "config/engine.rs"]
+mod backends;
+#[path = "snapshots.rs"]
+mod durability;
+#[path = "config/errors.rs"]
+mod errors;
+#[path = "config/placement.rs"]
+mod layout;
+#[path = "reads.rs"]
+mod lookups;
+mod proposals;
+mod support;
+#[path = "config/profiles.rs"]
+mod variants;

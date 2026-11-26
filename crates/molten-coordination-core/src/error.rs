@@ -145,12 +145,3 @@ impl From<crate::registry::RegistryError> for CoordinationError {
         Self::Registry(error)
     }
 }
-
-/// Builds an [`CoordinationError::Invalid`] from `format!` arguments.
-macro_rules! invalid {
-    ($($argument:tt)*) => {
-        $crate::error::CoordinationError::Invalid(alloc::format!($($argument)*))
-    };
-}
-
-pub(crate) use invalid;

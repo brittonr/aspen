@@ -42,13 +42,13 @@ fn validate_scope_profile(profile: &str) -> crate::error::Result<()> {
         | SCOPE_REMOTE_TOPIC
         | SCOPE_JOB_WORKER
         | SCOPE_CONTROL_COMMAND => Ok(()),
-        _ => Err(crate::error::invalid!("unsupported delivery scope profile {profile}")),
+        _ => Err(invalid!("unsupported delivery scope profile {profile}")),
     }
 }
 
 fn validate_name(value: &str, label: &str) -> crate::error::Result<()> {
     if value.trim().is_empty() || value.contains('\0') || value.len() > MAX_SCOPE_NAME_LEN {
-        return Err(crate::error::invalid!("invalid {label} {value:?}"));
+        return Err(invalid!("invalid {label} {value:?}"));
     }
     Ok(())
 }
@@ -56,9 +56,7 @@ fn validate_name(value: &str, label: &str) -> crate::error::Result<()> {
 fn require_ref(reference: &str, label: &str) -> crate::error::Result<()> {
     molten_preserves_core::identity::validate_ref(reference).map_err(|issue| {
         let prefix = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
-        crate::error::invalid!(
-            "unsupported {label} {reference}; expected canonical content ref: {prefix}{issue}, got {reference}"
-        )
+        invalid!("unsupported {label} {reference}; expected canonical content ref: {prefix}{issue}, got {reference}")
     })
 }
 

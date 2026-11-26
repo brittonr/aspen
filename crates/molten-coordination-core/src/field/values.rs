@@ -35,19 +35,16 @@ pub fn simple_record<'a>(
 ) -> crate::error::Result<&'a [molten_preserves_core::model::PackedValue]> {
     value
         .symbol_record_fields(label, arity)
-        .ok_or_else(|| crate::error::invalid!("expected <{label} ...> with arity {arity}"))
+        .ok_or_else(|| invalid!("expected <{label} ...> with arity {arity}"))
 }
 
 pub fn required_string(value: &molten_preserves_core::model::PackedValue, field: &str) -> crate::error::Result<String> {
-    value
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| crate::error::invalid!("expected string for {field}"))
+    value.as_str().map(str::to_owned).ok_or_else(|| invalid!("expected string for {field}"))
 }
 
 pub fn required_u64(value: &molten_preserves_core::model::PackedValue, field: &str) -> crate::error::Result<u64> {
-    let number = crate::packed::as_u64(value).ok_or_else(|| crate::error::invalid!("expected u64 for {field}"))?;
-    number.map_err(|_| crate::error::invalid!("u64 out of range for {field}"))
+    let number = crate::packed::as_u64(value).ok_or_else(|| invalid!("expected u64 for {field}"))?;
+    number.map_err(|_| invalid!("u64 out of range for {field}"))
 }
 
 pub fn required_sequence<'a>(
@@ -56,7 +53,7 @@ pub fn required_sequence<'a>(
 ) -> crate::error::Result<&'a [molten_preserves_core::model::PackedValue]> {
     match value {
         molten_preserves_core::model::PackedValue::Sequence(items) => Ok(items),
-        _ => Err(crate::error::invalid!("expected sequence for {field}")),
+        _ => Err(invalid!("expected sequence for {field}")),
     }
 }
 
@@ -163,7 +160,7 @@ pub fn require_check(checks: &[(String, String)], expected: &str, context: &str)
     if checks.iter().any(|(name, _)| name == expected) {
         return Ok(());
     }
-    Err(crate::error::invalid!("{context} missing {expected} check"))
+    Err(invalid!("{context} missing {expected} check"))
 }
 
 pub fn require_schema(
@@ -175,7 +172,7 @@ pub fn require_schema(
     if actual == expected {
         return Ok(());
     }
-    Err(crate::error::invalid!("unsupported {context} schema {actual}; expected {expected}"))
+    Err(invalid!("unsupported {context} schema {actual}; expected {expected}"))
 }
 
 /// The `blake3:` identity of `value`.

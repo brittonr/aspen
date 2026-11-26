@@ -9,7 +9,7 @@ pub(super) fn prepare_lock_acquire(
     now: u64,
 ) -> crate::error::Result<super::PreparedMutation> {
     if let Some(lock) = committed.state.locks.get(&request.key) {
-        return Err(crate::error::invalid!(
+        return Err(invalid!(
             "coordination lock {} already held by {} until clock tick {}",
             request.key,
             lock.owner,
@@ -73,7 +73,7 @@ fn take_lease(
                 label: "leader-expired",
             })
         }
-        other => Err(crate::error::invalid!("coordination service {other} has no lease")),
+        other => Err(invalid!("coordination service {other} has no lease")),
     }
 }
 
@@ -95,7 +95,7 @@ pub(super) fn prepare_lease_expiry(
     let mut state = committed.state.clone();
     let lease = take_lease(&mut state, request)?;
     if now < lease.expires_at {
-        return Err(crate::error::invalid!(
+        return Err(invalid!(
             "coordination {} lease for {} held by {} is unexpired: expires at clock tick {}, coordination clock reads {now}",
             request.service,
             request.key,
@@ -126,7 +126,7 @@ pub(super) fn prepare_lock_release(
         .get(&request.key)
         .ok_or(crate::error::CoordinationError::Denied("coordination lock is not held"))?;
     if token != lock.token {
-        return Err(crate::error::invalid!("stale fencing token {token}; current token is {}", lock.token));
+        return Err(invalid!("stale fencing token {token}; current token is {}", lock.token));
     }
     if request.client_session != lock.owner {
         return Err(crate::error::CoordinationError::Denied("coordination lock release owner mismatch"));

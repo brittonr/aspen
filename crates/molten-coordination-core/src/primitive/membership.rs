@@ -10,7 +10,7 @@ pub(super) fn prepare_election(
         if existing.leader == leader {
             return Err(crate::error::CoordinationError::Denied("coordination election already has same leader"));
         }
-        return Err(crate::error::invalid!(
+        return Err(invalid!(
             "coordination election already led by {} until clock tick {}",
             existing.leader,
             existing.lease_expires_at
@@ -49,14 +49,14 @@ pub(super) fn prepare_election_resign(
         .get(&request.key)
         .ok_or(crate::error::CoordinationError::Denied("coordination election has no leader"))?;
     if request.client_session != election.leader {
-        return Err(crate::error::invalid!(
+        return Err(invalid!(
             "coordination election resignation by non-leader {}; leader is {}",
             request.client_session,
             election.leader
         ));
     }
     if token != election.token {
-        return Err(crate::error::invalid!("stale fencing token {token}; current token is {}", election.token));
+        return Err(invalid!("stale fencing token {token}; current token is {}", election.token));
     }
     let mut state = committed.state.clone();
     state.elections.remove(&request.key);
