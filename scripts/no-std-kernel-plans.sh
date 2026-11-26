@@ -19,6 +19,7 @@ plans="nix/no-std-kernels"
 kernels=(
   molten-capability-authority-core
   molten-composition-core
+  molten-evidence-proof-core
   molten-fastpath-core
   molten-preserves-core
   molten-raft-core

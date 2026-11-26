@@ -41,7 +41,7 @@ fn pass_link(report_ref: &str, suite_ref: &str, final_state_hash: &str, profile:
         ],
         producer.clone(),
         trellis_input_ref,
-    ));
+    ))?;
     let link = crate::evidence_chain::parse_chain_link(&link_value)?;
     let link_ref = link.link_ref.clone();
     let scope_context_ref = canonical_hash(&record("gate-chain-scope", vec![
@@ -60,7 +60,7 @@ fn pass_link(report_ref: &str, suite_ref: &str, final_state_hash: &str, profile:
     })
 }
 
-fn pass_predicate(input: Pred<'_>) -> IoValue {
+fn pass_predicate(input: Pred<'_>) -> Result<IoValue> {
     crate::evidence_chain::chain_predicate_receipt_value(&crate::evidence_chain::ChainPredicateReceiptValueInput {
         predicate: input.predicate,
         decision: "pass",

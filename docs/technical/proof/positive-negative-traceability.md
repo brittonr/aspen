@@ -4,7 +4,7 @@ Traceability connects a requirement to evidence of permitted behavior and eviden
 
 ## Coverage is a relation, not a test count
 
-`TraceabilityInput` carries requirement descriptions, coverage entries, and an explicit `require_receipt_backed` policy. A `CoverageInput` separates positive and negative vectors and can carry an exemption. The [entry builder](../../../src/testing/traceability/parts/p003/body.rs) treats changed requirements and requirements whose kind is `evidence` as requiring coverage. This is narrower than saying every requirement always needs a new execution in every scan.
+`TraceabilityInput` carries requirement descriptions, coverage entries, and an explicit `require_receipt_backed` policy. A `CoverageInput` separates positive and negative vectors and can carry an exemption. The [entry builder](../../../crates/molten-evidence-proof-core/src/traceability/tracking/entries.rs) treats changed requirements and requirements whose kind is `evidence` as requiring coverage. This is narrower than saying every requirement always needs a new execution in every scan.
 
 Requirements are indexed by identity; duplicate requirement definitions and duplicate unmerged coverage entries are errors. Coverage referring to a requirement absent from the supplied requirement set becomes a stale entry rather than being silently discarded. That behavior matters during requirement renames: a valid old receipt is not automatically evidence for the new identifier. The receipt binding supplies identity, not a semantic migration rule between requirements.
 
@@ -12,7 +12,7 @@ The two coverage directions are independent. A positive example demonstrates an 
 
 ## Admission and precedence
 
-The [evidence validators](../../../src/testing/traceability/parts/p008/body.rs) inspect target presence, command presence, artifact references, receipt references, source labels, and expected decisions. A non-compatibility item needs a receipt reference. Duplicate receipt references are detected within each validated evidence list. This is not a global uniqueness claim over every receipt used by the repository.
+The [evidence validators](../../../crates/molten-evidence-proof-core/src/traceability/tracking/entries.rs) inspect target presence, command presence, artifact references, receipt references, source labels, and expected decisions. A non-compatibility item needs a receipt reference. Duplicate receipt references are detected within each validated evidence list. This is not a global uniqueness claim over every receipt used by the repository.
 
 When `require_receipt_backed` is true, items labeled `compatibility` receive stale diagnostics. Under a permissive policy those items remain visibly labeled in the summary; the existence of a compatibility tuple is not retroactively upgraded into a canonical verification observation. `artifact_present` and `target_exists` are supplied or derived values at this layer, not proof that the pure manifest builder performed filesystem inspection.
 
@@ -26,7 +26,7 @@ Consider an illustrative requirement whose admission behavior changes. A develop
 
 After removing the duplicate, suppose the target has moved and the shell reports `target_exists = false`. The entry remains stale. Updating only a rendered summary would change no canonical evidence. The appropriate review asks whether the moved target preserves the same requirement and whether a fresh verification observation is needed; the manifest cannot answer that semantic question from a path string alone.
 
-Finally, suppose both current receipts are present. Review still follows the negative artifact to confirm the intended denial. The [receipt conversion](../../../src/testing/traceability/parts/p002/body.rs) carries the receipt's decision and its run diagnostics into coverage. Coverage admission reports any invalid run as `stale-<kind>-invalid-run`, so an invalid negative observation cannot discharge a requirement even though its decision is also `deny`. See the [verification receipt contract](verification-run-receipt-contract.md). A covered manifest still does not remove the need to inspect what the negative run actually exercised.
+Finally, suppose both current receipts are present. Review still follows the negative artifact to confirm the intended denial. The [receipt conversion](../../../crates/molten-evidence-proof-core/src/traceability/tracking/runs.rs) carries the receipt's decision and its run diagnostics into coverage. Coverage admission reports any invalid run as `stale-<kind>-invalid-run`, so an invalid negative observation cannot discharge a requirement even though its decision is also `deny`. See the [verification receipt contract](verification-run-receipt-contract.md). A covered manifest still does not remove the need to inspect what the negative run actually exercised.
 
 ## Review guidance and limits
 
@@ -38,8 +38,9 @@ A useful review starts with the requirement set, then examines purpose-separated
 
 - [Proof workflow](../../proof-workflow.md)
 - [Distributed testing evidence](../../distributed-testing.md)
-- [Traceability entry construction](../../../src/testing/traceability/parts/p003/body.rs)
-- [Evidence and exemption validation](../../../src/testing/traceability/parts/p008/body.rs)
-- [Summary decisions and canonical values](../../../src/testing/traceability/parts/p004/body.rs)
+- [Traceability entry construction](../../../crates/molten-evidence-proof-core/src/traceability/tracking/entries.rs)
+- [Evidence and exemption validation](../../../crates/molten-evidence-proof-core/src/traceability/tracking/entries.rs)
+- [Summary decisions](../../../crates/molten-evidence-proof-core/src/traceability/tracking/assembly.rs)
+- [Canonical manifest values](../../../crates/molten-evidence-proof-core/src/traceability/encode.rs)
 - [Receipt conversion and regression tests](../../../src/testing/traceability/parts/tests/p001/body.rs)
 - [Technical companion](../README.md)

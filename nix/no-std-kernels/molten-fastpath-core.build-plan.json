@@ -7,8 +7,8 @@
   "workspaceMembers": {
     "molten-fastpath-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-fastpath-core#0.1.0"
   },
-  "cargoLockHash": "d7c366017d72fb6c5bf09debf185a3b76c0b73fa4c96f81a3d327400e80120ba",
-  "inputsHash": "b08162551e2b864859ff595aadecb458014d2250f8a400ed67db7846911e53f9",
+  "cargoLockHash": "0905d3b21613823086cc60ea274baf6ce147d28001523848c5cc6b6ac85416b5",
+  "inputsHash": "a0a62fb8025000744cb5a818c0d5c56ae7ac02c90da14326bbccd4c8d4293237",
   "crates": {
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-fastpath-core#0.1.0": {
       "crateName": "molten-fastpath-core",

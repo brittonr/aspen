@@ -9,7 +9,7 @@
         })
         .expect("verify stale artifact");
         let eval = evaluate(&EvaluationInput {
-            operation: OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
+            operation: molten_evidence_proof_core::provenance::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
             profile: "node-control",
             artifact_ref: &case.artifact_ref,
             provenance_values: std::slice::from_ref(&case.provenance),
@@ -75,14 +75,17 @@
         .expect("valid build verification");
         let record = parse_record(&case.provenance).expect("parsed reproducible record");
         let passing = parse_build_verification_receipt(&verification.receipt_value).expect("parsed passing receipt");
-        let mut receipts = vec![passing.clone(); MAX_PROVENANCE_REFS];
+        let mut receipts = vec![passing.clone(); molten_evidence_proof_core::provenance::MAX_PROVENANCE_REFS];
         let admitted = evaluate_build_verification_binding(&record, &case.artifact_ref, &receipts);
         assert!(admitted.is_bound, "exact maximum preserves valid binding");
 
         let mut forged_record = record.clone();
         forged_record
             .build_record_refs
-            .resize(MAX_PROVENANCE_REFS + 1, verification.build_record_ref.clone());
+            .resize(
+                molten_evidence_proof_core::provenance::MAX_PROVENANCE_REFS + 1,
+                verification.build_record_ref.clone(),
+            );
         let denied_refs = evaluate_build_verification_binding(&forged_record, &case.artifact_ref, &receipts);
         assert!(!denied_refs.is_bound, "forged record refs exceed the same source-owned envelope");
         assert_eq!(

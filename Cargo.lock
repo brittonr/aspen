@@ -5000,6 +5000,7 @@ dependencies = [
  "molten-capability-authority-core",
  "molten-composition-core",
  "molten-core",
+ "molten-evidence-proof-core",
  "molten-fastpath-core",
  "molten-node-host",
  "molten-preserves-core",
@@ -5086,6 +5087,14 @@ dependencies = [
  "schema-migration-core",
  "serde",
  "transactional-reconciliation-core",
+]
+
+[[package]]
+name = "molten-evidence-proof-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-preserves-core",
 ]
 
 [[package]]

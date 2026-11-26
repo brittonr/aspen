@@ -17,7 +17,11 @@ fn required_surfaces() -> Vec<AuditSurface> {
         surface("plugin-host", &["src/plugin/**/*.rs", "docs/plugin-extension-contracts/**/*.ncl"]),
         surface("sealed-repro", &["src/harness/**/*.rs", "src/cli/runtime/repro/**/*.rs"]),
         surface("iroh-transport", &["src/iroh/**/*.rs", "src/node/iroh.rs"]),
-        surface("policy-evidence-gates", &["src/evidence/**/*.rs", "cairn-policy/**/*.ncl"]),
+        surface("policy-evidence-gates", &[
+            "src/evidence/**/*.rs",
+            "crates/molten-evidence-proof-core/src/**/*.rs",
+            "cairn-policy/**/*.ncl",
+        ]),
         surface("operator-workflow", &["src/operator/**/*.rs", "docs/production-*.ncl"]),
         surface("local-store-adapters", &[
             "src/artifacts/parts/mod/p*/body.rs",

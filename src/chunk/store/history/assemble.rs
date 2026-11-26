@@ -113,7 +113,7 @@ fn link_series(
                 trellis_input_ref,
             )
         };
-        let link_value = crate::evidence_chain::chain_link_value(&input);
+        let link_value = crate::evidence_chain::chain_link_value(&input)?;
         let link = crate::evidence_chain::parse_chain_link(&link_value)?;
         crate::bounded::push(
             &mut receipt_refs,

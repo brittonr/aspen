@@ -6,13 +6,13 @@ A broad workflow claim becomes reviewable when its constituent obligations are e
 
 The governing workflow names six obligation classes: `input-validation`, `canonicalization`, `admission`, `mutation-boundary`, `replay-determinism`, and `fail-closed-negative`. They separate questions often collapsed into “the workflow passed.” Parsing input says nothing by itself about policy admission; deterministic replay says nothing by itself about whether the original operation had authority.
 
-`ProofObligationInput` records an identifier, class, subject reference, prerequisite references, receipt references, decision, requirement identifiers, optional coverage kind, and caveats. `AggregateProofInput` adds a manifest identifier, shared subject, required obligation identifiers, and the supplied obligations. The [builder](../../../src/testing/traceability/parts/p002/body.rs) derives diagnostics, sorts them, sorts obligations by identifier, creates the canonical value, and hashes that value. This makes obligation presentation independent of the supplied obligation ordering, without implying that every sequence-valued field is an unordered set.
+`ProofObligationInput` records an identifier, class, subject reference, prerequisite references, receipt references, decision, requirement identifiers, optional coverage kind, and caveats. `AggregateProofInput` adds a manifest identifier, shared subject, required obligation identifiers, and the supplied obligations. The [builder](../../../crates/molten-evidence-proof-core/src/traceability/composition/obligations.rs) derives diagnostics, sorts them, sorts obligations by identifier, creates the canonical value, and hashes that value. This makes obligation presentation independent of the supplied obligation ordering, without implying that every sequence-valued field is an unordered set.
 
-The [diagnostic checks](../../../src/testing/traceability/parts/p004/body.rs) reject an empty obligation collection through a denial diagnostic, diagnose duplicate obligation identifiers, compare every obligation subject with the aggregate subject, check class-specific decisions, and diagnose required identifiers absent from the collection. Reference validation checks supplied content-reference syntax. It does not fetch prerequisite objects or independently establish their freshness and semantic validity.
+The [diagnostic checks](../../../crates/molten-evidence-proof-core/src/traceability/composition/obligations.rs) reject an empty obligation collection through a denial diagnostic, diagnose duplicate obligation identifiers, compare every obligation subject with the aggregate subject, check class-specific decisions, and diagnose required identifiers absent from the collection. Reference validation checks supplied content-reference syntax. It does not fetch prerequisite objects or independently establish their freshness and semantic validity.
 
 ## Negative evidence inside a passing aggregate
 
-A negative obligation is expected to have decision `deny`; the other five classes expect `pass`. This rule is explicit in [obligation validation](../../../src/testing/traceability/parts/p005/body.rs). Thus a passing aggregate can contain denial evidence without contradiction: the aggregate claims that the required evidence has the expected outcome, not that every child operation was admitted.
+A negative obligation is expected to have decision `deny`; the other five classes expect `pass`. This rule is explicit in [obligation validation](../../../crates/molten-evidence-proof-core/src/traceability/checks.rs). Thus a passing aggregate can contain denial evidence without contradiction: the aggregate claims that the required evidence has the expected outcome, not that every child operation was admitted.
 
 Illustratively, consider a dispatch claim with one subject reference and three required obligations: input validation, mutation-boundary evidence, and fail-closed negative evidence. Valid input and an authorized mutation path use passing receipts. A stale authorization attempt contributes denial evidence with unchanged-state or no-mutation evidence supplied by the subsystem. The aggregate can be acceptable because denial is precisely the intended outcome of the third obligation.
 
@@ -40,8 +40,8 @@ Review the required-obligation set against the actual workflow claim, follow pre
 
 - [Proof workflow](../../proof-workflow.md)
 - [Replay coverage readiness](../../replay-coverage-readiness.md)
-- [Aggregate and layer builders](../../../src/testing/traceability/parts/p002/body.rs)
-- [Aggregate diagnostics](../../../src/testing/traceability/parts/p004/body.rs)
-- [Obligation decisions and layered validation](../../../src/testing/traceability/parts/p005/body.rs)
+- [Aggregate builder and diagnostics](../../../crates/molten-evidence-proof-core/src/traceability/composition/obligations.rs)
+- [Layered proof builder and validation](../../../crates/molten-evidence-proof-core/src/traceability/composition/tiers.rs)
+- [Obligation decisions](../../../crates/molten-evidence-proof-core/src/traceability/checks.rs)
 - [Aggregate and layer regression tests](../../../src/testing/traceability/parts/tests/p001/body.rs)
 - [Technical companion](../README.md)
