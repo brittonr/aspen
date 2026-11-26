@@ -1,0 +1,52 @@
+// Library builds are `#![no_std]` + `alloc`; the unit-test harness keeps the standard library.
+#![cfg_attr(not(test), no_std)]
+// The no_std build swaps the standard prelude for `core`'s plus the `alloc` items the standard
+// prelude would otherwise provide, so every module keeps one source form under both profiles.
+#![cfg_attr(not(test), feature(prelude_import))]
+#![cfg_attr(not(test), allow(internal_features))]
+
+//! Pure capability and authority kernel for Aspen.
+//!
+//! The crate owns capability tokens and UCAN verification receipts (`capability::tokens`), claim
+//! selectors and claim admission (`capability::claim`), authority identity, grant currentness,
+//! admission, gatekeeper live refs and revocation cleanup (`authority`), and effect manifests,
+//! handler bindings, effect handles and their attenuation (`effects`). It links no filesystem,
+//! network, clock or `preserves::IOValue` code: records are canonical packed Preserves
+//! (`molten_preserves_core::model::PackedValue`) and identities are BLAKE3 over their canonical
+//! bytes. Record types that carry their canonical value are generic over the value representation
+//! (`V`, defaulting to `PackedValue`), so the `molten` shell keeps its `IOValue` facade types as
+//! aliases. Errors are the typed [`error::AuthorityError`].
+// r[impl molten.authority.no_std_capability_authority_kernel]
+
+extern crate alloc;
+
+#[cfg(not(test))]
+#[allow(
+    unused_imports,
+    reason = "rustc's unused-import analysis does not count type names resolved through the prelude"
+)]
+mod no_std_prelude {
+    pub use alloc::borrow::ToOwned;
+    pub use alloc::boxed::Box;
+    pub use alloc::format;
+    pub use alloc::string::String;
+    pub use alloc::string::ToString;
+    pub use alloc::vec;
+    pub use alloc::vec::Vec;
+    pub use core::prelude::rust_2024::*;
+}
+
+#[cfg(not(test))]
+#[prelude_import]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
+
+mod carrier;
+
+pub mod authority;
+pub mod capability;
+pub mod effects;
+pub mod error;
+
+#[cfg(test)]
+mod tests;

@@ -4,72 +4,6 @@ const EFFECT_PROFILE_REPLAY_BINDING_SCHEMA: &str = "molten.effects.profile-repla
 const HANDLER_PROFILE_ADMISSION_RECEIPT_FIELD_COUNT: usize = 12;
 const EFFECT_PROFILE_REPLAY_BINDING_FIELD_COUNT: usize = 11;
 
-const EFFECT_PROFILE_INTEGRATION_REPLAY: &str = "replay";
-const EFFECT_PROFILE_INTEGRATION_TRANSCRIPT: &str = "transcript";
-const EFFECT_PROFILE_INTEGRATION_EVAL_CACHE: &str = "eval-cache";
-const EFFECT_PROFILE_INTEGRATION_JOB_DAG: &str = "job-dag";
-const EFFECT_PROFILE_INTEGRATION_REMOTE_EXECUTION: &str = "remote-execution";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HandlerProfileAdmissionInput {
-    pub manifest: IoValue,
-    pub handler_profile: IoValue,
-    pub supported_effects: Vec<DeclaredEffect>,
-    pub determinism_class: String,
-    pub replay_class: String,
-    pub current_policy_ref: String,
-    pub current_capability_context_ref: String,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HandlerProfileAdmissionReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub manifest_ref: String,
-    pub handler_profile_ref: String,
-    pub handler_profile: String,
-    pub supported_effect_count: usize,
-    pub determinism_class: String,
-    pub replay_class: String,
-    pub policy_ref: String,
-    pub capability_context_ref: String,
-    pub resource_refs: Vec<String>,
-    pub diagnostics: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectProfileReplayBindingInput {
-    pub integration_kind: String,
-    pub subject_ref: String,
-    pub effect_manifest_ref: String,
-    pub handler_profile_ref: String,
-    pub profile_admission_ref: String,
-    pub expected_manifest_ref: Option<String>,
-    pub expected_handler_profile_ref: Option<String>,
-    pub compatibility_ref: Option<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectProfileReplayBinding {
-    pub binding_ref: String,
-    pub decision: String,
-    pub integration_kind: String,
-    pub subject_ref: String,
-    pub effect_manifest_ref: String,
-    pub handler_profile_ref: String,
-    pub profile_admission_ref: String,
-    pub compatibility_ref: Option<String>,
-    pub diagnostics: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
 struct HandlerProfileAdmissionValueInput<'a> {
     decision: &'a str,
     manifest_ref: &'a str,
@@ -111,7 +45,16 @@ pub fn admit_handler_profile_for_manifest(
         "handler profile admission current capability context ref",
     )?;
     validate_refs(&input.evidence_refs, "handler profile admission evidence ref")?;
-    let mut diagnostics = handler_profile_admission_diagnostics(&manifest, &profile, &input);
+    let mut diagnostics = molten_capability_authority_core::effects::handler_profile_admission_diagnostics(
+        &manifest,
+        &profile,
+        molten_capability_authority_core::effects::HandlerProfileCurrentness {
+            supported_effects: &input.supported_effects,
+            current_policy_ref: &input.current_policy_ref,
+            current_capability_context_ref: &input.current_capability_context_ref,
+            evidence_refs: &input.evidence_refs,
+        },
+    );
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = handler_profile_admission_receipt_value(&HandlerProfileAdmissionValueInput {
         decision,
@@ -260,18 +203,4 @@ pub fn parse_effect_profile_replay_binding(value: &IoValue) -> Result<EffectProf
         checks,
         value: value.clone(),
     })
-}
-
-pub fn unison_effect_compatibility_claim_diagnostics(metadata: &str) -> Vec<String> {
-    let lower = metadata.to_ascii_lowercase();
-    let denied = [
-        "unison-compatible",
-        "unison runtime compatibility",
-        "compatible with unison runtime",
-    ];
-    denied
-        .into_iter()
-        .filter(|marker| lower.contains(marker))
-        .map(|_| "Molten effect manifests treat Unison abilities as prior art only".to_string())
-        .collect()
 }

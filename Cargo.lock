@@ -4997,6 +4997,7 @@ dependencies = [
  "mantle-wasm-consumer-verifier",
  "marble",
  "molten",
+ "molten-capability-authority-core",
  "molten-composition-core",
  "molten-core",
  "molten-fastpath-core",
@@ -5050,6 +5051,15 @@ dependencies = [
  "wrpc-runtime-wasmtime",
  "wrpc-transport",
  "zstd",
+]
+
+[[package]]
+name = "molten-capability-authority-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-core",
+ "molten-preserves-core",
 ]
 
 [[package]]

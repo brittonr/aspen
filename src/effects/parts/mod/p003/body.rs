@@ -87,14 +87,7 @@ pub fn attenuated_handle_value(parent_handle_value: &IoValue, input: &HandleAtte
     validate_scope_narrows(&parent.scope, &input.scope)?;
     validate_operation_subset(&parent.operations, &input.operations)?;
     validate_transfer_attenuation(&parent.transfer, &input.transfer)?;
-    if let (Some(parent_expiry), Some(child_expiry)) = (parent.expires_at, input.expires_at)
-        && child_expiry > parent_expiry
-    {
-        return Err(MoltenError::invalid_harness("attenuated effect handle expiry exceeds parent expiry"));
-    }
-    if parent.expires_at.is_some() && input.expires_at.is_none() {
-        return Err(MoltenError::invalid_harness("attenuated effect handle cannot remove parent expiry"));
-    }
+    validate_expiry_attenuation(parent.expires_at, input.expires_at)?;
     validate_refs(&input.evidence_refs, "attenuated handle evidence ref")?;
     effect_handle_value(&EffectHandleInput {
         kind: parent.kind,
@@ -160,102 +153,6 @@ pub fn parse_handle_cleanup_receipt(value: &IoValue) -> Result<HandleCleanupRece
     })
 }
 
-fn validate_parsed_handle_for_request(
-    handler: &HandlerBinding,
-    handle: &EffectHandle,
-    request: &EffectHandleRequest<'_>,
-) -> Result<EffectHandleValidation> {
-    require_binding_match(handler, handle, request)?;
-    require_context_match(handler, handle, request)?;
-    require_lifetime_match(handle, request)?;
-    Ok(EffectHandleValidation {
-        handler_binding_ref: handler.binding_ref.clone(),
-        handle_ref: handle.handle_ref.clone(),
-        checks: vec![
-            "handler-binding-available".to_string(),
-            "effect-handle-binding".to_string(),
-            "handle-not-authority".to_string(),
-            "operation-authorization-binding".to_string(),
-            "scope-lifetime-binding".to_string(),
-        ],
-    })
-}
-
-fn require_binding_match(
-    handler: &HandlerBinding,
-    handle: &EffectHandle,
-    request: &EffectHandleRequest<'_>,
-) -> Result<()> {
-    if handle.handler_binding_ref != handler.binding_ref {
-        return Err(MoltenError::invalid_harness("effect handle does not bind the supplied handler binding"));
-    }
-    if handle.kind != request.kind {
-        return Err(MoltenError::invalid_harness(format!(
-            "effect handle kind mismatch: got {}, expected {}",
-            handle.kind, request.kind
-        )));
-    }
-    require_operation(&handler.operations, request.operation, "handler binding")?;
-    require_operation(&handle.operations, request.operation, "effect handle")?;
-    require_scope_match(&handler.scope, request, "handler binding")?;
-    require_scope_match(&handle.scope, request, "effect handle")
-}
-
-fn require_context_match(
-    handler: &HandlerBinding,
-    handle: &EffectHandle,
-    request: &EffectHandleRequest<'_>,
-) -> Result<()> {
-    if handler.policy_ref != request.policy_ref {
-        return Err(MoltenError::invalid_harness("handler binding policy ref does not match request"));
-    }
-    if handler.capability_context_ref != request.capability_context_ref
-        || handle.capability_context_ref != request.capability_context_ref
-    {
-        return Err(MoltenError::invalid_harness("effect handle capability context ref does not match request"));
-    }
-    if handler.context_ref.as_deref() != request.context_ref || handle.context_ref.as_deref() != request.context_ref {
-        return Err(MoltenError::invalid_harness("effect handle authority context ref does not match request"));
-    }
-    if handler.resource_refs != request.resource_refs || handle.resource_refs != request.resource_refs {
-        return Err(MoltenError::invalid_harness("effect handle resource refs do not match request"));
-    }
-    Ok(())
-}
-
-fn require_lifetime_match(handle: &EffectHandle, request: &EffectHandleRequest<'_>) -> Result<()> {
-    if handle.not_before.is_some_and(|not_before| request.logical_time < not_before) {
-        return Err(MoltenError::invalid_harness("effect handle used before not-before bound"));
-    }
-    if handle.expires_at.is_some_and(|expires_at| request.logical_time >= expires_at) {
-        return Err(MoltenError::invalid_harness("effect handle expired before request"));
-    }
-    if request
-        .revoked_refs
-        .iter()
-        .any(|revoked| handle.revocation_refs.iter().any(|handle_revoked| handle_revoked == revoked))
-    {
-        return Err(MoltenError::invalid_harness("effect handle revoked before request"));
-    }
-    if request.remote_use && handle.transfer == TRANSFER_LOCAL_ONLY {
-        return Err(MoltenError::invalid_harness("local-only effect handle cannot be used remotely"));
-    }
-    if request.remote_use && handle.transfer == TRANSFER_REMOTE_PROXY {
-        if handle.evidence_refs.len() < 3 {
-            return Err(MoltenError::invalid_harness(
-                "remote-proxy effect handle missing peer/node/revocation evidence refs",
-            ));
-        }
-        if handle.resource_refs.is_empty() {
-            return Err(MoltenError::invalid_harness("remote-proxy effect handle missing resource limits"));
-        }
-        if handle.expires_at.is_none() {
-            return Err(MoltenError::invalid_harness("remote-proxy effect handle missing bounded expiry"));
-        }
-    }
-    Ok(())
-}
-
 fn scope_value(scope: &EffectScope) -> IoValue {
     record("scope", vec![
         record("run", vec![string(&scope.run_ref)]),
@@ -274,16 +171,4 @@ fn parse_scope(value: &Value<IoValue>) -> Result<EffectScope> {
         actor_ref: parse_optional_ref_record(&scope[2], "actor")?,
         turn_ref: parse_optional_ref_record(&scope[3], "turn")?,
     })
-}
-
-fn validate_scope(scope: &EffectScope) -> Result<()> {
-    require_ref(&scope.run_ref, "effect scope run ref")?;
-    require_ref(&scope.session_ref, "effect scope session ref")?;
-    if let Some(actor_ref) = scope.actor_ref.as_deref() {
-        require_ref(actor_ref, "effect scope actor ref")?;
-    }
-    if let Some(turn_ref) = scope.turn_ref.as_deref() {
-        require_ref(turn_ref, "effect scope turn ref")?;
-    }
-    Ok(())
 }

@@ -11,65 +11,28 @@ fn revocation_hits_context(revocation: &Revocation, context: &Context, logical_t
             }))
 }
 
-fn capability_allows_current_action(
-    capability: &Capability,
-    requested_capability: &str,
-    requested_operation: &str,
-    requested_scope: &str,
-) -> bool {
-    capability_name_matches(&capability.capability, requested_capability, requested_operation)
-        && (capability.scope == requested_scope || capability.scope == "*")
-        && attenuation_allows(&capability.attenuation)
-}
-
-fn capability_name_matches(capability: &str, requested_capability: &str, requested_operation: &str) -> bool {
-    let operation_capability = format!("{requested_capability}:{requested_operation}");
-    capability == "*"
-        || capability == requested_capability
-        || capability == requested_operation
-        || capability == operation_capability
-}
-
-fn attenuation_allows(attenuation: &str) -> bool {
-    matches!(attenuation, "scoped" | "unattenuated" | "*")
-}
 
 fn capability_ref(subject_ref: &str, capability: &Capability) -> Result<String> {
     canonical_hash(&record("authority-capability-ref", vec![string(subject_ref), capability_value(capability)]))
 }
 
 fn validate_identity_type(identity_type: &str) -> Result<()> {
-    match identity_type {
-        "principal" | "node" | "actor" | "service" | "session" | "artifact" | "execution" => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported authority identity type {other}"))),
-    }
+    molten_capability_authority_core::authority::validate_identity_type(identity_type).map_err(authority_kernel_failure)
 }
 
 fn validate_revocation_target(target_kind: &str) -> Result<()> {
-    match target_kind {
-        "key" | "principal" | "delegation" | "capability" | "live-ref" | "handler-binding" | "session" | "artifact"
-        | "authority-context" => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported authority revocation target {other}"))),
-    }
+    molten_capability_authority_core::authority::validate_revocation_target(target_kind)
+        .map_err(authority_kernel_failure)
 }
 
 fn validate_capability(capability: &Capability) -> Result<()> {
-    validate_non_empty(&capability.capability, "authority capability")?;
-    validate_non_empty(&capability.scope, "authority capability scope")?;
-    validate_non_empty(&capability.attenuation, "authority capability attenuation")
+    molten_capability_authority_core::authority::validate_capability(capability).map_err(authority_kernel_failure)
 }
 
-fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(MoltenError::invalid_harness(format!("{field} must not be empty")))
-    } else {
-        Ok(())
-    }
+fn validate_non_empty(value: &str, field: &'static str) -> Result<()> {
+    molten_capability_authority_core::authority::validate_non_empty(value, field).map_err(authority_kernel_failure)
 }
 
-fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    for reference in refs {
-        require_ref(reference, field)?;
-    }
-    Ok(())
+fn validate_refs(refs: &[String], field: &'static str) -> Result<()> {
+    molten_capability_authority_core::authority::validate_refs(refs, field).map_err(authority_kernel_failure)
 }

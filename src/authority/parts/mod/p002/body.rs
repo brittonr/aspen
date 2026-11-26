@@ -1,8 +1,6 @@
 
-fn require_ref(reference: &str, field: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(reference).map_err(|error| {
-        MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
-    })
+fn require_ref(reference: &str, field: &'static str) -> Result<()> {
+    molten_capability_authority_core::authority::require_ref(reference, field).map_err(authority_kernel_failure)
 }
 
 fn optional_ref_value(value: Option<&str>) -> IoValue {
@@ -24,7 +22,7 @@ fn parse_optional_u64_value(value: &Value<IoValue>) -> Result<Option<u64>> {
     }
 }
 
-fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+fn parse_ref_sequence(value: &Value<IoValue>, label: &'static str) -> Result<Vec<String>> {
     let values = field_sequence(value, label)?;
     values
         .iter()

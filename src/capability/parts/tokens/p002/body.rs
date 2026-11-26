@@ -44,26 +44,11 @@ fn admission_value(
     ])
 }
 
-fn validate_request_refs(request: &CapabilityRequest) -> Result<()> {
-    validate_refs([
-        request.holder_ref.as_str(),
-        request.session_ref.as_str(),
-        request.context_ref.as_str(),
-        request.resource_ref.as_str(),
-    ])
-}
-
 fn validate_refs<'a>(refs: impl IntoIterator<Item = &'a str>) -> Result<()> {
-    for reference in refs {
-        crate::preserves_rail::validate_content_ref(reference)?;
-    }
-    Ok(())
-}
-
-fn push_mismatch(diagnostics: &mut impl crate::bounded::VecSink<String>, label: &str, actual: &str, expected: &str) {
-    if actual != expected {
-        diagnostics.push_item(format!("{label} mismatch expected {expected} actual {actual}"));
-    }
+    kernel(molten_capability_authority_core::error::require_refs(
+        refs,
+        molten_capability_authority_core::error::RefContext::Bare,
+    ))
 }
 
 fn record_string(value: &preserves::Value<IoValue>, label: &str) -> Result<String> {

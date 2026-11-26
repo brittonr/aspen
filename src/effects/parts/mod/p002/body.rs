@@ -119,11 +119,7 @@ pub fn effect_handle_value(input: &EffectHandleInput) -> Result<IoValue> {
         require_ref(context_ref, "effect handle authority context ref")?;
     }
     validate_refs(&input.resource_refs, "effect handle resource ref")?;
-    if let (Some(not_before), Some(expires_at)) = (input.not_before, input.expires_at)
-        && not_before > expires_at
-    {
-        return Err(MoltenError::invalid_harness("effect handle validity not-before exceeds expiry"));
-    }
+    validate_handle_validity(input.not_before, input.expires_at)?;
     validate_refs(&input.revocation_refs, "effect handle revocation ref")?;
     validate_transfer(&input.transfer)?;
     if let Some(parent_handle_ref) = input.parent_handle_ref.as_deref() {
@@ -205,11 +201,7 @@ pub fn parse_effect_handle(value: &IoValue) -> Result<EffectHandle> {
     validate_transfer(&transfer)?;
     let not_before = parse_optional_u64_value(&validity[0])?;
     let expires_at = parse_optional_u64_value(&validity[1])?;
-    if let (Some(not_before), Some(expires_at)) = (not_before, expires_at)
-        && not_before > expires_at
-    {
-        return Err(MoltenError::invalid_harness("effect handle validity not-before exceeds expiry"));
-    }
+    validate_handle_validity(not_before, expires_at)?;
     Ok(EffectHandle {
         handle_ref: canonical_hash(value)?,
         kind: required_record_string(&handle[1], "kind", "effect handle kind")?,

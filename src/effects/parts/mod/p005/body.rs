@@ -1,34 +1,3 @@
-
-fn validate_transfer_attenuation(parent: &str, child: &str) -> Result<()> {
-    validate_transfer(parent)?;
-    validate_transfer(child)?;
-    match parent {
-        TRANSFER_LOCAL_ONLY if child != TRANSFER_LOCAL_ONLY => Err(MoltenError::invalid_harness(
-            "attenuated effect handle cannot make a local-only parent transferable",
-        )),
-        TRANSFER_ATTENUATED_DELEGATION if child == TRANSFER_REMOTE_PROXY => {
-            Err(MoltenError::invalid_harness("attenuated delegation handle cannot become a remote-proxy handle"))
-        }
-        _ => Ok(()),
-    }
-}
-
-fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    if value.is_empty() {
-        Err(MoltenError::invalid_harness(format!("{field} must not be empty")))
-    } else {
-        Ok(())
-    }
-}
-
-fn require_operation(operations: &[String], operation: &str, label: &str) -> Result<()> {
-    if operations.iter().any(|candidate| candidate == operation) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("{label} does not admit effect operation {operation}")))
-    }
-}
-
 fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
     let actual = required_string(value, field)?;
     if actual == expected {

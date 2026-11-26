@@ -51,12 +51,13 @@ pub fn authority_grant_currentness(input: AuthorityGrantCurrentnessInput<'_>) ->
     validate_non_empty(input.requested_capability, "authority requested capability")?;
     validate_non_empty(input.requested_operation, "authority requested operation")?;
     validate_non_empty(input.requested_scope, "authority requested scope")?;
-    let context_refs = nominal::admit_context_refs(input.context)?;
+    let context_refs = nominal::admit_context_refs(input.context).map_err(authority_kernel_failure)?;
     let request_refs = nominal::admit_currentness_request(
         input.requested_principal_ref,
         input.requested_operation,
         input.current_key_refs,
-    )?;
+    )
+    .map_err(authority_kernel_failure)?;
 
     let mut diagnostics = Vec::with_capacity(AUTHORITY_CURRENTNESS_DIAGNOSTIC_CAPACITY);
     if context_refs.subject != request_refs.principal {

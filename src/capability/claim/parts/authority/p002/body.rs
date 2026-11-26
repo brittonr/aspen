@@ -63,8 +63,22 @@ fn validate_text(label: &str, value: &str) -> Result<()> {
     }
 }
 
-fn admission_text_contains(value: &IoValue, needle: &str) -> Result<bool> {
-    Ok(crate::preserves_rail::to_text(value)?.contains(needle))
+/// Field index of `<scope "claim-kind">` in an `authority-claim-admission-v1` record.
+const ADMISSION_SCOPE_FIELD: usize = 9;
+const ADMISSION_FIELD_COUNT: usize = 17;
+
+/// Whether `admission` is an `authority-claim-admission-v1` record whose `<scope ...>` field names
+/// exactly `claim_kind`. Any other shape names no claim kind.
+fn admission_claim_kind_matches(admission: &IoValue, claim_kind: &str) -> bool {
+    let Some(fields) = admission.collect_simple_record("authority-claim-admission-v1", Some(ADMISSION_FIELD_COUNT))
+    else {
+        return false;
+    };
+    let scope = crate::preserves_rail::value_to_iovalue(&fields[ADMISSION_SCOPE_FIELD]);
+    scope
+        .collect_simple_record("scope", Some(1))
+        .and_then(|scope| scope[0].as_string().map(|kind| kind.as_ref() == claim_kind))
+        .unwrap_or(false)
 }
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
@@ -103,9 +117,6 @@ fn checks_value(checks: &[(&'static str, &'static str)]) -> IoValue {
     )])
 }
 
-fn status(value: bool) -> &'static str {
-    if value { "pass" } else { "fail" }
-}
 
 fn ensure_diagnostic_bound(count: usize) -> Result<()> {
     crate::bounded::ensure_count_at_most(count, MAX_DIAGNOSTICS, "claim authority diagnostics")

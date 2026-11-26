@@ -15,7 +15,7 @@ pub fn decide_use(input: &UseInput) -> Result<UseDecision> {
     if input.admission.selector_ref != input.required_selector_ref {
         diagnostics.push("claim-selector-mismatch".to_string());
     }
-    if !admission_text_contains(&input.admission.value, &input.required_claim_kind)? {
+    if !admission_claim_kind_matches(&input.admission.value, &input.required_claim_kind) {
         diagnostics.push("claim-kind-mismatch".to_string());
     }
     if input.policy_refs.is_empty() {
@@ -264,19 +264,4 @@ fn admission_value(
             ("evidence-only", "pass"),
         ]),
     ]))
-}
-
-fn selector_checks(selector: &SubjectSelector) -> Vec<(&'static str, &'static str)> {
-    vec![
-        ("hash-agnostic-selector", "pass"),
-        ("broad-selector-visible", status(!is_broad_selector(selector) || !selector.caveats.is_empty())),
-        (
-            "policy-or-resource-bound",
-            status(!selector.policy_refs.is_empty() || !selector.resource_refs.is_empty()),
-        ),
-    ]
-}
-
-fn is_broad_selector(selector: &SubjectSelector) -> bool {
-    BROAD_SELECTOR_KINDS.iter().any(|kind| *kind == selector.selector_kind)
 }

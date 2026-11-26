@@ -55,105 +55,6 @@ fn effect_profile_replay_binding_value(input: &EffectProfileReplayBindingValueIn
     ]))
 }
 
-fn handler_profile_admission_diagnostics(
-    manifest: &EffectManifest,
-    profile: &HandlerProfile,
-    input: &HandlerProfileAdmissionInput,
-) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    if profile.policy_ref != input.current_policy_ref {
-        diagnostics.push("handler profile admission policy ref is stale".to_string());
-    }
-    if profile.capability_context_ref != input.current_capability_context_ref {
-        diagnostics.push("handler profile admission capability context is stale or revoked".to_string());
-    }
-    if profile.handler_binding_refs.is_empty() {
-        diagnostics.push("handler profile admission requires handler binding refs".to_string());
-    }
-    if profile.resource_refs.is_empty() {
-        diagnostics.push("handler profile admission requires resource bounds".to_string());
-    }
-    if input.evidence_refs.is_empty() {
-        diagnostics.push("handler profile admission requires evidence refs".to_string());
-    }
-    diagnostics.extend(effect_support_diagnostics(manifest, &input.supported_effects));
-    diagnostics
-}
-
-fn effect_support_diagnostics(manifest: &EffectManifest, supported_effects: &[DeclaredEffect]) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(manifest.declared_effects.len());
-    for declared in &manifest.declared_effects {
-        let mut is_saw_effect_operation = false;
-        let mut is_saw_exact = false;
-        for supported in supported_effects {
-            if supported.effect_id == declared.effect_id && supported.operation == declared.operation {
-                is_saw_effect_operation = true;
-                if effect_support_matches(declared, supported) {
-                    is_saw_exact = true;
-                }
-            }
-        }
-        if !is_saw_effect_operation {
-            diagnostics.push(format!(
-                "handler profile does not support declared effect {} operation {}",
-                declared.effect_id, declared.operation
-            ));
-        } else if !is_saw_exact {
-            diagnostics.push(format!(
-                "handler profile schema/resource/capability mismatch for effect {} operation {}",
-                declared.effect_id, declared.operation
-            ));
-        }
-    }
-    diagnostics
-}
-
-fn effect_support_matches(declared: &DeclaredEffect, supported: &DeclaredEffect) -> bool {
-    declared.input_schema_ref == supported.input_schema_ref
-        && declared.output_schema_ref == supported.output_schema_ref
-        && declared.resource_class == supported.resource_class
-        && declared.capability_refs == supported.capability_refs
-}
-
-fn declared_effect_for_request<'a>(manifest: &'a EffectManifest, request: &EffectRequest) -> Option<&'a DeclaredEffect> {
-    manifest
-        .declared_effects
-        .iter()
-        .find(|effect| effect.effect_id == request.effect_id && effect.operation == request.operation)
-}
-
-fn missing_capability_diagnostics(effect: &DeclaredEffect, request: &EffectRequest) -> Vec<String> {
-    effect
-        .capability_refs
-        .iter()
-        .filter(|required| !request.capability_refs.iter().any(|candidate| candidate == *required))
-        .map(|_| {
-            format!(
-                "effect request missing required capability for effect {} operation {}",
-                effect.effect_id, effect.operation
-            )
-        })
-        .collect()
-}
-
-fn effect_profile_replay_binding_diagnostics(input: &EffectProfileReplayBindingInput) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    let is_compatible = input.compatibility_ref.is_some();
-    if let Some(expected_manifest_ref) = input.expected_manifest_ref.as_deref()
-        && expected_manifest_ref != input.effect_manifest_ref
-        && !is_compatible
-    {
-        diagnostics.push("effect profile binding manifest ref changed without compatibility evidence".to_string());
-    }
-    if let Some(expected_handler_profile_ref) = input.expected_handler_profile_ref.as_deref()
-        && expected_handler_profile_ref != input.handler_profile_ref
-        && !is_compatible
-    {
-        diagnostics.push("effect profile binding handler profile ref changed without compatibility evidence".to_string());
-    }
-    diagnostics
-}
-
 fn parse_supported_effect_count(value: &Value<IoValue>) -> Result<usize> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, "supported-effects", 1)?;
@@ -177,18 +78,6 @@ fn handler_profile_admission_checks_value() -> IoValue {
     ])
 }
 
-fn handler_profile_admission_check_names() -> Vec<String> {
-    vec![
-        "handler-profile-admission-receipt".to_string(),
-        "effect-manifest-bound".to_string(),
-        "handler-profile-bound".to_string(),
-        "operation-schema-bound".to_string(),
-        "resource-bounds-bound".to_string(),
-        "capability-context-bound".to_string(),
-        "unison-prior-art-only".to_string(),
-    ]
-}
-
 fn effect_profile_replay_binding_checks_value() -> IoValue {
     checks_value(&[
         "effect-manifest-ref-bound",
@@ -196,38 +85,4 @@ fn effect_profile_replay_binding_checks_value() -> IoValue {
         "profile-admission-ref-bound",
         "profile-change-denies-without-compatibility",
     ])
-}
-
-fn effect_profile_replay_binding_check_names() -> Vec<String> {
-    vec![
-        "effect-manifest-ref-bound".to_string(),
-        "handler-profile-ref-bound".to_string(),
-        "profile-admission-ref-bound".to_string(),
-        "profile-change-denies-without-compatibility".to_string(),
-    ]
-}
-
-fn validate_effect_determinism_class(value: &str) -> Result<()> {
-    match value {
-        EFFECT_DETERMINISM_DETERMINISTIC | EFFECT_DETERMINISM_NONDETERMINISTIC => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported effect determinism class {value}"))),
-    }
-}
-
-fn validate_effect_replay_class(value: &str) -> Result<()> {
-    match value {
-        EFFECT_REPLAY_CLASS_RECORDED | EFFECT_REPLAY_CLASS_RECORD_REQUIRED | EFFECT_REPLAY_CLASS_COMPATIBLE => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported effect replay class {value}"))),
-    }
-}
-
-fn validate_effect_profile_integration_kind(value: &str) -> Result<()> {
-    match value {
-        EFFECT_PROFILE_INTEGRATION_REPLAY
-        | EFFECT_PROFILE_INTEGRATION_TRANSCRIPT
-        | EFFECT_PROFILE_INTEGRATION_EVAL_CACHE
-        | EFFECT_PROFILE_INTEGRATION_JOB_DAG
-        | EFFECT_PROFILE_INTEGRATION_REMOTE_EXECUTION => Ok(()),
-        _ => Err(MoltenError::invalid_harness(format!("unsupported effect profile integration kind {value}"))),
-    }
 }

@@ -1,161 +1,31 @@
 type IoValue = preserves::IOValue;
 type Result<T> = crate::error::Result<T>;
 
-const CAPABILITY_TOKEN_SCHEMA: &str = "molten.capability-token.v1";
-const CAPABILITY_PROOFSET_SCHEMA: &str = "molten.capability-proofset.v1";
-const CAPABILITY_ADMISSION_SCHEMA: &str = "molten.capability-admission-receipt.v1";
-const UCAN_VERIFICATION_RECEIPT_SCHEMA: &str = "molten.capability.ucan-verification-receipt.v1";
-const WILDCARD_SCOPE: &str = "*";
-const CHECK_STATUS_PASS: &str = "pass";
-const CHECK_STATUS_FAIL: &str = "fail";
-const DECISION_PASS: &str = "pass";
-const DECISION_DENY: &str = "deny";
+use molten_capability_authority_core::capability::tokens::CAPABILITY_ADMISSION_SCHEMA;
+use molten_capability_authority_core::capability::tokens::CAPABILITY_PROOFSET_SCHEMA;
+use molten_capability_authority_core::capability::tokens::CAPABILITY_TOKEN_SCHEMA;
+use molten_capability_authority_core::capability::tokens::CHECK_STATUS_FAIL;
+use molten_capability_authority_core::capability::tokens::CHECK_STATUS_PASS;
+use molten_capability_authority_core::capability::tokens::DECISION_DENY;
+use molten_capability_authority_core::capability::tokens::DECISION_PASS;
+use molten_capability_authority_core::capability::tokens::UCAN_CHECKS;
+use molten_capability_authority_core::capability::tokens::UCAN_VERIFICATION_RECEIPT_SCHEMA;
+pub use molten_capability_authority_core::capability::tokens::CapabilityProofset;
+pub use molten_capability_authority_core::capability::tokens::CapabilityRequest;
+pub use molten_capability_authority_core::capability::tokens::CapabilityToken;
+pub use molten_capability_authority_core::capability::tokens::UcanVerificationChecks;
+pub use molten_capability_authority_core::capability::tokens::UcanVerificationInput;
+pub use molten_capability_authority_core::capability::tokens::capability_taxonomy;
+
 const MAX_UCAN_RECEIPT_REFS: u64 = 1024;
 
-type UcanCheckEvaluator = fn(&UcanVerificationChecks) -> bool;
-type UcanCheckSpec = (&'static str, UcanCheckEvaluator);
+pub type CapabilityAdmissionReceipt =
+    molten_capability_authority_core::capability::tokens::CapabilityAdmissionReceipt<preserves::IOValue>;
+pub type UcanVerificationReceipt =
+    molten_capability_authority_core::capability::tokens::UcanVerificationReceipt<preserves::IOValue>;
 
-const UCAN_CHECKS: &[UcanCheckSpec] = &[
-    ("signature-valid", |checks| checks.signature_valid),
-    ("holder-bound", |checks| checks.holder_matches),
-    ("audience-bound", |checks| checks.audience_matches),
-    ("session-bound", |checks| checks.session_matches),
-    ("context-bound", |checks| checks.context_matches),
-    ("time-window-valid", |checks| checks.time_valid),
-    ("proof-chain-present", |checks| checks.proofs_present),
-    ("revocation-clean", |checks| checks.revocation_clean),
-    ("caveats-satisfied", |checks| checks.caveats_satisfied),
-    ("replay-fresh", |checks| checks.replay_fresh),
-];
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityToken {
-    pub token_kind: String,
-    pub issuer_ref: String,
-    pub holder_ref: String,
-    pub session_ref: String,
-    pub context_ref: String,
-    pub resource_ref: String,
-    pub ability: String,
-    pub scope: String,
-    pub attenuation: String,
-    pub caveats: Vec<String>,
-    pub expires_at_tick: u64,
-    pub revoked_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub delegation_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityProofset {
-    pub holder_ref: String,
-    pub session_ref: String,
-    pub context_ref: String,
-    pub tokens: Vec<CapabilityToken>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub revocation_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityRequest {
-    pub holder_ref: String,
-    pub session_ref: String,
-    pub context_ref: String,
-    pub resource_ref: String,
-    pub ability: String,
-    pub scope: String,
-    pub at_tick: u64,
-    pub required_policy_refs: Vec<String>,
-    pub required_resource_refs: Vec<String>,
-    pub required_token_kind: Option<String>,
-    pub caveat_context: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CapabilityAdmissionReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub admitted_token_refs: Vec<String>,
-    pub value: IoValue,
-    pub receipt_ref: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UcanVerificationChecks {
-    pub signature_valid: bool,
-    pub holder_matches: bool,
-    pub audience_matches: bool,
-    pub session_matches: bool,
-    pub context_matches: bool,
-    pub time_valid: bool,
-    pub proofs_present: bool,
-    pub revocation_clean: bool,
-    pub caveats_satisfied: bool,
-    pub replay_fresh: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UcanVerificationInput {
-    pub compact_token_ref: String,
-    pub proofset_ref: String,
-    pub proof_refs: Vec<String>,
-    pub verification_key_refs: Vec<String>,
-    pub caveat_decision_refs: Vec<String>,
-    pub revocation_fact_refs: Vec<String>,
-    pub replay_fact_refs: Vec<String>,
-    pub derived_grant_refs: Vec<String>,
-    pub request_ref: String,
-    pub holder_ref: String,
-    pub session_ref: String,
-    pub context_ref: String,
-    pub resource_ref: String,
-    pub ability: String,
-    pub scope: String,
-    pub checks: UcanVerificationChecks,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UcanVerificationReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub compact_token_ref: String,
-    pub proofset_ref: String,
-    pub proof_refs: Vec<String>,
-    pub verification_key_refs: Vec<String>,
-    pub caveat_decision_refs: Vec<String>,
-    pub revocation_fact_refs: Vec<String>,
-    pub replay_fact_refs: Vec<String>,
-    pub derived_grant_refs: Vec<String>,
-    pub request_ref: String,
-    pub holder_ref: String,
-    pub session_ref: String,
-    pub context_ref: String,
-    pub resource_ref: String,
-    pub ability: String,
-    pub scope: String,
-    pub value: IoValue,
-    pub receipt_ref: String,
-}
-
-impl UcanVerificationChecks {
-    pub fn all_pass() -> Self {
-        Self {
-            signature_valid: true,
-            holder_matches: true,
-            audience_matches: true,
-            session_matches: true,
-            context_matches: true,
-            time_valid: true,
-            proofs_present: true,
-            revocation_clean: true,
-            caveats_satisfied: true,
-            replay_fresh: true,
-        }
-    }
+fn kernel<T>(result: molten_capability_authority_core::error::Result<T>) -> Result<T> {
+    result.map_err(crate::delegation::authority_kernel_failure)
 }
 
 pub fn capability_token_value(token: &CapabilityToken) -> Result<IoValue> {
@@ -211,15 +81,18 @@ pub fn admit_capability(
     proofset: &CapabilityProofset,
     request: &CapabilityRequest,
 ) -> Result<CapabilityAdmissionReceipt> {
-    validate_request_refs(request)?;
-    let mut diagnostics = Vec::new();
-    proofset_boundary_diagnostics(proofset, request, &mut diagnostics);
+    kernel(molten_capability_authority_core::capability::tokens::validate_request_refs(request))?;
+    let mut diagnostics = molten_capability_authority_core::capability::tokens::proofset_boundary_diagnostics(
+        proofset, request,
+    );
     let token_outcomes = proofset
         .tokens
         .iter()
         .map(|token| {
             let token_ref = crate::preserves_rail::canonical_hash(&capability_token_value(token)?)?;
-            Ok((token_ref, token_diagnostics(token, proofset, request)))
+            let token_diagnostics =
+                molten_capability_authority_core::capability::tokens::token_diagnostics(token, proofset, request);
+            Ok((token_ref, token_diagnostics))
         })
         .collect::<Result<Vec<_>>>()?;
     let mut admitted_token_refs = Vec::with_capacity(token_outcomes.len());
@@ -251,8 +124,8 @@ pub fn admit_capability(
 }
 
 pub fn ucan_verification_receipt(input: &UcanVerificationInput) -> Result<UcanVerificationReceipt> {
-    validate_ucan_verification_input(input)?;
-    let diagnostics = ucan_verification_diagnostics(input);
+    kernel(molten_capability_authority_core::capability::tokens::validate_ucan_verification_input(input))?;
+    let diagnostics = molten_capability_authority_core::capability::tokens::ucan_verification_diagnostics(input);
     let decision = if diagnostics.is_empty() {
         DECISION_PASS
     } else {

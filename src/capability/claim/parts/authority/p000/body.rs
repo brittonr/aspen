@@ -2,130 +2,39 @@ type IoValue = preserves::IOValue;
 type Result<T> = crate::error::Result<T>;
 type MoltenError = crate::error::Failure;
 
-const CLAIM_SELECTOR_SCHEMA: &str = "molten.claim-authority.subject-selector.v1";
-const AUTHORITY_CLAIM_SCHEMA: &str = "molten.claim-authority.claim.v1";
-const CLAIM_ADMISSION_SCHEMA: &str = "molten.claim-authority.admission.v1";
-const CLAIM_USE_SCHEMA: &str = "molten.claim-authority.use-decision.v1";
-const CLAIM_ATTEST_ABILITY: &str = "claim:attest";
-const CLAIM_TOKEN_KIND: &str = "external-claim-authority";
-const DECISION_PASS: &str = "pass";
-const DECISION_DENY: &str = "deny";
-const SELECTOR_EXACT_REF: &str = "exact-ref";
-const SELECTOR_REF_PREFIX: &str = "ref-prefix";
-const SELECTOR_ARTIFACT_CLASS: &str = "artifact-class";
-const SELECTOR_NAMESPACE: &str = "namespace";
-const SELECTOR_SCHEMA_ID: &str = "schema-id";
-const SELECTOR_RELEASE_CHANNEL: &str = "release-channel";
-const SELECTOR_CLUSTER_ID: &str = "cluster-id";
-const SELECTOR_POLICY_DEFINED: &str = "policy-defined";
-const BROAD_SELECTOR_KINDS: &[&str] = &[
-    SELECTOR_REF_PREFIX,
-    SELECTOR_NAMESPACE,
-    SELECTOR_ARTIFACT_CLASS,
-    SELECTOR_SCHEMA_ID,
-    SELECTOR_RELEASE_CHANNEL,
-    SELECTOR_CLUSTER_ID,
-    SELECTOR_POLICY_DEFINED,
-];
-const EVIDENCE_ONLY_CAVEAT: &str = "claim authority evidence is evidence-only until the exact subsystem gate consumes a matching admitted claim and still does not grant unrelated authority, provenance, source-gate, retention, execution, release, deployment, transport, or policy trust";
-const MAX_REFS: usize = 128;
-const MAX_DIAGNOSTICS: usize = 512;
-const MAX_CAVEATS: usize = 128;
+use molten_capability_authority_core::capability::claim::AUTHORITY_CLAIM_SCHEMA;
+use molten_capability_authority_core::capability::claim::CLAIM_ADMISSION_SCHEMA;
+use molten_capability_authority_core::capability::claim::CLAIM_ATTEST_ABILITY;
+use molten_capability_authority_core::capability::claim::CLAIM_SELECTOR_SCHEMA;
+use molten_capability_authority_core::capability::claim::CLAIM_TOKEN_KIND;
+use molten_capability_authority_core::capability::claim::CLAIM_USE_SCHEMA;
+use molten_capability_authority_core::capability::claim::DECISION_DENY;
+use molten_capability_authority_core::capability::claim::DECISION_PASS;
+use molten_capability_authority_core::capability::claim::EVIDENCE_ONLY_CAVEAT;
+use molten_capability_authority_core::capability::claim::MAX_CAVEATS;
+use molten_capability_authority_core::capability::claim::MAX_DIAGNOSTICS;
+use molten_capability_authority_core::capability::claim::MAX_REFS;
+use molten_capability_authority_core::capability::claim::SELECTOR_ARTIFACT_CLASS;
+use molten_capability_authority_core::capability::claim::SELECTOR_CLUSTER_ID;
+use molten_capability_authority_core::capability::claim::SELECTOR_EXACT_REF;
+use molten_capability_authority_core::capability::claim::SELECTOR_NAMESPACE;
+use molten_capability_authority_core::capability::claim::SELECTOR_POLICY_DEFINED;
+use molten_capability_authority_core::capability::claim::SELECTOR_REF_PREFIX;
+use molten_capability_authority_core::capability::claim::SELECTOR_RELEASE_CHANNEL;
+use molten_capability_authority_core::capability::claim::SELECTOR_SCHEMA_ID;
+use molten_capability_authority_core::capability::claim::is_broad_selector;
+use molten_capability_authority_core::capability::claim::selector_checks;
+use molten_capability_authority_core::capability::claim::status;
+pub use molten_capability_authority_core::capability::claim::RequestInput;
+pub use molten_capability_authority_core::capability::claim::Statement;
+pub use molten_capability_authority_core::capability::claim::SubjectSelector;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SubjectSelector {
-    pub selector_kind: String,
-    pub selector_value: String,
-    pub subject_kind: String,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub caveats: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Statement {
-    pub issuer_ref: String,
-    pub holder_ref: String,
-    pub session_ref: String,
-    pub context_ref: String,
-    pub subject_selector_ref: String,
-    pub exact_subject_refs: Vec<String>,
-    pub claim_kind: String,
-    pub claim_value_ref: String,
-    pub evidence_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub freshness_ref: String,
-    pub revocation_refs: Vec<String>,
-    pub caveats: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmissionInput {
-    pub selector: SubjectSelector,
-    pub claim: Statement,
-    pub at_tick: u64,
-    pub capability_admission: Option<crate::capability_tokens::CapabilityAdmissionReceipt>,
-    pub ucan_verification_refs: Vec<String>,
-    pub basalt_enforcement_refs: Vec<String>,
-    pub local_policy_refs: Vec<String>,
-    pub local_resource_refs: Vec<String>,
-    pub freshness_refs: Vec<String>,
-    pub revocation_refs: Vec<String>,
-    pub peer_context_refs: Vec<String>,
-    pub transport_observation_refs: Vec<String>,
-    pub registry_discovery_refs: Vec<String>,
-    pub local_fixture_grant_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Admission {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub claim_ref: String,
-    pub selector_ref: String,
-    pub value: IoValue,
-    pub receipt_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UseInput {
-    pub admission: Admission,
-    pub required_selector_ref: String,
-    pub required_claim_kind: String,
-    pub subject_ref: String,
-    pub subsystem: String,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub freshness_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UseDecision {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub value: IoValue,
-    pub decision_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PeerDiagnosticInput {
-    pub peer_ref: String,
-    pub bootstrap_ref: Option<String>,
-    pub session_ref: Option<String>,
-    pub transport_refs: Vec<String>,
-    pub claim_admission: Option<Admission>,
-    pub claim_kind: String,
-    pub selector_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PeerDiagnostic {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub value: IoValue,
-    pub diagnostic_ref: String,
-}
+pub type AdmissionInput = molten_capability_authority_core::capability::claim::AdmissionInput<IoValue>;
+pub type Admission = molten_capability_authority_core::capability::claim::Admission<IoValue>;
+pub type UseInput = molten_capability_authority_core::capability::claim::UseInput<IoValue>;
+pub type UseDecision = molten_capability_authority_core::capability::claim::UseDecision<IoValue>;
+pub type PeerDiagnosticInput = molten_capability_authority_core::capability::claim::PeerDiagnosticInput<IoValue>;
+pub type PeerDiagnostic = molten_capability_authority_core::capability::claim::PeerDiagnostic<IoValue>;
 
 // r[impl molten.claim_authority.subject_selectors]
 pub fn subject_selector_value(selector: &SubjectSelector) -> Result<IoValue> {
@@ -165,16 +74,7 @@ pub fn value(claim: &Statement) -> Result<IoValue> {
     ]))
 }
 
-pub struct RequestInput<'a> {
-    pub holder_ref: &'a str,
-    pub session_ref: &'a str,
-    pub context_ref: &'a str,
-    pub selector_ref: &'a str,
-    pub claim_kind: &'a str,
-    pub at_tick: u64,
-    pub policy_refs: &'a [String],
-    pub resource_refs: &'a [String],
-}
+
 
 // r[impl molten.claim_authority.capability_profile]
 pub fn capability_request(input: RequestInput<'_>) -> Result<crate::capability_tokens::CapabilityRequest> {
