@@ -12,7 +12,7 @@ pub(crate) fn record<'a>(
     crate::packed::fields(value, label, arity).ok_or_else(|| EvidenceError::invalid(missing))
 }
 
-pub(super) fn required_string(value: &molten_preserves_core::model::PackedValue, field: &str) -> Result<String> {
+pub(crate) fn required_string(value: &molten_preserves_core::model::PackedValue, field: &str) -> Result<String> {
     Ok(molten_preserves_core::view::required_string_field(value, field)?)
 }
 
@@ -57,7 +57,7 @@ pub(crate) fn record_optional_ref(
 }
 
 /// `<none>` or `<some "...">`, refusing any other shape with `shape_error`.
-pub(super) fn optional_ref(
+pub(crate) fn optional_ref(
     value: &molten_preserves_core::model::PackedValue,
     field: &str,
     shape_error: &str,

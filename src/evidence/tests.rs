@@ -140,6 +140,91 @@ fn signed_receipt_bytes_match_the_rail_encoding() {
     );
 }
 
+fn optional_ref_value(reference: Option<&str>) -> IoValue {
+    reference.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+}
+
+fn pass(name: &str) -> IoValue {
+    record("check", vec![string(name), string("pass")])
+}
+
+/// The kernel's key and key-revocation records are byte-identical to the records the shell built
+/// with the rail's `IOValue` builders at `bf7851dcd`, so their `key_ref` and `revocation_ref`
+/// identities are unchanged.
+// r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
+#[test]
+fn signed_receipt_key_and_revocation_bytes_match_the_rail_encoding() {
+    let predecessor = canonical_hash(&string("predecessor")).expect("predecessor ref");
+    for predecessor_ref in [None, Some(predecessor.as_str())] {
+        let input = SignedReceiptKeyInput {
+            key_id: "release-key-2",
+            signer: "release-signer",
+            trust_root: "release-root",
+            key: "release-key",
+            generation: 2,
+            predecessor_ref,
+        };
+        let key_value = signed_receipt_key_value(&input).expect("key value");
+        let rail_key = record("signed-receipt-key-v1", vec![
+            string(crate::preserves_rail::EVIDENCE_SIGNED_RECEIPT_KEY_SCHEMA),
+            record("identity", vec![
+                string("release-key-2"),
+                string("release-signer"),
+                string("release-root"),
+            ]),
+            record("verification-key", vec![string(SIGNATURE_ALGORITHM), string("release-key")]),
+            record("status", vec![
+                string(SIGNED_RECEIPT_KEY_STATUS_CURRENT),
+                crate::preserves_rail::u64_value(2),
+            ]),
+            record("predecessor", vec![optional_ref_value(predecessor_ref)]),
+            record("checks", vec![sequence(vec![
+                pass("key-id-bound"),
+                pass("key-material-bound"),
+                pass("key-record-is-evidence-only"),
+            ])]),
+        ]);
+        assert_eq!(
+            crate::preserves_rail::canonical_bytes(&key_value).expect("kernel key bytes"),
+            crate::preserves_rail::canonical_bytes(&rail_key).expect("rail key bytes")
+        );
+        let key = parse_signed_receipt_key(&key_value).expect("parse key");
+        assert_eq!(key.key_ref, canonical_hash(&rail_key).expect("rail key ref"));
+        assert_revocation_matches_the_rail_encoding(&key, predecessor_ref);
+    }
+}
+
+fn assert_revocation_matches_the_rail_encoding(key: &SignedReceiptKey, superseded_by: Option<&str>) {
+    let revocation_value = signed_receipt_key_revocation_value(&SignedReceiptKeyRevocationInput {
+        key,
+        reason: "compromised",
+        superseded_by,
+    })
+    .expect("revocation value");
+    let rail_revocation = record("signed-receipt-key-revocation-v1", vec![
+        string(crate::preserves_rail::EVIDENCE_SIGNED_RECEIPT_KEY_REVOCATION_SCHEMA),
+        record("key", vec![
+            string(&key.key_ref),
+            string(&key.key_id),
+            string(&key.signer),
+            string(&key.trust_root),
+        ]),
+        record("reason", vec![string("compromised")]),
+        record("superseded-by", vec![optional_ref_value(superseded_by)]),
+        record("checks", vec![sequence(vec![
+            pass("key-ref-bound"),
+            pass("key-revocation-currentness-bound"),
+            pass("key-revocation-is-evidence-only"),
+        ])]),
+    ]);
+    assert_eq!(
+        crate::preserves_rail::canonical_bytes(&revocation_value).expect("kernel revocation bytes"),
+        crate::preserves_rail::canonical_bytes(&rail_revocation).expect("rail revocation bytes")
+    );
+    let revocation = parse_signed_receipt_key_revocation(&revocation_value).expect("parse revocation");
+    assert_eq!(revocation.revocation_ref, canonical_hash(&rail_revocation).expect("rail revocation ref"));
+}
+
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     crate::preserves_rail::record(label, fields)
 }

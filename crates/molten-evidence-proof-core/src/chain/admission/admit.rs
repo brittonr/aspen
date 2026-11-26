@@ -4,7 +4,7 @@ use super::*;
 
 /// Appends a link to its chain, or re-confirms an already stored link that is still the head.
 ///
-/// A payload read failure refuses the append as unavailable evidence rather than passing the store
+/// A payload probe failure refuses the append as unavailable evidence rather than passing the store
 /// failure through: the ledger read API does not distinguish not-found from I/O.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn append_chain_link<S: ChainArtifactStore>(
@@ -13,7 +13,7 @@ pub fn append_chain_link<S: ChainArtifactStore>(
 ) -> ChainResult<ChainAppend, S> {
     let link = parse_chain_link(value)?;
     let index = build_chain_index(store)?;
-    store.read(&link.payload.artifact_ref).map_err(|error| {
+    store.probe(&link.payload.artifact_ref).map_err(|error| {
         EvidenceError::invalid(format!(
             "chain link payload {} is unavailable in ledger: {error}",
             link.payload.artifact_ref

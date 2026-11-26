@@ -1,5 +1,6 @@
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
-//! The chain walkers over an in-memory store, including a store that fails mid-walk.
+//! The chain walkers over an in-memory store, including a store that fails during a chain
+//! operation.
 
 use super::super::*;
 
@@ -16,24 +17,45 @@ impl core::fmt::Display for StoreFault {
 #[derive(Default)]
 struct MemoryStore {
     artifacts: std::collections::BTreeMap<String, molten_preserves_core::model::PackedValue>,
-    /// Reads succeed until this many have been served; later reads fail with an I/O fault.
+    /// Reads and probes succeed until this many have been served; later ones fail with an I/O
+    /// fault.
     read_budget: Option<usize>,
     reads: std::cell::Cell<usize>,
+    /// Reads and probes of this ref fail with an I/O fault.
+    faulty_ref: Option<String>,
+    /// The refs whose values a read built, in order.
+    built: std::cell::RefCell<Vec<String>>,
+}
+
+impl MemoryStore {
+    fn serve(&self, artifact_ref: &str) -> Result<&molten_preserves_core::model::PackedValue, StoreFault> {
+        let served = self.reads.get();
+        self.reads.set(served + 1);
+        if self.read_budget.is_some_and(|budget| served >= budget) {
+            return Err(disk_fault());
+        }
+        if self.faulty_ref.as_deref() == Some(artifact_ref) {
+            return Err(disk_fault());
+        }
+        self.artifacts.get(artifact_ref).ok_or_else(|| StoreFault(format!("missing {artifact_ref}")))
+    }
+}
+
+fn disk_fault() -> StoreFault {
+    StoreFault("disk read failed".to_owned())
 }
 
 impl ChainArtifactStore for MemoryStore {
     type Error = StoreFault;
 
     fn read(&self, artifact_ref: &str) -> Result<molten_preserves_core::model::PackedValue, StoreFault> {
-        let served = self.reads.get();
-        self.reads.set(served + 1);
-        if self.read_budget.is_some_and(|budget| served >= budget) {
-            return Err(StoreFault("disk read failed".to_owned()));
-        }
-        self.artifacts
-            .get(artifact_ref)
-            .cloned()
-            .ok_or_else(|| StoreFault(format!("missing {artifact_ref}")))
+        let value = self.serve(artifact_ref)?.clone();
+        self.built.borrow_mut().push(artifact_ref.to_owned());
+        Ok(value)
+    }
+
+    fn probe(&self, artifact_ref: &str) -> Result<(), StoreFault> {
+        self.serve(artifact_ref).map(drop)
     }
 
     fn import(&mut self, value: &molten_preserves_core::model::PackedValue) -> Result<String, StoreFault> {
@@ -134,15 +156,75 @@ fn rival_append_is_refused_and_a_retained_fork_is_recorded() {
 }
 
 #[test]
-fn store_failure_mid_walk_keeps_its_class() {
+fn store_failure_during_index_build_keeps_its_class() {
     let mut store = MemoryStore::default();
     let genesis = append(&mut store, None, "a");
     append(&mut store, Some(&genesis), "b");
     store.reads.set(0);
     store.read_budget = Some(1);
     let failed = verify_chain_segment(&mut store, &scope(), None, None).expect_err("index read fails");
-    assert_eq!(failed, ChainError::Store(StoreFault("disk read failed".to_owned())));
+    assert_eq!(failed, ChainError::Store(disk_fault()));
     assert_eq!(failed.to_string(), "io error: disk read failed");
+}
+
+/// The index builds the values of chain artifacts only; every other artifact is probed, and a probe
+/// failure still refuses the index.
+#[test]
+fn index_build_probes_other_artifacts_without_building_them() {
+    let mut store = MemoryStore::default();
+    let genesis = append(&mut store, None, "a");
+    store.built.borrow_mut().clear();
+    build_chain_index(&store).expect("index");
+    let built = store.built.take();
+    let built_kinds = built.iter().map(|artifact_ref| kind(&store.artifacts[artifact_ref])).collect::<Vec<_>>();
+    assert_eq!(built.len(), 2);
+    assert!(built_kinds.contains(&"chain-link".to_owned()));
+    assert!(built_kinds.contains(&"chain-predicate-receipt".to_owned()));
+    store.faulty_ref = Some(genesis.payload.artifact_ref.clone());
+    assert_eq!(build_chain_index(&store).expect_err("payload probe fails"), ChainError::Store(disk_fault()));
+}
+
+#[test]
+fn anchor_link_read_failure_reaches_the_caller_as_a_store_failure() {
+    let mut store = MemoryStore::default();
+    let genesis = append(&mut store, None, "a");
+    store.faulty_ref = Some(genesis.link_ref.clone());
+    let producer = ChainProducer::new("producer", key_ref());
+    let failed = publish_chain_anchor(&mut store, &scope(), &genesis.link_ref, &[], &producer).expect_err("read fails");
+    assert_eq!(failed, ChainError::Store(disk_fault()));
+}
+
+#[test]
+fn checkpoint_verify_receipt_read_failure_reaches_the_caller_as_a_store_failure() {
+    let mut store = MemoryStore::default();
+    let genesis = append(&mut store, None, "a");
+    let unread_ref = molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::string("unread"));
+    store.faulty_ref = Some(unread_ref.clone());
+    let input = ChainCheckpointInput {
+        chain: scope(),
+        prior_checkpoint_ref: None,
+        anchor_link_ref: genesis.link_ref.clone(),
+        head_ref: genesis.link_ref,
+        verify_receipt_ref: unread_ref,
+        range_predicate_ref: key_ref(),
+        policy_refs: Vec::new(),
+        membership_refs: Vec::new(),
+        producer: ChainProducer::new("producer", key_ref()),
+        checks: Vec::new(),
+    };
+    let failed = accept_chain_checkpoint(&mut store, &input).expect_err("verify receipt read fails");
+    assert_eq!(failed, ChainError::Store(disk_fault()));
+}
+
+#[test]
+fn checkpoint_freshness_read_failure_reaches_the_caller_as_a_store_failure() {
+    let mut store = MemoryStore::default();
+    let genesis = append(&mut store, None, "a");
+    let checkpoint_ref = molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::string("cp"));
+    store.faulty_ref = Some(checkpoint_ref.clone());
+    let failed = validate_chain_checkpoint_freshness(&store, &scope(), &checkpoint_ref, Some(&genesis.link_ref))
+        .expect_err("checkpoint read fails");
+    assert_eq!(failed, ChainError::Store(disk_fault()));
 }
 
 #[test]

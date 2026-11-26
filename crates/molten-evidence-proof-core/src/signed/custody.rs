@@ -29,54 +29,88 @@ pub fn verify_signed_receipt_with_keyring_policy(
 }
 
 pub fn parse_signed_receipt_key(value: &molten_preserves_core::model::PackedValue) -> Result<SignedReceiptKey> {
-    let fields = record(value, "signed-receipt-key-v1", 6, "expected <signed-receipt-key-v1 ...>")?;
+    let fields = crate::lineage::codec::fields::record(
+        value,
+        "signed-receipt-key-v1",
+        6,
+        "expected <signed-receipt-key-v1 ...>",
+    )?;
     require_schema(
         &fields[0],
         "signed receipt key schema",
         "signed receipt key",
         molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_SCHEMA,
     )?;
-    let identity = record(&fields[1], "identity", 3, "signed receipt key missing identity record")?;
-    let key_fields = record(&fields[2], "verification-key", 2, "signed receipt key missing verification-key record")?;
-    let algorithm = required_string(&key_fields[0], "signed receipt key algorithm")?;
+    let identity =
+        crate::lineage::codec::fields::record(&fields[1], "identity", 3, "signed receipt key missing identity record")?;
+    let key_fields = crate::lineage::codec::fields::record(
+        &fields[2],
+        "verification-key",
+        2,
+        "signed receipt key missing verification-key record",
+    )?;
+    let algorithm = crate::lineage::codec::fields::required_string(&key_fields[0], "signed receipt key algorithm")?;
     if algorithm != super::SIGNATURE_ALGORITHM {
         return Err(EvidenceError::invalid(format!(
             "unsupported signed receipt key algorithm {algorithm}; expected {}",
             super::SIGNATURE_ALGORITHM
         )));
     }
-    let status = record(&fields[3], "status", 2, "signed receipt key missing status record")?;
-    let predecessor = record(&fields[4], "predecessor", 1, "signed receipt key missing predecessor record")?;
+    let status =
+        crate::lineage::codec::fields::record(&fields[3], "status", 2, "signed receipt key missing status record")?;
+    let predecessor = crate::lineage::codec::fields::record(
+        &fields[4],
+        "predecessor",
+        1,
+        "signed receipt key missing predecessor record",
+    )?;
     let checks = parse_signed_checks(&fields[5])?;
     for name in ["key-id-bound", "key-material-bound", "key-record-is-evidence-only"] {
         require_signed_check(&checks, name)?;
     }
     Ok(SignedReceiptKey {
         key_ref: molten_preserves_core::build::canonical_hash(value),
-        key_id: required_string(&identity[0], "signed receipt key id")?,
-        signer: required_string(&identity[1], "signed receipt key signer")?,
-        trust_root: required_string(&identity[2], "signed receipt key trust root")?,
-        key: required_string(&key_fields[1], "signed receipt key material")?,
-        status: required_string(&status[0], "signed receipt key status")?,
+        key_id: crate::lineage::codec::fields::required_string(&identity[0], "signed receipt key id")?,
+        signer: crate::lineage::codec::fields::required_string(&identity[1], "signed receipt key signer")?,
+        trust_root: crate::lineage::codec::fields::required_string(&identity[2], "signed receipt key trust root")?,
+        key: crate::lineage::codec::fields::required_string(&key_fields[1], "signed receipt key material")?,
+        status: crate::lineage::codec::fields::required_string(&status[0], "signed receipt key status")?,
         generation: required_u64(&status[1], "signed receipt key generation")?,
-        predecessor_ref: optional_ref(&predecessor[0], "signed receipt key predecessor")?,
+        predecessor_ref: crate::lineage::codec::fields::optional_ref(
+            &predecessor[0],
+            "signed receipt key predecessor",
+            "expected <some ref> or <none> for signed receipt key predecessor",
+        )?,
     })
 }
 
 pub fn parse_signed_receipt_key_revocation(
     value: &molten_preserves_core::model::PackedValue,
 ) -> Result<SignedReceiptKeyRevocation> {
-    let fields =
-        record(value, "signed-receipt-key-revocation-v1", 5, "expected <signed-receipt-key-revocation-v1 ...>")?;
+    let fields = crate::lineage::codec::fields::record(
+        value,
+        "signed-receipt-key-revocation-v1",
+        5,
+        "expected <signed-receipt-key-revocation-v1 ...>",
+    )?;
     require_schema(
         &fields[0],
         "signed receipt key revocation schema",
         "signed receipt key revocation",
         molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_REVOCATION_SCHEMA,
     )?;
-    let key_fields = record(&fields[1], "key", 4, "signed receipt key revocation missing key record")?;
-    let superseded =
-        record(&fields[3], "superseded-by", 1, "signed receipt key revocation missing superseded-by record")?;
+    let key_fields = crate::lineage::codec::fields::record(
+        &fields[1],
+        "key",
+        4,
+        "signed receipt key revocation missing key record",
+    )?;
+    let superseded = crate::lineage::codec::fields::record(
+        &fields[3],
+        "superseded-by",
+        1,
+        "signed receipt key revocation missing superseded-by record",
+    )?;
     let checks = parse_signed_checks(&fields[4])?;
     for name in [
         "key-ref-bound",
@@ -87,12 +121,19 @@ pub fn parse_signed_receipt_key_revocation(
     }
     Ok(SignedReceiptKeyRevocation {
         revocation_ref: molten_preserves_core::build::canonical_hash(value),
-        key_ref: required_string(&key_fields[0], "signed receipt revoked key ref")?,
-        key_id: required_string(&key_fields[1], "signed receipt revoked key id")?,
-        signer: required_string(&key_fields[2], "signed receipt revoked key signer")?,
-        trust_root: required_string(&key_fields[3], "signed receipt revoked key trust root")?,
+        key_ref: crate::lineage::codec::fields::required_string(&key_fields[0], "signed receipt revoked key ref")?,
+        key_id: crate::lineage::codec::fields::required_string(&key_fields[1], "signed receipt revoked key id")?,
+        signer: crate::lineage::codec::fields::required_string(&key_fields[2], "signed receipt revoked key signer")?,
+        trust_root: crate::lineage::codec::fields::required_string(
+            &key_fields[3],
+            "signed receipt revoked key trust root",
+        )?,
         reason: required_record_string(&fields[2], "reason", "signed receipt key revocation reason")?,
-        superseded_by: optional_ref(&superseded[0], "signed receipt key superseded-by ref")?,
+        superseded_by: crate::lineage::codec::fields::optional_ref(
+            &superseded[0],
+            "signed receipt key superseded-by ref",
+            "expected <some ref> or <none> for signed receipt key superseded-by ref",
+        )?,
     })
 }
 
