@@ -1,17 +1,4 @@
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BarrierState {
-    pub participants: OrderedSet<String>,
-    pub required: u64,
-    pub is_released: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RegistryEntry {
-    pub endpoint_ref: String,
-    pub evidence_ref: String,
-}
-
 // r[impl molten.coordination_state_machine_proof.primitive_transition_cores]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PrimitiveTransitionResult {

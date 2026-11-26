@@ -794,6 +794,7 @@
         moltenOwnedCrates = [
           "molten"
           "molten-composition-core"
+          "molten-coordination-core"
           "molten-core"
           "molten-fastpath-core"
           "molten-node-host"
@@ -1019,6 +1020,21 @@
             linkedAllowlist = [ ];
             compileProbeModule = "src/judgment.rs";
             sourceProbeModule = "src/vocabulary.rs";
+          };
+          # r[impl molten.coordination.no_std_coordination_and_registry_kernel]
+          "molten-coordination-core" = {
+            # molten-preserves-core supplies canonical content-ref checks and BLAKE3 identity.
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-preserves-core"
+            ];
+            compileProbeModule = "src/time.rs";
+            sourceProbeModule = "src/tokens.rs";
           };
           "molten-fastpath-core" = {
             linkedAllowlist = [ ];
@@ -3384,6 +3400,7 @@
             # Full molten-core unit/property tests under the default std feature set.
             molten-core-tests = ws.test.check."molten-core";
             molten-composition-core-no-std = noStdKernelCheck "molten-composition-core";
+            molten-coordination-core-no-std = noStdKernelCheck "molten-coordination-core";
             molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";
             molten-preserves-core-no-std = noStdKernelCheck "molten-preserves-core";
             molten-raft-core-no-std = noStdKernelCheck "molten-raft-core";

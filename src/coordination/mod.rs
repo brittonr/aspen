@@ -4,6 +4,10 @@
 //! machine. Ordinary actor/data-plane messages do not call into this module;
 //! callers must present canonical coordination requests and receive receipts
 //! with Raft/control-registry evidence before dataspace facts are reflected.
+//! The vocabulary, committed state, fencing-token installation, and coordination
+//! time core live in `molten-coordination-core`; this shell owns the live clock.
+
+mod kernel;
 
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/p000/body.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/p017/body.rs"));

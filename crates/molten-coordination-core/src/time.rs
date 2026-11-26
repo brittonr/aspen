@@ -1,0 +1,136 @@
+//! Coordination time: clock samples, the clock port, sample admission, lease expiry, and the pure
+//! core of a clock basis change.
+//!
+//! Coordination never reads time from requests or derives it from mutation counts. A runtime
+//! samples its clock port once per admitted mutation; which clocks a runtime may hold (the sealed
+//! live node monotonic clock in production, deterministic clocks in simulations and fixtures) is
+//! decided by the shell that implements the port.
+
+use crate::error::CoordinationError;
+use crate::error::Result;
+use crate::refs::validate_ref;
+use crate::state::CoordinationState;
+use crate::vocab::DEFAULT_COORDINATION_LEASE_TICKS;
+use crate::vocab::MAX_COORDINATION_LEASE_TICKS;
+use crate::vocab::MAX_COORDINATION_TIME_TICKS;
+
+/// One reading of the coordination clock: ticks on a named time basis.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoordinationTimeSample {
+    pub time_basis_ref: String,
+    pub ticks: u64,
+}
+
+/// The retiring and the new basis's ticks at one reading of a shared instant source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SharedClockReading {
+    pub retiring_ticks: u64,
+    pub next_ticks: u64,
+}
+
+// r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
+/// The coordination time port a runtime holds. Each sample reads the clock once on its basis; a
+/// sampling failure is an infrastructure error of the port's own type, returned with its class,
+/// never a decision.
+pub trait CoordinationClockPort {
+    type Error;
+
+    /// The basis every sample of this clock is taken on.
+    fn time_basis_ref(&self) -> &str;
+
+    /// Reads the clock once.
+    fn sample(&mut self) -> core::result::Result<CoordinationTimeSample, Self::Error>;
+}
+
+/// Admits a clock sample for the next mutation of `state`: it must come from the committed time
+/// basis, may not regress, and may not pass [`MAX_COORDINATION_TIME_TICKS`], so every lease expiry
+/// stays representable.
+pub fn admit_time_sample(state: &CoordinationState, sample: &CoordinationTimeSample) -> Result<u64> {
+    if sample.time_basis_ref != state.time_basis_ref {
+        return Err(CoordinationError::TimeBasisMismatch {
+            sample_basis_ref: sample.time_basis_ref.clone(),
+            committed_basis_ref: state.time_basis_ref.clone(),
+        });
+    }
+    if sample.ticks < state.time_ticks {
+        return Err(CoordinationError::TimeRegression {
+            sample_ticks: sample.ticks,
+            committed_ticks: state.time_ticks,
+        });
+    }
+    ensure_time_representable(sample.ticks)?;
+    Ok(sample.ticks)
+}
+
+fn ensure_time_representable(ticks: u64) -> Result<()> {
+    if ticks > MAX_COORDINATION_TIME_TICKS {
+        return Err(CoordinationError::TimeExhausted { ticks });
+    }
+    Ok(())
+}
+
+/// Lease expiry for a lock acquire or election granted at clock reading `now`. `ttl` is the
+/// requested lease length; without one the lease lasts [`DEFAULT_COORDINATION_LEASE_TICKS`].
+pub fn lease_expiry(ttl: Option<u64>, now: u64) -> Result<u64> {
+    let ttl = ttl.unwrap_or(DEFAULT_COORDINATION_LEASE_TICKS);
+    if ttl == 0 || ttl > MAX_COORDINATION_LEASE_TICKS {
+        return Err(CoordinationError::LeaseTtl { ttl });
+    }
+    now.checked_add(ttl)
+        .ok_or(CoordinationError::Denied("coordination lease expiry overflows clock ticks"))
+}
+
+/// The two samples a clock basis change records, from one shared reading of both bases. The
+/// retiring reading may not regress below the committed time.
+pub fn clock_transition_samples(
+    state: &CoordinationState,
+    next_time_basis_ref: &str,
+    reading: SharedClockReading,
+) -> Result<(CoordinationTimeSample, CoordinationTimeSample)> {
+    if reading.retiring_ticks < state.time_ticks {
+        return Err(CoordinationError::RetiringReadingRegression {
+            reading_ticks: reading.retiring_ticks,
+            committed_ticks: state.time_ticks,
+        });
+    }
+    let from = CoordinationTimeSample {
+        time_basis_ref: state.time_basis_ref.clone(),
+        ticks: reading.retiring_ticks,
+    };
+    let to = CoordinationTimeSample {
+        time_basis_ref: next_time_basis_ref.to_owned(),
+        ticks: reading.next_ticks,
+    };
+    Ok((from, to))
+}
+
+// r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
+/// Pure core of a clock epoch change: moves committed time to the new basis start `to` and
+/// re-anchors each lease to expire its remaining TTL after that start. The remaining TTL is the old
+/// expiry minus `from.ticks`, the latest observation of the retiring basis, saturating at zero.
+/// Fencing state is untouched.
+pub fn rebase_coordination_time(
+    state: &CoordinationState,
+    from: &CoordinationTimeSample,
+    to: &CoordinationTimeSample,
+) -> Result<CoordinationState> {
+    validate_ref(&to.time_basis_ref, "coordination clock transition basis ref")?;
+    ensure_time_representable(to.ticks)?;
+    let mut next = state.clone();
+    for lock in next.locks.values_mut() {
+        lock.lease_expires_at = reanchored_expiry(lock.lease_expires_at, from.ticks, to.ticks)?;
+    }
+    for election in next.elections.values_mut() {
+        election.lease_expires_at = reanchored_expiry(election.lease_expires_at, from.ticks, to.ticks)?;
+    }
+    next.time_basis_ref = to.time_basis_ref.clone();
+    next.time_ticks = to.ticks;
+    Ok(next)
+}
+
+/// `new_start` plus the lease's remaining TTL at `observed_old_ticks`, saturating that TTL at zero.
+pub fn reanchored_expiry(expires_at: u64, observed_old_ticks: u64, new_start: u64) -> Result<u64> {
+    new_start
+        .checked_add(expires_at.saturating_sub(observed_old_ticks))
+        .ok_or(CoordinationError::Denied("coordination lease re-anchoring overflows clock ticks"))
+}

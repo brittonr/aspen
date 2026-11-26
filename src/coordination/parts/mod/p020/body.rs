@@ -54,13 +54,6 @@ fn transition_coordination_clock(
     commit_clock_transition(runtime, clock, authority_refs, live_shared_reading)
 }
 
-/// The retiring and the new basis's ticks at one reading of a shared instant source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SharedClockReading {
-    retiring_ticks: u64,
-    next_ticks: u64,
-}
-
 /// Converts one node monotonic reading into both live bases. If the retiring clock no longer reads on the
 /// committed basis (as after a restart), the retiring side is credited only up to the last committed sample.
 /// That conservative gap can keep a lease live for the unobserved time between that sample and the restart,
@@ -102,21 +95,11 @@ fn commit_clock_transition(
     }
     validate_refs(authority_refs, "coordination clock transition authority ref")?;
     let reading = read_shared(&runtime.clock, &runtime.state, &clock)?;
-    if reading.retiring_ticks < runtime.state.time_ticks {
-        return Err(MoltenError::invalid_harness(format!(
-            "coordination retiring clock reading {} regresses below committed time {}",
-            reading.retiring_ticks, runtime.state.time_ticks
-        )));
-    }
-    let from = CoordinationTimeSample {
-        time_basis_ref: runtime.state.time_basis_ref.clone(),
-        ticks: reading.retiring_ticks,
-    };
-    let to = CoordinationTimeSample {
-        time_basis_ref: clock.time_basis_ref().to_string(),
-        ticks: reading.next_ticks,
-    };
-    let after_state = rebase_coordination_time(&runtime.state, &from, &to)?;
+    let (from, to) =
+        molten_coordination_core::time::clock_transition_samples(&runtime.state, clock.time_basis_ref(), reading)
+            .map_err(kernel::coordination_failure)?;
+    let after_state = molten_coordination_core::time::rebase_coordination_time(&runtime.state, &from, &to)
+        .map_err(kernel::coordination_failure)?;
     let before_snapshot = snapshot_from_state(&runtime.state)?;
     let after_snapshot = snapshot_from_state(&after_state)?;
     let value = coordination_clock_transition_value(&from, &to, &before_snapshot.state_ref, &after_snapshot.state_ref)?;
@@ -205,37 +188,4 @@ fn coordination_clock_transition_value(
             ("fencing-state-preserved", "pass"),
         ]),
     ]))
-}
-
-/// Pure core of a clock epoch change: moves committed time to the new basis start `to` and re-anchors each
-/// lease to expire its remaining TTL after that start. The remaining TTL is the old expiry minus `from.ticks`,
-/// the latest observation of the retiring basis, saturating at zero.
-fn rebase_coordination_time(
-    state: &CoordinationState,
-    from: &CoordinationTimeSample,
-    to: &CoordinationTimeSample,
-) -> Result<CoordinationState> {
-    validate_ref(&to.time_basis_ref, "coordination clock transition basis ref")?;
-    if to.ticks > MAX_COORDINATION_TIME_TICKS {
-        return Err(MoltenError::invalid_harness(format!(
-            "coordination time exhausted at {}; no lease granted there would be representable",
-            to.ticks
-        )));
-    }
-    let mut next = state.clone();
-    for lock in next.locks.values_mut() {
-        lock.lease_expires_at = reanchored_expiry(lock.lease_expires_at, from.ticks, to.ticks)?;
-    }
-    for election in next.elections.values_mut() {
-        election.lease_expires_at = reanchored_expiry(election.lease_expires_at, from.ticks, to.ticks)?;
-    }
-    next.time_basis_ref = to.time_basis_ref.clone();
-    next.time_ticks = to.ticks;
-    Ok(next)
-}
-
-fn reanchored_expiry(expires_at: u64, observed_old_ticks: u64, new_start: u64) -> Result<u64> {
-    new_start
-        .checked_add(expires_at.saturating_sub(observed_old_ticks))
-        .ok_or_else(|| MoltenError::invalid_harness("coordination lease re-anchoring overflows clock ticks"))
 }

@@ -4998,6 +4998,7 @@ dependencies = [
  "marble",
  "molten",
  "molten-composition-core",
+ "molten-coordination-core",
  "molten-core",
  "molten-fastpath-core",
  "molten-node-host",
@@ -5057,6 +5058,14 @@ name = "molten-composition-core"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
+]
+
+[[package]]
+name = "molten-coordination-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-preserves-core",
 ]
 
 [[package]]

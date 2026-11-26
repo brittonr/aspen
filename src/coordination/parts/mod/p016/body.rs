@@ -53,49 +53,17 @@ fn bind_token_claim(
 ) -> Result<FencingToken> {
     let value = fencing_token_value(&claim.key, &claim.owner, claim.token, claim.lease_epoch, commit_receipt_ref)?;
     let token = parse_fencing_token(&value)?;
-    let is_displaced = match claim.service.as_str() {
-        SERVICE_LOCK => state
-            .locks
-            .insert(claim.key.clone(), LockState {
-                owner: claim.owner.clone(),
-                token: claim.token,
-                token_ref: token.token_ref.clone(),
-                lease_epoch: claim.lease_epoch,
-                lease_expires_at: claim.lease_expires_at,
-            })
-            .is_some(),
-        SERVICE_ELECTION => state
-            .elections
-            .insert(claim.key.clone(), ElectionState {
-                leader: claim.owner.clone(),
-                token: claim.token,
-                token_ref: token.token_ref.clone(),
-                lease_expires_at: claim.lease_expires_at,
-            })
-            .is_some(),
-        other => return Err(MoltenError::invalid_harness(format!("coordination service {other} issues no fencing token"))),
-    };
-    if is_displaced {
-        return Err(MoltenError::invalid_harness(format!(
-            "coordination {} token claim for {} would displace a current holder",
-            claim.service, claim.key
-        )));
-    }
+    molten_coordination_core::tokens::install_token_claim(state, claim, &token.token_ref)
+        .map_err(kernel::coordination_failure)?;
     Ok(token)
 }
 
-/// One reading of the coordination clock: ticks on a named time basis.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoordinationTimeSample {
-    pub time_basis_ref: String,
-    pub ticks: u64,
-}
-
 // r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
-/// The shell-owned coordination time port. Coordination never reads time from requests or derives it from
-/// mutation counts: the runtime samples this clock once per admitted mutation. Production code obtains a
-/// clock only from [`CoordinationClock::live`], the node monotonic clock. Deterministic clocks exist for
-/// simulation runtimes ([`new_coordination_simulation_runtime`]) and, in test builds, as fixtures.
+/// The shell-owned implementation of the kernel's [`CoordinationClockPort`]. Coordination never reads time
+/// from requests or derives it from mutation counts: the runtime samples this clock once per admitted
+/// mutation. Production code obtains a clock only from [`CoordinationClock::live`], the node monotonic clock.
+/// Deterministic clocks exist for simulation runtimes ([`new_coordination_simulation_runtime`]) and, in test
+/// builds, as fixtures.
 pub struct CoordinationClock {
     time_basis_ref: String,
     source: ClockSource,
@@ -219,23 +187,8 @@ impl CoordinationClock {
         }
     }
 
-    pub fn time_basis_ref(&self) -> &str {
-        &self.time_basis_ref
-    }
-
     pub fn is_live(&self) -> bool {
         matches!(self.source, ClockSource::Live(_))
-    }
-
-    pub fn sample(&mut self) -> crate::fabric::FabricPortResult<CoordinationTimeSample> {
-        let ticks = match &mut self.source {
-            ClockSource::Live(live) => live.ticks_at(read_node_monotonic_instant())?,
-            ClockSource::Deterministic(adapter) => adapter.now_ticks()?,
-        };
-        Ok(CoordinationTimeSample {
-            time_basis_ref: self.time_basis_ref.clone(),
-            ticks,
-        })
     }
 
     /// Verifies that this is a sealed live clock whose basis ref is the one its provenance commits to: the
@@ -253,6 +206,25 @@ impl CoordinationClock {
             ));
         }
         Ok(())
+    }
+}
+
+impl CoordinationClockPort for CoordinationClock {
+    type Error = crate::fabric::FabricPortError;
+
+    fn time_basis_ref(&self) -> &str {
+        &self.time_basis_ref
+    }
+
+    fn sample(&mut self) -> crate::fabric::FabricPortResult<CoordinationTimeSample> {
+        let ticks = match &mut self.source {
+            ClockSource::Live(live) => live.ticks_at(read_node_monotonic_instant())?,
+            ClockSource::Deterministic(adapter) => adapter.now_ticks()?,
+        };
+        Ok(CoordinationTimeSample {
+            time_basis_ref: self.time_basis_ref.clone(),
+            ticks,
+        })
     }
 }
 

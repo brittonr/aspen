@@ -2,6 +2,7 @@
 members = [
   ".",
   "crates/molten-composition-core",
+  "crates/molten-coordination-core",
   "crates/molten-core",
   "crates/molten-fastpath-core",
   "crates/molten-node-host",
@@ -29,6 +30,8 @@ default_scope = [
   "molten-preserves-core",
   "-p",
   "molten-composition-core",
+  "-p",
+  "molten-coordination-core",
   "-p",
   "molten-fastpath-core",
   "-p",
@@ -166,6 +169,7 @@ molten-core = { path = "crates/molten-core" }
 molten-node-host = { path = "crates/molten-node-host" }
 molten-preserves-core = { path = "crates/molten-preserves-core" }
 molten-composition-core = { path = "crates/molten-composition-core" }
+molten-coordination-core = { path = "crates/molten-coordination-core" }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
 molten-raft-core = { path = "crates/molten-raft-core" }
 molten-reliability-model-core = { path = "crates/molten-reliability-model-core" }
@@ -271,6 +275,9 @@ opt-level = 3
 overflow-checks = true
 
 [profile.release.package.molten-composition-core]
+overflow-checks = true
+
+[profile.release.package.molten-coordination-core]
 overflow-checks = true
 
 [profile.release.package.molten-fastpath-core]
