@@ -5004,6 +5004,7 @@ dependencies = [
  "molten-preserves-core",
  "molten-raft-core",
  "molten-reliability-model-core",
+ "molten-resources-core",
  "molten-runtime-admission-core",
  "molten-wasm-policy-core",
  "n0-future",
@@ -5132,6 +5133,14 @@ dependencies = [
  "hegeltest",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "molten-resources-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-preserves-core",
 ]
 
 [[package]]
