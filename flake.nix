@@ -795,6 +795,7 @@
           "molten"
           "molten-composition-core"
           "molten-core"
+          "molten-evidence-proof-core"
           "molten-fastpath-core"
           "molten-node-host"
           "molten-preserves-core"
@@ -1019,6 +1020,21 @@
             linkedAllowlist = [ ];
             compileProbeModule = "src/judgment.rs";
             sourceProbeModule = "src/vocabulary.rs";
+          };
+          # r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
+          # molten-preserves-core supplies the canonical packed values and BLAKE3 identity.
+          "molten-evidence-proof-core" = {
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-preserves-core"
+            ];
+            compileProbeModule = "src/chain/validate.rs";
+            sourceProbeModule = "src/refs.rs";
           };
           "molten-fastpath-core" = {
             linkedAllowlist = [ ];
@@ -3384,6 +3400,7 @@
             # Full molten-core unit/property tests under the default std feature set.
             molten-core-tests = ws.test.check."molten-core";
             molten-composition-core-no-std = noStdKernelCheck "molten-composition-core";
+            molten-evidence-proof-core-no-std = noStdKernelCheck "molten-evidence-proof-core";
             molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";
             molten-preserves-core-no-std = noStdKernelCheck "molten-preserves-core";
             molten-raft-core-no-std = noStdKernelCheck "molten-raft-core";

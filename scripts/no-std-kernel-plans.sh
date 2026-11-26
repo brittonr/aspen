@@ -18,6 +18,7 @@ root="${MOLTEN_ROOT:-$(git rev-parse --show-toplevel)}"
 plans="nix/no-std-kernels"
 kernels=(
   molten-composition-core
+  molten-evidence-proof-core
   molten-fastpath-core
   molten-preserves-core
   molten-raft-core

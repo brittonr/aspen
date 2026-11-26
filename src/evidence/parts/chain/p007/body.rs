@@ -1,82 +1,10 @@
 
-fn validate_verified_segment(
-    index: &ChainIndex,
-    anchor_ref: Option<&str>,
-    verified_links: &[String],
-    diagnostics: &mut impl crate::bounded::VecSink<ChainDiagnostic>,
-) {
-    if verified_links.is_empty() {
-        return;
-    }
-    if let Some(anchor_ref) = anchor_ref {
-        if verified_links.first().map(String::as_str) != Some(anchor_ref) {
-            diagnostics.push_item(ChainDiagnostic::new(
-                "anchor-descent",
-                "verified segment does not begin at requested anchor",
-                vec![anchor_ref.to_string()],
-            ));
-        }
-    } else if let Some(first_ref) = verified_links.first() {
-        let Some(first) = index.links_by_ref.get(first_ref) else {
-            return;
-        };
-        if let Err(error) = validate_genesis(first) {
-            diagnostics.push_item(ChainDiagnostic::new(
-                "genesis-invalid",
-                format!("segment does not begin with a valid genesis link: {error}"),
-                vec![first_ref.clone()],
-            ));
-        }
-    }
-
-    for window in verified_links.windows(2) {
-        let previous_ref = &window[0];
-        let next_ref = &window[1];
-        let (Some(previous), Some(next)) = (index.links_by_ref.get(previous_ref), index.links_by_ref.get(next_ref))
-        else {
-            diagnostics.push_item(ChainDiagnostic::new(
-                "gap",
-                "verified segment references an unavailable adjacent link",
-                vec![previous_ref.clone(), next_ref.clone()],
-            ));
-            continue;
-        };
-        if let Err(error) = validate_append(previous, next) {
-            diagnostics.push_item(ChainDiagnostic::new(
-                "gap",
-                format!("adjacent links are not a valid append: {error}"),
-                vec![previous_ref.clone(), next_ref.clone()],
-            ));
-        }
-    }
-}
-
-fn diagnostic_is_fatal(diagnostic: &ChainDiagnostic, fork_policy: ChainForkPolicy) -> bool {
-    match diagnostic.kind.as_str() {
-        "fork" | "sequence-conflict" => fork_policy.fork_diagnostics_are_fatal(),
-        _ => true,
-    }
-}
-
 fn diagnostic_check(label: &str, diagnostics: &[ChainDiagnostic], failing_kinds: &[&str]) -> IoValue {
-    let decision = if diagnostics.iter().any(|diagnostic| failing_kinds.contains(&diagnostic.kind.as_str())) {
-        "fail"
-    } else {
-        "pass"
-    };
-    record("check", vec![string(label), string(decision)])
+    record("check", vec![string(label), string(diagnose::check_decision(diagnostics, failing_kinds))])
 }
 
 fn fork_policy_check(diagnostics: &[ChainDiagnostic], fork_policy: ChainForkPolicy) -> IoValue {
-    let has_fork = diagnostics
-        .iter()
-        .any(|diagnostic| matches!(diagnostic.kind.as_str(), "fork" | "sequence-conflict"));
-    let decision = match (has_fork, fork_policy) {
-        (false, _) => "pass",
-        (true, ChainForkPolicy::RejectUnexpectedForks) => "fail",
-        (true, ChainForkPolicy::RetainForkEvidence) => "retained",
-    };
-    record("check", vec![string("no-fork-policy"), string(decision)])
+    record("check", vec![string("no-fork-policy"), string(diagnose::fork_decision(diagnostics, fork_policy))])
 }
 
 fn diagnostic_value(diagnostic: &ChainDiagnostic) -> IoValue {
@@ -141,22 +69,6 @@ fn chain_record(chain: &ChainScope) -> IoValue {
         record("id", vec![string(&chain.id)]),
         record("epoch", vec![string(&chain.epoch)]),
     ])
-}
-
-fn ensure_sequence_unoccupied(index: &ChainIndex, link: &ChainLink) -> Result<()> {
-    let occupants = index.links_for_sequence(&link.chain, link.sequence);
-    if occupants.is_empty() {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!(
-            "chain sequence {} for {:?} is already occupied by {:?}",
-            link.sequence, link.chain, occupants
-        )))
-    }
-}
-
-fn sorted_refs(refs: Option<&OrderedSet<String>>) -> Vec<String> {
-    refs.map_or_else(Vec::new, |refs| refs.iter().cloned().collect())
 }
 
 fn optional_ref_value(value: Option<&str>) -> IoValue {
@@ -268,29 +180,4 @@ fn parse_checks(value: &Value<IoValue>) -> Result<Vec<ChainCheck>> {
             })
         })
         .collect()
-}
-
-fn validate_chain_link_shape(link: &ChainLink) -> Result<()> {
-    validate_chain_scope(&link.chain)?;
-    require_ref(&link.link_ref, "chain link ref")?;
-    if let Some(previous_link_ref) = &link.previous_link_ref {
-        require_ref(previous_link_ref, "previous link ref")?;
-    }
-    require_non_empty(&link.payload.kind, "payload kind")?;
-    require_ref(&link.payload.artifact_ref, "payload ref")?;
-    require_non_empty(&link.payload.schema, "payload schema")?;
-    for context_ref in &link.context_refs {
-        require_non_empty(&context_ref.label, "context ref label")?;
-        require_ref(&context_ref.artifact_ref, "context artifact ref")?;
-    }
-    require_non_empty(&link.producer.id, "producer id")?;
-    require_ref(&link.producer.key_ref, "producer key ref")?;
-    require_non_empty(&link.trellis.predicate, "trellis predicate")?;
-    require_ref(&link.trellis.input_ref, "trellis input ref")?;
-    require_non_empty(&link.trellis.decision, "trellis decision")?;
-    for check in &link.checks {
-        require_non_empty(&check.name, "chain check name")?;
-        require_non_empty(&check.decision, "chain check decision")?;
-    }
-    Ok(())
 }

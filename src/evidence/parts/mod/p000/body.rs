@@ -32,55 +32,22 @@ fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::preserves_rail::value_to_iovalue(value)
 }
 
-pub const SIGNATURE_ALGORITHM: &str = "blake3-local-fixture-v1";
-pub const PASS_EVIDENCE_PURPOSE: &str = "pass-evidence";
+pub use molten_evidence_proof_core::signed::PASS_EVIDENCE_PURPOSE;
+pub use molten_evidence_proof_core::signed::SIGNATURE_ALGORITHM;
+pub use molten_evidence_proof_core::signed::SIGNED_RECEIPT_KEY_STATUS_CURRENT;
+pub use molten_evidence_proof_core::signed::SignedReceipt;
+pub use molten_evidence_proof_core::signed::SignedReceiptKey;
+pub use molten_evidence_proof_core::signed::SignedReceiptKeyInput;
+pub use molten_evidence_proof_core::signed::SignedReceiptKeyRevocation;
+pub use molten_evidence_proof_core::signed::SignedReceiptKeyRevocationInput;
+pub use molten_evidence_proof_core::signed::SignedReceiptWithKey;
+pub use molten_evidence_proof_core::signed::VerifySignedReceiptKeyringPolicy;
+pub use molten_evidence_proof_core::signed::VerifySignedReceiptPolicy;
 
 const MAX_SIGNED_RECEIPT_PARENTS: usize = 256;
 const MAX_SIGNED_KEY_RECORDS: usize = 4096;
-pub const SIGNED_RECEIPT_KEY_STATUS_CURRENT: &str = "current";
 const _: () = assert!(MAX_SIGNED_RECEIPT_PARENTS > 0);
 const _: () = assert!(MAX_SIGNED_KEY_RECORDS > 0);
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SignedReceipt {
-    pub envelope_ref: String,
-    pub subject_ref: String,
-    pub signer: String,
-    pub purpose: String,
-    pub trust_root: String,
-    pub algorithm: String,
-    pub parents: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SignedReceiptKey {
-    pub key_ref: String,
-    pub key_id: String,
-    pub signer: String,
-    pub trust_root: String,
-    pub key: String,
-    pub status: String,
-    pub generation: u64,
-    pub predecessor_ref: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SignedReceiptKeyRevocation {
-    pub revocation_ref: String,
-    pub key_ref: String,
-    pub key_id: String,
-    pub signer: String,
-    pub trust_root: String,
-    pub reason: String,
-    pub superseded_by: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SignedReceiptWithKey {
-    pub receipt: SignedReceipt,
-    pub key_ref: String,
-    pub key_id: String,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SignedReceiptEnvelope {
@@ -110,39 +77,6 @@ pub struct SignReceiptInput<'a> {
     pub parents: &'a [String],
 }
 
-pub struct VerifySignedReceiptPolicy<'a> {
-    pub required_purpose: &'a str,
-    pub trust_root: &'a str,
-    pub key: &'a str,
-    pub expected_signer: Option<&'a str>,
-    pub expected_subject_ref: Option<&'a str>,
-}
-
-pub struct SignedReceiptKeyInput<'a> {
-    pub key_id: &'a str,
-    pub signer: &'a str,
-    pub trust_root: &'a str,
-    pub key: &'a str,
-    pub generation: u64,
-    pub predecessor_ref: Option<&'a str>,
-}
-
-pub struct SignedReceiptKeyRevocationInput<'a> {
-    pub key: &'a SignedReceiptKey,
-    pub reason: &'a str,
-    pub superseded_by: Option<&'a str>,
-}
-
-pub struct VerifySignedReceiptKeyringPolicy<'a> {
-    pub required_purpose: &'a str,
-    pub trust_root: &'a str,
-    pub expected_signer: Option<&'a str>,
-    pub expected_subject_ref: Option<&'a str>,
-    pub required_key_ref: Option<&'a str>,
-    pub required_key_id: Option<&'a str>,
-    pub keys: &'a [SignedReceiptKey],
-    pub revocations: &'a [SignedReceiptKeyRevocation],
-}
 
 pub fn sign_receipt(input: &SignReceiptInput<'_>) -> Result<IoValue> {
     if input.signer.trim().is_empty() {

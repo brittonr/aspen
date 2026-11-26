@@ -106,28 +106,9 @@ pub fn validate_chain_checkpoint_freshness(
 ) -> Result<ChainCheckpoint> {
     let value = crate::ledger::read_artifact(root, checkpoint_ref)?;
     let checkpoint = parse_chain_checkpoint(&value)?;
-    if &checkpoint.chain != chain {
-        return Err(MoltenError::invalid_harness(format!(
-            "checkpoint {checkpoint_ref} belongs to {:?}, expected {:?}",
-            checkpoint.chain, chain
-        )));
-    }
-    if let Some(expected_head) = expected_head
-        && checkpoint.head_ref != expected_head
-    {
-        return Err(MoltenError::invalid_harness(format!(
-            "checkpoint head {} does not match expected head {expected_head}",
-            checkpoint.head_ref
-        )));
-    }
+    checkpoint::validate_checkpoint_claims(&checkpoint, chain, expected_head).map_err(evidence_failure)?;
     let index = build_chain_index(root)?;
-    let heads = index.heads_for_chain(chain);
-    if heads != vec![checkpoint.head_ref.clone()] {
-        return Err(MoltenError::invalid_harness(format!(
-            "checkpoint {checkpoint_ref} is stale: checkpoint head {}, current heads {:?}",
-            checkpoint.head_ref, heads
-        )));
-    }
+    checkpoint::validate_checkpoint_is_head(&index, &checkpoint, chain).map_err(evidence_failure)?;
     Ok(checkpoint)
 }
 
@@ -156,9 +137,10 @@ pub fn verify_chain_segment_with_policy(
         diagnostics.push(ChainDiagnostic::new("missing-chain", "no links found for requested chain", Vec::new()));
     }
 
-    note_anchor(&index, chain, anchor_ref, &mut diagnostics);
+    diagnose::note_anchor(&index, chain, anchor_ref, &mut diagnostics);
 
-    let selected_head = select_head_for_verification(expected_head, &discovered_heads, &index, chain, &mut diagnostics);
+    let selected_head =
+        diagnose::select_head_for_verification(expected_head, &discovered_heads, &index, chain, &mut diagnostics);
     detect_forks_sequence_conflicts_and_store_evidence(ForkDetectionInput {
         root,
         index: &index,
@@ -185,12 +167,7 @@ pub fn verify_chain_segment_with_policy(
     } else {
         (Vec::new(), Vec::new())
     };
-    let decision = if diagnostics.iter().any(|diagnostic| diagnostic_is_fatal(diagnostic, fork_policy)) {
-        "fail"
-    } else {
-        "pass"
-    }
-    .to_string();
+    let decision = diagnose::segment_decision(&diagnostics, fork_policy).to_string();
     let predicate_receipt_refs = store_segment_predicate_receipts(SegmentPredicateReceiptsInput {
         root,
         decision: &decision,
@@ -218,32 +195,9 @@ pub fn verify_chain_segment_with_policy(
     })
 }
 
-fn note_anchor(
-    index: &ChainIndex,
-    chain: &ChainScope,
-    anchor_ref: Option<&str>,
-    diagnostics: &mut impl crate::bounded::VecSink<ChainDiagnostic>,
-) {
-    if let Some(anchor_ref) = anchor_ref {
-        match index.links_by_ref.get(anchor_ref) {
-            Some(anchor) if &anchor.chain == chain => {}
-            Some(_) => diagnostics.push_item(ChainDiagnostic::new(
-                "anchor-chain-mismatch",
-                "anchor link belongs to a different chain scope/id/epoch",
-                vec![anchor_ref.to_string()],
-            )),
-            None => diagnostics.push_item(ChainDiagnostic::new(
-                "missing-anchor",
-                "anchor link is unavailable in the ledger",
-                vec![anchor_ref.to_string()],
-            )),
-        }
-    }
-}
-
 fn walk_links(
     input: LinkWalkInput<'_>,
-    diagnostics: &mut impl crate::bounded::VecSink<ChainDiagnostic>,
+    diagnostics: &mut Vec<ChainDiagnostic>,
 ) -> Result<WalkOutput> {
     ensure_count_at_most(input.index.links_by_ref.len(), MAX_EVIDENCE_CHAIN_LINKS, "evidence chain links")?;
     let mut state = WalkState::default();
@@ -255,14 +209,14 @@ fn walk_links(
         current_ref = previous_ref;
     }
     if state.reverse_segment.len() > input.index.links_by_ref.len() {
-        diagnostics.push_item(ChainDiagnostic::new(
+        diagnostics.push(ChainDiagnostic::new(
             "chain-bound",
             "chain segment traversal exceeded available link count",
             vec![input.head_ref.to_string()],
         ));
     }
     let verified_links = state.reverse_segment.into_iter().rev().collect::<Vec<_>>();
-    validate_verified_segment(input.index, input.anchor_ref, &verified_links, diagnostics);
+    diagnose::validate_verified_segment(input.index, input.anchor_ref, &verified_links, diagnostics);
     Ok(WalkOutput {
         verified_links,
         payload_refs: state.payload_refs.into_iter().collect(),

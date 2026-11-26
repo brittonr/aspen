@@ -100,20 +100,6 @@ fn store_chain_predicate_receipt(input: StoreChainPredicateReceiptInput<'_>) -> 
     Ok(parsed.receipt_ref)
 }
 
-fn predicate_input_refs(link: &ChainLink) -> Vec<String> {
-    let mut refs = Vec::new();
-    if let Some(previous_link_ref) = &link.previous_link_ref {
-        refs.push(previous_link_ref.clone());
-    }
-    refs.push(link.payload.artifact_ref.clone());
-    refs.push(link.trellis.input_ref.clone());
-    refs
-}
-
-fn predicate_context_refs(link: &ChainLink) -> Vec<String> {
-    link.context_refs.iter().map(|context| context.artifact_ref.clone()).collect()
-}
-
 fn store_segment_predicate_receipts(input: SegmentPredicateReceiptsInput<'_>) -> Result<Vec<String>> {
     let scope_refs = scope_context_refs(input.chain)?;
     let mut refs = Vec::with_capacity(4);
@@ -129,12 +115,7 @@ fn store_segment_predicate_receipts(input: SegmentPredicateReceiptsInput<'_>) ->
 }
 
 fn gap_receipt_ref(input: &SegmentPredicateReceiptsInput<'_>, scope_refs: &[String]) -> Result<String> {
-    let decision = predicate_decision(input.diagnostics, input.fork_policy, &[
-        "gap",
-        "genesis-invalid",
-        "append-invalid",
-        "cycle",
-    ]);
+    let decision = diagnose::predicate_decision(input.diagnostics, input.fork_policy, diagnose::GAP_KINDS);
     let checks = vec![
         ChainCheck::pass("segment-contiguity"),
         ChainCheck::pass("canonical-link-order"),
@@ -153,17 +134,7 @@ fn gap_receipt_ref(input: &SegmentPredicateReceiptsInput<'_>, scope_refs: &[Stri
 }
 
 fn fork_receipt_ref(input: &SegmentPredicateReceiptsInput<'_>, scope_refs: &[String]) -> Result<String> {
-    let decision = match (
-        input
-            .diagnostics
-            .iter()
-            .any(|diagnostic| matches!(diagnostic.kind.as_str(), "fork" | "sequence-conflict")),
-        input.fork_policy,
-    ) {
-        (false, _) => "pass",
-        (true, ChainForkPolicy::RejectUnexpectedForks) => "fail",
-        (true, ChainForkPolicy::RetainForkEvidence) => "retained",
-    };
+    let decision = diagnose::fork_decision(input.diagnostics, input.fork_policy);
     let checks = vec![
         ChainCheck::pass("fork-policy-profile"),
         ChainCheck::pass("fork-evidence-binding"),
@@ -197,14 +168,7 @@ fn anchor_receipt_ref(input: &SegmentPredicateReceiptsInput<'_>, scope_refs: &[S
         root: input.root,
         receipt: ChainPredicateReceiptValueInput {
             predicate: DESCENDS_FROM_ANCHOR_PREDICATE,
-            decision: predicate_decision(input.diagnostics, input.fork_policy, &[
-                "missing-anchor",
-                "anchor-chain-mismatch",
-                "anchor-descent",
-                "missing-head",
-                "head-chain-mismatch",
-                "stale-head",
-            ]),
+            decision: diagnose::predicate_decision(input.diagnostics, input.fork_policy, diagnose::DESCENT_KINDS),
             subject_refs: &subjects,
             input_refs: input.verified_links,
             context_refs: scope_refs,
@@ -234,20 +198,6 @@ fn checkpoint_receipt_ref(input: &SegmentPredicateReceiptsInput<'_>, scope_refs:
         },
     })?;
     Ok(Some(receipt_ref))
-}
-
-fn predicate_decision(
-    diagnostics: &[ChainDiagnostic],
-    fork_policy: ChainForkPolicy,
-    failing_kinds: &[&str],
-) -> &'static str {
-    if diagnostics.iter().any(|diagnostic| {
-        failing_kinds.contains(&diagnostic.kind.as_str()) && diagnostic_is_fatal(diagnostic, fork_policy)
-    }) {
-        "fail"
-    } else {
-        "pass"
-    }
 }
 
 fn scope_context_refs(chain: &ChainScope) -> Result<Vec<String>> {
