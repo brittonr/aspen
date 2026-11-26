@@ -8,10 +8,6 @@
     const STALE_COMPARE_SEQUENCE: u64 = 3;
     const BATCH_EXPECTED_RESULTS: usize = 2;
 
-    fn to_text(value: &IoValue) -> Result<String> {
-        crate::preserves_rail::to_text(value)
-    }
-
     fn refs() -> (Vec<String>, Vec<String>, Vec<String>) {
         (vec![fixture_ref("auth")], vec![fixture_ref("resource")], vec![fixture_ref("policy")])
     }
@@ -38,8 +34,8 @@
         key: &str,
         session: &str,
         sequence: u64,
-        payload: Option<IoValue>,
-    ) -> IoValue {
+        payload: Option<PackedValue>,
+    ) -> PackedValue {
         let (auth, resources, policies) = refs();
         let fixture_refs = CoordinationRefSlices {
             authority_refs: &auth,

@@ -86,7 +86,7 @@ world-snapshot-vm-cohort = ["dep:vm-cohort-core"]
 content-store-object-storage = ["dep:reqwest", "dep:sha2", "dep:hmac", "dep:time"]
 # Test-only fixtures (fabricated evidence for tests). Enabled only through the self
 # dev-dependency below, so `cargo build`/`cargo check` of the library and binaries never see it.
-test-fixtures = []
+test-fixtures = ["molten-coordination-core/test-fixtures"]
 
 [[bin]]
 name = "molten"

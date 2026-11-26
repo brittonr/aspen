@@ -32,7 +32,7 @@ Verified by reading the cited sources.
 | Revocation cleanup | `cleanup_for_revocation` | Assertions bound to a revoked authority ref are removed and receipted |
 | Service lifecycle FSM | `src/lifecycle/parts/mod/p000/body.rs` `State` | `declared`, `spawning`, `starting`, `ready`, `degraded`, `stopping`, `stopped`, `failed`, `restarting`, `cleaned` |
 | Service dependency evidence | `src/runtime/predicates/parts/mod/p004/body.rs` | Demanded refs, force-run refs, readiness refs, and a dependency-subset check |
-| Coordination state as assertions | `src/coordination/parts/mod/p000/body.rs`, `.cairn/specs/coordination/spec.md` | Status assertions follow committed coordination results |
+| Coordination state as assertions | `crates/molten-coordination-core/src/evidence/assertion.rs`, `.cairn/specs/coordination/spec.md` | Status assertions follow committed coordination results |
 | Coordination retention records | `.cairn/specs/dataspace-access-cache/spec.md` | Bounded advisory cache with no authority change |
 
 Two facts matter for the rest of this document.

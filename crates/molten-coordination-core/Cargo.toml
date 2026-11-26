@@ -9,6 +9,10 @@ publish = false
 [lib]
 path = "src/lib.rs"
 
+[features]
+# Exposes test-only seams (installing a clock without a committed basis transition) to fixture builds.
+test-fixtures = []
+
 [dependencies]
 molten-preserves-core = { path = "../molten-preserves-core" }
 

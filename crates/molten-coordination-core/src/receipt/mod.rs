@@ -1,0 +1,150 @@
+//! Coordination receipts: the decision, read mode, control-plane evidence, transition, and
+//! dataspace assertions of one applied request.
+
+mod shift;
+
+pub use shift::ReceiptTransitionInput;
+pub use shift::TRANSITION_KIND_ADVANCE;
+pub use shift::TRANSITION_KIND_CONFLICTING_DUPLICATE;
+pub use shift::TRANSITION_KIND_DENY_PRESERVE;
+pub use shift::TRANSITION_KIND_DUPLICATE_REPLAY;
+pub use shift::TRANSITION_KIND_READ_OBSERVE;
+pub use shift::validate_receipt_transition;
+pub use shift::validate_transition_kind;
+
+const COORDINATION_RECEIPT_FIELD_COUNT: u64 = 13;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoordinationReceipt {
+    pub receipt_ref: String,
+    pub decision: String,
+    pub service: String,
+    pub operation: String,
+    pub read_consistency_mode: String,
+    pub request_ref: String,
+    pub raft_receipt_ref: Option<String>,
+    pub token_ref: Option<String>,
+    pub state_ref: String,
+    pub transition_kind: String,
+    pub before_state_ref: String,
+    pub after_state_ref: Option<String>,
+    pub preserved_state_ref: Option<String>,
+    pub output_refs: Vec<String>,
+    pub control_plane_intent_ref: Option<String>,
+    pub prior_receipt_ref: Option<String>,
+    pub dataspace_assertion_refs: Vec<String>,
+    pub diagnostics: Vec<String>,
+    pub value: molten_preserves_core::model::PackedValue,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ReceiptValueInput<'a> {
+    pub decision: &'a str,
+    pub service: &'a str,
+    pub operation: &'a str,
+    pub read_consistency_mode: &'a str,
+    pub request_ref: &'a str,
+    pub raft_receipt_ref: Option<&'a str>,
+    pub token_ref: Option<&'a str>,
+    pub state_ref: &'a str,
+    pub transition: ReceiptTransitionInput<'a>,
+    pub dataspace_assertion_refs: &'a [String],
+    pub diagnostics: &'a [String],
+    pub checks: &'a [(&'a str, &'a str)],
+}
+
+fn validate_receipt_input(input: &ReceiptValueInput<'_>) -> crate::error::Result<()> {
+    crate::validate::validate_decision(input.decision)?;
+    crate::validate::validate_service(input.service)?;
+    crate::validate::validate_operation(input.service, input.operation)?;
+    crate::validate::validate_read_consistency_mode(input.read_consistency_mode)?;
+    crate::refs::validate_ref(input.request_ref, "coordination receipt request ref")?;
+    crate::refs::validate_optional_ref(input.raft_receipt_ref, "coordination receipt raft ref")?;
+    crate::refs::validate_optional_ref(input.token_ref, "coordination receipt token ref")?;
+    crate::refs::validate_ref(input.state_ref, "coordination receipt state ref")?;
+    validate_receipt_transition(input.decision, input.state_ref, input.transition)?;
+    crate::refs::validate_refs(input.dataspace_assertion_refs, "coordination receipt assertion ref")?;
+    let label = "coordination receipt diagnostics";
+    Ok(molten_preserves_core::bounded::ensure_count_at_most(
+        input.diagnostics.len(),
+        crate::vocab::MAX_COORDINATION_DIAGNOSTICS,
+        label,
+    )?)
+}
+
+// r[impl molten.coordination.read_consistency_modes]
+// r[impl molten.coordination_state_machine_proof.transition_receipt_binding]
+pub fn coordination_receipt_value(
+    input: ReceiptValueInput<'_>,
+) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+    validate_receipt_input(&input)?;
+    Ok(molten_preserves_core::build::record("coordination-receipt-v2", vec![
+        molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_RECEIPT_SCHEMA),
+        molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(input.decision)]),
+        molten_preserves_core::build::record("service", vec![molten_preserves_core::build::string(input.service)]),
+        molten_preserves_core::build::record("operation", vec![molten_preserves_core::build::string(input.operation)]),
+        molten_preserves_core::build::record("read-consistency", vec![molten_preserves_core::build::string(
+            input.read_consistency_mode,
+        )]),
+        molten_preserves_core::build::record("request", vec![molten_preserves_core::build::string(input.request_ref)]),
+        molten_preserves_core::build::record("raft", vec![crate::values::optional_ref_value(input.raft_receipt_ref)]),
+        molten_preserves_core::build::record("token", vec![crate::values::optional_ref_value(input.token_ref)]),
+        molten_preserves_core::build::record("state", vec![molten_preserves_core::build::string(input.state_ref)]),
+        shift::coordination_transition_value(input.transition)?,
+        molten_preserves_core::build::record("dataspace", vec![crate::values::strings_sequence(
+            input.dataspace_assertion_refs,
+        )]),
+        molten_preserves_core::build::record("diagnostics", vec![crate::values::strings_sequence(input.diagnostics)]),
+        crate::values::checks_value(input.checks),
+    ]))
+}
+
+pub fn parse_coordination_receipt(
+    value: &molten_preserves_core::model::PackedValue,
+) -> crate::error::Result<CoordinationReceipt> {
+    let fields = crate::values::simple_record(value, "coordination-receipt-v2", COORDINATION_RECEIPT_FIELD_COUNT)?;
+    crate::values::require_schema(
+        &fields[0],
+        molten_preserves_core::schema::COORDINATION_RECEIPT_SCHEMA,
+        "coordination receipt schema",
+    )?;
+    let decision = crate::values::record_string(&fields[1], "decision")?;
+    let service = crate::values::record_string(&fields[2], "service")?;
+    let operation = crate::values::record_string(&fields[3], "operation")?;
+    let read_consistency_mode = crate::values::record_string(&fields[4], "read-consistency")?;
+    let request_ref = crate::values::record_ref(&fields[5], "request")?;
+    let raft_receipt_ref = crate::values::record_optional_ref(&fields[6], "raft")?;
+    let token_ref = crate::values::record_optional_ref(&fields[7], "token")?;
+    let state_ref = crate::values::record_ref(&fields[8], "state")?;
+    let transition = shift::parse_coordination_transition(&fields[9])?;
+    let dataspace_assertion_refs = crate::values::record_ref_sequence(&fields[10], "dataspace")?;
+    let diagnostics = crate::values::record_string_sequence(&fields[11], "diagnostics")?;
+    crate::validate::validate_read_consistency_mode(&read_consistency_mode)?;
+    validate_receipt_transition(&decision, &state_ref, transition.as_input())?;
+    crate::values::require_check(
+        &crate::values::parse_checks(&fields[12])?,
+        "coordination-request-bound",
+        "coordination receipt",
+    )?;
+    Ok(CoordinationReceipt {
+        receipt_ref: crate::values::canonical_hash(value),
+        decision,
+        service,
+        operation,
+        read_consistency_mode,
+        request_ref,
+        raft_receipt_ref,
+        token_ref,
+        state_ref,
+        transition_kind: transition.kind,
+        before_state_ref: transition.before_state_ref,
+        after_state_ref: transition.after_state_ref,
+        preserved_state_ref: transition.preserved_state_ref,
+        output_refs: transition.output_refs,
+        control_plane_intent_ref: transition.control_plane_intent_ref,
+        prior_receipt_ref: transition.prior_receipt_ref,
+        dataspace_assertion_refs,
+        diagnostics,
+        value: value.clone(),
+    })
+}

@@ -37,7 +37,7 @@ If the question is whether a real peer joined a real group, stop: this command i
 
 ## 3. Read the worked fixture as mixed evidence
 
-The [fixture request list](../../../src/coordination/parts/mod/p011/body.rs) acquires `resource:alpha` for `client-a`, repeats that operation, attempts a release as `client-b` with token zero, enqueues and dequeues `job-1` on `queue:work`, then registers and reads `svc:api`.
+The [fixture request list](../../../crates/molten-coordination-core/src/fixture.rs) acquires `resource:alpha` for `client-a`, repeats that operation, attempts a release as `client-b` with token zero, enqueues and dequeues `job-1` on `queue:work`, then registers and reads `svc:api`.
 
 Review these cases separately. The duplicate acquire should lead you to duplicate-replay evidence; the release is a negative fencing case, not an instruction to repair state. The fixture report is constructed with decision `pass`, while the fixture intentionally includes denial behavior. Therefore, its top-level decision is not a claim that every contained request passed. Inspect individual receipts and their diagnostics before explaining the run.
 
@@ -45,7 +45,7 @@ This also distinguishes fixture reports from apply reports. The CLI batch `apply
 
 ## 4. Resolve the replay relationship
 
-For an exact duplicate, compare both operation identity and canonical request reference. The [duplicate implementation](../../../src/coordination/parts/mod/p013/body.rs) emits a new receipt with transition kind `duplicate-replay`, a `prior_receipt_ref`, and preserved-state evidence. It returns prior output references without a new Raft commit or new status assertions. It does not simply return a byte-identical copy of the original receipt.
+For an exact duplicate, compare both operation identity and canonical request reference. The [duplicate implementation](../../../crates/molten-coordination-core/src/apply/refusal.rs) emits a new receipt with transition kind `duplicate-replay`, a `prior_receipt_ref`, and preserved-state evidence. It returns prior output references without a new Raft commit or new status assertions. It does not simply return a byte-identical copy of the original receipt.
 
 A reused operation identifier with a different request reference is instead a conflicting duplicate denial. Preserve both requests and the original receipt; do not change identifiers merely to evade that conflict. Determine the intended operation before preparing a genuinely new request.
 
@@ -64,5 +64,5 @@ Conclude with the narrow finding: for example, “the supplied duplicate receipt
 - [Root command dispatch](../../../src/main/root.rs)
 - [Coordination declarations](../../../src/cli/workflow/coordination/command.rs)
 - [CLI apply, fixture, and show handlers](../../../src/cli/workflow/coordination/ops.rs)
-- [Model runtime construction](../../../src/coordination/parts/mod/p002/body.rs)
-- [Duplicate receipt construction](../../../src/coordination/parts/mod/p013/body.rs)
+- [Model runtime construction](../../../crates/molten-coordination-core/src/runtime.rs)
+- [Duplicate receipt construction](../../../crates/molten-coordination-core/src/apply/refusal.rs)

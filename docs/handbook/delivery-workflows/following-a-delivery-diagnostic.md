@@ -16,7 +16,7 @@ Observable boundary: each trace step contains a sequence, payload label, evidenc
 
 ## 2. Follow identity before storage
 
-The [identity constructor](../../../src/delivery/parts/idempotency/p000/body.rs) builds `operation-id-v1` from scope, producer, consumer, sequence, intent, payload reference, and policy references. Canonical Preserves and its BLAKE3 identity define the operation, not Rust struct layout or the temporary directory name.
+The [identity constructor](../../../crates/molten-coordination-core/src/record/operation.rs) builds `operation-id-v1` from scope, producer, consumer, sequence, intent, payload reference, and policy references. Canonical Preserves and its BLAKE3 identity define the operation, not Rust struct layout or the temporary directory name.
 
 The deduplication key in the [store helpers](../../../src/delivery/parts/idempotency/p002/body.rs) contains scope, producer, consumer, sequence, and intent. Payload is deliberately absent from that lookup key: changing payload for the same lookup coordinates must discover the previous entry and produce a conflict, rather than silently becoming another first operation.
 

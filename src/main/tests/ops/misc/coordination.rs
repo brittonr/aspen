@@ -22,7 +22,7 @@
                 .contains("coordination-fixture-report-v1")
         );
         let manifest = out.join("evidence-0.preserves");
-        let manifest_value = read_preserves_file(&manifest).expect("read coordination manifest");
+        let manifest_value = read_packed_coordination_file(&manifest, "read coordination manifest");
         let parsed =
             molten::coordination::parse_coordination_service_manifest(&manifest_value).expect("parse coordination manifest");
         assert_eq!(parsed.service_id, "coordination:local");
@@ -46,7 +46,7 @@
             out: Some(generated_manifest.clone()),
         })
         .expect("coordination manifest");
-        let generated_manifest_value = read_preserves_file(&generated_manifest).expect("read generated manifest");
+        let generated_manifest_value = read_packed_coordination_file(&generated_manifest, "read generated manifest");
         let generated_manifest_parsed = molten::coordination::parse_coordination_service_manifest(&generated_manifest_value)
             .expect("parse generated coordination manifest");
         assert_eq!(generated_manifest_parsed.services, vec![molten::coordination::SERVICE_QUEUE.to_string()]);
@@ -90,7 +90,7 @@
             out: apply_out.clone(),
         })
         .expect("coordination apply");
-        let apply_report = read_preserves_file(&apply_out.join("report.preserves")).expect("read apply report");
+        let apply_report = read_packed_coordination_file(&apply_out.join("report.preserves"), "read apply report");
         let parsed_report = molten::coordination::parse_coordination_apply_report(&apply_report).expect("parse apply report");
         assert_eq!(parsed_report.decision, "pass");
         assert_eq!(parsed_report.receipt_refs.len(), 2);
@@ -100,4 +100,10 @@
             artifact: apply_out.join("report.preserves"),
         })
         .expect("coordination show apply report");
+    }
+
+    /// Coordination artifacts parse as packed values; the CLI writes their Preserves text form.
+    fn read_packed_coordination_file(path: &Path, context: &str) -> molten_preserves_core::model::PackedValue {
+        let value = read_preserves_file(path).expect(context);
+        molten::preserves_rail::packed_from_iovalue(&value).expect(context)
     }

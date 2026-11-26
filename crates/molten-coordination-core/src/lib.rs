@@ -41,13 +41,109 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
-pub mod error;
-pub mod refs;
+/// Publishes `$target`, a module mounted under a name its items do not repeat, at the path callers
+/// use, as the root crate's `compat_module!` facade does.
+macro_rules! compat_module {
+    ($name:ident, $target:ident) => {
+        pub mod $name {
+            pub use super::$target::*;
+        }
+    };
+}
+
+// Request and state records live under `record/`, the status and report evidence under
+// `evidence/`, clock samples and basis transitions under `timing/`, and field checks under
+// `field/`. Modules whose items repeat their public module name are mounted under an internal
+// name and republished at the public path below.
+#[doc(hidden)]
+#[path = "record/snapshot.rs"]
+pub mod capture;
+#[doc(hidden)]
+#[path = "record/manifest.rs"]
+pub mod charter;
+#[doc(hidden)]
+#[path = "field/validate.rs"]
+pub mod checks;
+#[doc(hidden)]
+#[path = "timing/time.rs"]
+pub mod chronology;
+#[doc(hidden)]
+#[path = "state.rs"]
+pub mod committed;
+#[doc(hidden)]
+#[path = "record/operation.rs"]
+pub mod dedup;
+#[doc(hidden)]
+#[path = "error.rs"]
+pub mod denial;
+#[doc(hidden)]
+#[path = "evidence/summary.rs"]
+pub mod digest;
+#[doc(hidden)]
+#[path = "status.rs"]
+pub mod gatekeeping;
+#[doc(hidden)]
+#[path = "record/batch.rs"]
+pub mod grouped;
+#[doc(hidden)]
+#[path = "runtime.rs"]
+pub mod machine;
+#[doc(hidden)]
+#[path = "primitive/mod.rs"]
+pub mod mechanics;
+#[path = "field/packed.rs"]
+pub mod packed;
+#[doc(hidden)]
+#[path = "record/request.rs"]
+pub mod petition;
+#[doc(hidden)]
+#[path = "apply/mod.rs"]
+pub mod pipeline;
+#[doc(hidden)]
+#[path = "evidence/assertion.rs"]
+pub mod projection;
+#[doc(hidden)]
+#[path = "field/refs.rs"]
+pub mod refcheck;
+#[doc(hidden)]
+#[path = "timing/clock.rs"]
+pub mod regime;
 pub mod registry;
-pub mod state;
-pub mod time;
+#[doc(hidden)]
+#[path = "fixture.rs"]
+pub mod scripted;
+#[doc(hidden)]
+#[path = "evidence/report.rs"]
+pub mod tally;
+#[path = "record/tokens.rs"]
 pub mod tokens;
+#[path = "field/values.rs"]
+pub mod values;
 pub mod vocab;
+#[doc(hidden)]
+#[path = "receipt/mod.rs"]
+pub mod voucher;
+
+compat_module!(apply, pipeline);
+compat_module!(assertion, projection);
+compat_module!(batch, grouped);
+compat_module!(clock, regime);
+compat_module!(error, denial);
+compat_module!(fixture, scripted);
+compat_module!(manifest, charter);
+compat_module!(operation_id, dedup);
+compat_module!(primitive, mechanics);
+compat_module!(receipt, voucher);
+compat_module!(refs, refcheck);
+compat_module!(report, tally);
+compat_module!(request, petition);
+compat_module!(runtime, machine);
+compat_module!(snapshot, capture);
+compat_module!(state, committed);
+compat_module!(status, gatekeeping);
+compat_module!(summary, digest);
+compat_module!(time, chronology);
+compat_module!(validate, checks);
 
 #[cfg(test)]
 mod tests;

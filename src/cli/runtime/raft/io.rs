@@ -1,18 +1,19 @@
 type Outcome<T> = molten::error::Result<T>;
+type PackedValue = molten_preserves_core::model::PackedValue;
 
 pub(super) fn write_fixture(
     out: &std::path::Path,
     runtime: &molten::raft_control_plane::ControlRegistryRuntime,
-    read_receipt: &preserves::IOValue,
-    snapshot: &preserves::IOValue,
-    recovery: &preserves::IOValue,
+    read_receipt: &PackedValue,
+    snapshot: &PackedValue,
+    recovery: &PackedValue,
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::error::Failure::from)?;
-    write_file(out.join("manifest.preserves"), &molten::preserves_rail::to_text(&runtime.manifest.value)?)?;
-    write_file(out.join("state.preserves"), &molten::preserves_rail::to_text(&runtime.state.value)?)?;
-    write_file(out.join("read-receipt.preserves"), &molten::preserves_rail::to_text(read_receipt)?)?;
-    write_file(out.join("snapshot.preserves"), &molten::preserves_rail::to_text(snapshot)?)?;
-    write_file(out.join("recovery-receipt.preserves"), &molten::preserves_rail::to_text(recovery)?)?;
+    write_file(out.join("manifest.preserves"), &packed_text(&runtime.manifest.value)?)?;
+    write_file(out.join("state.preserves"), &packed_text(&runtime.state.value)?)?;
+    write_file(out.join("read-receipt.preserves"), &packed_text(read_receipt)?)?;
+    write_file(out.join("snapshot.preserves"), &packed_text(snapshot)?)?;
+    write_file(out.join("recovery-receipt.preserves"), &packed_text(recovery)?)?;
     write_file(out.join("summary.txt"), &molten::raft_control_plane::control_registry_summary(runtime))?;
     write_indexed_values(
         out,
@@ -36,10 +37,15 @@ pub(super) fn write_fixture(
     )
 }
 
-pub(super) fn artifact_summary(value: &preserves::IOValue) -> Outcome<String> {
-    match molten::ledger::artifact_kind(value) {
+fn packed_text(value: &PackedValue) -> Outcome<String> {
+    molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(value)?)
+}
+
+pub(super) fn artifact_summary(io_value: &preserves::IOValue) -> Outcome<String> {
+    let packed = || molten::preserves_rail::packed_from_iovalue(io_value);
+    match molten::ledger::artifact_kind(io_value) {
         "control-registry-state" => {
-            let state = molten::raft_control_plane::parse_control_registry_state(value)?;
+            let state = molten::raft_control_plane::parse_control_registry_state(&packed()?)?;
             Ok(format!(
                 "control registry state ref={} entries={} sessions={}",
                 state.state_ref,
@@ -48,7 +54,7 @@ pub(super) fn artifact_summary(value: &preserves::IOValue) -> Outcome<String> {
             ))
         }
         "raft-group-manifest" => {
-            let manifest = molten::raft_control_plane::parse_raft_group_manifest(value)?;
+            let manifest = molten::raft_control_plane::parse_raft_group_manifest(&packed()?)?;
             Ok(format!(
                 "raft group manifest ref={} group={} profile={} version={} production={} members={} read_modes={} placement={} caveats={}",
                 manifest.manifest_ref,
@@ -63,7 +69,7 @@ pub(super) fn artifact_summary(value: &preserves::IOValue) -> Outcome<String> {
             ))
         }
         "consensus-placement-report" => {
-            let report = molten::raft_control_plane::parse_consensus_placement_report(value)?;
+            let report = molten::raft_control_plane::parse_consensus_placement_report(&packed()?)?;
             Ok(format!(
                 "consensus placement decision={} group={} members={} diagnostics={}",
                 report.decision,
@@ -73,7 +79,7 @@ pub(super) fn artifact_summary(value: &preserves::IOValue) -> Outcome<String> {
             ))
         }
         "consensus-non-claim-receipt" => {
-            let receipt = molten::raft_control_plane::parse_consensus_claim_boundary_receipt(value)?;
+            let receipt = molten::raft_control_plane::parse_consensus_claim_boundary_receipt(&packed()?)?;
             Ok(format!(
                 "consensus non-claim decision={} claim={} diagnostics={}",
                 receipt.decision,
@@ -82,7 +88,7 @@ pub(super) fn artifact_summary(value: &preserves::IOValue) -> Outcome<String> {
             ))
         }
         "consensus-simulation-receipt" => {
-            let receipt = molten::raft_control_plane::parse_consensus_simulation_receipt(value)?;
+            let receipt = molten::raft_control_plane::parse_consensus_simulation_receipt(&packed()?)?;
             Ok(format!(
                 "consensus simulation decision={} scenario={} final_state={} diagnostics={}",
                 receipt.decision,
@@ -91,7 +97,7 @@ pub(super) fn artifact_summary(value: &preserves::IOValue) -> Outcome<String> {
                 receipt.diagnostics.join(";")
             ))
         }
-        kind => Ok(format!("raft artifact kind={} ref={}", kind, molten::preserves_rail::canonical_hash(value)?)),
+        kind => Ok(format!("raft artifact kind={} ref={}", kind, molten::preserves_rail::canonical_hash(io_value)?)),
     }
 }
 
@@ -100,9 +106,9 @@ pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::
     molten::preserves_rail::parse_text(&text)
 }
 
-fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[preserves::IOValue]) -> Outcome<()> {
+fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[PackedValue]) -> Outcome<()> {
     for (index, value) in values.iter().enumerate() {
-        write_file(out.join(format!("{prefix}-{index}.preserves")), &molten::preserves_rail::to_text(value)?)?;
+        write_file(out.join(format!("{prefix}-{index}.preserves")), &packed_text(value)?)?;
     }
     Ok(())
 }

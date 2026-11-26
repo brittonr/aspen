@@ -1,18 +1,15 @@
 //! Committed coordination state: one ordered map per primitive, the fencing-token counter, and the
 //! committed coordination time.
 
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CoordinationState {
-    pub locks: BTreeMap<String, LockState>,
-    pub queues: BTreeMap<String, Vec<String>>,
-    pub semaphores: BTreeMap<String, BTreeSet<String>>,
-    pub rates: BTreeMap<String, u64>,
-    pub elections: BTreeMap<String, ElectionState>,
-    pub barriers: BTreeMap<String, BarrierState>,
-    pub registry: BTreeMap<String, RegistryEntry>,
+    pub locks: alloc::collections::BTreeMap<String, LockState>,
+    pub queues: alloc::collections::BTreeMap<String, Vec<String>>,
+    pub semaphores: alloc::collections::BTreeMap<String, alloc::collections::BTreeSet<String>>,
+    pub rates: alloc::collections::BTreeMap<String, u64>,
+    pub elections: alloc::collections::BTreeMap<String, ElectionState>,
+    pub barriers: alloc::collections::BTreeMap<String, BarrierState>,
+    pub registry: alloc::collections::BTreeMap<String, RegistryEntry>,
     pub next_fencing_token: u64,
     /// Time basis every committed clock sample must come from; bound when the runtime is built.
     pub time_basis_ref: String,
@@ -48,7 +45,7 @@ pub struct ElectionState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BarrierState {
-    pub participants: BTreeSet<String>,
+    pub participants: alloc::collections::BTreeSet<String>,
     pub required: u64,
     pub is_released: bool,
 }

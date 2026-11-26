@@ -58,26 +58,26 @@
             assert!(election.token < runtime.state.next_fencing_token);
         }
         for queue in runtime.state.queues.values() {
-            assert!(vec_len_u64(queue).expect("queue len") <= runtime.manifest.queue_capacity);
+            assert!(len_u64(queue.len()).expect("queue len") <= runtime.manifest.queue_capacity);
         }
         if let Some(queue) = runtime.state.queues.get(queue_key) {
             assert_eq!(queue, expected_queue);
         }
         for holders in runtime.state.semaphores.values() {
-            assert!(set_len_u64(holders).expect("semaphore holders") <= runtime.manifest.semaphore_capacity);
+            assert!(len_u64(holders.len()).expect("semaphore holders") <= runtime.manifest.semaphore_capacity);
         }
         for used in runtime.state.rates.values() {
             assert!(*used <= runtime.manifest.rate_limit);
         }
         for barrier in runtime.state.barriers.values() {
-            let participants = set_len_u64(&barrier.participants).expect("barrier participants");
+            let participants = len_u64(barrier.participants.len()).expect("barrier participants");
             assert_eq!(barrier.is_released, participants >= barrier.required);
         }
     }
 
     fn apply_generated_request(
         runtime: &mut CoordinationRuntime,
-        request_value: &IoValue,
+        request_value: &PackedValue,
         expected_decision: &str,
     ) -> CoordinationApplyResult {
         let result = apply_coordination_request(runtime, request_value).expect("generated coordination request");
@@ -86,7 +86,7 @@
         result
     }
 
-    fn apply_generated_denial(runtime: &mut CoordinationRuntime, request_value: &IoValue, diagnostic: &str) {
+    fn apply_generated_denial(runtime: &mut CoordinationRuntime, request_value: &PackedValue, diagnostic: &str) {
         let before_state = runtime.state.clone();
         let before_ref = state_ref(runtime);
         let result = apply_generated_request(runtime, request_value, COORDINATION_DECISION_DENY);
@@ -106,13 +106,10 @@
             &request(SERVICE_LOCK, OP_ACQUIRE, "resource:classify", "session", 1, None),
         )
         .expect("lock");
-        assert_eq!(crate::ledger::artifact_kind(&manifest), "coordination-service-manifest");
-        assert_eq!(crate::ledger::artifact_kind(&result.receipt.value), "coordination-receipt");
-        assert_eq!(crate::ledger::artifact_kind(&result.assertions[0].value), "coordination-status-assertion");
-        assert_eq!(
-            crate::ledger::artifact_kind(&result.token.as_ref().expect("token").value),
-            "coordination-fencing-token"
-        );
+        assert_eq!(artifact_kind(&manifest), "coordination-service-manifest");
+        assert_eq!(artifact_kind(&result.receipt.value), "coordination-receipt");
+        assert_eq!(artifact_kind(&result.assertions[0].value), "coordination-status-assertion");
+        assert_eq!(artifact_kind(&result.token.as_ref().expect("token").value), "coordination-fencing-token");
         let report_evidence_refs = result
             .evidence_values
             .iter()
@@ -129,12 +126,13 @@
             evidence_refs: &report_evidence_refs,
         })
         .expect("apply report");
-        assert_eq!(crate::ledger::artifact_kind(&apply_report), "coordination-apply-report");
+        assert_eq!(artifact_kind(&apply_report), "coordination-apply-report");
         let root = temp_root("coordination-ledger-catalog");
         let registry_root = root.join("registry");
         let ledger_root = root.join("ledger");
         std::fs::create_dir_all(&registry_root).expect("registry root");
-        crate::ledger::import_artifact(&ledger_root, &result.receipt.value).expect("import receipt");
+        let receipt = crate::preserves_rail::iovalue_from_packed(&result.receipt.value).expect("receipt iovalue");
+        crate::ledger::import_artifact(&ledger_root, &receipt).expect("import receipt");
         let list = crate::catalog::list(&registry_root, Some(&ledger_root), &crate::catalog::ListInput {
             kind: Some("coordination-receipt".to_string()),
             visibility: crate::catalog::VisibilityInput::default(),
@@ -142,11 +140,10 @@
         .expect("catalog list");
         assert_eq!(list.decision, "pass");
         assert_eq!(list.items.len(), 1);
-        let view_request =
-            crate::catalog_mcp::mcp_request_value("catalog.view", vec![record("reference", vec![string(
-                &result.receipt.receipt_ref,
-            )])])
-            .expect("mcp request");
+        let reference = crate::preserves_rail::record("reference", vec![crate::preserves_rail::string(
+            &result.receipt.receipt_ref,
+        )]);
+        let view_request = crate::catalog_mcp::mcp_request_value("catalog.view", vec![reference]).expect("mcp request");
         let call = crate::catalog_mcp::call(&registry_root, Some(&ledger_root), &view_request).expect("mcp call");
         assert_eq!(call.decision, "pass");
     }
@@ -208,7 +205,7 @@
         )
         .expect("sem a");
         assert!(
-            set_len_u64(runtime.state.semaphores.get(&sem_key).expect("sem")).expect("sem count")
+            len_u64(runtime.state.semaphores.get(&sem_key).expect("sem").len()).expect("sem count")
                 <= runtime.manifest.semaphore_capacity
         );
         let snapshot_before_actor_message = snapshot_from_state(&runtime.state).expect("before").state_ref;

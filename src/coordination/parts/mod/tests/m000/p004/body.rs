@@ -1,20 +1,20 @@
 
-    fn lease(ttl: u64) -> IoValue {
+    fn lease(ttl: u64) -> PackedValue {
         record("lease", vec![u64_value(ttl)])
     }
 
-    fn presented_time(ticks: u64) -> IoValue {
+    fn presented_time(ticks: u64) -> PackedValue {
         record("now", vec![u64_value(ticks)])
     }
 
     /// Moves coordination time the only way it moves: the shell installs a later reading of its clock.
     fn set_clock(runtime: &mut CoordinationRuntime, ticks: u64) {
-        runtime.clock = CoordinationClock::fixture(ticks);
+        runtime.install_clock_for_test(CoordinationClock::fixture(ticks));
     }
 
     /// Moves time on an explicit basis, for runtimes that went through a clock basis transition.
     fn set_clock_on(runtime: &mut CoordinationRuntime, time_basis_ref: &str, ticks: u64) {
-        runtime.clock = CoordinationClock::fixture_on_basis(time_basis_ref, ticks).expect("fixture clock");
+        runtime.install_clock_for_test(CoordinationClock::fixture_on_basis(time_basis_ref, ticks).expect("fixture clock"));
     }
 
     /// A clock port whose reads fail, as a live adapter does when its capability is unavailable.
@@ -51,15 +51,15 @@
         }
     }
 
-    fn token_payload(token: u64) -> IoValue {
+    fn token_payload(token: u64) -> PackedValue {
         record("token", vec![u64_value(token)])
     }
 
-    fn commit_intent(result: &CoordinationApplyResult) -> &IoValue {
+    fn commit_intent(result: &CoordinationApplyResult) -> &PackedValue {
         result
             .evidence_values
             .iter()
-            .find(|value| crate::ledger::artifact_kind(value) == "coordination-commit-intent")
+            .find(|value| artifact_kind(value) == "coordination-commit-intent")
             .expect("commit intent evidence")
     }
 
@@ -187,7 +187,7 @@
         assert!(denied.receipt.dataspace_assertion_refs.is_empty());
         // v2 assertions, which bound the coordination receipt instead, no longer parse.
         let fields = simple_record(&acquire.assertions[0].value, "coordination-status-assertion-v3", 8).expect("fields");
-        let mut v2_fields = (0..8).map(|index| value_to_iovalue(&fields[index])).collect::<Vec<_>>();
+        let mut v2_fields = fields.to_vec();
         v2_fields[0] = string("molten.coordination.status-assertion.v2");
         let v2 = record("coordination-status-assertion-v2", v2_fields);
         assert!(parse_coordination_status_assertion(&v2).is_err());

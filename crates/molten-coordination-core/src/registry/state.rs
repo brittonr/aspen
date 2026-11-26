@@ -1,0 +1,210 @@
+//! The committed registry state: entries keyed by namespace and name, and the client sessions
+//! whose sequences make proposals idempotent, both in canonical order.
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct ClientSequenceKey {
+    client_session: String,
+    sequence: u64,
+}
+
+impl ClientSequenceKey {
+    pub(crate) fn of(record: &super::ClientSessionRecord) -> Self {
+        Self {
+            client_session: record.client_session.clone(),
+            sequence: record.sequence,
+        }
+    }
+}
+
+/// The state's entries and sessions as ordered maps, for applying one command.
+pub(crate) struct RegistryMaps {
+    pub(crate) entries: alloc::collections::BTreeMap<super::ControlRegistryKey, String>,
+    pub(crate) sessions: alloc::collections::BTreeMap<ClientSequenceKey, super::ClientSessionRecord>,
+}
+
+pub fn initial_control_registry_state() -> super::error::Result<super::types::ControlRegistryState> {
+    parse_control_registry_state(&control_registry_state_value(Vec::new(), Vec::new())?)
+}
+
+pub fn control_registry_state_value(
+    mut entries: Vec<super::ControlRegistryEntry>,
+    mut client_sessions: Vec<super::ClientSessionRecord>,
+) -> super::error::Result<molten_preserves_core::model::PackedValue> {
+    super::validate::ensure_count_at_most(entries.len(), super::MAX_RAFT_ENTRIES, "control registry entries")?;
+    super::validate::ensure_count_at_most(
+        client_sessions.len(),
+        super::MAX_RAFT_ENTRIES,
+        "control registry client sessions",
+    )?;
+    entries.sort_by(|left, right| {
+        left.namespace
+            .cmp(&right.namespace)
+            .then_with(|| left.name.cmp(&right.name))
+            .then_with(|| left.target_ref.cmp(&right.target_ref))
+    });
+    client_sessions.sort_by(|left, right| {
+        left.client_session
+            .cmp(&right.client_session)
+            .then_with(|| left.sequence.cmp(&right.sequence))
+            .then_with(|| left.result_command_ref.cmp(&right.result_command_ref))
+    });
+    let entry_values = entries.iter().map(entry_value).collect();
+    let session_values = client_sessions.iter().map(session_record_value).collect();
+    Ok(molten_preserves_core::build::record("control-registry-state-v1", vec![
+        molten_preserves_core::build::string(molten_preserves_core::schema::CONTROL_REGISTRY_STATE_SCHEMA),
+        molten_preserves_core::build::record("entries", vec![molten_preserves_core::build::sequence(entry_values)]),
+        molten_preserves_core::build::record("client-sessions", vec![molten_preserves_core::build::sequence(
+            session_values,
+        )]),
+        molten_preserves_core::build::checks_value(&[
+            ("deterministic-map-order", "pass"),
+            ("control-plane-namespaces", "pass"),
+        ]),
+    ]))
+}
+
+fn entry_value(entry: &super::ControlRegistryEntry) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record("entry", vec![
+        molten_preserves_core::build::string(&entry.namespace),
+        molten_preserves_core::build::string(&entry.name),
+        molten_preserves_core::build::string(&entry.target_ref),
+    ])
+}
+
+/// `<session client sequence result-command-ref>`, as the state and the session store hold it.
+pub fn session_record_value(session: &super::ClientSessionRecord) -> molten_preserves_core::model::PackedValue {
+    molten_preserves_core::build::record("session", vec![
+        molten_preserves_core::build::string(&session.client_session),
+        molten_preserves_core::build::u64_value(session.sequence),
+        molten_preserves_core::build::string(&session.result_command_ref),
+    ])
+}
+
+pub fn parse_control_registry_state(
+    value: &molten_preserves_core::model::PackedValue,
+) -> super::error::Result<super::types::ControlRegistryState> {
+    let fields = super::fields::record_fields_or(
+        value,
+        "control-registry-state-v1",
+        4,
+        "expected <control-registry-state-v1 ...>",
+    )?;
+    super::fields::require_schema(
+        &fields[0],
+        molten_preserves_core::schema::CONTROL_REGISTRY_STATE_SCHEMA,
+        "control registry state schema",
+    )?;
+    let entries = parse_registry_entries(&fields[1])?;
+    let client_sessions = parse_client_sessions(&fields[2])?;
+    super::fields::require_check(
+        &super::fields::parse_checks(&fields[3])?,
+        "deterministic-map-order",
+        "control registry state",
+    )?;
+    Ok(super::types::ControlRegistryState {
+        state_ref: molten_preserves_core::build::canonical_hash(value),
+        entries,
+        client_sessions,
+        value: value.clone(),
+    })
+}
+
+fn parse_registry_entries(
+    value: &molten_preserves_core::model::PackedValue,
+) -> super::error::Result<Vec<super::ControlRegistryEntry>> {
+    let values = super::fields::field_sequence(value, "entries")?;
+    super::validate::ensure_count_at_most(values.len(), super::MAX_RAFT_ENTRIES, "control registry entries")?;
+    values.iter().map(parse_registry_entry).collect()
+}
+
+fn parse_registry_entry(
+    entry: &molten_preserves_core::model::PackedValue,
+) -> super::error::Result<super::ControlRegistryEntry> {
+    let [namespace, name, target_ref] =
+        super::fields::record_fields_or(entry, "entry", 3, "expected control registry entry")?
+    else {
+        return Err(super::error::RegistryError::Denied("expected control registry entry"));
+    };
+    let namespace = super::fields::required_string(namespace, "entry namespace")?;
+    super::validate::validate_namespace(&namespace)?;
+    let name = super::fields::required_string(name, "entry name")?;
+    super::validate::validate_non_empty(&name, "entry name")?;
+    Ok(super::ControlRegistryEntry {
+        namespace,
+        name,
+        target_ref: super::fields::required_ref(target_ref, "entry target ref")?,
+    })
+}
+
+fn parse_client_sessions(
+    value: &molten_preserves_core::model::PackedValue,
+) -> super::error::Result<Vec<super::ClientSessionRecord>> {
+    let values = super::fields::field_sequence(value, "client-sessions")?;
+    super::validate::ensure_count_at_most(values.len(), super::MAX_RAFT_ENTRIES, "control registry client sessions")?;
+    values.iter().map(parse_client_session).collect()
+}
+
+fn parse_client_session(
+    session: &molten_preserves_core::model::PackedValue,
+) -> super::error::Result<super::ClientSessionRecord> {
+    let [client_session, sequence, command_ref] =
+        super::fields::record_fields_or(session, "session", 3, "expected client session record")?
+    else {
+        return Err(super::error::RegistryError::Denied("expected client session record"));
+    };
+    let client_session = super::fields::required_string(client_session, "client session id")?;
+    super::validate::validate_client_session(&client_session)?;
+    Ok(super::ClientSessionRecord {
+        client_session,
+        sequence: super::fields::required_u64(sequence, "client session sequence")?,
+        result_command_ref: super::fields::required_ref(command_ref, "client session command ref")?,
+    })
+}
+
+pub(crate) fn state_maps(state: &super::types::ControlRegistryState) -> super::error::Result<RegistryMaps> {
+    let entries = state
+        .entries
+        .iter()
+        .map(|entry| (super::ControlRegistryKey::of(entry), entry.target_ref.clone()))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
+    if entries.len() != state.entries.len() {
+        return Err(super::error::RegistryError::Denied("duplicate control registry entry key"));
+    }
+    let sessions = state
+        .client_sessions
+        .iter()
+        .map(|session| (ClientSequenceKey::of(session), session.clone()))
+        .collect::<alloc::collections::BTreeMap<_, _>>();
+    if sessions.len() != state.client_sessions.len() {
+        return Err(super::error::RegistryError::Denied("duplicate control registry client sequence"));
+    }
+    Ok(RegistryMaps { entries, sessions })
+}
+
+pub(crate) fn entries_from_map(
+    entries: &alloc::collections::BTreeMap<super::ControlRegistryKey, String>,
+) -> Vec<super::ControlRegistryEntry> {
+    entries
+        .iter()
+        .map(|(key, target_ref)| super::ControlRegistryEntry {
+            namespace: key.namespace.clone(),
+            name: key.name.clone(),
+            target_ref: target_ref.clone(),
+        })
+        .collect()
+}
+
+pub(crate) fn sessions_from_map(
+    sessions: &alloc::collections::BTreeMap<ClientSequenceKey, super::ClientSessionRecord>,
+) -> Vec<super::ClientSessionRecord> {
+    sessions.values().cloned().collect()
+}
+
+/// The committed entry for `namespace` and `name`, if any.
+pub fn find_entry<'a>(
+    state: &'a super::types::ControlRegistryState,
+    namespace: &str,
+    name: &str,
+) -> Option<&'a super::ControlRegistryEntry> {
+    state.entries.iter().find(|entry| entry.namespace == namespace && entry.name == name)
+}

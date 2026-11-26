@@ -33,16 +33,16 @@
         let mut simulation = new_coordination_simulation_runtime(&manifest, CoordinationClock::fixture(0)).expect("simulation runtime");
         let error = recreate_coordination_live_clock(&mut simulation, &auth).expect_err("simulation runtime denied");
         assert!(error.to_string().contains("simulation runtimes"), "{error}");
-        assert!(!simulation.clock.is_live());
+        assert!(!simulation.clock().is_live());
 
         // One live reading converts into both live bases; a retiring clock that no longer reads on the committed
         // basis (restart) is credited only up to the last committed sample, and a non-live next clock is refused.
         let next_live = CoordinationClock::live().expect("live clock");
-        let reading = live_shared_reading(&runtime.clock, &runtime.state, &next_live).expect("shared reading");
+        let reading = live_shared_reading(runtime.clock(), &runtime.state, &next_live).expect("shared reading");
         assert!(reading.retiring_ticks >= runtime.state.time_ticks);
         let restarted = live_shared_reading(&CoordinationClock::fixture(0), &runtime.state, &next_live).expect("restart reading");
         assert_eq!(restarted.retiring_ticks, runtime.state.time_ticks);
-        assert!(live_shared_reading(&runtime.clock, &runtime.state, &CoordinationClock::fixture(0)).is_err());
+        assert!(live_shared_reading(runtime.clock(), &runtime.state, &CoordinationClock::fixture(0)).is_err());
 
         // Repeated live-to-live recreations, even with a fabricated authority ref, credit elapsed time and never
         // push the lease past its remaining TTL.
@@ -52,7 +52,7 @@
             let transition = recreate_coordination_live_clock(&mut runtime, &fabricated_authority).expect("live-to-live transition");
             assert_eq!(transition.from.time_basis_ref, last_basis);
             assert_ne!(transition.to.time_basis_ref, last_basis);
-            assert!(runtime.clock.is_live());
+            assert!(runtime.clock().is_live());
             assert_eq!(runtime.state.time_basis_ref, transition.to.time_basis_ref);
             let lock = runtime.state.locks.get("resource:live-epoch").expect("lock survives");
             assert_eq!(lock.token_ref, first_token.token_ref);
@@ -93,17 +93,17 @@
         let error =
             new_coordination_simulation_runtime(&manifest, CoordinationClock::live().expect("live clock")).expect_err("live simulation");
         assert!(error.to_string().contains("simulation runtimes take a deterministic clock"), "{error}");
-        assert!(new_coordination_runtime(&manifest, CoordinationClock::live().expect("live clock")).expect("live runtime").clock.is_live());
-        assert!(!new_coordination_simulation_runtime(&manifest, CoordinationClock::fixture(0)).expect("simulation").clock.is_live());
+        assert!(new_coordination_runtime(&manifest, CoordinationClock::live().expect("live clock")).expect("live runtime").clock().is_live());
+        assert!(!new_coordination_simulation_runtime(&manifest, CoordinationClock::fixture(0)).expect("simulation").clock().is_live());
     }
 
     enum ReplayStep {
-        Request(u64, IoValue),
+        Request(u64, PackedValue),
         ClockTransition(String, u64),
     }
 
     enum Committed {
-        Request(IoValue, CoordinationTimeSample),
+        Request(PackedValue, CoordinationTimeSample),
         ClockTransition(CoordinationTimeSample, CoordinationTimeSample),
     }
 

@@ -1033,8 +1033,8 @@
               "cpufeatures"
               "molten-preserves-core"
             ];
-            compileProbeModule = "src/time.rs";
-            sourceProbeModule = "src/tokens.rs";
+            compileProbeModule = "src/timing/time.rs";
+            sourceProbeModule = "src/record/tokens.rs";
           };
           "molten-fastpath-core" = {
             linkedAllowlist = [ ];
