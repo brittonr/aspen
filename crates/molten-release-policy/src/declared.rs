@@ -1,21 +1,6 @@
-use std::path::Path;
-use std::process::Command;
-
-use molten_core::release_dependency::ArchiveReceiptExpectation;
-use molten_core::release_dependency::CanonicalValenceAuthority;
-use molten_core::release_dependency::DependencyExpectation;
-use molten_core::release_dependency::DependencyPlane;
-use molten_core::release_dependency::DistributionProfile;
-use molten_core::release_dependency::EvidenceFileExpectation;
-use molten_core::release_dependency::RegistryDependencyExpectation;
-use molten_core::release_dependency::ReleaseDisposition;
-use molten_core::release_dependency::SourceKind;
-use molten_core::release_dependency::TransportPolicy;
-use serde::Deserialize;
-
 const PROFILE_SCHEMA: &str = "molten.release-dependency-profile.v2";
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct Profile {
     pub schema: String,
     pub dependencies: Vec<DependencyRow>,
@@ -25,7 +10,7 @@ pub struct Profile {
     pub distribution: DistributionRow,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct DependencyRow {
     pub manifest_dependency: String,
     pub package_name: String,
@@ -38,7 +23,7 @@ pub struct DependencyRow {
     pub disposition: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct RegistryDependencyRow {
     pub manifest_dependency: String,
     pub package_name: String,
@@ -51,13 +36,13 @@ pub struct RegistryDependencyRow {
     pub disposition: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct CanonicalValenceRow {
     pub source_coordinate: String,
     pub immutable_revision: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct ArchiveReceiptRow {
     pub id: String,
     pub source_coordinate: String,
@@ -69,13 +54,13 @@ pub struct ArchiveReceiptRow {
     pub non_claims: Vec<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct EvidenceFileRow {
     pub relative_path: String,
     pub blake3: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct DistributionRow {
     pub license: String,
     pub source_coordinate: String,
@@ -85,8 +70,8 @@ pub struct DistributionRow {
     pub non_claims: Vec<String>,
 }
 
-pub fn load_profile(path: &Path) -> Result<Profile, String> {
-    let output = Command::new("nickel")
+pub fn load_profile(path: &std::path::Path) -> Result<Profile, String> {
+    let output = std::process::Command::new("nickel")
         .arg("export")
         .arg(path)
         .output()
@@ -103,27 +88,31 @@ pub fn load_profile(path: &Path) -> Result<Profile, String> {
 }
 
 impl Profile {
-    pub fn dependency_expectations(&self) -> Result<Vec<DependencyExpectation>, String> {
+    pub fn dependency_expectations(
+        &self,
+    ) -> Result<Vec<molten_core::release_dependency::DependencyExpectation>, String> {
         self.dependencies.iter().map(DependencyRow::to_core).collect()
     }
 
-    pub fn registry_dependency_expectations(&self) -> Result<Vec<RegistryDependencyExpectation>, String> {
+    pub fn registry_dependency_expectations(
+        &self,
+    ) -> Result<Vec<molten_core::release_dependency::RegistryDependencyExpectation>, String> {
         self.registry_dependencies.iter().map(RegistryDependencyRow::to_core).collect()
     }
 
-    pub fn canonical_valence_authority(&self) -> CanonicalValenceAuthority {
-        CanonicalValenceAuthority {
+    pub fn canonical_valence_authority(&self) -> molten_core::release_dependency::CanonicalValenceAuthority {
+        molten_core::release_dependency::CanonicalValenceAuthority {
             source_coordinate: self.canonical_valence.source_coordinate.clone(),
             immutable_revision: self.canonical_valence.immutable_revision.clone(),
         }
     }
 
-    pub fn archive_expectations(&self) -> Vec<ArchiveReceiptExpectation> {
+    pub fn archive_expectations(&self) -> Vec<molten_core::release_dependency::ArchiveReceiptExpectation> {
         self.archive_receipts.iter().map(ArchiveReceiptRow::to_core).collect()
     }
 
-    pub fn distribution_profile(&self) -> DistributionProfile {
-        DistributionProfile {
+    pub fn distribution_profile(&self) -> molten_core::release_dependency::DistributionProfile {
+        molten_core::release_dependency::DistributionProfile {
             license: self.distribution.license.clone(),
             source_coordinate: self.distribution.source_coordinate.clone(),
             source_revision: self.distribution.source_revision.clone(),
@@ -135,21 +124,21 @@ impl Profile {
 }
 
 impl DependencyRow {
-    fn to_core(&self) -> Result<DependencyExpectation, String> {
+    fn to_core(&self) -> Result<molten_core::release_dependency::DependencyExpectation, String> {
         let source_kind = match self.source_kind.as_str() {
-            "git" => SourceKind::Git,
+            "git" => molten_core::release_dependency::SourceKind::Git,
             other => return Err(format!("unsupported source kind for {}: {other}", self.manifest_dependency)),
         };
         let transport_policy = match self.transport_policy.as_str() {
-            "https" => TransportPolicy::Https,
-            "private-radicle" => TransportPolicy::PrivateRadicle,
-            "ssh-pinned-nix-archive" => TransportPolicy::SshPinnedWithNixArchive,
+            "https" => molten_core::release_dependency::TransportPolicy::Https,
+            "private-radicle" => molten_core::release_dependency::TransportPolicy::PrivateRadicle,
+            "ssh-pinned-nix-archive" => molten_core::release_dependency::TransportPolicy::SshPinnedWithNixArchive,
             other => {
                 return Err(format!("unsupported transport policy for {}: {other}", self.manifest_dependency));
             }
         };
         let disposition = parse_disposition(&self.manifest_dependency, &self.disposition)?;
-        Ok(DependencyExpectation {
+        Ok(molten_core::release_dependency::DependencyExpectation {
             manifest_dependency: self.manifest_dependency.clone(),
             package_name: self.package_name.clone(),
             package_version: self.package_version.clone(),
@@ -164,26 +153,26 @@ impl DependencyRow {
 }
 
 impl RegistryDependencyRow {
-    fn to_core(&self) -> Result<RegistryDependencyExpectation, String> {
+    fn to_core(&self) -> Result<molten_core::release_dependency::RegistryDependencyExpectation, String> {
         let source_kind = match self.source_kind.as_str() {
-            "crates-io" => SourceKind::CratesIo,
+            "crates-io" => molten_core::release_dependency::SourceKind::CratesIo,
             other => {
                 return Err(format!("unsupported registry source kind for {}: {other}", self.manifest_dependency));
             }
         };
         let transport_policy = match self.transport_policy.as_str() {
-            "crates.io" => TransportPolicy::CratesIo,
+            "crates.io" => molten_core::release_dependency::TransportPolicy::CratesIo,
             other => {
                 return Err(format!("unsupported registry transport policy for {}: {other}", self.manifest_dependency));
             }
         };
         let plane = match self.plane.as_str() {
-            "implementation" => DependencyPlane::Implementation,
-            "development" => DependencyPlane::Development,
+            "implementation" => molten_core::release_dependency::DependencyPlane::Implementation,
+            "development" => molten_core::release_dependency::DependencyPlane::Development,
             other => return Err(format!("unsupported dependency plane for {}: {other}", self.manifest_dependency)),
         };
         let disposition = parse_disposition(&self.manifest_dependency, &self.disposition)?;
-        Ok(RegistryDependencyExpectation {
+        Ok(molten_core::release_dependency::RegistryDependencyExpectation {
             manifest_dependency: self.manifest_dependency.clone(),
             package_name: self.package_name.clone(),
             package_version: self.package_version.clone(),
@@ -197,18 +186,21 @@ impl RegistryDependencyRow {
     }
 }
 
-fn parse_disposition(manifest_dependency: &str, disposition: &str) -> Result<ReleaseDisposition, String> {
+fn parse_disposition(
+    manifest_dependency: &str,
+    disposition: &str,
+) -> Result<molten_core::release_dependency::ReleaseDisposition, String> {
     match disposition {
-        "runtime" => Ok(ReleaseDisposition::Runtime),
-        "optional-runtime" => Ok(ReleaseDisposition::OptionalRuntime),
-        "development" => Ok(ReleaseDisposition::Development),
+        "runtime" => Ok(molten_core::release_dependency::ReleaseDisposition::Runtime),
+        "optional-runtime" => Ok(molten_core::release_dependency::ReleaseDisposition::OptionalRuntime),
+        "development" => Ok(molten_core::release_dependency::ReleaseDisposition::Development),
         other => Err(format!("unsupported release disposition for {manifest_dependency}: {other}")),
     }
 }
 
 impl ArchiveReceiptRow {
-    fn to_core(&self) -> ArchiveReceiptExpectation {
-        ArchiveReceiptExpectation {
+    fn to_core(&self) -> molten_core::release_dependency::ArchiveReceiptExpectation {
+        molten_core::release_dependency::ArchiveReceiptExpectation {
             id: self.id.clone(),
             source_coordinate: self.source_coordinate.clone(),
             source_revision: self.source_revision.clone(),
@@ -218,7 +210,7 @@ impl ArchiveReceiptRow {
             evidence_files: self
                 .evidence_files
                 .iter()
-                .map(|file| EvidenceFileExpectation {
+                .map(|file| molten_core::release_dependency::EvidenceFileExpectation {
                     relative_path: file.relative_path.clone(),
                     blake3: file.blake3.clone(),
                 })
@@ -251,10 +243,10 @@ mod tests {
     #[test]
     fn registry_row_conversion_parses_plane_and_rejects_unknown_values() {
         let expectation = registry_row().to_core().expect("reviewed registry row converts");
-        assert_eq!(expectation.plane, DependencyPlane::Implementation);
-        assert_eq!(expectation.disposition, ReleaseDisposition::OptionalRuntime);
-        assert_eq!(expectation.source_kind, SourceKind::CratesIo);
-        assert_eq!(expectation.transport_policy, TransportPolicy::CratesIo);
+        assert_eq!(expectation.plane, molten_core::release_dependency::DependencyPlane::Implementation);
+        assert_eq!(expectation.disposition, molten_core::release_dependency::ReleaseDisposition::OptionalRuntime);
+        assert_eq!(expectation.source_kind, molten_core::release_dependency::SourceKind::CratesIo);
+        assert_eq!(expectation.transport_policy, molten_core::release_dependency::TransportPolicy::CratesIo);
 
         let mut plane = registry_row();
         plane.plane = "runtime".to_owned();
