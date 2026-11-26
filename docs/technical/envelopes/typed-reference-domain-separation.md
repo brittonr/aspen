@@ -20,7 +20,7 @@ This is consistent with the [architecture](../../architecture.md#fabric-ownershi
 
 ## Wire admission and exact projection
 
-The [authority adapter](../../../src/authority/nominal.rs) keeps wire DTO fields as strings. `admit_authority_wire` maps holder, session, context, delegation, revocation, key, policy, resource, and evidence into their exact aliases. Related functions admit execution, artifact, and historical sets. Projection functions recover the same source text through `as_str`.
+The [authority adapter](../../../crates/molten-capability-authority-core/src/delegation/nominal.rs) keeps wire DTO fields as strings. `admit_authority_wire` maps holder, session, context, delegation, revocation, key, policy, resource, and evidence into their exact aliases. Related functions admit execution, artifact, and historical sets. Projection functions recover the same source text through `as_str`.
 
 That pattern supports a wire-compatible migration: decode the existing boundary, construct selected typed fields, retain types during core decisions, then project exact text when rebuilding the canonical value. It does not require a new schema version solely because a private Rust representation became typed. The compatibility claim still depends on preserving the full projection, not just on using nominal wrappers.
 
@@ -47,6 +47,6 @@ A typed reference proves checked syntax and local category separation only. It d
 - [Nominal authority and artifact references](../../nominal-authority-references.md)
 - [Architecture and canonical authority](../../architecture.md#fabric-ownership)
 - [Pure nominal families, constructors, and tests](../../../crates/molten-core/src/nominal.rs)
-- [Wire admission and projection](../../../src/authority/nominal.rs)
+- [Wire admission and projection](../../../crates/molten-capability-authority-core/src/delegation/nominal.rs)
 - [Distinct runtime envelope wrappers](../../../src/runtime/envelope/mod.rs)
 - [Nominal-domain adoption declaration](../../../config/nominal-reference-domains.ncl)

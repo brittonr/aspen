@@ -10,6 +10,7 @@
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-capability-authority-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-composition-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-fastpath-core#0.1.0",
@@ -26,6 +27,7 @@
   ],
   "workspaceMembers": {
     "molten": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std#molten@0.1.0",
+    "molten-capability-authority-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-capability-authority-core#0.1.0",
     "molten-composition-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-composition-core#0.1.0",
     "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
     "molten-fastpath-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-fastpath-core#0.1.0",
@@ -39,8 +41,8 @@
     "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0",
     "vm-cohort-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "5cce6a16eb7a2ed08a4c89e9526af2915919525a61cca3bbcca2a032bd95e8d2",
-  "inputsHash": "d1351f307a2d8aa3d4ba8789298247cc119201923e3dc0a6ba0ffe8872711251",
+  "cargoLockHash": "d7c366017d72fb6c5bf09debf185a3b76c0b73fa4c96f81a3d327400e80120ba",
+  "inputsHash": "dcf8f8710da2505007a42bd065c81af04655015cd587140a0591dd5e8585dd3e",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2136,6 +2138,10 @@
           "externCrateName": "mantle_wasm_consumer_verifier"
         },
         {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-capability-authority-core#0.1.0",
+          "externCrateName": "molten_capability_authority_core"
+        },
+        {
           "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-composition-core#0.1.0",
           "externCrateName": "molten_composition_core"
         },
@@ -2378,6 +2384,45 @@
       ],
       "links": null,
       "description": "Aspen: a Rust runtime for distributed systems with explicit authority, bounded effects, and deterministic replay",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-capability-authority-core#0.1.0": {
+      "crateName": "molten-capability-authority-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-capability-authority-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "no_std capability tokens, claim authority, authority currentness and revocation, and effect envelopes for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-core-no-std/crates/molten-composition-core#0.1.0": {

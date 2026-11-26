@@ -1,7 +1,10 @@
     use super::*;
 
     fn fake_ref(label: &str) -> String {
-        canonical_hash(&record("fake-ref", vec![string(label)])).expect("hash fake ref")
+        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fake-ref", vec![
+            crate::preserves_rail::string(label),
+        ]))
+        .expect("hash fake ref")
     }
 
     fn scope(actor_ref: Option<String>) -> EffectScope {
@@ -78,7 +81,7 @@
             evidence_refs: vec![fake_ref("evidence")],
         })
         .expect("handler binding");
-        let binding_ref = canonical_hash(&binding).expect("binding ref");
+        let binding_ref = crate::preserves_rail::canonical_hash(&binding).expect("binding ref");
         let handle = effect_handle_value(&EffectHandleInput {
             kind: "hostcall".to_string(),
             scope: scope.clone(),
@@ -122,7 +125,7 @@
         let handle = effect_handle_value(&EffectHandleInput {
             kind: "storage".to_string(),
             scope: scope.clone(),
-            handler_binding_ref: canonical_hash(&binding).expect("storage binding ref"),
+            handler_binding_ref: crate::preserves_rail::canonical_hash(&binding).expect("storage binding ref"),
             operations: vec!["read".to_string()],
             capability_context_ref: capability_ref.to_string(),
             context_ref: None,
@@ -234,8 +237,8 @@
             revoked_refs: &[],
         };
         let validation = validate_handle_for_request(&binding, &handle, &request).expect("validate handle");
-        assert_eq!(validation.handler_binding_ref, canonical_hash(&binding).expect("binding ref"));
-        assert_eq!(validation.handle_ref, canonical_hash(&handle).expect("handle ref"));
+        assert_eq!(validation.handler_binding_ref, crate::preserves_rail::canonical_hash(&binding).expect("binding ref"));
+        assert_eq!(validation.handle_ref, crate::preserves_rail::canonical_hash(&handle).expect("handle ref"));
         assert!(validation.checks.iter().any(|check| check == "handle-not-authority"));
     }
 

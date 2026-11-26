@@ -1,243 +1,77 @@
 type IoValue = preserves::IOValue;
-type Result<T> = crate::error::Result<T>;
-type MoltenError = crate::error::Failure;
+type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
 
-const CLAIM_SELECTOR_SCHEMA: &str = "molten.claim-authority.subject-selector.v1";
-const AUTHORITY_CLAIM_SCHEMA: &str = "molten.claim-authority.claim.v1";
-const CLAIM_ADMISSION_SCHEMA: &str = "molten.claim-authority.admission.v1";
-const CLAIM_USE_SCHEMA: &str = "molten.claim-authority.use-decision.v1";
-const CLAIM_ATTEST_ABILITY: &str = "claim:attest";
-const CLAIM_TOKEN_KIND: &str = "external-claim-authority";
-const DECISION_PASS: &str = "pass";
-const DECISION_DENY: &str = "deny";
-const SELECTOR_EXACT_REF: &str = "exact-ref";
-const SELECTOR_REF_PREFIX: &str = "ref-prefix";
-const SELECTOR_ARTIFACT_CLASS: &str = "artifact-class";
-const SELECTOR_NAMESPACE: &str = "namespace";
-const SELECTOR_SCHEMA_ID: &str = "schema-id";
-const SELECTOR_RELEASE_CHANNEL: &str = "release-channel";
-const SELECTOR_CLUSTER_ID: &str = "cluster-id";
-const SELECTOR_POLICY_DEFINED: &str = "policy-defined";
-const BROAD_SELECTOR_KINDS: &[&str] = &[
-    SELECTOR_REF_PREFIX,
-    SELECTOR_NAMESPACE,
-    SELECTOR_ARTIFACT_CLASS,
-    SELECTOR_SCHEMA_ID,
-    SELECTOR_RELEASE_CHANNEL,
-    SELECTOR_CLUSTER_ID,
-    SELECTOR_POLICY_DEFINED,
-];
-const EVIDENCE_ONLY_CAVEAT: &str = "claim authority evidence is evidence-only until the exact subsystem gate consumes a matching admitted claim and still does not grant unrelated authority, provenance, source-gate, retention, execution, release, deployment, transport, or policy trust";
-const MAX_REFS: usize = 128;
-const MAX_DIAGNOSTICS: usize = 512;
-const MAX_CAVEATS: usize = 128;
+pub use molten_capability_authority_core::credential::claim::RequestInput;
+pub use molten_capability_authority_core::credential::claim::Statement;
+pub use molten_capability_authority_core::credential::claim::SubjectSelector;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SubjectSelector {
-    pub selector_kind: String,
-    pub selector_value: String,
-    pub subject_kind: String,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub caveats: Vec<String>,
+pub type AdmissionInput = molten_capability_authority_core::credential::claim::AdmissionInput<IoValue>;
+pub type Admission = molten_capability_authority_core::credential::claim::Admission<IoValue>;
+pub type UseInput = molten_capability_authority_core::credential::claim::UseInput<IoValue>;
+pub type UseDecision = molten_capability_authority_core::credential::claim::UseDecision<IoValue>;
+pub type PeerDiagnosticInput = molten_capability_authority_core::credential::claim::PeerDiagnosticInput<IoValue>;
+pub type PeerDiagnostic = molten_capability_authority_core::credential::claim::PeerDiagnostic<IoValue>;
+
+fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Result<T> {
+    result.map_err(crate::delegation::authority_kernel_failure)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Statement {
-    pub issuer_ref: String,
-    pub holder_ref: String,
-    pub session_ref: String,
-    pub context_ref: String,
-    pub subject_selector_ref: String,
-    pub exact_subject_refs: Vec<String>,
-    pub claim_kind: String,
-    pub claim_value_ref: String,
-    pub evidence_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub freshness_ref: String,
-    pub revocation_refs: Vec<String>,
-    pub caveats: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdmissionInput {
-    pub selector: SubjectSelector,
-    pub claim: Statement,
-    pub at_tick: u64,
-    pub capability_admission: Option<crate::capability_tokens::CapabilityAdmissionReceipt>,
-    pub ucan_verification_refs: Vec<String>,
-    pub basalt_enforcement_refs: Vec<String>,
-    pub local_policy_refs: Vec<String>,
-    pub local_resource_refs: Vec<String>,
-    pub freshness_refs: Vec<String>,
-    pub revocation_refs: Vec<String>,
-    pub peer_context_refs: Vec<String>,
-    pub transport_observation_refs: Vec<String>,
-    pub registry_discovery_refs: Vec<String>,
-    pub local_fixture_grant_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Admission {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub claim_ref: String,
-    pub selector_ref: String,
-    pub value: IoValue,
-    pub receipt_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UseInput {
-    pub admission: Admission,
-    pub required_selector_ref: String,
-    pub required_claim_kind: String,
-    pub subject_ref: String,
-    pub subsystem: String,
-    pub policy_refs: Vec<String>,
-    pub resource_refs: Vec<String>,
-    pub freshness_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UseDecision {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub value: IoValue,
-    pub decision_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PeerDiagnosticInput {
-    pub peer_ref: String,
-    pub bootstrap_ref: Option<String>,
-    pub session_ref: Option<String>,
-    pub transport_refs: Vec<String>,
-    pub claim_admission: Option<Admission>,
-    pub claim_kind: String,
-    pub selector_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PeerDiagnostic {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub value: IoValue,
-    pub diagnostic_ref: String,
-}
-
-// r[impl molten.claim_authority.subject_selectors]
-pub fn subject_selector_value(selector: &SubjectSelector) -> Result<IoValue> {
-    validate_selector(selector)?;
-    Ok(record("claim-subject-selector-v1", vec![
-        string(CLAIM_SELECTOR_SCHEMA),
-        field_string("selector-kind", &selector.selector_kind),
-        field_string("selector-value", &selector.selector_value),
-        field_string("subject-kind", &selector.subject_kind),
-        field_sequence("policy", ref_values(&selector.policy_refs)?),
-        field_sequence("resource", ref_values(&selector.resource_refs)?),
-        field_sequence("caveats", string_values(&selector.caveats)?),
-        checks_value(&selector_checks(selector)),
-    ]))
-}
-
-// r[impl molten.claim_authority.claim_records]
-pub fn value(claim: &Statement) -> Result<IoValue> {
-    validate(claim)?;
-    Ok(record("authority-claim-v1", vec![
-        string(AUTHORITY_CLAIM_SCHEMA),
-        field_string("issuer", &claim.issuer_ref),
-        field_string("holder", &claim.holder_ref),
-        field_string("session", &claim.session_ref),
-        field_string("context", &claim.context_ref),
-        field_string("subject-selector", &claim.subject_selector_ref),
-        field_sequence("subjects", ref_values(&claim.exact_subject_refs)?),
-        field_string("claim-kind", &claim.claim_kind),
-        field_string("claim-value", &claim.claim_value_ref),
-        field_sequence("evidence", ref_values(&claim.evidence_refs)?),
-        field_sequence("policy", ref_values(&claim.policy_refs)?),
-        field_sequence("resource", ref_values(&claim.resource_refs)?),
-        field_string("freshness", &claim.freshness_ref),
-        field_sequence("revocations", ref_values(&claim.revocation_refs)?),
-        field_sequence("caveats", string_values(&claim.caveats)?),
-        checks_value(&[("evidence-only-until-admitted", "pass"), ("canonical-claim", "pass")]),
-    ]))
-}
-
-pub struct RequestInput<'a> {
-    pub holder_ref: &'a str,
-    pub session_ref: &'a str,
-    pub context_ref: &'a str,
-    pub selector_ref: &'a str,
-    pub claim_kind: &'a str,
-    pub at_tick: u64,
-    pub policy_refs: &'a [String],
-    pub resource_refs: &'a [String],
+fn shell_value(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
+    crate::preserves_rail::iovalue_from_packed(value)
 }
 
 // r[impl molten.claim_authority.capability_profile]
 pub fn capability_request(input: RequestInput<'_>) -> Result<crate::capability_tokens::CapabilityRequest> {
-    let RequestInput {
-        holder_ref,
-        session_ref,
-        context_ref,
-        selector_ref,
-        claim_kind,
-        at_tick,
-        policy_refs,
-        resource_refs,
-    } = input;
-    validate_ref(holder_ref, "claim holder ref")?;
-    validate_ref(session_ref, "claim session ref")?;
-    validate_ref(context_ref, "claim context ref")?;
-    validate_ref(selector_ref, "claim selector ref")?;
-    validate_text("claim kind", claim_kind)?;
-    validate_refs(policy_refs, "claim policy ref")?;
-    validate_refs(resource_refs, "claim resource ref")?;
-    Ok(crate::capability_tokens::CapabilityRequest {
-        holder_ref: holder_ref.to_string(),
-        session_ref: session_ref.to_string(),
-        context_ref: context_ref.to_string(),
-        resource_ref: selector_ref.to_string(),
-        ability: CLAIM_ATTEST_ABILITY.to_string(),
-        scope: claim_kind.to_string(),
-        at_tick,
-        required_policy_refs: policy_refs.to_vec(),
-        required_resource_refs: resource_refs.to_vec(),
-        required_token_kind: Some(CLAIM_TOKEN_KIND.to_string()),
-        caveat_context: Vec::new(),
-    })
+    kernel(molten_capability_authority_core::credential::claim::capability_request(input))
+}
+
+// r[impl molten.claim_authority.subject_selectors]
+pub fn subject_selector_value(selector: &SubjectSelector) -> Result<IoValue> {
+    shell_value(&kernel(molten_capability_authority_core::credential::claim::subject_selector_value(selector))?)
+}
+
+// r[impl molten.claim_authority.claim_records]
+pub fn value(claim: &Statement) -> Result<IoValue> {
+    shell_value(&kernel(molten_capability_authority_core::credential::claim::value(claim))?)
 }
 
 // r[impl molten.claim_authority.claim_records]
 // r[impl molten.claim_authority.no_parallel_trust]
 // r[impl molten.claim_authority.peer_session_context]
 pub fn admit(input: &AdmissionInput) -> Result<Admission> {
-    let selector_value = subject_selector_value(&input.selector)?;
-    let selector_ref = canonical_hash(&selector_value)?;
-    if input.claim.subject_selector_ref != selector_ref {
-        return denied_admission(input, selector_ref, vec!["claim-selector-ref-mismatch".to_string()]);
-    }
-    let claim_value = value(&input.claim)?;
-    let claim_ref = canonical_hash(&claim_value)?;
-    let mut diagnostics = admission_diagnostics(input, &selector_ref)?;
-    diagnostics.sort();
-    diagnostics.dedup();
-    ensure_diagnostic_bound(diagnostics.len())?;
-    let decision = if diagnostics.is_empty() {
-        DECISION_PASS
-    } else {
-        DECISION_DENY
+    let admission = kernel(molten_capability_authority_core::credential::claim::admit(input))?;
+    admission.try_map_value(|value| shell_value(&value))
+}
+
+/// Downstream use binds the admitted claim kind structurally: the required kind must equal the
+/// `<scope ...>` field of the admission record.
+// r[impl molten.claim_authority.downstream_consumption]
+pub fn decide_use(input: &UseInput) -> Result<UseDecision> {
+    let admission =
+        input.admission.clone().try_map_value(|value| crate::preserves_rail::packed_from_iovalue(&value))?;
+    let input = molten_capability_authority_core::credential::claim::UseInput {
+        admission,
+        required_selector_ref: input.required_selector_ref.clone(),
+        required_claim_kind: input.required_claim_kind.clone(),
+        subject_ref: input.subject_ref.clone(),
+        subsystem: input.subsystem.clone(),
+        policy_refs: input.policy_refs.clone(),
+        resource_refs: input.resource_refs.clone(),
+        freshness_ref: input.freshness_ref.clone(),
     };
-    let admission_value = admission_value(input, decision, &diagnostics, &selector_ref, &claim_ref)?;
-    let receipt_ref = canonical_hash(&admission_value)?;
-    Ok(Admission {
-        decision: decision.to_string(),
-        diagnostics,
-        claim_ref,
-        selector_ref,
-        value: admission_value,
-        receipt_ref,
-    })
+    let decision = kernel(molten_capability_authority_core::credential::claim::decide_use(&input))?;
+    decision.try_map_value(|value| shell_value(&value))
+}
+
+// r[impl molten.claim_authority.peer_diagnostics]
+// r[impl molten.claim_authority.peer_session_context]
+pub fn peer_diagnostic(input: &PeerDiagnosticInput) -> Result<PeerDiagnostic> {
+    let diagnostic = kernel(molten_capability_authority_core::credential::claim::peer_diagnostic(input))?;
+    diagnostic.try_map_value(|value| shell_value(&value))
+}
+
+// r[impl molten.claim_authority.registry_readback]
+pub fn readback_summary(value: &IoValue) -> Result<Option<String>> {
+    let packed = crate::preserves_rail::packed_from_iovalue(value)?;
+    Ok(molten_capability_authority_core::credential::claim::readback_summary(&packed).map(str::to_string))
 }

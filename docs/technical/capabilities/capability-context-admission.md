@@ -6,9 +6,9 @@ Capability admission is not one universal boolean attached to an identity. Molte
 
 The local runtime `CapabilityContext` contains `CapabilityGrant` values. A grant constrains four request dimensions: `actor`, `action`, `target`, and `value`. Each is optional. In `CapabilityGrant::matches`, an absent constraint matches any request value in that dimension; a present constraint requires equality. Authorization succeeds on the first matching grant and returns that grant as part of `CapabilityAuthorization`. This is a finite request-matching mechanism, not a delegation-chain verifier ([runtime admission implementation](../../../src/runtime/admission/mod.rs)).
 
-A canonical authority `Context` is richer and different. It carries a subject, scoped capabilities, delegation references, optional validity bounds, revocation references, keys, policy references, evidence references, and its Preserves value. `parse_context` computes the context reference from the canonical value. The `Capability` entries in this representation use name, scope, and attenuation strings rather than the runtime grant's four optional fields ([context structures and encoding](../../../src/authority/parts/mod/p000/body.rs)). A reader should therefore avoid describing a local grant as if it automatically includes the context's temporal or key constraints.
+A canonical authority `Context` is richer and different. It carries a subject, scoped capabilities, delegation references, optional validity bounds, revocation references, keys, policy references, evidence references, and its Preserves value. `parse_context` computes the context reference from the canonical value. The `Capability` entries in this representation use name, scope, and attenuation strings rather than the runtime grant's four optional fields ([context structures](../../../crates/molten-capability-authority-core/src/delegation/types.rs), [encoding](../../../crates/molten-capability-authority-core/src/delegation/records/mod.rs)). A reader should therefore avoid describing a local grant as if it automatically includes the context's temporal or key constraints.
 
-Nominal admission is another boundary. `admit_context_refs` constructs `AuthorityContextRef`, `PrincipalRef`, and the appropriate canonical reference types from selected strings. Checked construction establishes category syntax and prevents accidental alias substitution inside typed APIs. It does not establish that referenced evidence exists, that the subject holds a valid delegation, or that current policy permits an operation ([wire admission](../../../src/authority/nominal.rs)).
+Nominal admission is another boundary. `admit_context_refs` constructs `AuthorityContextRef`, `PrincipalRef`, and the appropriate canonical reference types from selected strings. Checked construction establishes category syntax and prevents accidental alias substitution inside typed APIs. It does not establish that referenced evidence exists, that the subject holds a valid delegation, or that current policy permits an operation ([wire admission](../../../crates/molten-capability-authority-core/src/delegation/nominal.rs)).
 
 ## Admission is a conjunction, not possession
 
@@ -16,7 +16,7 @@ Nominal admission is another boundary. `admit_context_refs` constructs `Authorit
 
 “Deny by default” holds for every constructor except the one named for the opposite. `CapabilityContext::default()` holds no grants, exactly like an empty `CapabilityContext::from_grants`, and denies every request; granting every request requires the explicit `CapabilityContext::allow_all()` constructor ([admission core](../../../crates/molten-runtime-admission-core/src/ingress.rs)). A forgotten initialization therefore yields no authority rather than full authority. The evidence-bearing harness also rejects suites without an explicit capability fixture, alongside explicit actors and budgets, before collecting runtime traces ([runner preparation](../../../src/harness/parts/runner/p000/body.rs)); a suite that omits the fixture parses with the empty default context, not an implicit grant.
 
-For canonical contexts, `authority_grant_currentness` evaluates supplied facts: requested principal, capability and operation, scope, logical time, epoch interval, current keys, and revocations. A nonempty diagnostic set yields `fail`. Parsing errors instead return an error. Consumers should preserve that distinction between a validly formed denied request and a request that never entered the decision domain ([currentness implementation](../../../src/authority/parts/mod/p001/body.rs)).
+For canonical contexts, `authority_grant_currentness` evaluates supplied facts: requested principal, capability and operation, scope, logical time, epoch interval, current keys, and revocations. A nonempty diagnostic set yields `fail`. Parsing errors instead return an error. Consumers should preserve that distinction between a validly formed denied request and a request that never entered the decision domain ([currentness implementation](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs)).
 
 ## Worked reasoning example
 
@@ -41,7 +41,9 @@ A local matching law is not cryptographic authentication. Nominal typing is not 
 - [Local filesystem authority](../../local-filesystem-authority.md)
 - [Runtime grant and policy implementation](../../../src/runtime/admission/mod.rs)
 - [Capability context and admission core](../../../crates/molten-runtime-admission-core/src/ingress.rs)
-- [Authority context representation](../../../src/authority/parts/mod/p000/body.rs)
-- [Currentness and admission](../../../src/authority/parts/mod/p001/body.rs)
-- [Nominal wire admission](../../../src/authority/nominal.rs)
+- [Authority context representation](../../../crates/molten-capability-authority-core/src/delegation/types.rs)
+- [Authority context encoding](../../../crates/molten-capability-authority-core/src/delegation/records/mod.rs)
+- [Currentness and admission](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs)
+- [Authority `IOValue` shell](../../../src/authority/parts/mod/p000/body.rs)
+- [Nominal wire admission](../../../crates/molten-capability-authority-core/src/delegation/nominal.rs)
 - [Harness preparation](../../../src/harness/parts/runner/p000/body.rs)

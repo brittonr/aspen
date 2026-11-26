@@ -15,7 +15,7 @@
             requested_capability,
             requested_scope,
             logical_time,
-            minimum_epoch: AUTHORITY_DEFAULT_GRANT_EPOCH,
+            minimum_epoch: molten_capability_authority_core::delegation::AUTHORITY_DEFAULT_GRANT_EPOCH,
             current_key_refs,
             revocation_values,
         })
@@ -175,9 +175,9 @@
     fn bound_assertion(authority_ref: &str) -> RuntimeAssertion {
         RuntimeAssertion {
             actor: "authority".to_string(),
-            value: RuntimeValue::new(record("authority-bound-assertion", vec![
-                record("authority", vec![string(authority_ref)]),
-                record("value", vec![string("visible")]),
+            value: RuntimeValue::new(crate::preserves_rail::record("authority-bound-assertion", vec![
+                crate::preserves_rail::record("authority", vec![crate::preserves_rail::string(authority_ref)]),
+                crate::preserves_rail::record("value", vec![crate::preserves_rail::string("visible")]),
             ]))
             .expect("assertion value"),
             facet: None,

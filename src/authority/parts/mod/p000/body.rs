@@ -1,209 +1,169 @@
 type IoValue = preserves::IOValue;
-type Value<T> = preserves::Value<T>;
-type MoltenError = crate::error::Failure;
-type Result<T> = crate::error::Result<T>;
-
-fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
-}
-
-fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
-}
-
-fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
-}
-
-fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
-}
-
-fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
-}
-
-fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
-}
-
+type PackedValue = molten_preserves_core::model::PackedValue;
+type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
 type RuntimeAssertion = crate::runtime::RuntimeAssertion;
-#[cfg(test)]
-type RuntimeValue = crate::runtime::RuntimeValue;
 
-const AUTHORITY_DEFAULT_GRANT_EPOCH: u64 = 0;
-const AUTHORITY_CURRENTNESS_DIAGNOSTIC_CAPACITY: usize = 8;
-/// Receipt diagnostic stating that capability-scope admission makes no principal or key claim.
-pub const CAPABILITY_SCOPE_NON_CLAIM: &str = "principal-and-key-currentness-not-claimed";
+pub use molten_capability_authority_core::delegation::AuthorityGrantCurrentness;
+pub use molten_capability_authority_core::delegation::CAPABILITY_SCOPE_NON_CLAIM;
+pub use molten_capability_authority_core::delegation::Capability;
+pub use molten_capability_authority_core::delegation::ContextValueInput;
+pub use molten_capability_authority_core::delegation::IdentityValueInput;
+pub use molten_capability_authority_core::delegation::ReceiptValueInput;
+pub use molten_capability_authority_core::delegation::RevocationValueInput;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Identity {
-    pub identity_ref: String,
-    pub identity_type: String,
-    pub id: String,
-    pub display_name: String,
-    pub key_refs: Vec<String>,
-    pub parent_refs: Vec<String>,
-    pub metadata_refs: Vec<String>,
-    pub value: IoValue,
+pub type Identity = molten_capability_authority_core::delegation::Identity<preserves::IOValue>;
+pub type Context = molten_capability_authority_core::delegation::Context<preserves::IOValue>;
+pub type Revocation = molten_capability_authority_core::delegation::Revocation<preserves::IOValue>;
+pub type Receipt = molten_capability_authority_core::delegation::Receipt<preserves::IOValue>;
+pub type Admission = molten_capability_authority_core::delegation::Admission<preserves::IOValue>;
+pub type LiveRef = molten_capability_authority_core::delegation::LiveRef<preserves::IOValue>;
+pub type AuthorityGrantCurrentnessInput<'a> =
+    molten_capability_authority_core::delegation::AuthorityGrantCurrentnessInput<'a, preserves::IOValue>;
+/// Caller-independent facts for [`admit_authority`] and [`gatekeeper_resolve_live_ref`]; see the
+/// kernel type for the trust rule.
+pub type AuthorityAdmissionInput<'a> =
+    molten_capability_authority_core::delegation::AuthorityAdmissionInput<'a, preserves::IOValue>;
+
+fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Result<T> {
+    result.map_err(authority_kernel_failure)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Capability {
-    pub capability: String,
-    pub scope: String,
-    pub attenuation: String,
+fn packed(value: &IoValue) -> Result<PackedValue> {
+    crate::preserves_rail::packed_from_iovalue(value)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Context {
-    pub context_ref: String,
-    pub subject_ref: String,
-    pub capabilities: Vec<Capability>,
-    pub delegation_refs: Vec<String>,
-    pub not_before: Option<u64>,
-    pub expires_at: Option<u64>,
-    pub revocation_refs: Vec<String>,
-    pub key_refs: Vec<String>,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub value: IoValue,
+fn packed_all(values: &[IoValue]) -> Result<Vec<PackedValue>> {
+    values.iter().map(packed).collect()
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Revocation {
-    pub revocation_ref: String,
-    pub target_kind: String,
-    pub target_ref: String,
-    pub reason: String,
-    pub effective_at: u64,
-    pub issuer_ref: String,
-    pub evidence_refs: Vec<String>,
-    pub value: IoValue,
+fn shell_value(value: &PackedValue) -> Result<IoValue> {
+    crate::preserves_rail::iovalue_from_packed(value)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Receipt {
-    pub receipt_ref: String,
-    pub operation: String,
-    pub decision: String,
-    pub context_ref: Option<String>,
-    pub value: IoValue,
+pub fn identity_value(input: IdentityValueInput<'_>) -> Result<IoValue> {
+    shell_value(&kernel(molten_capability_authority_core::delegation::identity_value(input))?)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Admission {
-    pub decision: String,
-    pub receipt: Receipt,
+pub fn parse_identity(value: &IoValue) -> Result<Identity> {
+    let identity = kernel(molten_capability_authority_core::delegation::parse_identity(&packed(value)?))?;
+    identity.try_map_value(|_| Ok(value.clone()))
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveRef {
-    pub live_ref: String,
-    pub context_ref: String,
-    pub scope: String,
-    pub attenuation: String,
-    pub expires_at: Option<u64>,
-    pub evidence_refs: Vec<String>,
-    pub value: IoValue,
+pub fn context_value(input: ContextValueInput<'_>) -> Result<IoValue> {
+    shell_value(&kernel(molten_capability_authority_core::delegation::context_value(input))?)
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct IdentityValueInput<'a> {
-    pub identity_type: &'a str,
-    pub id: &'a str,
-    pub display_name: &'a str,
-    pub key_refs: &'a [String],
-    pub parent_refs: &'a [String],
-    pub metadata_refs: &'a [String],
+pub fn parse_context(value: &IoValue) -> Result<Context> {
+    let context = kernel(molten_capability_authority_core::delegation::parse_context(&packed(value)?))?;
+    context.try_map_value(|_| Ok(value.clone()))
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ContextValueInput<'a> {
-    pub subject_ref: &'a str,
-    pub capabilities: &'a [Capability],
-    pub delegation_refs: &'a [String],
-    pub not_before: Option<u64>,
-    pub expires_at: Option<u64>,
-    pub revocation_refs: &'a [String],
-    pub key_refs: &'a [String],
-    pub policy_refs: &'a [String],
-    pub evidence_refs: &'a [String],
+pub fn revocation_value(input: RevocationValueInput<'_>) -> Result<IoValue> {
+    shell_value(&kernel(molten_capability_authority_core::delegation::revocation_value(input))?)
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct RevocationValueInput<'a> {
-    pub target_kind: &'a str,
-    pub target_ref: &'a str,
-    pub reason: &'a str,
-    pub effective_at: u64,
-    pub issuer_ref: &'a str,
-    pub evidence_refs: &'a [String],
+pub fn parse_revocation(value: &IoValue) -> Result<Revocation> {
+    let revocation = kernel(molten_capability_authority_core::delegation::parse_revocation(&packed(value)?))?;
+    revocation.try_map_value(|_| Ok(value.clone()))
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ReceiptValueInput<'a> {
-    pub operation: &'a str,
-    pub decision: &'a str,
-    pub context_ref: Option<&'a str>,
-    pub capability: &'a str,
-    pub scope: &'a str,
-    pub logical_time: u64,
-    pub diagnostics: &'a [&'a str],
+pub fn receipt_value(input: ReceiptValueInput<'_>) -> Result<IoValue> {
+    shell_value(&molten_capability_authority_core::delegation::receipt_value(input))
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct AuthorityGrantCurrentnessInput<'a> {
-    pub context: &'a Context,
-    pub requested_principal_ref: &'a str,
-    pub requested_capability: &'a str,
-    pub requested_operation: &'a str,
-    pub requested_scope: &'a str,
-    pub logical_time: u64,
-    pub grant_epoch: u64,
-    pub minimum_epoch: u64,
-    pub current_epoch: u64,
-    pub current_key_refs: &'a [String],
-    pub revocations: &'a [Revocation],
+// r[impl molten.authority.independent_currentness_and_revocation_bounds]
+pub fn authority_grant_currentness(input: AuthorityGrantCurrentnessInput<'_>) -> Result<AuthorityGrantCurrentness> {
+    kernel(molten_capability_authority_core::delegation::authority_grant_currentness(input))
 }
 
-/// Caller-independent facts for [`admit_authority`] and [`gatekeeper_resolve_live_ref`]. The expected
-/// principal, minimum epoch and current key set must come from the caller's own authenticated view,
-/// never from the context being admitted.
-#[derive(Debug, Clone, Copy)]
-pub struct AuthorityAdmissionInput<'a> {
-    pub context_value: &'a IoValue,
-    pub expected_principal_ref: &'a str,
-    pub requested_capability: &'a str,
-    pub requested_scope: &'a str,
-    pub logical_time: u64,
-    pub minimum_epoch: u64,
-    pub current_key_refs: &'a [String],
-    pub revocation_values: &'a [IoValue],
+/// Admits a context against caller-supplied, context-independent facts: the expected principal,
+/// minimum grant epoch and current key set never come from the context being judged.
+// r[impl molten.authority.independent_currentness_and_revocation_bounds]
+pub fn admit_authority(input: AuthorityAdmissionInput<'_>) -> Result<Admission> {
+    let context_value = packed(input.context_value)?;
+    let revocation_values = packed_all(input.revocation_values)?;
+    let admission = kernel(molten_capability_authority_core::delegation::admit_authority(packed_admission_input(
+        input,
+        &context_value,
+        &revocation_values,
+    )))?;
+    admission.try_map_value(|value| shell_value(&value))
 }
 
-#[derive(Clone, Copy)]
-struct ScopeCheck<'a> {
-    context: &'a Context,
-    requested_capability: &'a str,
-    requested_operation: &'a str,
-    requested_scope: &'a str,
+/// Capability-scope admission for callers with no independent principal or key source (job DAG
+/// admission). Its receipt always records `principal-and-key-currentness-not-claimed`, so a pass is
+/// never evidence of caller identity or key currentness.
+// r[impl molten.authority.independent_currentness_and_revocation_bounds]
+pub fn admit_capability_scope(
+    context_value: &IoValue,
+    requested_capability: &str,
+    requested_scope: &str,
     logical_time: u64,
-    revocations: &'a [Revocation],
+    revocation_values: &[IoValue],
+) -> Result<Admission> {
+    let admission = kernel(molten_capability_authority_core::delegation::admit_capability_scope(
+        &packed(context_value)?,
+        requested_capability,
+        requested_scope,
+        logical_time,
+        &packed_all(revocation_values)?,
+    ))?;
+    admission.try_map_value(|value| shell_value(&value))
 }
 
-struct AdmissionReceiptInput<'a> {
-    operation: &'a str,
-    decision: String,
-    context: &'a Context,
-    capability: &'a str,
-    scope: &'a str,
+// r[impl molten.authority.independent_currentness_and_revocation_bounds]
+pub fn gatekeeper_resolve_live_ref(input: AuthorityAdmissionInput<'_>) -> Result<LiveRef> {
+    let context_value = packed(input.context_value)?;
+    let revocation_values = packed_all(input.revocation_values)?;
+    let live_ref = kernel(molten_capability_authority_core::delegation::gatekeeper_resolve_live_ref(
+        packed_admission_input(input, &context_value, &revocation_values),
+    ))?;
+    live_ref.try_map_value(|value| shell_value(&value))
+}
+
+pub fn replay_verify_receipt(receipt: &Receipt, context_value: &IoValue) -> Result<()> {
+    kernel(molten_capability_authority_core::delegation::replay_verify_receipt(
+        receipt,
+        &packed(context_value)?,
+    ))
+}
+
+/// Removes assertions bound to the revoked authority object once the revocation is effective; see
+/// the kernel function for which target kinds sweep bound assertions.
+// r[impl molten.authority.independent_currentness_and_revocation_bounds]
+pub fn cleanup_for_revocation(
+    assertions: &[RuntimeAssertion],
+    revocation_value: &IoValue,
     logical_time: u64,
-    diagnostics: &'a [String],
+) -> Result<(Vec<RuntimeAssertion>, Receipt)> {
+    let (remaining, receipt) = kernel(molten_capability_authority_core::delegation::cleanup_for_revocation(
+        assertions,
+        &packed(revocation_value)?,
+        logical_time,
+        bound_authority,
+    ))?;
+    Ok((remaining, receipt.try_map_value(|value| shell_value(&value))?))
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AuthorityGrantCurrentness {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
+/// The authority an `<authority-bound-assertion <authority "..."> value>` assertion is bound to.
+fn bound_authority(assertion: &RuntimeAssertion) -> Option<String> {
+    let fields = assertion.value.as_iovalue().collect_simple_record("authority-bound-assertion", Some(2))?;
+    crate::preserves_rail::record_string_field(&fields[0], "authority", "authority").ok()
+}
+
+fn packed_admission_input<'a>(
+    input: AuthorityAdmissionInput<'a>,
+    context_value: &'a PackedValue,
+    revocation_values: &'a [PackedValue],
+) -> molten_capability_authority_core::delegation::AuthorityAdmissionInput<'a> {
+    molten_capability_authority_core::delegation::AuthorityAdmissionInput {
+        context_value,
+        expected_principal_ref: input.expected_principal_ref,
+        requested_capability: input.requested_capability,
+        requested_scope: input.requested_scope,
+        logical_time: input.logical_time,
+        minimum_epoch: input.minimum_epoch,
+        current_key_refs: input.current_key_refs,
+        revocation_values,
+    }
 }

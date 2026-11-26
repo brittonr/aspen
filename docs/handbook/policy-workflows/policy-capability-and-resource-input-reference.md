@@ -8,7 +8,7 @@ Canonical Preserves values and BLAKE3 references define identity. Rust structure
 
 ## Authority currentness inputs
 
-Owner: `AuthorityGrantCurrentnessInput` in [authority declarations](../../../src/authority/parts/mod/p000/body.rs), evaluated by [currentness](../../../src/authority/parts/mod/p001/body.rs).
+Owner: `AuthorityGrantCurrentnessInput` in [authority declarations](../../../crates/molten-capability-authority-core/src/delegation/inputs.rs), evaluated by [currentness](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs).
 
 | Field or group | Meaning at this boundary | Evidence the caller must retain |
 |---|---|---|
@@ -24,7 +24,7 @@ The result has `decision` and `diagnostics`; currentness uses `pass` or `fail`. 
 
 ## Token and proofset inputs
 
-Owner: [capability token declarations](../../../src/capability/parts/tokens/p000/body.rs), with [matching rules](../../../src/capability/parts/tokens/p001/body.rs).
+Owner: [capability token declarations](../../../crates/molten-capability-authority-core/src/credential/tokens/mod.rs), with [matching rules](../../../crates/molten-capability-authority-core/src/credential/tokens/admission.rs).
 
 | Input | Actual fields useful during review | Checks and limits |
 |---|---|---|
@@ -39,7 +39,7 @@ Owner: [capability token declarations](../../../src/capability/parts/tokens/p000
 
 ## Effect and resource inputs
 
-Owners: [effect declarations](../../../src/effects/parts/mod/p000/body.rs), [profile admission](../../../src/effects/parts/mod/p006/body.rs), and [support checks](../../../src/effects/parts/mod/p009/body.rs).
+Owners: [effect declarations](../../../crates/molten-capability-authority-core/src/actions/model/records.rs), [profile admission](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs), and [support checks](../../../crates/molten-capability-authority-core/src/actions/findings.rs).
 
 | Type | Fields identifying the obligation | What is not established by the type |
 |---|---|---|
@@ -73,8 +73,8 @@ Suppose a context and token both record expiry `8`. The currentness helper denie
 - [Nominal reference contract](../../nominal-authority-references.md)
 - [Preflight companion](../../technical/capabilities/policy-preflight-composition.md)
 - [Effect manifest contract](../../effect-manifest-profiles.md)
-- [Authority input declarations](../../../src/authority/parts/mod/p000/body.rs)
-- [Capability input declarations](../../../src/capability/parts/tokens/p000/body.rs)
+- [Authority input declarations](../../../crates/molten-capability-authority-core/src/delegation/inputs.rs)
+- [Capability input declarations](../../../crates/molten-capability-authority-core/src/credential/tokens/mod.rs)
 - [Policy material producer and parser](../../../src/harness/schema/gates/covenant.rs)
 - [Capability gate producer and parser](../../../src/harness/schema/grants/grants.rs)
-- [Effect request admission](../../../src/effects/parts/mod/p002/body.rs)
+- [Effect request admission](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs)

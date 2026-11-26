@@ -1,4 +1,3 @@
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -13,7 +12,7 @@ mod tests {
 
     fn selector() -> SubjectSelector {
         SubjectSelector {
-            selector_kind: SELECTOR_EXACT_REF.to_string(),
+            selector_kind: molten_capability_authority_core::credential::claim::SELECTOR_EXACT_REF.to_string(),
             selector_value: local_ref("subject"),
             subject_kind: "artifact".to_string(),
             policy_refs: refs("selector-policy"),
@@ -43,13 +42,13 @@ mod tests {
 
     fn admitted_capability(selector_ref: &str) -> crate::capability_tokens::CapabilityAdmissionReceipt {
         let token = crate::capability_tokens::CapabilityToken {
-            token_kind: CLAIM_TOKEN_KIND.to_string(),
+            token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
             issuer_ref: local_ref("issuer"),
             holder_ref: local_ref("holder"),
             session_ref: local_ref("session"),
             context_ref: local_ref("context"),
             resource_ref: selector_ref.to_string(),
-            ability: CLAIM_ATTEST_ABILITY.to_string(),
+            ability: molten_capability_authority_core::credential::claim::CLAIM_ATTEST_ABILITY.to_string(),
             scope: "class-membership".to_string(),
             attenuation: "selector-exact".to_string(),
             caveats: Vec::new(),
@@ -86,8 +85,7 @@ mod tests {
 
     fn admission_input() -> AdmissionInput {
         let selector = selector();
-        let selector_ref =
-            canonical_hash(&subject_selector_value(&selector).expect("selector")).expect("selector ref");
+        let selector_ref = crate::preserves_rail::canonical_hash(&subject_selector_value(&selector).expect("selector")).expect("selector ref");
         AdmissionInput {
             selector,
             claim: sample(selector_ref.clone()),
@@ -113,7 +111,7 @@ mod tests {
     #[test]
     fn admitted_external_claim_binds_capability_ucan_and_basalt_path() {
         let admission = admit(&admission_input()).expect("claim admission");
-        assert_eq!(admission.decision, DECISION_PASS);
+        assert_eq!(admission.decision, molten_capability_authority_core::credential::claim::DECISION_PASS);
         assert!(
             crate::preserves_rail::to_text(&admission.value)
                 .expect("admission text")
@@ -131,7 +129,7 @@ mod tests {
         input.registry_discovery_refs = refs("registry");
         input.local_fixture_grant_refs = refs("fixture-grant");
         let admission = admit(&input).expect("claim admission");
-        assert_eq!(admission.decision, DECISION_DENY);
+        assert_eq!(admission.decision, molten_capability_authority_core::credential::claim::DECISION_DENY);
         assert!(admission.diagnostics.iter().any(|diagnostic| diagnostic == "missing-claim-capability-admission"));
         assert!(
             admission
@@ -156,14 +154,14 @@ mod tests {
     #[test]
     fn broad_selector_without_attenuation_denies_visibly() {
         let mut input = admission_input();
-        input.selector.selector_kind = SELECTOR_NAMESPACE.to_string();
+        input.selector.selector_kind = molten_capability_authority_core::credential::claim::SELECTOR_NAMESPACE.to_string();
         input.selector.selector_value = "cluster:friend".to_string();
         input.selector.caveats.clear();
         let selector_ref =
-            canonical_hash(&subject_selector_value(&input.selector).expect("selector")).expect("selector ref");
+            crate::preserves_rail::canonical_hash(&subject_selector_value(&input.selector).expect("selector")).expect("selector ref");
         input.claim.subject_selector_ref = selector_ref;
         let admission = admit(&input).expect("claim admission");
-        assert_eq!(admission.decision, DECISION_DENY);
+        assert_eq!(admission.decision, molten_capability_authority_core::credential::claim::DECISION_DENY);
         assert!(
             admission
                 .diagnostics
@@ -187,7 +185,7 @@ mod tests {
             freshness_ref: local_ref("freshness"),
         })
         .expect("use decision");
-        assert_eq!(use_decision.decision, DECISION_PASS);
+        assert_eq!(use_decision.decision, molten_capability_authority_core::credential::claim::DECISION_PASS);
 
         let required_selector_ref = admission.selector_ref.clone();
         let wrong_kind = decide_use(&UseInput {
@@ -201,7 +199,7 @@ mod tests {
             freshness_ref: local_ref("freshness"),
         })
         .expect("wrong kind");
-        assert_eq!(wrong_kind.decision, DECISION_DENY);
+        assert_eq!(wrong_kind.decision, molten_capability_authority_core::credential::claim::DECISION_DENY);
         assert!(wrong_kind.diagnostics.iter().any(|diagnostic| diagnostic == "claim-kind-mismatch"));
     }
 
@@ -230,7 +228,7 @@ mod tests {
             selector_ref: admission.selector_ref,
         })
         .expect("peer diagnostic");
-        assert_eq!(pass.decision, DECISION_PASS);
+        assert_eq!(pass.decision, molten_capability_authority_core::credential::claim::DECISION_PASS);
         assert!(pass.diagnostics.iter().any(|diagnostic| diagnostic == "peer-transport-observed-context-only"));
 
         let deny = peer_diagnostic(&PeerDiagnosticInput {
@@ -243,7 +241,7 @@ mod tests {
             selector_ref: local_ref("selector"),
         })
         .expect("peer diagnostic deny");
-        assert_eq!(deny.decision, DECISION_DENY);
+        assert_eq!(deny.decision, molten_capability_authority_core::credential::claim::DECISION_DENY);
         assert!(
             deny.diagnostics
                 .iter()

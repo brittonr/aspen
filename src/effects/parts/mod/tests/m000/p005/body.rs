@@ -7,7 +7,10 @@
         let (binding_a, handle_a, resource_a) = storage_pair(&scope, &policy_ref, &capability_ref, "a");
         let (binding_b, handle_b, _) = storage_pair(&scope, &policy_ref, &capability_ref, "b");
 
-        assert_ne!(canonical_hash(&handle_a).unwrap(), canonical_hash(&handle_b).unwrap());
+        assert_ne!(
+            crate::preserves_rail::canonical_hash(&handle_a).unwrap(),
+            crate::preserves_rail::canonical_hash(&handle_b).unwrap()
+        );
         let request_a = EffectHandleRequest {
             kind: "storage",
             operation: "read",

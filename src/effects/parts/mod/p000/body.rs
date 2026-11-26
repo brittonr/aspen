@@ -1,281 +1,84 @@
 type IoValue = preserves::IOValue;
-type MoltenError = crate::error::Failure;
-type Record<T> = preserves::Record<T>;
-type Result<T> = crate::error::Result<T>;
-type Value<T> = preserves::Value<T>;
+type PackedValue = molten_preserves_core::model::PackedValue;
+type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
 
-const EFFECT_BINDING_RECEIPT_SCHEMA: &str = crate::preserves_rail::EFFECT_BINDING_RECEIPT_SCHEMA;
-const EFFECT_COMPOUND_HANDLER_SCHEMA: &str = crate::preserves_rail::EFFECT_COMPOUND_HANDLER_SCHEMA;
-const EFFECT_DYNAMIC_OPERATION_SCHEMA: &str = crate::preserves_rail::EFFECT_DYNAMIC_OPERATION_SCHEMA;
-const EFFECT_HANDLE_CLEANUP_SCHEMA: &str = crate::preserves_rail::EFFECT_HANDLE_CLEANUP_SCHEMA;
-const EFFECT_HANDLE_SCHEMA: &str = crate::preserves_rail::EFFECT_HANDLE_SCHEMA;
-const EFFECT_HANDLER_BINDING_SCHEMA: &str = crate::preserves_rail::EFFECT_HANDLER_BINDING_SCHEMA;
-const EFFECT_HANDLER_PROFILE_SCHEMA: &str = crate::preserves_rail::EFFECT_HANDLER_PROFILE_SCHEMA;
-const EFFECT_MANIFEST_SCHEMA: &str = crate::preserves_rail::EFFECT_MANIFEST_SCHEMA;
-const EFFECT_REQUEST_SCHEMA: &str = crate::preserves_rail::EFFECT_REQUEST_SCHEMA;
-const EFFECT_RESPONSE_SCHEMA: &str = crate::preserves_rail::EFFECT_RESPONSE_SCHEMA;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_BLOB;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_DATASPACE;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_HOSTCALL;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_NETWORK;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_REMOTE_SYNC;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_REPLAY_RECORD;
+pub use molten_capability_authority_core::actions::ADAPTER_KIND_STORAGE;
+pub use molten_capability_authority_core::actions::CompoundHandlerProfileInput;
+pub use molten_capability_authority_core::actions::DeclaredEffect;
+pub use molten_capability_authority_core::actions::DynamicOperationRecordInput;
+pub use molten_capability_authority_core::actions::EFFECT_DETERMINISM_DETERMINISTIC;
+pub use molten_capability_authority_core::actions::EFFECT_DETERMINISM_NONDETERMINISTIC;
+pub use molten_capability_authority_core::actions::EFFECT_REPLAY_CLASS_COMPATIBLE;
+pub use molten_capability_authority_core::actions::EFFECT_REPLAY_CLASS_RECORD_REQUIRED;
+pub use molten_capability_authority_core::actions::EFFECT_REPLAY_CLASS_RECORDED;
+pub use molten_capability_authority_core::actions::EFFECT_RESOURCE_CLASS_DEFAULT;
+pub use molten_capability_authority_core::actions::EffectBindingReceiptInput;
+pub use molten_capability_authority_core::actions::EffectHandleInput;
+pub use molten_capability_authority_core::actions::EffectHandleRequest;
+pub use molten_capability_authority_core::actions::EffectHandleValidation;
+pub use molten_capability_authority_core::actions::EffectManifestInput;
+pub use molten_capability_authority_core::actions::EffectProfileReplayBindingInput;
+pub use molten_capability_authority_core::actions::EffectRequestInput;
+pub use molten_capability_authority_core::actions::EffectResponseInput;
+pub use molten_capability_authority_core::actions::EffectScope;
+pub use molten_capability_authority_core::actions::HANDLER_PROFILE_CHAOS;
+pub use molten_capability_authority_core::actions::HANDLER_PROFILE_DRY_RUN;
+pub use molten_capability_authority_core::actions::HANDLER_PROFILE_LOCAL;
+pub use molten_capability_authority_core::actions::HANDLER_PROFILE_MOCK;
+pub use molten_capability_authority_core::actions::HANDLER_PROFILE_PRODUCTION;
+pub use molten_capability_authority_core::actions::HANDLER_PROFILE_PROFILING;
+pub use molten_capability_authority_core::actions::HANDLER_PROFILE_REPLAY;
+pub use molten_capability_authority_core::actions::HandleAttenuationInput;
+pub use molten_capability_authority_core::actions::HandlerBindingInput;
+pub use molten_capability_authority_core::actions::HandlerProfileInput;
+pub use molten_capability_authority_core::actions::TRANSFER_ATTENUATED_DELEGATION;
+pub use molten_capability_authority_core::actions::TRANSFER_LOCAL_ONLY;
+pub use molten_capability_authority_core::actions::TRANSFER_REMOTE_PROXY;
+pub use molten_capability_authority_core::actions::unison_effect_compatibility_claim_diagnostics;
 
-fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+pub type EffectManifest = molten_capability_authority_core::actions::EffectManifest<IoValue>;
+pub type HandlerProfile = molten_capability_authority_core::actions::HandlerProfile<IoValue>;
+pub type EffectRequest = molten_capability_authority_core::actions::EffectRequest<IoValue>;
+pub type EffectResponse = molten_capability_authority_core::actions::EffectResponse<IoValue>;
+pub type EffectBindingReceipt = molten_capability_authority_core::actions::EffectBindingReceipt<IoValue>;
+pub type HandlerBinding = molten_capability_authority_core::actions::HandlerBinding<IoValue>;
+pub type EffectHandle = molten_capability_authority_core::actions::EffectHandle<IoValue>;
+pub type CompoundHandlerProfile = molten_capability_authority_core::actions::CompoundHandlerProfile<IoValue>;
+pub type DynamicOperationRecord = molten_capability_authority_core::actions::DynamicOperationRecord<IoValue>;
+pub type HandleCleanupReceipt = molten_capability_authority_core::actions::HandleCleanupReceipt<IoValue>;
+pub type HandlerProfileAdmissionInput =
+    molten_capability_authority_core::actions::HandlerProfileAdmissionInput<IoValue>;
+pub type HandlerProfileAdmissionReceipt =
+    molten_capability_authority_core::actions::HandlerProfileAdmissionReceipt<IoValue>;
+pub type EffectProfileReplayBinding = molten_capability_authority_core::actions::EffectProfileReplayBinding<IoValue>;
+
+fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Result<T> {
+    result.map_err(crate::delegation::authority_kernel_failure)
 }
 
-fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+fn packed(value: &IoValue) -> Result<PackedValue> {
+    crate::preserves_rail::packed_from_iovalue(value)
 }
 
-fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+fn shell_value(value: &PackedValue) -> Result<IoValue> {
+    crate::preserves_rail::iovalue_from_packed(value)
 }
 
-fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+/// Builds a record in the kernel and hands it to `IOValue` callers.
+fn build(record: molten_capability_authority_core::denial::Result<PackedValue>) -> Result<IoValue> {
+    shell_value(&kernel(record)?)
 }
 
-fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
-}
-
-fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
-}
-
-fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
-}
-
-pub const TRANSFER_LOCAL_ONLY: &str = "local-only";
-pub const TRANSFER_ATTENUATED_DELEGATION: &str = "attenuated-delegation";
-pub const TRANSFER_REMOTE_PROXY: &str = "remote-proxy";
-
-pub const ADAPTER_KIND_DATASPACE: &str = "dataspace";
-pub const ADAPTER_KIND_STORAGE: &str = "storage";
-pub const ADAPTER_KIND_BLOB: &str = "blob";
-pub const ADAPTER_KIND_NETWORK: &str = "network";
-pub const ADAPTER_KIND_REMOTE_SYNC: &str = "remote-sync";
-pub const ADAPTER_KIND_REPLAY_RECORD: &str = "replay-record";
-pub const ADAPTER_KIND_HOSTCALL: &str = "hostcall";
-
-pub const HANDLER_PROFILE_PRODUCTION: &str = "production";
-pub const HANDLER_PROFILE_LOCAL: &str = "local";
-pub const HANDLER_PROFILE_MOCK: &str = "mock";
-pub const HANDLER_PROFILE_CHAOS: &str = "chaos";
-pub const HANDLER_PROFILE_PROFILING: &str = "profiling";
-pub const HANDLER_PROFILE_DRY_RUN: &str = "dry-run";
-pub const HANDLER_PROFILE_REPLAY: &str = "replay";
-
-pub const EFFECT_RESOURCE_CLASS_DEFAULT: &str = "default";
-pub const EFFECT_DETERMINISM_DETERMINISTIC: &str = "deterministic";
-pub const EFFECT_DETERMINISM_NONDETERMINISTIC: &str = "nondeterministic";
-pub const EFFECT_REPLAY_CLASS_RECORDED: &str = "recorded";
-pub const EFFECT_REPLAY_CLASS_RECORD_REQUIRED: &str = "record-required";
-pub const EFFECT_REPLAY_CLASS_COMPATIBLE: &str = "compatible";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DeclaredEffect {
-    pub effect_id: String,
-    pub operation: String,
-    pub input_schema_ref: String,
-    pub output_schema_ref: String,
-    pub resource_class: String,
-    pub capability_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectManifestInput {
-    pub artifact_kind: String,
-    pub artifact_ref: String,
-    pub executor_kind: String,
-    pub declared_effects: Vec<DeclaredEffect>,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectManifest {
-    pub manifest_ref: String,
-    pub artifact_kind: String,
-    pub artifact_ref: String,
-    pub executor_kind: String,
-    pub declared_effects: Vec<DeclaredEffect>,
-    pub policy_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HandlerProfileInput {
-    pub profile: String,
-    pub handler_binding_refs: Vec<String>,
-    pub policy_ref: String,
-    pub capability_context_ref: String,
-    pub resource_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HandlerProfile {
-    pub profile_ref: String,
-    pub profile: String,
-    pub handler_binding_refs: Vec<String>,
-    pub policy_ref: String,
-    pub capability_context_ref: String,
-    pub resource_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectRequestInput {
-    pub artifact_ref: String,
-    pub effect_id: String,
-    pub operation: String,
-    pub handler_profile: String,
-    pub input_ref: String,
-    pub capability_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectRequest {
-    pub request_ref: String,
-    pub artifact_ref: String,
-    pub effect_id: String,
-    pub operation: String,
-    pub handler_profile: String,
-    pub input_ref: String,
-    pub capability_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectResponseInput {
-    pub request_ref: String,
-    pub decision: String,
-    pub output_ref: Option<String>,
-    pub diagnostics: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectResponse {
-    pub response_ref: String,
-    pub request_ref: String,
-    pub decision: String,
-    pub output_ref: Option<String>,
-    pub diagnostics: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectBindingReceiptInput {
-    pub decision: String,
-    pub manifest_ref: String,
-    pub handler_profile_ref: String,
-    pub request_ref: String,
-    pub effect_id: String,
-    pub operation: String,
-    pub handler_profile: String,
-    pub diagnostics: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectBindingReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub manifest_ref: String,
-    pub handler_profile_ref: String,
-    pub request_ref: String,
-    pub effect_id: String,
-    pub operation: String,
-    pub handler_profile: String,
-    pub diagnostics: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectScope {
-    pub run_ref: String,
-    pub session_ref: String,
-    pub actor_ref: Option<String>,
-    pub turn_ref: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HandlerBindingInput {
-    pub profile: String,
-    pub scope: EffectScope,
-    pub adapter_kind: String,
-    pub adapter_ref: String,
-    pub executor_preflight_ref: Option<String>,
-    pub policy_ref: String,
-    pub capability_context_ref: String,
-    pub context_ref: Option<String>,
-    pub resource_refs: Vec<String>,
-    pub operations: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HandlerBinding {
-    pub binding_ref: String,
-    pub profile: String,
-    pub scope: EffectScope,
-    pub adapter_kind: String,
-    pub adapter_ref: String,
-    pub executor_preflight_ref: Option<String>,
-    pub policy_ref: String,
-    pub capability_context_ref: String,
-    pub context_ref: Option<String>,
-    pub resource_refs: Vec<String>,
-    pub operations: Vec<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectHandleInput {
-    pub kind: String,
-    pub scope: EffectScope,
-    pub handler_binding_ref: String,
-    pub operations: Vec<String>,
-    pub capability_context_ref: String,
-    pub context_ref: Option<String>,
-    pub resource_refs: Vec<String>,
-    pub not_before: Option<u64>,
-    pub expires_at: Option<u64>,
-    pub revocation_refs: Vec<String>,
-    pub transfer: String,
-    pub parent_handle_ref: Option<String>,
-    pub evidence_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectHandle {
-    pub handle_ref: String,
-    pub kind: String,
-    pub scope: EffectScope,
-    pub handler_binding_ref: String,
-    pub operations: Vec<String>,
-    pub capability_context_ref: String,
-    pub context_ref: Option<String>,
-    pub resource_refs: Vec<String>,
-    pub not_before: Option<u64>,
-    pub expires_at: Option<u64>,
-    pub revocation_refs: Vec<String>,
-    pub transfer: String,
-    pub parent_handle_ref: Option<String>,
-    pub evidence_refs: Vec<String>,
-    pub checks: Vec<String>,
-    pub value: IoValue,
+/// Parses `value` in the kernel; the parsed record keeps the caller's `IOValue`.
+fn parse<T>(
+    value: &IoValue,
+    parser: impl FnOnce(&PackedValue) -> molten_capability_authority_core::denial::Result<T>,
+) -> Result<T> {
+    kernel(parser(&packed(value)?))
 }

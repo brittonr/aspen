@@ -38,13 +38,13 @@ For each applicable row, record the precise input change, expected refusal bound
 | Revocation | Is the target effective and applicable? | Target, effective time, matcher path, and refusal |
 | Missing caveat/policy/resource input | Are required inputs actually checked? | Exact omitted requirement and corresponding decision |
 
-Do not merge endpoint conventions silently: [currentness](../../../src/authority/parts/mod/p001/body.rs) rejects at context expiry equality, while [token diagnostics](../../../src/capability/parts/tokens/p001/body.rs) reject only above token expiry. Record this source-review discrepancy wherever a change crosses those APIs. Likewise, the convenience authority wrapper supplies several facts from the context itself; independent identity/key claims require caller evidence.
+Do not merge endpoint conventions silently: [currentness](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs) rejects at context expiry equality, while [token diagnostics](../../../crates/molten-capability-authority-core/src/credential/tokens/admission.rs) reject only above token expiry. Record this source-review discrepancy wherever a change crosses those APIs. Likewise, the convenience authority wrapper supplies several facts from the context itself; independent identity/key claims require caller evidence.
 
 ## Effect suppression and resource acceptance
 
 - [ ] **Does a denial prevent the effect, rather than annotate it?** Identify the early return or equivalent suppression in the real shell. The harness [denied branch](../../../src/harness/parts/runner/p001/body.rs) rolls back before step application; another integration needs its own evidence.
 - [ ] **Does the manifest/profile comparison use the changed inputs?** Require artifact/effect/operation identity, schema compatibility, resource class, capability requirements, and legitimate current policy/context refs.
-- [ ] **Are resources enforced outside the receipt?** The [profile helper](../../../src/effects/parts/mod/p009/body.rs) checks nonempty resource refs and support matching. Require the effect owner's actual resource-enforcement evidence rather than upgrading that list check into a capacity guarantee.
+- [ ] **Are resources enforced outside the receipt?** The [profile helper](../../../crates/molten-capability-authority-core/src/actions/findings.rs) checks nonempty resource refs and support matching. Require the effect owner's actual resource-enforcement evidence rather than upgrading that list check into a capacity guarantee.
 - [ ] **Are uncertain prior outcomes handled safely?** If the review involves a failed live invocation, establish its outcome before proposing another. No unconditional retry, deletion, or bypass is acceptable evidence of a safe policy transition.
 
 ## Worked review decision

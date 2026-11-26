@@ -797,6 +797,7 @@
         # package overrides; buildRustCrate does not read Cargo profiles.
         moltenOwnedCrates = [
           "molten"
+          "molten-capability-authority-core"
           "molten-composition-core"
           "molten-core"
           "molten-fastpath-core"
@@ -1019,6 +1020,32 @@
         # BLAKE3 of every resolution input (workspace manifest and lock, `.cargo/config.toml`,
         # `rust-toolchain.toml`, and the manifests of the kernel's path-dependency closure).
         noStdKernels = {
+          # r[impl molten.authority.no_std_capability_authority_kernel]
+          "molten-capability-authority-core" = {
+            # molten-core (no default features) supplies the nominal reference domains;
+            # molten-preserves-core supplies canonical packed values and BLAKE3 identity.
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "artifact-auth-core"
+              "artifact-binding-core"
+              "blake3"
+              "cfg-if"
+              "choregraph-history"
+              "constant_time_eq"
+              "content-identity-core"
+              "cpufeatures"
+              "molten-core"
+              "molten-preserves-core"
+              "schema-identity-core"
+              "schema-migration-core"
+              "serde"
+              "serde_core"
+              "transactional-reconciliation-core"
+            ];
+            compileProbeModule = "src/actions/usage.rs";
+            sourceProbeModule = "src/denial.rs";
+          };
           "molten-composition-core" = {
             linkedAllowlist = [ ];
             compileProbeModule = "src/judgment.rs";
@@ -3617,6 +3644,7 @@
                 '';
             # Full molten-core unit/property tests under the default std feature set.
             molten-core-tests = ws.test.check."molten-core";
+            molten-capability-authority-core-no-std = noStdKernelCheck "molten-capability-authority-core";
             molten-composition-core-no-std = noStdKernelCheck "molten-composition-core";
             molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";
             molten-preserves-core-no-std = noStdKernelCheck "molten-preserves-core";

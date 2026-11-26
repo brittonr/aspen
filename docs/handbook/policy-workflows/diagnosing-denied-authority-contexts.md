@@ -8,7 +8,7 @@ The [stale-authority companion](../../technical/capabilities/revocation-and-stal
 
 ## Symptom: a well-formed context still fails
 
-**Discriminating evidence:** inspect the diagnostic vector from [currentness](../../../src/authority/parts/mod/p001/body.rs), not merely whether the context parsed.
+**Discriminating evidence:** inspect the diagnostic vector from [currentness](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs), not merely whether the context parsed.
 
 | Diagnostic | Compare | Safe next action |
 |---|---|---|
@@ -25,11 +25,11 @@ Several diagnostics may apply simultaneously. Correcting one does not prove the 
 
 ## Symptom: a token looks usable but admission denies
 
-**Discriminating evidence:** inspect both proofset-boundary and per-token diagnostics in [token matching](../../../src/capability/parts/tokens/p001/body.rs). Proofset holder/session/context mismatches differ from token mismatches. Required policy/resource references are checked against proofset lists; token resource and ability are compared directly with the request.
+**Discriminating evidence:** inspect both proofset-boundary and per-token diagnostics in [token matching](../../../crates/molten-capability-authority-core/src/credential/tokens/admission.rs). Proofset holder/session/context mismatches differ from token mismatches. Required policy/resource references are checked against proofset lists; token resource and ability are compared directly with the request.
 
 An asterisk token scope additionally requires attenuation exactly `attenuated`. Caveats require matching supplied caveat strings. Revocation checks here concern issuer and delegation references in the supplied proofset revocation list; do not assume the helper consumes every serialized revocation-related field.
 
-**Safe next action:** retain the full diagnostic set and the token references associated with failures. In [aggregate admission](../../../src/capability/parts/tokens/p000/body.rs), one valid token does not cancel another token's diagnostics. A receipt can contain admitted-token references and still deny.
+**Safe next action:** retain the full diagnostic set and the token references associated with failures. In [aggregate admission](../../../crates/molten-capability-authority-core/src/credential/tokens/records.rs), one valid token does not cancel another token's diagnostics. A receipt can contain admitted-token references and still deny.
 
 **Stop condition:** do not strip inconvenient proofset members or caveats simply to obtain a passing result. Determine the intended proofset composition with its authority owner, then evaluate that legitimate input.
 
@@ -43,7 +43,7 @@ An asterisk token scope additionally requires attenuation exactly `attenuated`. 
 
 ## Symptom: effect profile says “stale or revoked”
 
-**Discriminating evidence:** [profile diagnostics](../../../src/effects/parts/mod/p009/body.rs) use that wording when profile and supplied current capability-context references differ. This comparison does not itself query a revocation service or prove which reason caused the difference. Policy-reference mismatch is checked separately.
+**Discriminating evidence:** [profile diagnostics](../../../crates/molten-capability-authority-core/src/actions/findings.rs) use that wording when profile and supplied current capability-context references differ. This comparison does not itself query a revocation service or prove which reason caused the difference. Policy-reference mismatch is checked separately.
 
 **Safe next action:** inspect who supplied `current_policy_ref` and `current_capability_context_ref`, and whether they belong to this request. For resource denial, distinguish an empty resource-reference list from absent enforcement of the referenced bounds. For effect support mismatch, compare schema refs, resource class, and capability vectors, including order.
 
@@ -51,7 +51,7 @@ An asterisk token scope additionally requires attenuation exactly `attenuated`. 
 
 ## Symptom: equivalent expiry or revocation inputs disagree
 
-Context currentness expires at equality; token expiry uses a strict greater-than comparison. The [revocation matcher](../../../src/authority/parts/mod/p004/body.rs) respects effective time, while the cleanup helper in the currentness implementation filters matching supplied assertions without that timing check. These are scoped source-review observations, not reproduced defects.
+Context currentness expires at equality; token expiry uses a strict greater-than comparison. The [revocation matcher](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs) respects effective time, while the cleanup helper in the currentness implementation filters matching supplied assertions without that timing check. These are scoped source-review observations, not reproduced defects.
 
 Identify the exact helper and time domain before interpreting the disagreement. Cleanup is not an admission check and is not a safe diagnostic command. Preserve state and escalate the contract question with the concrete callsite and boundary values. Never “repair” an incident by deleting authority-bound state or unconditionally retrying an effect whose outcome is unknown.
 
@@ -60,7 +60,8 @@ Identify the exact helper and time domain before interpreting the disagreement. 
 - [Handbook](../README.md)
 - [Stale-authority companion](../../technical/capabilities/revocation-and-stale-authority.md)
 - [Nominal reference non-claims](../../nominal-authority-references.md)
-- [Currentness diagnostics and cleanup](../../../src/authority/parts/mod/p001/body.rs)
-- [Token diagnostic rules](../../../src/capability/parts/tokens/p001/body.rs)
-- [Effect profile diagnostic rules](../../../src/effects/parts/mod/p009/body.rs)
+- [Currentness diagnostics](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs)
+- [Revocation cleanup](../../../crates/molten-capability-authority-core/src/delegation/admission/liveness.rs)
+- [Token diagnostic rules](../../../crates/molten-capability-authority-core/src/credential/tokens/admission.rs)
+- [Effect profile diagnostic rules](../../../crates/molten-capability-authority-core/src/actions/findings.rs)
 - [Denied-effect and tampered-evidence cases](../../../src/harness/parts/mod/tests/m000/p003/body.rs)

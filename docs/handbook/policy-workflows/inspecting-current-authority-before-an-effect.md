@@ -33,7 +33,7 @@ Do not “fix” a mismatch by copying the context's subject into the request. T
 
 ## 3. Check currentness facts and their provenance
 
-The [currentness implementation](../../../src/authority/parts/mod/p001/body.rs) denies grant epochs below the minimum or above the current epoch. Context validity begins at `not_before` and ends before `expires_at`. Nonempty context keys require an intersection with supplied current keys. Effective supplied revocations are checked against the context, subject, delegations, keys, and subject-bound capability references.
+The [currentness implementation](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs) denies grant epochs below the minimum or above the current epoch. Context validity begins at `not_before` and ends before `expires_at`. Nonempty context keys require an intersection with supplied current keys. Effective supplied revocations are checked against the context, subject, delegations, keys, and subject-bound capability references.
 
 Ask who supplied each fact and whether it is appropriate for this invocation. The helper does not discover new revocations, read a wall clock, or contact a key service. Its deterministic answer is only as current as the supplied facts.
 
@@ -43,7 +43,7 @@ Inspect wrapper use carefully: `admit_authority` takes the expected principal, m
 
 For token admission, inspect required policy and resource references against the proofset lists. These are membership checks, not evaluation of every referenced policy or measurement of resource availability. Token caveats are matched against the supplied caveat context; the helper does not independently establish the truth of those strings.
 
-At the effect boundary, [profile admission](../../../src/effects/parts/mod/p006/body.rs) takes current policy/context references, supported effect declarations, determinism/replay classes, and evidence. Its [diagnostics](../../../src/effects/parts/mod/p009/body.rs) check reference equality, nonempty binding/resource/evidence lists, and matching schemas, resource class, and capability lists. The caller still owns how “current” references are obtained and how resource bounds are actually enforced.
+At the effect boundary, [profile admission](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs) takes current policy/context references, supported effect declarations, determinism/replay classes, and evidence. Its [diagnostics](../../../crates/molten-capability-authority-core/src/actions/findings.rs) check reference equality, nonempty binding/resource/evidence lists, and matching schemas, resource class, and capability lists. The caller still owns how “current” references are obtained and how resource bounds are actually enforced.
 
 Then inspect request admission: declared effect/operation, artifact identity, handler profile, and required capability references must match. Neither a profile receipt nor a request binding receipt should be promoted to an operating-system capability.
 
@@ -64,8 +64,9 @@ Approval should name the exact integration and input snapshot reviewed. Missing 
 - [Handbook](../README.md)
 - [Nominal reference contract](../../nominal-authority-references.md)
 - [Stale-authority companion](../../technical/capabilities/revocation-and-stale-authority.md)
-- [Currentness and wrapper](../../../src/authority/parts/mod/p001/body.rs)
-- [Capability and revocation matching](../../../src/authority/parts/mod/p004/body.rs)
-- [Token matching rules](../../../src/capability/parts/tokens/p001/body.rs)
+- [Currentness and admission](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs)
+- [Authority `IOValue` wrapper](../../../src/authority/parts/mod/p000/body.rs)
+- [Capability matching](../../../crates/molten-capability-authority-core/src/delegation/rules.rs)
+- [Token matching rules](../../../crates/molten-capability-authority-core/src/credential/tokens/admission.rs)
 - [Currentness negative cases](../../../src/authority/parts/mod/tests/m000/p001/body.rs)
 - [Effect profile contract](../../effect-manifest-profiles.md)

@@ -11,6 +11,7 @@ fn required_surfaces() -> Vec<AuditSurface> {
         surface("effect-handlers", &[
             "src/effects/**/*.rs",
             "src/resources/**/*.rs",
+            "crates/molten-capability-authority-core/src/**/*.rs",
             "crates/molten-resources-core/src/**/*.rs",
         ]),
         surface("plugin-host", &["src/plugin/**/*.rs", "docs/plugin-extension-contracts/**/*.ncl"]),

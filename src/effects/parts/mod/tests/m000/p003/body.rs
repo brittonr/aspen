@@ -122,7 +122,7 @@
         let parent = effect_handle_value(&EffectHandleInput {
             kind: ADAPTER_KIND_STORAGE.to_string(),
             scope: scope.clone(),
-            handler_binding_ref: canonical_hash(&binding).expect("binding ref"),
+            handler_binding_ref: crate::preserves_rail::canonical_hash(&binding).expect("binding ref"),
             operations: vec!["read".to_string(), "write".to_string()],
             capability_context_ref: capability_ref.clone(),
             context_ref: None,
@@ -138,7 +138,7 @@
         let repeated_parent = effect_handle_value(&EffectHandleInput {
             kind: ADAPTER_KIND_STORAGE.to_string(),
             scope: scope.clone(),
-            handler_binding_ref: canonical_hash(&binding).expect("binding ref again"),
+            handler_binding_ref: crate::preserves_rail::canonical_hash(&binding).expect("binding ref again"),
             operations: vec!["read".to_string(), "write".to_string()],
             capability_context_ref: capability_ref.clone(),
             context_ref: None,
@@ -151,7 +151,10 @@
             evidence_refs: vec![fake_ref(&format!("parent-evidence-{salt}"))],
         })
         .expect("repeated parent");
-        assert_eq!(canonical_hash(&parent).unwrap(), canonical_hash(&repeated_parent).unwrap());
+        assert_eq!(
+            crate::preserves_rail::canonical_hash(&parent).unwrap(),
+            crate::preserves_rail::canonical_hash(&repeated_parent).unwrap()
+        );
         let child = attenuated_handle_value(&parent, &HandleAttenuationInput {
             scope: scope.clone(),
             operations: vec![operation.to_string()],
