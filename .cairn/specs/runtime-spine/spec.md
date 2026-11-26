@@ -4046,3 +4046,42 @@ r[molten.runtime_spine.no_std_preserves_packed_kernel] Aspen MUST provide a `#![
 - GIVEN non-canonical set/dictionary ordering, over-budget nesting depth, uppercase `blake3:` hex, or a prohibited token inside an `Embedded` (`0x86`) value
 - WHEN `molten-preserves-core` decodes or scans the payload
 - THEN it MUST reject non-canonical/over-budget bytes and MUST detect the marker inside `Embedded`.
+
+### Requirement: Canonical Preserves identities are collision-free, unique, lowercase-normalized, and traverse Embedded values
+r[molten.runtime_spine.canonical_preserves_identity_and_embedded_scan] All canonical identities and receipts MUST be hashed over canonical packed Preserves with domain separation and closed typed fields—never `serde_json::to_vec`, Rust `Debug` (`{:?}`), or unframed delimited strings. Structural scans MUST traverse Preserves `Embedded` (`#:<...>`) values, `Option<ContentRef>` MUST have one unique canonical encoding, and `blake3:` digest validation MUST reject uppercase hex uniformly across `molten-core` and `src/`.
+
+#### Scenario: Embedded payload cannot evade security or content-ref scans
+- GIVEN an `<ambient-token>` or `<secret>` wrapped inside a Preserves `Embedded` value (`#:<...>`)
+- WHEN `find_ambient_job_token`, `find_sensitive_structural_marker`, or `contains_structural_content_ref` scans the value
+- THEN traversal MUST descend into the embedded value and detect the marker.
+
+#### Scenario: Uppercase digest or bare optional content ref denies canonical decoding
+- GIVEN a `blake3:` digest containing uppercase `A..=F` or a bare `"blake3:..."` where `<some "blake3:...">` is required
+- WHEN canonical decoding or core validation runs
+- THEN it MUST reject the non-canonical representation.
+
+### Requirement: Runtime Dataspace enforces monotonic counters, validated recorded RNG, honest rollback receipts, actor-attributed facet turns, and ForceRun precedence
+r[molten.runtime_spine.dataspace_determinism_and_rollback_integrity] Dataspace transitions MUST prevent `logical_time` regression and `u64::MAX` overflow, MUST validate recorded `Effect::Random` values against `upper`, MUST NOT emit `TurnCommitted` or `Pass` receipts for rolled-back retractions, MUST attribute facet turns to their owning actor and notify observers on facet-stop retractions, and MUST prioritize `ForceRun` over `DependencyGated` demands.
+
+#### Scenario: Rolled-back retraction does not emit TurnCommitted
+- GIVEN an actor attempts to retract an assertion it does not hold
+- WHEN `apply_step_with_predicate_receipt` executes
+- THEN it MUST record rollback without appending `Event::TurnCommitted` or returning a `Pass` commit receipt.
+
+#### Scenario: Recorded clock regression or out-of-range RNG denies replay
+- GIVEN a recorded clock value less than `before.logical_time`, equal to `u64::MAX`, or a recorded random value `>= upper`
+- WHEN `recorded_effect_response_transition` runs
+- THEN it MUST fail closed with a typed replay error.
+
+### Requirement: Envelopes, membership commits, context profiles, DAG sync, generic transport shells, SpaceWasm, and node-host storage fail closed on bypasses
+r[molten.runtime_spine.admission_and_capability_hardening] `Envelope` deserialization MUST enforce checked parsers for `ActorId`, `Capability`, and `EvidenceRef`; `raft::membership::commit` MUST bind preflight receipts to the exact request; generic registered transport shells MUST prevent request replay; `context-profile` `merge_refs` MUST reject conflicting `retention_refs`; `dag_sync` MUST refresh authority/resources per transfer; `spacewasm` MUST bind `policy_json` digest to `authority_ref` and reject `/` in actor names; and node-host filesystem capabilities MUST isolate stage cleanup per writer and prevent symlink/mode TOCTOU.
+
+#### Scenario: Unvalidated Envelope token or mismatched membership preflight denies
+- GIVEN a serialized `Envelope` with an empty/oversized `ActorId` or a `raft::membership::commit` reusing an unrelated passing preflight receipt
+- WHEN admission or deserialization runs
+- THEN it MUST fail closed with a typed error.
+
+#### Scenario: Conflicting retention override or replayed generic transport request denies
+- GIVEN a conflicting `retention_refs` override in `context-profile` or a second execution of the same `request_ref` in generic `fabric_transport/shell.rs`
+- WHEN the operation executes
+- THEN it MUST deny rather than passing or replaying.

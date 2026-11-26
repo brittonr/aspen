@@ -272,7 +272,6 @@ molten.collaboration_scope.effective_audience
 molten.collaboration_scope.effective_audience.allowed
 molten.collaboration_scope.effective_audience.floor
 molten.collaboration_scope.effective_audience.partial-denial
-molten.collaboration_scope.membership_currentness
 molten.collaboration_scope.membership_currentness.current
 molten.collaboration_scope.membership_currentness.removed
 molten.collaboration_scope.nominal_model

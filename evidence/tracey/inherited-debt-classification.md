@@ -30,9 +30,9 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 33 | `.cairn/specs/runtime-patterns/spec.md` |
 | 32 | `.cairn/specs/local-structured-rewrite/spec.md` |
 | 27 | `.cairn/specs/local-evaluation-cache/spec.md` |
-| 26 | `.cairn/specs/collaboration-scope/spec.md` |
 | 26 | `.cairn/specs/delivery/spec.md` |
 | 26 | `.cairn/specs/remote-artifact-sync/spec.md` |
+| 25 | `.cairn/specs/collaboration-scope/spec.md` |
 | 25 | `.cairn/specs/unison-typed-storage/spec.md` |
 | 25 | `.cairn/specs/upgrade-sessions/spec.md` |
 | 23 | `.cairn/specs/evaluation-cache/spec.md` |
@@ -108,7 +108,7 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 29 | `haskell_patterns` |
 | 28 | `choreography` |
 | 27 | `local_eval_cache` |
-| 26 | `collaboration_scope` |
+| 25 | `collaboration_scope` |
 | 25 | `consensus` |
 | 25 | `prod_ops` |
 | 24 | `node_runtime` |

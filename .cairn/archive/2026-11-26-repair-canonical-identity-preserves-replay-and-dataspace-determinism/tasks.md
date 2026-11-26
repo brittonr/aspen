@@ -6,7 +6,7 @@
 - [x] [serial] Fix Runtime Dataspace (`src/runtime/dataspace/parts/state/{p000..p004}/body.rs`): checked monotonic `logical_time`/`effect_sequence`, recorded `Effect::Random` `value < upper` check, honest rollback receipt without `TurnCommitted`, real actor IDs and observer retraction notifications on facet turns/stops, and `ForceRun` precedence over `DependencyGated`. r[molten.runtime_spine.dataspace_determinism_and_rollback_integrity]
 - [x] [parallel] Fix World Replay (`src/world_replay/boundary/sealed.rs` validate-before-pop + violation tracking, `adapters.rs` trace-to-record binding, `crates/molten-core/src/world_replay/comparison.rs` full root/field comparison). r[molten.world_commit.replay_sealed_observation_and_full_comparison]
 - [x] [parallel] Fix Prolly Map `rebalance_last_group` (`crates/molten-core/src/prolly_map/tree/build.rs`) to enforce `max_node_bytes`, and enable `cranelift_nan_canonicalization(true)` plus synchronous single-call enforcement in `src/harness/wasm/parts/executor/p000/body.rs`. r[molten.prolly.rebalance_enforces_max_node_bytes] r[molten.wasm.harness_nan_canonicalization_and_sync_call_limit]
-- [ ] [serial] Add positive/negative regression and Hegel property tests for every defect above and run focused suites, Clippy, Octet, and strict Cairn validation. r[molten.runtime_spine.canonical_preserves_identity_and_embedded_scan] r[molten.runtime_spine.dataspace_determinism_and_rollback_integrity] r[molten.fabric_simulation.collision_free_workload_and_complete_comparison] r[molten.world_commit.replay_sealed_observation_and_full_comparison] r[molten.prolly.rebalance_enforces_max_node_bytes] r[molten.wasm.harness_nan_canonicalization_and_sync_call_limit]
+- [x] [serial] Add positive/negative regression and Hegel property tests for every defect above and run focused suites, Clippy, Octet, and strict Cairn validation. r[molten.runtime_spine.canonical_preserves_identity_and_embedded_scan] r[molten.runtime_spine.dataspace_determinism_and_rollback_integrity] r[molten.fabric_simulation.collision_free_workload_and_complete_comparison] r[molten.world_commit.replay_sealed_observation_and_full_comparison] r[molten.prolly.rebalance_enforces_max_node_bytes] r[molten.wasm.harness_nan_canonicalization_and_sync_call_limit]
 
 ## Verification (2026-11-26, tasks 4–6: dataspace, world replay, prolly rebalance, Wasm harness)
 
@@ -127,3 +127,13 @@ All three now use the shared lowercase validator `crate::fabric::valid_blake3_re
 - `cargo test -p molten-core --lib`: 826 passed. `cargo test -p molten --test content_replication`: 12 passed. Clippy (`-p molten -p molten-core -p molten-node-host --all-targets -D warnings`): exit 0.
 - `docs/technical/README.md` keeps a canonical-identity entry, and the article records the fix as tracked, until it is merged.
 - **Final task unchecked** until this fix lands on `molten`.
+
+## Verification (2026-11-26, integration closure)
+
+The review fix is on `molten`: `origin/molten` moved from `fe80efa2c` to `8a57afe3f`, which contains the three lowercase-digest boundaries and their regressions. `docs/technical/README.md` no longer lists a canonical-identity discrepancy, and the article records it as resolved.
+
+Checks on `8a57afe3f`:
+- `aremote 'cargo nextest run --workspace --profile ci'`: 3,730 passed, 41 skipped.
+- `anix flake check --keep-going`: all checks passed.
+- Workspace `cargo octet check`: clean, 0 findings. `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean.
+- Strict `cairn validate`: valid.

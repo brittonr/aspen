@@ -204,7 +204,6 @@ specification	source_area	class	requirement_id
 .cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.effective_audience.allowed
 .cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.effective_audience.floor
 .cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.effective_audience.partial-denial
-.cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.membership_currentness
 .cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.membership_currentness.current
 .cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.membership_currentness.removed
 .cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.nominal_model

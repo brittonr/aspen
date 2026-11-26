@@ -42,14 +42,14 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3161,
-  referenced = 1188,
-  covered = 700,
-  uncovered = 2461,
+  requirements = 3173,
+  referenced = 1200,
+  covered = 713,
+  uncovered = 2460,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "ebaf9c6f57491231ec185c3d8a7fdbc683decf0929ce03fb64e8568323ec2b50",
+  uncovered_list_blake3 = "76be5b6530bbdf982b3e1807b4fd96265a0ade6655d2094e35f48bf4e7a5a686",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -74,7 +74,12 @@ let metadata | BaselineMetadata = {
   # `harden-world-promotion-head-and-merge-semantics` then accepted fourteen requirements (3,161), all carrying
   # compiled `impl` and `verify` markers once `molten.project.molten_preserves_core_no_std_gate` gained its
   # verify marker on the kernel's encoder round-trip property, so covered rose to 700 and the 2,461-entry
-  # baseline is unchanged.
+  # baseline is unchanged. Merging the live Raft liveness repairs gave
+  # `molten.collaboration_scope.membership_currentness` a compiled `verify` marker beside its existing `impl`
+  # (the applied-index tests in `src/collaborationscope/simulation/indextests.rs`), so it left the debt list
+  # (2,460). Archiving `repair-canonical-identity-preserves-replay-and-dataspace-determinism` and
+  # `fix-authority-bypasses-and-sandbox-isolation` then accepted twelve requirements (3,173), all carrying
+  # compiled `impl` and `verify` markers, so covered rose to 713.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

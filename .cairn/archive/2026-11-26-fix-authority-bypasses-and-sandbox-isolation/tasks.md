@@ -6,7 +6,7 @@
 - [x] [serial] Fix tautological `admit_authority`, empty-key/any-key bypass in `authority_grant_currentness`, and `effective_at`/`target_kind` filtering in `cleanup_for_revocation` (`src/authority/parts/mod/p001/body.rs`). r[molten.authority.independent_currentness_and_revocation_bounds]
 - [x] [serial] Fix `fabric_crypto_identity` (`file/parts/adapter/{p001,p002}/body.rs`, `tpm2.rs`) to stop overwriting `signer_public_ref`, eliminate double-read TOCTOU, and scope revocation checks to handle/generation. r[molten.authority.crypto_adapter_exact_verification_and_scoped_revocation]
 - [x] [parallel] Fix `Envelope` Serde validation (`src/runtime/envelope/mod.rs`), `raft::membership::commit` request binding (`src/raft/membership.rs`), generic transport shell replay tracking (`src/fabric_transport/shell.rs`), `context-profile` `retention_refs` conflict checks (`src/operator/context/parts/profile/p000/body.rs`), `dag_sync` per-transfer authority refresh (`src/dag_sync/service.rs`), `spacewasm` policy digest and actor URI checks (`src/spacewasm/admission.rs`), and node-host stage-file/symlink/mode TOCTOU (`publication.rs`, `authority.rs`, `reliability/authority/storage.rs`, `executable_extent/store.rs`). r[molten.runtime_spine.admission_and_capability_hardening]
-- [ ] [serial] Update resolved discrepancy notes in `docs/technical/` and run focused security/admission suites, Clippy, Octet, and strict Cairn validation. r[molten.system_extension.independent_authority_and_output_gate] r[molten.bounded_execution.steel_sandbox_and_real_bounds] r[molten.authority.independent_currentness_and_revocation_bounds] r[molten.runtime_spine.admission_and_capability_hardening]
+- [x] [serial] Update resolved discrepancy notes in `docs/technical/` and run focused security/admission suites, Clippy, Octet, and strict Cairn validation. r[molten.system_extension.independent_authority_and_output_gate] r[molten.bounded_execution.steel_sandbox_and_real_bounds] r[molten.authority.independent_currentness_and_revocation_bounds] r[molten.runtime_spine.admission_and_capability_hardening]
 
 ## Verification (2026-11-26, tasks 1–3: native authority/effect gate, Steel sandbox, live execution binding)
 
@@ -120,3 +120,13 @@ Tests added: `fabric_execution::tests::binding::{live_adapter_child_observes_the
 - `aremote 'cargo octet check --artifact-dir target/octet'` — no new findings against the pre-change baseline (per rule and file); new files `src/fabric_execution/handle.rs` and `tests/interpreter.rs` have none. Findings that predate this change remain in `capability_qualification/products/effect.rs`, `products/mod.rs`, `mod.rs`, `matrix.rs` and `tests.rs`.
 - `anix build -L .#checks.x86_64-linux.nextest` — 2682 run, 2682 passed, 40 skipped; `ci-test-run … decision=pass`. Only the test-helper module rename `tests/shell.rs` → `tests/interpreter.rs` (for Octet) followed this build; the dev-shell run above covers it.
 - `cairn validate --root . --policy …/cairn-policy.json --strict` — valid.
+
+## Verification (2026-11-26, integration closure)
+
+OctetSweep cleared the 58 findings listed in the final validation. Splits and renames left behavior unchanged. The live-adapter sandbox fix above is merged. On `8a57afe3f`, now on `molten`:
+- `aremote 'cargo nextest run --workspace --profile ci'`: 3,730 passed, 41 skipped, including every security and admission regression named above.
+- `anix flake check --keep-going`: all checks passed, including the hermetic `checks.nextest` that the hardened live adapter had broken.
+- Workspace `cargo octet check`: clean, 0 findings. `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean.
+- Strict `cairn validate`: valid.
+
+Known limitation: executables that select their behavior from `argv[0]` (multicall binaries such as BusyBox) cannot run through the live adapter. The adapter spawns the measured handle path, and `bounded-exec` has no separate `argv[0]` yet. Such a run fails closed.
