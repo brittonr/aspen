@@ -27,16 +27,6 @@ fn validate_host_support(status: &str) -> Result<()> {
     }
 }
 
-fn validate_vm_evidence_scope(scope: &str) -> Result<()> {
-    match scope {
-        NIXOS_VM_SCOPE_FIXTURE_METADATA
-        | NIXOS_VM_SCOPE_EXECUTABLE_VM
-        | NIXOS_VM_SCOPE_AGGREGATE_INDEX
-        | NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY => Ok(()),
-        other => Err(MoltenError::invalid_harness(format!("unsupported nixos VM evidence scope {other}"))),
-    }
-}
-
 fn validate_optional_ref(label: &str, reference: Option<&str>) -> Result<()> {
     if let Some(value) = reference {
         validate_content_ref(value)
@@ -124,8 +114,4 @@ fn optional_text_value(value: Option<&str>) -> IoValue {
 
 fn check_value(name: &'static str, status: &'static str) -> IoValue {
     record("check", vec![string(name), string(status)])
-}
-
-fn status(is_passing: bool) -> &'static str {
-    if is_passing { "pass" } else { "deny" }
 }

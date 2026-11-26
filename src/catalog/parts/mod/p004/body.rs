@@ -273,7 +273,11 @@ fn octet_evidence_labels(value: &IoValue) -> Result<Option<Vec<String>>> {
             format!("octet-findings-critical:{critical}"),
         ]));
     }
-    if let Some(fields) = value.collect_simple_record("octet-fingerprint-evidence-v1", Some(7)) {
+    // Eight fields since the fingerprint binds the gated source closure; archived evidence has seven.
+    let fingerprint = value
+        .collect_simple_record("octet-fingerprint-evidence-v1", Some(8))
+        .or_else(|| value.collect_simple_record("octet-fingerprint-evidence-v1", Some(7)));
+    if let Some(fields) = fingerprint {
         let source_paths = record_sequence_len(&fields[3], "source-paths")?;
         let object_count = record_u64(&fields[4], "object-count")?;
         let pure_cache_blocked = record_u64(&fields[5], "pure-cache-blocked")?;

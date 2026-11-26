@@ -74,6 +74,7 @@ fn parse_node_evidence(value: &IoValue) -> Result<ParsedNodeEvidence> {
     Ok(ParsedNodeEvidence {
         node: required_record_string(&node[NODE_NAME_INDEX], "node", "node evidence node")?,
         state_root: required_record_string(&node[NODE_STATE_ROOT_INDEX], "state-root", "node evidence state root")?,
+        identity_ref: optional_record_ref(&node[NODE_IDENTITY_INDEX], "identity-receipt", "node identity")?,
         startup_ref: required_record_ref(&node[NODE_STARTUP_INDEX], "startup-receipt", "node startup")?,
         health_ref: required_record_ref(&node[NODE_HEALTH_INDEX], "health-receipt", "node health")?,
         control_loop_ref: required_record_ref(
@@ -84,6 +85,18 @@ fn parse_node_evidence(value: &IoValue) -> Result<ParsedNodeEvidence> {
         heartbeat_ref: required_record_ref(&node[NODE_HEARTBEAT_INDEX], "heartbeat-receipt", "node heartbeat")?,
         log_refs: required_ref_sequence_record(&node[NODE_LOGS_INDEX], "logs", "node logs")?,
     })
+}
+
+/// `<label <some "ref">>` or `<label <none>>`.
+fn optional_record_ref(value: &Value<IoValue>, label: &str, context: &str) -> Result<Option<String>> {
+    let record = simple_field_record(value, label, context)?;
+    let inner = value_to_iovalue(&record[0]);
+    if inner.collect_simple_record("none", Some(0)).is_some() {
+        return Ok(None);
+    }
+    let reference = required_record_string(&record[0], "some", context)?;
+    crate::preserves_rail::validate_content_ref(&reference)?;
+    Ok(Some(reference))
 }
 
 fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun> {

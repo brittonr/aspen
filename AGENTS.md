@@ -66,7 +66,8 @@ cargo octet check --artifact-dir target/octet
 cargo octet check -p molten --artifact-dir target/octet-lib -- --lib
 
 nix build .#checks.x86_64-linux.nextest             # hermetic test check
-nix build .#checks.x86_64-linux.nixos-vm-multinode  # actual VM integration
+nix build .#checks.x86_64-linux.nixos-vm-multinode  # two signed nodes: real VM execution, derived shard receipt
+nix build .#checks.x86_64-linux.nixos-vm-unsigned-startup-denial  # unsigned build fails closed; no node logic
 nix flake check                                  # full CI rail
 ```
 

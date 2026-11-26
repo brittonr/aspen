@@ -24,12 +24,20 @@
             key,
             revocations: &[],
         });
-        assert_eq!(promotion.decision, "pass");
+        assert_eq!(promotion.decision, "pass", "{:?}", promotion.diagnostics);
         assert_eq!(crate::ledger::artifact_kind(&promotion.value), "release-promotion-gate-receipt");
+        let fixture = candidate_fixture("promotion-pass");
+        let gate = crate::preserves_rail::parse_text(std::str::from_utf8(&fixture.octet).expect("gate text"))
+            .expect("gate value");
+        assert_eq!(promotion.octet_ref, crate::preserves_rail::canonical_hash(&gate).expect("gate ref"));
+        let binding = crate::preserves_rail::parse_text(std::str::from_utf8(&fixture.cairn).expect("binding text"))
+            .expect("binding value");
+        assert_eq!(promotion.cairn_ref, crate::preserves_rail::canonical_hash(&binding).expect("binding ref"));
         let revocation = signed_revocation(key);
         assert_revoked_promotion(case, signed_bundle_verify, key, &revocation);
         assert_missing_source_promotion(case, signed_bundle_verify, key);
         assert_stale_output_promotion(case, signed_bundle_verify, key);
+        assert_placeholder_evidence_promotion(case, signed_bundle_verify, key);
     }
 
     fn signed_revocation(key: &SignedReceiptKey) -> SignedReceiptKeyRevocation {
@@ -103,20 +111,8 @@
     }
 
     fn promotion_receipt(input: PromotionInput<'_>) -> ReleasePromotionGateReceipt {
-        release_promotion_gate_receipt_value(&ReleasePromotionGateInput {
-            output_path: input.output_path,
-            bundle_verify_value: input.bundle_verify_value,
-            source_evidence: input.source_evidence,
-            octet_evidence: "octet:clean",
-            cairn_evidence: "cairn:strict-validate",
-            signed_keys: std::slice::from_ref(input.key),
-            signed_key_revocations: input.revocations,
-            signed_trust_root: "release-root",
-            signed_signer: Some("release-signer"),
-            signed_key_ref: Some(&input.key.key_ref),
-            signed_key_id: Some("release-key-1"),
-        })
-        .expect("promotion receipt")
+        let fixture = candidate_fixture("promotion-receipt");
+        promotion_receipt_with_evidence(&input, &fixture, &fixture.octet, &fixture.cairn)
     }
 
     fn assert_signed_denials(case: &NixCase, signed_members: &[IoValue], key: &SignedReceiptKey) {

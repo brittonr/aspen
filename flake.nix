@@ -1266,17 +1266,32 @@
           moltenVmNodeModule = moltenVmNodeModule;
         };
 
+        # VM guests trust the runtime-only guest profile: the node binary, its runtime cohort and
+        # the gate cohort, not the full binding's retained 85 GB build closure.
+        guestRuntimeBinding = import ./nix/guest-runtime-binding.nix {
+          inherit pkgs;
+          fullBinding = startupSourceBinding;
+        };
+
+        vmMultinodeCheck = import ./nix/vm-multinode-check.nix {
+          inherit pkgs sourceForConfigChecks;
+          sourceBinding = guestRuntimeBinding;
+          moltenVmNodeModule = moltenVmNodeModule;
+        };
+
         vmMoltenModule = import ./nix/vm-molten-module.nix {
           inherit pkgs startupSourceBinding;
           moltenModule = self.nixosModules.molten;
         };
 
+        # `sourceBinding` is the signed output a node admits, or null for an unsigned node.
         moltenVmNodeModule =
-          provisionSourceGate: nodeId:
+          sourceBinding: nodeId:
           { pkgs, ... }:
           let
             inherit (pkgs) lib;
-            nodeBinary = if provisionSourceGate then startupSourceBinding else moltenPkg;
+            provisionSourceGate = sourceBinding != null;
+            nodeBinary = if provisionSourceGate then sourceBinding else moltenPkg;
             sourceTrustProvision = pkgs.writeShellScript "molten-vm-source-trust-${nodeId}" ''
               set -euo pipefail
               state=/var/lib/molten
@@ -1292,12 +1307,12 @@
                 public=$(nix --extra-experimental-features 'nix-command blake3-hashes' \
                   key convert-secret-to-public < "$key")
                 nix --extra-experimental-features 'nix-command blake3-hashes' \
-                  store sign --key-file "$key" ${startupSourceBinding}
-                binding=$(b3sum ${startupSourceBinding}/binding.json | cut -d' ' -f1)
-                policy=$(b3sum ${startupSourceBinding}/policy | cut -d' ' -f1)
-                profile=$(b3sum ${startupSourceBinding}/profile | cut -d' ' -f1)
+                  store sign --key-file "$key" ${sourceBinding}
+                binding=$(b3sum ${sourceBinding}/binding.json | cut -d' ' -f1)
+                policy=$(b3sum ${sourceBinding}/policy | cut -d' ' -f1)
+                profile=$(b3sum ${sourceBinding}/profile | cut -d' ' -f1)
                 printf '{"schema":"molten-node-source-trust-v1","nix":"%s","output":"%s","public_key":"%s","selection":{"binding_ref":"blake3:%s","policy_ref":"blake3:%s","profile_ref":"blake3:%s"}}\n' \
-                  "${pkgs.nix}/bin/nix" "${startupSourceBinding}" "$public" "$binding" "$policy" "$profile" \
+                  "${pkgs.nix}/bin/nix" "${sourceBinding}" "$public" "$binding" "$policy" "$profile" \
                   > "$state/source-gate-trust.json"
                 chown molten:molten "$state/source-gate-trust.json"
                 chmod 600 "$state/source-gate-trust.json"
@@ -1415,45 +1430,6 @@
 
         checks =
           let
-            vmShardCheck =
-              shardId:
-              pkgs.runCommand "molten-${shardId}"
-                {
-                  nativeBuildInputs = [ moltenPkg ];
-                }
-                ''
-                  set -euo pipefail
-                  mkdir -p "$out"
-                  make_ref() {
-                    label=$1
-                    file="$TMPDIR/$label.preserves"
-                    printf '<vm-shard-fixture "%s">\n' "$label" > "$file"
-                    summary=$(molten test nixos-vm show "$file")
-                    ref=''${summary#* ref=}
-                    ref=''${ref%% *}
-                    printf '%s\n' "$ref"
-                  }
-                  scenario_ref=$(make_ref "scenario-${shardId}")
-                  topology_ref=$(make_ref "topology-${shardId}")
-                  package_ref=$(make_ref "package-${shardId}")
-                  node_ref=$(make_ref "node-evidence-${shardId}")
-                  child_ref=$(make_ref "child-${shardId}")
-                  log_ref=$(make_ref "log-${shardId}")
-                  molten test nixos-vm shard-run \
-                    --shard-id ${shardId} \
-                    --scenario-fixture-ref "$scenario_ref" \
-                    --topology-ref "$topology_ref" \
-                    --package-ref "$package_ref" \
-                    --node-evidence-ref "$node_ref" \
-                    --child-receipt-ref "$child_ref" \
-                    --diagnostic-log-ref "$log_ref" \
-                    --claimed-decision pass \
-                    --caveat 'Nix shard check emits bounded fixture evidence only' \
-                    --out "$out/shard.preserves" \
-                    > "$out/shard.txt"
-                  grep -q nixos-vm-shard-run-v1 "$out/shard.preserves"
-                  grep -q 'decision "pass"' "$out/shard.preserves"
-                '';
             capStdStoreAuthorityCheck =
               pkgs.runCommand "molten-cap-std-store-authority"
                 {
@@ -3818,67 +3794,16 @@
                   touch "$out"
                 '';
 
-            nixos-vm-smoke = vmShardCheck "nixos-vm-smoke";
-            nixos-vm-live-control = vmShardCheck "nixos-vm-live-control";
-            nixos-vm-service-job = vmShardCheck "nixos-vm-service-job";
-            nixos-vm-restart = vmShardCheck "nixos-vm-restart";
-            nixos-vm-fault = vmShardCheck "nixos-vm-fault";
-            nixos-vm-aggregate =
-              pkgs.runCommand "molten-nixos-vm-aggregate"
-                {
-                  nativeBuildInputs = [ moltenPkg ];
-                }
-                ''
-                  set -euo pipefail
-                  mkdir -p "$out"
-                  shard_ref() {
-                    summary=$(molten test nixos-vm show "$1/shard.preserves")
-                    ref=''${summary#* ref=}
-                    ref=''${ref%% *}
-                    printf '%s\n' "$ref"
-                  }
-                  make_ref() {
-                    label=$1
-                    file="$TMPDIR/$label.preserves"
-                    printf '<vm-aggregate-fixture "%s">\n' "$label" > "$file"
-                    summary=$(molten test nixos-vm show "$file")
-                    ref=''${summary#* ref=}
-                    ref=''${ref%% *}
-                    printf '%s\n' "$ref"
-                  }
-                  topology_ref=$(make_ref topology-aggregate)
-                  package_ref=$(make_ref package-aggregate)
-                  manifest_ref=$(make_ref manifest-aggregate)
-                  smoke_ref=$(shard_ref ${nixos-vm-smoke})
-                  live_ref=$(shard_ref ${nixos-vm-live-control})
-                  service_ref=$(shard_ref ${nixos-vm-service-job})
-                  restart_ref=$(shard_ref ${nixos-vm-restart})
-                  fault_ref=$(shard_ref ${nixos-vm-fault})
-                  molten test nixos-vm aggregate \
-                    --topology-ref "$topology_ref" \
-                    --package-ref "$package_ref" \
-                    --manifest-ref "$manifest_ref" \
-                    --required-shard-id nixos-vm-smoke \
-                    --required-shard-id nixos-vm-live-control \
-                    --required-shard-id nixos-vm-service-job \
-                    --required-shard-id nixos-vm-restart \
-                    --required-shard-id nixos-vm-fault \
-                    --shard-ref "$smoke_ref" \
-                    --shard-ref "$live_ref" \
-                    --shard-ref "$service_ref" \
-                    --shard-ref "$restart_ref" \
-                    --shard-ref "$fault_ref" \
-                    --caveat 'aggregate check indexes child shard fixture evidence only' \
-                    --out "$out/aggregate.preserves" \
-                    > "$out/aggregate.txt"
-                  grep -q nixos-vm-multinode-aggregate-v1 "$out/aggregate.preserves"
-                  grep -q 'decision "pass"' "$out/aggregate.preserves"
-                '';
-
+            # r[impl molten.evidence_gates.flake_checks_canonical_non_circular]
+            # Drift over Aspen's real spec tree: two independent executions must agree, and a mutated
+            # copy of a real spec must be reported as drift. No output is copied onto another.
             deterministic-drift-gate =
               pkgs.runCommand "molten-deterministic-drift-gate"
                 {
-                  nativeBuildInputs = [ moltenPkg ];
+                  nativeBuildInputs = [
+                    moltenPkg
+                    pkgs.bash
+                  ];
                   src = sourceForConfigChecks;
                 }
                 ''
@@ -3886,91 +3811,147 @@
                   mkdir -p "$out"
                   cp -R $src source
                   chmod -R u+w source
-                  cd source
-
-                  printf '%s\n' '<release-evidence-fixture "stable">' > left.preserves
-                  cp left.preserves right.preserves
-                  molten test drift compare \
-                    --workflow release-evidence \
-                    --left left.preserves \
-                    --right right.preserves \
-                    --out "$out/drift-pass.preserves" \
-                    > "$out/drift-pass.txt"
-
+                  repo="$PWD/source"
+                  # The real tree lacks coverage inputs, so the manifest denies; drift compares the
+                  # canonical manifests themselves, which both executions must still produce.
+                  scan='molten test traceability scan --root "$1" --out "$2/traceability.preserves" > /dev/null 2>&1 || true; test -s "$2/traceability.preserves"'
                   molten test drift rerun \
-                    --workflow nixos-vm-topology \
-                    --left-root "$TMPDIR/left-root" \
-                    --right-root "$TMPDIR/right-root" \
-                    --command molten \
-                    --arg test \
-                    --arg nixos-vm \
-                    --arg topology \
-                    --arg=--node \
-                    --arg node_a \
-                    --arg=--node \
-                    --arg node_b \
-                    --arg=--package-ref \
-                    --arg blake3:2ded4d8475648207836b950368aa4e1037b11b9aeb6f5b939482ad4d859664f7 \
-                    --arg=--package-path \
-                    --arg /nix/store/example-molten \
-                    --arg=--network \
-                    --arg nixos-test-private \
-                    --arg=--caveat \
-                    --arg 'topology rerun fixture is deterministic evidence only' \
-                    --arg=--out \
-                    --arg '{root}/topology.preserves' \
-                    --artifact topology.preserves \
-                    --out "$out/topology-drift-rerun.preserves" \
-                    > "$out/topology-drift-rerun.txt"
+                    --workflow requirement-traceability \
+                    --left-root "$TMPDIR/left" \
+                    --right-root "$TMPDIR/right" \
+                    --command bash \
+                    --arg=-c --arg "$scan" --arg scan --arg "$repo" --arg '{root}' \
+                    --artifact traceability.preserves \
+                    --out "$out/drift-pass.preserves"
+                  cp "$TMPDIR/left/traceability.preserves" "$out/real-tree-traceability.preserves"
 
-                  printf '%s\n' '<release-evidence-fixture "drifted">' > drifted.preserves
+                  # Negative: an independent execution over a mutated real spec must drift.
+                  {
+                    printf '\n### Requirement: Drift probe\n'
+                    printf '%s\n' 'r[molten.testing.drift_gate.mutation_probe] Aspen MUST report this mutation as drift.'
+                  } >> "$repo/.cairn/specs/testing-harness/spec.md"
+                  mkdir -p "$TMPDIR/mutated"
+                  bash -c "$scan" scan "$repo" "$TMPDIR/mutated"
                   if molten test drift compare \
-                    --workflow release-evidence \
-                    --left left.preserves \
-                    --right drifted.preserves \
-                    --out "$out/drift-deny.preserves" \
-                    > "$out/drift-deny.txt" 2> "$out/drift-deny.err"; then
-                    echo "negative drift fixture unexpectedly passed" >&2
+                    --workflow requirement-traceability \
+                    --left "$TMPDIR/left/traceability.preserves" \
+                    --right "$TMPDIR/mutated/traceability.preserves" \
+                    --out "$out/drift-deny.preserves" 2> "$out/drift-deny.err"; then
+                    echo "mutated real spec tree unexpectedly reported no drift" >&2
                     exit 1
                   fi
+                  test -s "$out/drift-deny.preserves"
                 '';
 
+            # r[impl molten.evidence_gates.flake_checks_canonical_non_circular]
+            # Traceability over accepted requirements of Aspen's real spec tree, backed by
+            # verification-run receipts from executions in this check: actual unit tests for the
+            # positive side and actual `molten` denials of synthetic VM inputs for the negative side.
             requirement-traceability-gate =
               pkgs.runCommand "molten-requirement-traceability-gate"
                 {
-                  nativeBuildInputs = [ moltenPkg ];
+                  nativeBuildInputs = [
+                    moltenPkg
+                    pkgs.b3sum
+                    pkgs.gnugrep
+                  ];
+                  src = sourceForConfigChecks;
+                  testBinaries = moltenTestBinaries;
                 }
                 ''
                   set -euo pipefail
-                  mkdir -p "$out" fixture/.cairn/changes/traceability/specs/testing-harness fixture/tests
-                  {
-                    printf '%s\n' '## ADDED Requirements'
-                    printf '\n'
-                    printf '%s\n' '### Requirement: Traceability fixture'
-                    printf '%s\n' 'r[molten.testing.traceability.fixture] Molten MUST bind positive and negative coverage in this fixture.'
-                  } > fixture/.cairn/changes/traceability/specs/testing-harness/spec.md
-                  touch fixture/tests/coverage.rs
-                  artifact_ref=blake3:8f5174292fe31f8fc364dc8f49560b21581f2cf01e54ae3fe8820c6d90d62f65
-                  positive='molten.testing.traceability.fixture|positive|tests/coverage.rs|cargo test coverage|'
-                  negative='molten.testing.traceability.fixture|negative|tests/coverage.rs|cargo test coverage|'
-                  molten test traceability scan \
-                    --root fixture \
-                    --changed-only \
-                    --coverage "$positive$artifact_ref" \
-                    --coverage "$negative$artifact_ref" \
-                    --out "$out/traceability-pass.preserves" \
-                    --summary-out "$out/traceability-pass.txt"
+                  export LD_LIBRARY_PATH=${pkgs.lib.escapeShellArg rustLibDir}
+                  mkdir -p "$out" runs
+                  cp -R $src source
+                  chmod -R u+w source
+                  boundary=molten.testing.vm_shard_scope.synthetic_metadata_boundary
+                  aggregate=molten.testing.vm_shard_scope.aggregate_scope_denial
+                  file_ref() { printf 'blake3:%s\n' "$(b3sum --no-names "$1")"; }
+                  receipt() {
+                    requirement=$1; kind=$2; target=$3; status=$4; log=$5; artifact=$6; name=$7; shift 7
+                    molten test traceability verification-run --requirement "$requirement" \
+                      --coverage-kind "$kind" --target "$target" --profile-ref "$(file_ref "$artifact")" \
+                      --exit-status "$status" --stdout-ref "$(file_ref "$log")" --stderr-ref "$(file_ref "$log")" \
+                      --artifact-ref "$(file_ref "$artifact")" "$@" --out "runs/$name.preserves"
+                  }
+                  unit_test() {
+                    test_name=$1; name=$2; requirement=$3; target=$4
+                    selected=
+                    count=0
+                    for binary in "$testBinaries"/tests/*; do
+                      test -f "$binary" && test -x "$binary" || continue
+                      if "$binary" --list --exact "$test_name" > "$TMPDIR/test-list" 2>/dev/null \
+                        && grep -Fxq "$test_name: test" "$TMPDIR/test-list"; then
+                        selected="$binary"
+                        count=$((count + 1))
+                      fi
+                    done
+                    test "$count" -eq 1
+                    status=0
+                    # Octet metadata fixtures read the workspace manifest, so run from the source root.
+                    (cd source && "$selected" --exact "$test_name") > "runs/$name.log" 2>&1 || status=$?
+                    if [ "$status" -ne 0 ]; then cat "runs/$name.log" >&2; fi
+                    receipt "$requirement" positive "$target" "$status" "runs/$name.log" "$selected" "$name" \
+                      --argv "$test_name"
+                  }
+                  unit_test machine::tests::vm_shard_run_derives_pass_from_observed_node_receipts boundary-positive \
+                    "$boundary" src/nixos/shardtests.rs
+                  unit_test machine::tests::vm_aggregate_admits_only_derived_shards aggregate-positive \
+                    "$aggregate" src/nixos/shardaggtests.rs
 
-                  if molten test traceability scan \
-                    --root fixture \
-                    --changed-only \
-                    --coverage "$positive$artifact_ref" \
-                    --out "$out/traceability-deny.preserves" \
-                    --summary-out "$out/traceability-deny.txt" \
-                    > "$out/traceability-deny.stdout" 2> "$out/traceability-deny.stderr"; then
-                    echo "negative traceability fixture unexpectedly passed" >&2
+                  # Negative executions: the real CLI must deny synthetic, unobserved VM inputs.
+                  vm=runs/vm
+                  mkdir -p "$vm"
+                  for kind in identity startup health control-loop heartbeat; do
+                    printf '<vm-synthetic "%s">\n' "$kind" > "$vm/$kind.preserves"
+                  done
+                  printf 'synthetic\n' > "$vm/run.txt"
+                  molten test nixos-vm topology --node node_a --package-ref store:synthetic \
+                    --package-path /nix/store/synthetic --caveat 'synthetic negative input' \
+                    --out "$vm/topology.preserves"
+                  molten test nixos-vm node-evidence --node node_a --state-root /var/lib/molten \
+                    --startup "$vm/startup.preserves" --health "$vm/health.preserves" \
+                    --control-loop "$vm/control-loop.preserves" --heartbeat "$vm/heartbeat.preserves" \
+                    --log "$vm/run.txt" --out "$vm/node-evidence.preserves"
+                  molten test nixos-vm run-receipt --topology "$vm/topology.preserves" \
+                    --node-evidence "$vm/node-evidence.preserves" --scenario synthetic \
+                    --child-ref "$(file_ref "$vm/run.txt")" --log "$vm/run.txt" \
+                    --caveat 'synthetic negative input' --out "$vm/test-run.preserves"
+                  status=0
+                  molten test nixos-vm shard-run --shard-id nixos-vm-synthetic --topology "$vm/topology.preserves" \
+                    --node-evidence "$vm/node-evidence.preserves" --test-run "$vm/test-run.preserves" \
+                    --log "$vm/run.txt" --caveat 'synthetic negative input' --out "$vm/shard.preserves" \
+                    > runs/boundary-negative.log 2>&1 || status=$?
+                  receipt "$boundary" negative src/nixos/vm/parts/validation/p008/body.rs "$status" runs/boundary-negative.log \
+                    "$vm/shard.preserves" boundary-negative --argv shard-run
+                  status=0
+                  molten test nixos-vm aggregate --topology-ref "$(file_ref "$vm/topology.preserves")" \
+                    --package-ref store:synthetic --manifest-ref "$(file_ref "$vm/run.txt")" \
+                    --required-shard-id nixos-vm-synthetic --shard "$vm/shard.preserves" \
+                    --caveat 'synthetic negative input' --out "$vm/aggregate.preserves" \
+                    > runs/aggregate-negative.log 2>&1 || status=$?
+                  receipt "$aggregate" negative src/nixos/vm/parts/validation/p009/body.rs "$status" runs/aggregate-negative.log \
+                    "$vm/aggregate.preserves" aggregate-negative --argv aggregate
+
+                  molten test traceability scan --root source --requirement "$boundary" --requirement "$aggregate" \
+                    --receipt runs/boundary-positive.preserves --receipt runs/boundary-negative.preserves \
+                    --receipt runs/aggregate-positive.preserves --receipt runs/aggregate-negative.preserves \
+                    --require-receipt-backed --out "$out/traceability-pass.preserves"
+
+                  # Missing negative evidence for a real requirement must deny.
+                  if molten test traceability scan --root source --requirement "$boundary" \
+                    --receipt runs/boundary-positive.preserves --require-receipt-backed \
+                    --out "$out/traceability-deny.preserves" 2> "$out/traceability-deny.err"; then
+                    echo "real requirement without negative evidence unexpectedly passed" >&2
                     exit 1
                   fi
+                  # A requirement absent from the real tree cannot be selected.
+                  if molten test traceability scan --root source --requirement molten.testing.absent_probe \
+                    2> "$out/traceability-absent.err"; then
+                    echo "absent requirement unexpectedly scanned" >&2
+                    exit 1
+                  fi
+                  cp -R runs "$out/runs"
                 '';
 
             # r[impl molten.authority.nominal_references.octet]
@@ -4605,9 +4586,15 @@
                   nativeBuildInputs = [
                     moltenPkg
                     pkgs.gnugrep
+                    octet-toolchain.inputs.cairn.packages.${system}.cairn
                   ];
                   src = sourceForConfigChecks;
                   nextestCheck = nextest;
+                  # Real Octet strict-ci gate receipt produced over this same source by the pinned cohort.
+                  octetGateReceipt = "${startupSourceBinding}/gate-receipt.preserves";
+                  # The object corpus that gate receipt binds; release-promote re-reads its sources.
+                  octetObjectCorpus = "${startupSourceBinding}/primary/object-corpus-receipt.json";
+                  cairnPolicy = "${octet-toolchain.inputs.cairn}/cairn-policy/generated/cairn-policy.json";
                 }
                 ''
                   set -euo pipefail
@@ -4623,11 +4610,10 @@
                     --replay-verify-out replay-verify.preserves \
                     --replay-index-out replay-evidence-index.preserves \
                     > dogfood-summary.txt
-                  grep -q 'decision=pass' dogfood-summary.txt
-                  grep -q 'dogfood-report-v1' dogfood-report.preserves
-                  grep -q 'release-gate-receipt-v1' release-gate.preserves
-                  grep -q 'deterministic-replay-verify-v1' replay-verify.preserves
-                  grep -q 'deterministic-replay-index-v1' replay-evidence-index.preserves
+                  # Canonical receipt readback gates the run; the rendered summary is non-normative.
+                  molten dogfood verify-decision dogfood-report.preserves
+                  molten dogfood verify-decision release-gate.preserves
+                  molten dogfood verify-decision replay-verify.preserves
                   mkdir -p "$out"
                   cp dogfood-summary.txt dogfood-report.preserves release-gate.preserves replay-verify.preserves replay-evidence-index.preserves "$out"/
                   printf '%s\n' "$nextestCheck" > "$out/after-nextest.txt"
@@ -4639,7 +4625,7 @@
                     --evidence "$out/nix-dogfood-evidence.preserves" \
                     --receipt-out "$out/nix-dogfood-verify.preserves" \
                     | tee "$out/nix-dogfood-verify.txt"
-                  grep -q 'decision=pass' "$out/nix-dogfood-verify.txt"
+                  molten dogfood verify-decision "$out/nix-dogfood-verify.preserves"
                   molten dogfood release-bundle-export \
                     --output-path "$out" \
                     --out "$out/release-evidence-bundle.preserves"
@@ -4704,7 +4690,46 @@
                     --signed-member "$out/nix-dogfood-evidence.signed.preserves" \
                     --signed-member "$out/nix-dogfood-verify.signed.preserves" \
                     | tee "$out/release-evidence-bundle-verify.txt"
-                  grep -q 'decision=pass' "$out/release-evidence-bundle-verify.txt"
+                  molten dogfood verify-decision "$out/release-evidence-bundle-verify.preserves"
+                  # Strict Cairn validation of this candidate tree, bound to every validated document.
+                  molten dogfood cairn-validate --cairn "$(command -v cairn)" --policy "$cairnPolicy" \
+                    --out "$out/cairn-validation.preserves"
+                  printf '%s' octet:external-clean-gate-required > "$TMPDIR/octet-placeholder"
+                  printf '%s' cairn:external-strict-validate-required > "$TMPDIR/cairn-placeholder"
+                  molten dogfood release-promote \
+                    --output-path "$out" \
+                    --bundle-verify "$out/release-evidence-bundle-verify.preserves" \
+                    --receipt-out "$TMPDIR/placeholder-promotion.preserves" \
+                    --signed-key-ledger "$out/signed-keyring" \
+                    --signed-key-id local-release-key-v1 \
+                    --signed-trust-root local-release-trust-root \
+                    --signed-signer local-release-signer \
+                    --source-evidence "flake-source:$src" \
+                    --octet-gate-receipt "$TMPDIR/octet-placeholder" \
+                    --octet-object-corpus "$octetObjectCorpus" \
+                    --cairn-validation-receipt "$TMPDIR/cairn-placeholder"
+                  molten dogfood verify-decision --expect deny "$TMPDIR/placeholder-promotion.preserves"
+                  # The same receipts must not promote a candidate whose source or specs changed.
+                  for stale in src/main.rs .cairn/specs/evidence-gates/spec.md; do
+                    stale_root="$TMPDIR/stale-$(basename "$stale")"
+                    cp -R . "$stale_root"
+                    chmod -R u+w "$stale_root"
+                    printf '\n// changed after the gate and strict validation\n' >> "$stale_root/$stale"
+                    (cd "$stale_root" && molten dogfood release-promote \
+                      --output-path "$out" \
+                      --bundle-verify "$out/release-evidence-bundle-verify.preserves" \
+                      --receipt-out "$TMPDIR/stale-promotion.preserves" \
+                      --signed-key-ledger "$out/signed-keyring" \
+                      --signed-key-id local-release-key-v1 \
+                      --signed-trust-root local-release-trust-root \
+                      --signed-signer local-release-signer \
+                      --source-evidence "flake-source:$src" \
+                      --octet-gate-receipt "$octetGateReceipt" \
+                      --octet-object-corpus "$octetObjectCorpus" \
+                      --cairn-validation-receipt "$out/cairn-validation.preserves")
+                    molten dogfood verify-decision --expect deny "$TMPDIR/stale-promotion.preserves"
+                    rm -rf "$stale_root"
+                  done
                   molten dogfood release-promote \
                     --output-path "$out" \
                     --bundle-verify "$out/release-evidence-bundle-verify.preserves" \
@@ -4714,10 +4739,11 @@
                     --signed-trust-root local-release-trust-root \
                     --signed-signer local-release-signer \
                     --source-evidence "flake-source:$src" \
-                    --octet-evidence "octet:external-clean-gate-required" \
-                    --cairn-evidence "cairn:external-strict-validate-required" \
+                    --octet-gate-receipt "$octetGateReceipt" \
+                    --octet-object-corpus "$octetObjectCorpus" \
+                    --cairn-validation-receipt "$out/cairn-validation.preserves" \
                     | tee "$out/release-promotion-gate.txt"
-                  grep -q 'decision=pass' "$out/release-promotion-gate.txt"
+                  molten dogfood verify-decision "$out/release-promotion-gate.preserves"
                   molten receipts sign "$out/release-promotion-gate.preserves" \
                     --out "$out/release-promotion-gate.signed.preserves" \
                     --signer local-release-signer \
@@ -4734,7 +4760,7 @@
                     --signer local-release-signer \
                     --subject-ref "$promotion_ref" \
                     | tee "$out/release-promotion-gate-signed-verify.txt"
-                  grep -q 'receipts verify-signed ok' "$out/release-promotion-gate-signed-verify.txt"
+                  # verify-signed exits non-zero unless the signed envelope verifies for this subject.
                   molten dogfood release-promotion-summary \
                     --output-path "$out" \
                     --out "$out/release-promotion-summary.preserves" \
@@ -4743,44 +4769,45 @@
                     --signed-trust-root local-release-trust-root \
                     --signed-signer local-release-signer \
                     | tee "$out/release-promotion-summary.txt"
-                  grep -q 'decision=pass' "$out/release-promotion-summary.txt"
+                  molten dogfood verify-decision "$out/release-promotion-summary.preserves"
                   molten dogfood release-export \
                     --output-path "$out" \
                     --out "$out/release-evidence.tar.zst" \
                     --manifest-out "$out/release-export-manifest.preserves" \
                     | tee "$out/release-export.txt"
-                  grep -q 'release-export manifest=' "$out/release-export.txt"
                   molten dogfood release-export-verify \
                     --bundle "$out/release-evidence.tar.zst" \
                     --receipt-out "$out/release-export-verify.preserves" \
                     | tee "$out/release-export-verify.txt"
-                  grep -q 'decision=pass' "$out/release-export-verify.txt"
+                  molten dogfood verify-decision "$out/release-export-verify.preserves"
                 '';
 
-            nixos-vm-multinode = pkgs.testers.runNixOSTest {
-              name = "molten-nixos-vm-multinode";
+            # Unsigned denial only: no Aspen node logic runs past source admission here.
+            nixos-vm-unsigned-startup-denial = pkgs.testers.runNixOSTest {
+              name = "molten-nixos-vm-unsigned-startup-denial";
               nodes = {
-                node_a = (moltenVmNodeModule false) "node-a";
-                node_b = (moltenVmNodeModule false) "node-b";
+                node_a = (moltenVmNodeModule null) "node-a";
+                node_b = (moltenVmNodeModule null) "node-b";
               };
               testScript = ''
                 start_all()
                 # An unsigned build must fail closed before publishing any lifecycle evidence.
                 for machine in [node_a, node_b]:
                     machine.wait_until_succeeds("systemctl is-failed --quiet molten-node.service", timeout=180)
-                    machine.succeed(
-                        "journalctl -u molten-node --no-pager | grep -q 'source-gate-trust.json does not exist'"
+                    machine.succeed("test ! -e /var/lib/molten/source-gate-trust.json")
+                    machine.succeed("test -s /var/lib/molten/vm-evidence/identity.preserves")
+                    for receipt in ["startup", "health", "control-loop", "heartbeat"]:
+                        machine.succeed(f"test ! -e /var/lib/molten/vm-evidence/{receipt}.preserves")
+                    # A direct admission attempt fails by exit status and publishes no startup receipt.
+                    machine.fail(
+                        "molten node run --state-root /var/lib/molten --startup-out /tmp/startup.preserves"
                     )
-                    machine.succeed("test ! -e /var/lib/molten/vm-evidence/startup.preserves")
-                    machine.succeed("test ! -e /var/lib/molten/vm-evidence/health.preserves")
-                    machine.succeed("test ! -e /var/lib/molten/vm-evidence/control-loop.preserves")
-                    machine.succeed("test ! -e /var/lib/molten/vm-evidence/heartbeat.preserves")
-                node_a.succeed("getent hosts node-b")
-                node_b.succeed("getent hosts node-a")
-                node_a.succeed("ping -c 1 node-b")
-                node_b.succeed("ping -c 1 node-a")
+                    machine.succeed("test ! -e /tmp/startup.preserves")
               '';
             };
+
+            # Real execution: two independently signed, source-admitted Aspen nodes (see the file).
+            nixos-vm-multinode = vmMultinodeCheck;
 
             nextest-config =
               pkgs.runCommand "molten-nextest-config-check"

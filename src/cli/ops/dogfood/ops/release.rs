@@ -83,21 +83,34 @@ pub(super) fn promote(command: super::Command) -> super::Outcome<()> {
         signed_key_id,
         signed_signer,
         source_evidence,
-        octet_evidence,
-        cairn_evidence,
+        octet_gate_receipt,
+        octet_object_corpus,
+        cairn_validation_receipt,
     } = command
     else {
         return Err(super::wrong_handler("release-promote"));
     };
     let bundle_verify_value = super::super::io::read_preserves_file(&bundle_verify)?;
     let keyring = crate::cli_receipts::load_signed_receipt_keyring(&signed_key_ledger)?;
+    let octet_gate_receipt = super::super::io::read_receipt_bytes(&octet_gate_receipt)?;
+    let octet_object_corpus = super::super::io::read_receipt_bytes(&octet_object_corpus)?;
+    let cairn_validation_receipt = super::super::io::read_receipt_bytes(&cairn_validation_receipt)?;
+    // Octet sources and the Cairn documents both bind to the candidate source root, the cwd.
+    let candidate_root =
+        cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority()).map_err(molten::error::Failure::from)?;
+    let candidate_spec_paths = super::super::io::cairn_spec_inventory(std::path::Path::new("."))?;
     let receipt = molten::operator_dogfood::release_promotion_gate_receipt_value(
         &molten::operator_dogfood::ReleasePromotionGateInput {
             output_path: &output_path,
             bundle_verify_value: &bundle_verify_value,
             source_evidence: &source_evidence,
-            octet_evidence: &octet_evidence,
-            cairn_evidence: &cairn_evidence,
+            octet_gate_receipt: &octet_gate_receipt,
+            octet_object_corpus: &octet_object_corpus,
+            cairn_validation_receipt: &cairn_validation_receipt,
+            candidate: molten::operator_dogfood::ReleasePromotionCandidate {
+                root: &candidate_root,
+                spec_paths: &candidate_spec_paths,
+            },
             signed_keys: &keyring.keys,
             signed_key_revocations: &keyring.revocations,
             signed_trust_root: &signed_trust_root,
@@ -202,6 +215,43 @@ pub(super) fn export_verify(command: super::Command) -> super::Outcome<()> {
     println!(
         "dogfood release-export-verify decision={} receipt={} manifest={} promotion-summary={}",
         receipt.decision, receipt.receipt_ref, receipt.manifest_ref, receipt.promotion_summary_ref
+    );
+    Ok(())
+}
+
+/// Runs strict Cairn validation in the candidate root and binds the receipt to its documents.
+pub(super) fn cairn_validate(command: super::Command) -> super::Outcome<()> {
+    let super::Command::CairnValidate { cairn, policy, out } = command else {
+        return Err(super::wrong_handler("cairn-validate"));
+    };
+    let output = std::process::Command::new(&cairn)
+        .args(["validate", "--root", ".", "--policy"])
+        .arg(&policy)
+        .arg("--strict")
+        .output()
+        .map_err(molten::error::Failure::from)?;
+    if !output.status.success() {
+        return Err(molten::error::Failure::invalid_harness(format!(
+            "strict cairn validate failed with {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        )));
+    }
+    let policy_bytes = super::super::io::read_receipt_bytes(&policy)?;
+    let candidate_root =
+        cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority()).map_err(molten::error::Failure::from)?;
+    let value = molten::operator_dogfood::release_cairn_validation_value(
+        &molten::operator_dogfood::ReleaseCairnValidationInput {
+            receipt_json: &output.stdout,
+            policy_bytes: &policy_bytes,
+            candidate_root: &candidate_root,
+        },
+    )?;
+    super::super::io::write_file(&out, &molten::preserves_rail::to_text(&value)?)?;
+    println!(
+        "dogfood cairn-validate mode={} binding={}",
+        molten::operator_dogfood::RELEASE_CAIRN_STRICT_MODE,
+        molten::preserves_rail::canonical_hash(&value)?
     );
     Ok(())
 }

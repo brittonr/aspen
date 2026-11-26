@@ -64,8 +64,12 @@ const SOAK_RUN_TOPOLOGY_INDEX: usize = 3;
 const SOAK_RUN_NODE_EVIDENCE_INDEX: usize = 5;
 const SOAK_RUN_REPLAY_INDEX: usize = 15;
 const SOAK_RUN_CAVEATS_INDEX: usize = 18;
-const SHARD_RUN_ARITY: usize = 15;
+/// Derived shard layout (schema `shard-run.v2`); the label is unchanged so artifact kinds stay stable.
+const SHARD_RUN_ARITY: usize = 18;
+/// Obsolete claimed-pass layout (schema `shard-run.v1`); never admissible evidence.
+const LEGACY_SHARD_RUN_ARITY: usize = 15;
 const SHARD_RUN_DECISION_INDEX: usize = 1;
+const NODE_IDENTITY_INDEX: usize = 3;
 const AGGREGATE_ARITY: usize = 11;
 const AGGREGATE_DECISION_INDEX: usize = 1;
 const MAX_VM_VALIDATION_ITEMS: usize = 512;
@@ -177,6 +181,7 @@ struct ParsedTopology {
 struct ParsedNodeEvidence {
     node: String,
     state_root: String,
+    identity_ref: Option<String>,
     startup_ref: String,
     health_ref: String,
     control_loop_ref: String,

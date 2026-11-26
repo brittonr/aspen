@@ -5,6 +5,19 @@ fn run_scan(input: ScanInput) -> Outcome<()> {
     if input.changed_only {
         requirements.retain(|requirement| requirement.changed);
     }
+    if !input.requirements.is_empty() {
+        let selected = input.requirements.iter().map(String::as_str).collect::<std::collections::BTreeSet<_>>();
+        requirements.retain(|requirement| selected.contains(requirement.id.as_str()));
+        let found = requirements.iter().map(|requirement| requirement.id.as_str()).collect::<std::collections::BTreeSet<_>>();
+        let missing = selected.difference(&found).copied().collect::<Vec<_>>();
+        if !missing.is_empty() {
+            return Err(molten::error::Failure::invalid_harness(format!(
+                "requested requirements are absent from {}: {}",
+                input.root.display(),
+                missing.join(", ")
+            )));
+        }
+    }
     let raw_coverage = parse_coverage_inputs(&input.root, input.coverage, input.exemptions)?;
     let receipt_coverage = parse_receipt_inputs(&input.root, input.receipts)?;
     let coverage = molten::requirement_traceability::merge_coverage_inputs(

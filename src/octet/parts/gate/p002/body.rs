@@ -14,12 +14,14 @@ pub fn evaluate_octet_gate(input: &OctetGateInput) -> Result<OctetGateEvaluation
     let has_current_metadata_binding =
         validate_metadata_binding(files.command.as_ref(), status.as_ref(), &workspace, &mut checks, &mut diagnostics);
     let counts = finding_counts(status.as_ref(), &lint_counts);
+    let source_closure_ref = object_corpus_receipt.as_ref().map(ambient_source_closure_ref).transpose()?.flatten();
     let evidence = derive_evidence(EvidenceInput {
         status: status.as_ref(),
         status_file: files.status_file.as_ref(),
         summary: files.summary.as_ref(),
         object_corpus_receipt: object_corpus_receipt.as_ref(),
         object_corpus: files.object_corpus.as_ref(),
+        source_closure_ref: source_closure_ref.as_deref(),
     })?;
     let has_artifact_bindings = files.command.is_some()
         && files.status_file.is_some()
@@ -123,7 +125,8 @@ fn derive_evidence(input: EvidenceInput<'_>) -> Result<DerivedEvidence> {
     let fingerprint_evidence = input
         .object_corpus_receipt
         .zip(input.object_corpus)
-        .map(|(receipt, file)| octet_fingerprint_evidence_value(file, receipt))
+        .zip(input.source_closure_ref)
+        .map(|((receipt, file), closure_ref)| octet_fingerprint_evidence_value(file, receipt, closure_ref))
         .transpose()?;
     let fingerprint_evidence_ref = fingerprint_evidence.as_ref().map(canonical_hash).transpose()?;
     Ok(DerivedEvidence {
@@ -186,6 +189,13 @@ fn push_outcome_checks(
 #[cfg(any(test, feature = "test-fixtures"))]
 #[doc(hidden)]
 pub fn synthetic_clean_octet_gate_receipt_for_tests() -> Result<IoValue> {
+    let object_corpus_ref = canonical_hash(&record("octet-test-ref", vec![string("object-corpus")]))?;
+    let fingerprint_ref = canonical_hash(&record("octet-test-ref", vec![string("fingerprint")]))?;
+    synthetic_clean_octet_gate_receipt_with_refs(&object_corpus_ref, &fingerprint_ref)
+}
+
+#[cfg(any(test, feature = "test-fixtures"))]
+fn synthetic_clean_octet_gate_receipt_with_refs(object_corpus_ref: &str, fingerprint_ref: &str) -> Result<IoValue> {
     let metadata = expected_metadata_for_command(DEFAULT_GATE_COMMAND, &capture_workspace())
         .map_err(|message| MoltenError::invalid_harness(format!("current octet metadata fixture: {message}")))?;
     let policy = octet_gate_policy_value(&OctetGateInput {
@@ -197,8 +207,6 @@ pub fn synthetic_clean_octet_gate_receipt_for_tests() -> Result<IoValue> {
     let status_ref = canonical_hash(&record("octet-test-ref", vec![string("status")]))?;
     let summary_ref = canonical_hash(&record("octet-test-ref", vec![string("summary")]))?;
     let findings_ref = canonical_hash(&record("octet-test-ref", vec![string("findings")]))?;
-    let object_corpus_ref = canonical_hash(&record("octet-test-ref", vec![string("object-corpus")]))?;
-    let fingerprint_ref = canonical_hash(&record("octet-test-ref", vec![string("fingerprint")]))?;
     Ok(octet_gate_receipt_value(OctetGateReceiptInput {
         decision: "pass",
         policy_ref: &canonical_hash(&policy)?,
@@ -206,8 +214,8 @@ pub fn synthetic_clean_octet_gate_receipt_for_tests() -> Result<IoValue> {
         status_ref: Some(&status_ref),
         summary_ref: Some(&summary_ref),
         structured_findings_ref: Some(&findings_ref),
-        object_corpus_ref: Some(&object_corpus_ref),
-        fingerprint_evidence_ref: Some(&fingerprint_ref),
+        object_corpus_ref: Some(object_corpus_ref),
+        fingerprint_evidence_ref: Some(fingerprint_ref),
         config_hash: Some(&metadata.config_hash),
         profile_hash: Some(&metadata.profile_hash),
         toolchain: Some("nightly-test-toolchain"),

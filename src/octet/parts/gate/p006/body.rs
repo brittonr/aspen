@@ -157,7 +157,12 @@ fn validate_object_corpus(
     }
 }
 
-fn octet_fingerprint_evidence_value(object_corpus: &GateFile, receipt: &ObjectCorpusReceipt) -> Result<IoValue> {
+/// `source_closure_ref` binds the gated workspace bytes of every covered source path.
+fn octet_fingerprint_evidence_value(
+    object_corpus: &GateFile,
+    receipt: &ObjectCorpusReceipt,
+    source_closure_ref: &str,
+) -> Result<IoValue> {
     let object_set_hash = receipt
         .object_set_hash
         .as_deref()
@@ -175,6 +180,7 @@ fn octet_fingerprint_evidence_value(object_corpus: &GateFile, receipt: &ObjectCo
         record("source-paths", vec![sequence(source_paths.iter().map(string).collect())]),
         record("object-count", vec![u64_value(object_count)]),
         record("pure-cache-blocked", vec![u64_value(pure_cache_blocked)]),
+        record("source-closure", vec![string(source_closure_ref)]),
         checks_value(&[
             Check {
                 name: "object-corpus-fingerprint",

@@ -124,21 +124,18 @@
         assert!(validation.diagnostics.iter().any(|diagnostic| diagnostic == "vm-test-run-not-pass"));
     }
 
-    fn shard_child_artifact(topology_ref: &str, node_refs: &[String]) -> crate::nixos_vm::NixosVmShardRunReceipt {
-        crate::nixos_vm::evaluate_vm_shard_run(&crate::nixos_vm::NixosVmShardRunInput {
-            shard_id: "live-control",
-            scenario_fixture_ref: &local_ref("scenario-fixture"),
-            topology_ref,
-            package_ref: &local_ref("package"),
-            evidence_scope: crate::nixos_vm::NIXOS_VM_SCOPE_EXECUTABLE_VM,
-            node_evidence_refs: node_refs,
-            child_receipt_refs: &[local_ref("operation-receipt")],
-            diagnostic_log_refs: &[local_ref("shard-log")],
-            unavailable: false,
-            claimed_decision: "pass",
-            caveats: &["VM shard evidence is bounded to declared child refs".to_string()],
-        })
-        .expect("shard child artifact")
+    struct ChildArtifact {
+        child_ref: String,
+        value: IoValue,
+    }
+
+    /// A decision-bearing child receipt: an inner VM test run over the same topology and nodes.
+    fn child_artifact(topology_ref: &str, node_refs: &[String]) -> ChildArtifact {
+        let value = test_run(topology_ref, node_refs, &[local_ref("operation-receipt")], "pass");
+        ChildArtifact {
+            child_ref: crate::preserves_rail::canonical_hash(&value).expect("child ref"),
+            value,
+        }
     }
 
     #[test]
@@ -146,12 +143,12 @@
         let (topology, nodes, _, _) = fixture("pass");
         let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
         let node_refs = canonical_refs(&nodes).expect("node refs");
-        let shard = shard_child_artifact(&topology_ref, &node_refs);
-        let child_refs = vec![shard.shard_ref.clone()];
+        let child = child_artifact(&topology_ref, &node_refs);
+        let child_refs = vec![child.child_ref.clone()];
         let run = test_run(&topology_ref, &node_refs, &child_refs, "pass");
         let expected_child_receipts = vec![NixosVmExpectedChildReceipt {
-            child_ref: shard.shard_ref.clone(),
-            receipt_class: "nixos-vm-shard-run-v1".to_string(),
+            child_ref: child.child_ref.clone(),
+            receipt_class: "nixos-vm-test-run-v1".to_string(),
             decision: "pass".to_string(),
             node_id: None,
             peer_id: None,
@@ -162,7 +159,7 @@
             node_evidence_values: &nodes,
             test_run_value: &run,
             prod_soak_values: &[],
-            child_artifact_values: &[shard.value],
+            child_artifact_values: &[child.value],
             expected_nodes: &[NODE_A.to_string(), NODE_B.to_string()],
             expected_package_ref: None,
             expected_child_refs: &child_refs,
@@ -178,8 +175,8 @@
         let (topology, nodes, _, _) = fixture("pass");
         let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
         let node_refs = canonical_refs(&nodes).expect("node refs");
-        let shard = shard_child_artifact(&topology_ref, &node_refs);
-        let child_refs = vec![shard.shard_ref.clone(), shard.shard_ref.clone()];
+        let child = child_artifact(&topology_ref, &node_refs);
+        let child_refs = vec![child.child_ref.clone(), child.child_ref.clone()];
         let expected_child_refs = vec![local_ref("different-child")];
         let run = test_run(&topology_ref, &node_refs, &child_refs, "pass");
         let validation = validate_nixos_vm_evidence(&NixosVmEvidenceInput {
@@ -187,7 +184,7 @@
             node_evidence_values: &nodes,
             test_run_value: &run,
             prod_soak_values: &[],
-            child_artifact_values: &[shard.value],
+            child_artifact_values: &[child.value],
             expected_nodes: &[NODE_A.to_string(), NODE_B.to_string()],
             expected_package_ref: None,
             expected_child_refs: &expected_child_refs,
@@ -205,11 +202,11 @@
         let (topology, nodes, _, _) = fixture("pass");
         let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
         let node_refs = canonical_refs(&nodes).expect("node refs");
-        let shard = shard_child_artifact(&topology_ref, &node_refs);
-        let child_refs = vec![shard.shard_ref.clone()];
+        let child = child_artifact(&topology_ref, &node_refs);
+        let child_refs = vec![child.child_ref.clone()];
         let run = test_run(&topology_ref, &node_refs, &child_refs, "pass");
         let expected_child_receipts = vec![NixosVmExpectedChildReceipt {
-            child_ref: shard.shard_ref.clone(),
+            child_ref: child.child_ref.clone(),
             receipt_class: "nixos-vm-fault-receipt-v1".to_string(),
             decision: "deny".to_string(),
             node_id: Some(NODE_A.to_string()),
@@ -221,7 +218,7 @@
             node_evidence_values: &nodes,
             test_run_value: &run,
             prod_soak_values: &[],
-            child_artifact_values: &[shard.value],
+            child_artifact_values: &[child.value],
             expected_nodes: &[NODE_A.to_string(), NODE_B.to_string()],
             expected_package_ref: None,
             expected_child_refs: &child_refs,

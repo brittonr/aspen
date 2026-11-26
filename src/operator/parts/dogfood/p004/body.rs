@@ -106,11 +106,13 @@ pub fn parse_release_evidence_bundle_verify_receipt(value: &IoValue) -> Result<R
     })
 }
 
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p004/receipts.rs"));
+
 struct PromotionFacts {
     output_path_ref: String,
     source_ref: String,
-    octet_ref: String,
-    cairn_ref: String,
+    octet: ReleasePromotionOctetEvidence,
+    cairn: ReleasePromotionCairnEvidence,
     diagnostics: Vec<String>,
     key: PromotionKeyFacts,
     key_revocation_refs: Vec<String>,
@@ -160,12 +162,12 @@ pub fn release_promotion_gate_receipt_value(
                 crate::preserves_rail::string(&facts.source_ref),
             ]),
             crate::preserves_rail::record("octet", vec![
-                crate::preserves_rail::string(input.octet_evidence),
-                crate::preserves_rail::string(&facts.octet_ref),
+                crate::preserves_rail::string(&facts.octet.validation_ref),
+                crate::preserves_rail::string(&facts.octet.receipt_ref),
             ]),
             crate::preserves_rail::record("cairn", vec![
-                crate::preserves_rail::string(input.cairn_evidence),
-                crate::preserves_rail::string(&facts.cairn_ref),
+                crate::preserves_rail::string(facts.cairn.declared_receipt_hash.as_deref().unwrap_or("absent")),
+                crate::preserves_rail::string(&facts.cairn.receipt_ref),
             ]),
         ]),
         crate::preserves_rail::record("diagnostics", vec![strings_sequence(&facts.diagnostics)]),
@@ -174,8 +176,8 @@ pub fn release_promotion_gate_receipt_value(
             ("promotion-output-path-bound", status(facts.output_path_ref == bundle_verify.output_path_ref)),
             ("signed-keyring-current", status(facts.key.has_selected_key)),
             ("source-evidence-bound", status(!input.source_evidence.trim().is_empty())),
-            ("octet-evidence-bound", status(!input.octet_evidence.trim().is_empty())),
-            ("cairn-evidence-bound", status(!input.cairn_evidence.trim().is_empty())),
+            ("octet-evidence-bound", status(facts.octet.decision == "pass")),
+            ("cairn-evidence-bound", status(facts.cairn.decision == "pass")),
             ("release-promotion-is-evidence-only", "pass"),
             ("no-subsystem-authority-granted", "pass"),
         ]),
@@ -190,11 +192,16 @@ fn promotion_facts(
     let output_path_string = input.output_path.display().to_string();
     let output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
     let source_ref = raw_text_ref("molten.operator.release-promotion.source-evidence.v1", input.source_evidence);
-    let octet_ref = raw_text_ref("molten.operator.release-promotion.octet-evidence.v1", input.octet_evidence);
-    let cairn_ref = raw_text_ref("molten.operator.release-promotion.cairn-evidence.v1", input.cairn_evidence);
+    let octet = verify_release_promotion_octet_receipt(
+        input.octet_gate_receipt,
+        input.octet_object_corpus,
+        &bundle_verify.bundle_ref,
+        input.candidate.root,
+    )?;
+    let cairn = verify_release_promotion_cairn_receipt(input.cairn_validation_receipt, &input.candidate)?;
     let key = promotion_key_facts(input)?;
     let mut diagnostics = promotion_diagnostics(input, bundle_verify, &output_path_ref)?;
-    if let Some(diagnostic) = key.diagnostic.as_ref() {
+    for diagnostic in octet.diagnostics.iter().chain(&cairn.diagnostics).chain(key.diagnostic.as_ref()) {
         diagnostics.push_limited_value(
             diagnostic.clone(),
             MAX_OPERATOR_DIAGNOSTICS,
@@ -209,8 +216,8 @@ fn promotion_facts(
     Ok(PromotionFacts {
         output_path_ref,
         source_ref,
-        octet_ref,
-        cairn_ref,
+        octet,
+        cairn,
         diagnostics,
         key,
         key_revocation_refs,
@@ -246,20 +253,6 @@ fn promotion_diagnostics(
     if input.source_evidence.trim().is_empty() {
         diagnostics.push_limited_value(
             "source evidence marker must not be empty".to_string(),
-            MAX_OPERATOR_DIAGNOSTICS,
-            "release promotion diagnostics",
-        )?;
-    }
-    if input.octet_evidence.trim().is_empty() {
-        diagnostics.push_limited_value(
-            "Octet evidence marker must not be empty".to_string(),
-            MAX_OPERATOR_DIAGNOSTICS,
-            "release promotion diagnostics",
-        )?;
-    }
-    if input.cairn_evidence.trim().is_empty() {
-        diagnostics.push_limited_value(
-            "Cairn evidence marker must not be empty".to_string(),
             MAX_OPERATOR_DIAGNOSTICS,
             "release promotion diagnostics",
         )?;
