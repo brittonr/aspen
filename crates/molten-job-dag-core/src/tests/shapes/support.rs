@@ -5,6 +5,7 @@ use molten_preserves_core::build::*;
 
 use crate::graph::*;
 use crate::ordering::*;
+use crate::tests::*;
 
 pub(super) type Packed = molten_preserves_core::model::PackedValue;
 
@@ -60,17 +61,20 @@ pub(super) fn test_ref(label: &str) -> String {
 pub(super) fn node(id: &str, kind: &str, config: Packed) -> Packed {
     let ports = ["in".to_string()];
     let outputs = ["out".to_string()];
-    job_node_value(NodeValueInput {
-        id,
-        kind,
-        stage_artifact_ref: None,
-        input_ports: &ports,
-        output_ports: &outputs,
-        config,
-        effect_manifest_refs: &[],
-        policy_refs: &[],
-        evidence_refs: &[],
-    })
+    job_node_value(
+        NodeValueInput {
+            id,
+            kind,
+            stage_artifact_ref: None,
+            input_ports: &ports,
+            output_ports: &outputs,
+            config,
+            effect_manifest_refs: &[],
+            policy_refs: &[],
+            evidence_refs: &[],
+        },
+        &CanonicalOrder,
+    )
     .expect("node")
 }
 
@@ -124,7 +128,7 @@ pub(super) fn dag_value(nodes: Vec<Packed>, edges: Vec<Packed>, roots: &[String]
 }
 
 pub(super) fn parse(value: &Packed) -> crate::denial::Result<JobDag> {
-    parse_job_dag_value(value, &ORACLE, &LegacyOnly)
+    parse_job_dag_value(value, &ORACLE, &LegacyOnly, &CanonicalOrder)
 }
 
 /// Replace field `index` of the record `value`.

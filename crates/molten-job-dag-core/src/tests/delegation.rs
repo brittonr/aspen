@@ -6,6 +6,7 @@ mod timetable;
 
 use molten_preserves_core::build::*;
 
+use super::*;
 use crate::codec::*;
 use crate::delegation::*;
 
@@ -84,21 +85,21 @@ impl RequestParts {
 
 fn worker_request() -> JobWorkerRequest {
     let value = job_worker_request_value(RequestParts::new().input()).expect("request value");
-    parse_job_worker_request_value(&value).expect("request")
+    parse_job_worker_request_value(&value, &CanonicalOrder).expect("request")
 }
 
 #[test]
 fn request_round_trips_and_refuses_bad_fields() {
     let parts = RequestParts::new();
     let value = job_worker_request_value(parts.input()).expect("request value");
-    let request = parse_job_worker_request_value(&value).expect("request");
+    let request = parse_job_worker_request_value(&value, &CanonicalOrder).expect("request");
     assert_eq!(request.request_ref, canonical_hash(&value));
     assert_eq!(request.stage_ids, parts.stage_ids);
     let mut authority = vec![test_ref("authority-a"), test_ref("authority-b")];
     authority.sort();
     assert_eq!(request.authority_refs, authority);
     assert_eq!(request.clone().map_values(&mut |value| Ok::<_, ()>(value)), Ok(request.clone()));
-    assert_eq!(parse_job_worker_request_value(&request.value), Ok(request));
+    assert_eq!(parse_job_worker_request_value(&request.value, &CanonicalOrder), Ok(request));
     let bad_stages = vec!["bad stage".to_string()];
     let bad_input = JobWorkerRequestValueInput {
         stage_ids: &bad_stages,
@@ -119,15 +120,16 @@ fn request_parser_refuses_ambient_tokens_schema_and_missing_checks() {
     let peer = record("target-peer", vec![symbol("host-path")]);
     let ambient = with_field(&value, "job-worker-request-v1", REQUEST_ARITY, 2, peer);
     let expected = "job worker request contains mobile/ambient token host-path";
-    assert_eq!(refusal(parse_job_worker_request_value(&ambient)), expected);
+    assert_eq!(refusal(parse_job_worker_request_value(&ambient, &CanonicalOrder)), expected);
     let short = record("job-worker-request-v1", vec![symbol("command")]);
     let expected = "job worker request contains mobile/ambient token command";
-    assert_eq!(refusal(parse_job_worker_request_value(&short)), expected);
+    assert_eq!(refusal(parse_job_worker_request_value(&short, &CanonicalOrder)), expected);
     let wrong_label = record("job-worker-result-v1", Vec::new());
-    assert_eq!(refusal(parse_job_worker_request_value(&wrong_label)), "expected <job-worker-request-v1 ...>");
+    let wrong_label = refusal(parse_job_worker_request_value(&wrong_label, &CanonicalOrder));
+    assert_eq!(wrong_label, "expected <job-worker-request-v1 ...>");
     let schema = with_field(&value, "job-worker-request-v1", REQUEST_ARITY, 0, string("other"));
     let expected = "unsupported job worker request schema other; expected molten.job-dag.worker-request.v1";
-    assert_eq!(refusal(parse_job_worker_request_value(&schema)), expected);
+    assert_eq!(refusal(parse_job_worker_request_value(&schema, &CanonicalOrder)), expected);
     let partial = passing_checks(&[
         "target-admission-required",
         "loopback-execution-required",
@@ -135,7 +137,7 @@ fn request_parser_refuses_ambient_tokens_schema_and_missing_checks() {
     ]);
     let missing = with_field(&value, "job-worker-request-v1", REQUEST_ARITY, REQUEST_CHECKS, partial);
     let expected = "job worker request missing remote-dataspace-carrier check";
-    assert_eq!(refusal(parse_job_worker_request_value(&missing)), expected);
+    assert_eq!(refusal(parse_job_worker_request_value(&missing, &CanonicalOrder)), expected);
 }
 
 #[test]

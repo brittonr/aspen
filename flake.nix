@@ -2111,20 +2111,28 @@
                     src/node/ingress \
                     src/node/parts/identity/p001/body.rs \
                     src/node/parts/identity/p004/body.rs \
+                    src/job/dag/admission/gatekeeping.rs \
                     src/job/dag/execution/launches.rs \
                     src/job/dag/execution/targeting.rs \
-                    src/job/dag/runner/ingest.rs \
+                    src/job/dag/runner/caching.rs \
                     src/job/dag/runner/emit.rs \
+                    src/job/dag/runner/ingest.rs \
+                    src/job/dag/runner/operators.rs \
+                    crates/molten-job-dag-core/src \
                     > "$TMPDIR/ambient-converted.json"
                   ast-grep scan --rule "$reacquisition_rule" --json=compact \
                     src/node/daemon \
                     src/node/ingress \
                     src/node/parts/identity/p001/body.rs \
                     src/node/parts/identity/p004/body.rs \
+                    src/job/dag/admission/gatekeeping.rs \
                     src/job/dag/execution/launches.rs \
                     src/job/dag/execution/targeting.rs \
-                    src/job/dag/runner/ingest.rs \
+                    src/job/dag/runner/caching.rs \
                     src/job/dag/runner/emit.rs \
+                    src/job/dag/runner/ingest.rs \
+                    src/job/dag/runner/operators.rs \
+                    crates/molten-job-dag-core/src \
                     > "$TMPDIR/reacquisition-converted.json"
                   touch "$out"
                 '';

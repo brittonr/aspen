@@ -5,6 +5,7 @@ use molten_preserves_core::build::*;
 
 use super::support::*;
 use crate::graph::*;
+use crate::tests::*;
 
 fn message(result: crate::denial::Result<JobDag>) -> String {
     result.expect_err("refused").to_string()
@@ -47,7 +48,7 @@ fn cycles_and_untrusted_orders_are_refused() {
     );
     assert_eq!(message(parse(&cyclic)), "trellis topo_sort rejected cyclic job dag");
     let lying = KahnOracle { lie: true };
-    let refused = parse_job_dag_value(&chain_value(), &lying, &LegacyOnly);
+    let refused = parse_job_dag_value(&chain_value(), &lying, &LegacyOnly, &CanonicalOrder);
     assert_eq!(message(refused), "trellis topo_sort produced invalid job order");
 }
 
@@ -65,11 +66,11 @@ fn ambient_tokens_are_refused_by_builder_and_parser() {
         policy_refs: &[],
         evidence_refs: &[],
     };
-    let built = job_node_value(input).expect_err("builder refuses");
+    let built = job_node_value(input, &CanonicalOrder).expect_err("builder refuses");
     assert_eq!(built.to_string(), "job stage config contains mobile/ambient token command");
     let clean = node("a", "map", op("identity"));
     let tampered = with_field(&clean, 6, record("config", vec![ambient]));
-    let parsed = parse_job_node_value(&tampered).expect_err("parser refuses");
+    let parsed = parse_job_node_value(&tampered, &CanonicalOrder).expect_err("parser refuses");
     assert_eq!(parsed.to_string(), "job stage config contains mobile/ambient token command");
 }
 
@@ -108,9 +109,9 @@ fn selected(value: &Packed) -> Packed {
 fn selected_sequence_graphs_need_registry_admission_and_no_effects() {
     let value = selected(&chain_value());
     assert_eq!(message(parse(&value)), "unsupported selected stage/profile");
-    let admitted = parse_job_dag_value(&value, &ORACLE, &AdmitAll).expect("admitted");
+    let admitted = parse_job_dag_value(&value, &ORACLE, &AdmitAll, &CanonicalOrder).expect("admitted");
     assert_eq!(admitted.version, SEQUENCE_VERSION);
     let effectful = with_field(&value, 6, record("effect-manifests", vec![refs_sequence(&[test_ref("effect")])]));
-    let refused = parse_job_dag_value(&effectful, &ORACLE, &AdmitAll);
+    let refused = parse_job_dag_value(&effectful, &ORACLE, &AdmitAll, &CanonicalOrder);
     assert_eq!(message(refused), "selected sequence profile is pure-only; effects require runtime admission");
 }

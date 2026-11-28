@@ -7,6 +7,9 @@
 //! - [`SelectedRegistry`] admits selected-sequence graphs with the registry included in the
 //!   `workload` scope (`selected/registry.rs`, `selected/registry/admission.rs`), whose source text
 //!   is the selected stage signature.
+//! - [`ValueOrder`] names a refused value's first ambient token with the shell's `IOValue` walk,
+//!   which visits set elements and dictionary entries in Preserves value order, as the shell did
+//!   before the kernel existed.
 
 type KernelResult<T> = molten_job_dag_core::denial::Result<T>;
 
@@ -71,5 +74,19 @@ fn admit_selected(input: molten_job_dag_core::graph::SequenceAdmissionInput<'_>)
 impl molten_job_dag_core::graph::SequenceAdmission for SelectedRegistry {
     fn admit(&self, input: molten_job_dag_core::graph::SequenceAdmissionInput<'_>) -> KernelResult<()> {
         admit_selected(input).map_err(super::convert::refusal)
+    }
+}
+
+/// The `IOValue` binding of [`molten_job_dag_core::graph::AmbientTokenOrder`].
+pub(super) struct ValueOrder;
+
+fn first_ambient_token(value: &molten_preserves_core::model::PackedValue) -> super::Result<Option<String>> {
+    let value = super::convert::shell(value.clone())?;
+    Ok(crate::preserves_rail::find_ambient_job_token(&value)?.map(|marker| marker.token))
+}
+
+impl molten_job_dag_core::graph::AmbientTokenOrder for ValueOrder {
+    fn first_ambient_token(&self, value: &molten_preserves_core::model::PackedValue) -> KernelResult<Option<String>> {
+        first_ambient_token(value).map_err(super::convert::refusal)
     }
 }

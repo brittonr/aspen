@@ -7,7 +7,7 @@
 pub(crate) mod guards;
 mod integers;
 mod readers;
-mod scan;
+pub(crate) mod scan;
 pub(crate) mod writers;
 
 pub(crate) use guards::*;

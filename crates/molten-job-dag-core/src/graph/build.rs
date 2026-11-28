@@ -4,14 +4,14 @@ use molten_preserves_core::build::*;
 
 use super::*;
 
-pub fn job_node_value(input: NodeValueInput<'_>) -> Result<PackedValue> {
+pub fn job_node_value(input: NodeValueInput<'_>, order: &impl AmbientTokenOrder) -> Result<PackedValue> {
     validate_node_id(input.id)?;
     validate_stage_kind(input.kind)?;
     validate_optional_ref(input.stage_artifact_ref, "job stage artifact ref")?;
     validate_refs(input.effect_manifest_refs, "job node effect manifest ref")?;
     validate_refs(input.policy_refs, "job node policy ref")?;
     validate_refs(input.evidence_refs, "job node evidence ref")?;
-    reject_mobile_closure_config(&input.config)?;
+    reject_mobile_closure_config(&input.config, order)?;
     Ok(record("job-node-v1", vec![
         string(molten_preserves_core::schema::JOB_DAG_NODE_SCHEMA),
         record("id", vec![string(input.id)]),

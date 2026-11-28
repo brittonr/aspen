@@ -45,8 +45,11 @@ pub fn job_worker_request_value(input: JobWorkerRequestValueInput<'_>) -> Result
 }
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn parse_job_worker_request_value(value: &PackedValue) -> Result<JobWorkerRequest> {
-    reject_worker_ambient_tokens(value)?;
+pub fn parse_job_worker_request_value(
+    value: &PackedValue,
+    order: &impl crate::graph::AmbientTokenOrder,
+) -> Result<JobWorkerRequest> {
+    reject_worker_ambient_tokens(value, order)?;
     let fields = top_record(value, "job-worker-request-v1", WORKER_REQUEST_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_WORKER_REQUEST_SCHEMA, "job worker request")?;
     let checks = parse_checks(&fields[12])?;

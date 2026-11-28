@@ -14,6 +14,7 @@ pub use variants::*;
 
 pub use crate::codec::guards::validate_node_id;
 pub use crate::codec::guards::validate_stage_operation;
+pub use crate::codec::scan::AmbientTokenOrder;
 pub use crate::codec::writers::local_ref;
 use crate::codec::*;
 use crate::denial::*;

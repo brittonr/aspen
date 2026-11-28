@@ -10,6 +10,13 @@ pub(super) const MAX_JOB_ROOTS: usize = MAX_JOB_NODES;
 pub(super) const MAX_JOB_REFS: usize = 4_096;
 pub(super) const MAX_JOB_STAGE_VALUES: usize = 4_096;
 
+// The `usize` copies the included registry and authoring text need stay equal to the kernel's.
+const _: () = assert!(MAX_JOB_NODES as u64 == molten_job_dag_core::limits::MAX_JOB_NODES);
+const _: () = assert!(MAX_JOB_EDGES as u64 == molten_job_dag_core::limits::MAX_JOB_EDGES);
+const _: () = assert!(MAX_JOB_ROOTS as u64 == molten_job_dag_core::limits::MAX_JOB_ROOTS);
+const _: () = assert!(MAX_JOB_REFS as u64 == molten_job_dag_core::limits::MAX_JOB_REFS);
+const _: () = assert!(MAX_JOB_STAGE_VALUES as u64 == molten_job_dag_core::limits::MAX_JOB_STAGE_VALUES);
+
 type Cow<'a, T> = std::borrow::Cow<'a, T>;
 
 pub(super) fn simple_record<'a>(

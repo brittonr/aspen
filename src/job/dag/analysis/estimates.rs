@@ -35,6 +35,8 @@ pub fn profile_job_dag(
     cache_root: Option<&super::FilePath>,
 ) -> super::Result<super::JobProfile> {
     let request = super::framing::request_for_dag(dag, output_request)?;
+    // The topology refusal precedes any eval-cache failure, as it did before the kernel existed.
+    super::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?;
     let packed = super::topology::packed_dag(dag)?;
     let cache_entries = cache_entry_count(cache_root)?;
     let analysis = Analysis {

@@ -8,7 +8,10 @@ use super::*;
 const REQUEST_ARITY: u64 = REMOTE_EXECUTION_REQUEST_FIELDS + 1;
 
 // r[impl molten.job_dag.no_std_job_dag_kernel]
-pub fn remote_execution_request_value(input: &RemoteExecutionRequestInput) -> Result<PackedValue> {
+pub fn remote_execution_request_value(
+    input: &RemoteExecutionRequestInput,
+    order: &impl crate::graph::AmbientTokenOrder,
+) -> Result<PackedValue> {
     validate_non_empty(&input.execution_id, "remote execution id")?;
     validate_ref(&input.root_artifact_ref, "remote execution request root artifact ref")?;
     let closure = parse_remote_execution_closure_descriptor(&input.closure_descriptor)?;
@@ -16,7 +19,7 @@ pub fn remote_execution_request_value(input: &RemoteExecutionRequestInput) -> Re
         return Err(JobDagError::rejected("remote execution request root does not match closure descriptor"));
     }
     validate_non_empty(&input.entrypoint_id, "remote execution entrypoint")?;
-    reject_mobile_closure_config(&input.argument)?;
+    reject_mobile_closure_config(&input.argument, order)?;
     validate_ref(&input.effect_manifest_ref, "remote execution effect manifest ref")?;
     if input.effect_manifest_ref != closure.effect_manifest_ref {
         return Err(JobDagError::rejected(

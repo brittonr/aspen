@@ -16,6 +16,7 @@ pub fn parse_job_dag_value(
     value: &PackedValue,
     oracle: &impl crate::ordering::DependencyOracle,
     sequences: &impl SequenceAdmission,
+    order: &impl AmbientTokenOrder,
 ) -> Result<JobDag> {
     let (fields, is_selected) = dag_fields(value)?;
     let schema = if is_selected {
@@ -28,7 +29,7 @@ pub fn parse_job_dag_value(
     if version != if is_selected { SEQUENCE_VERSION } else { "v1" } {
         return Err(JobDagError::rejected(format!("unsupported job dag version {version}")));
     }
-    let nodes = parse_node_sequence(&fields[2])?;
+    let nodes = parse_node_sequence(&fields[2], order)?;
     let node_ids = unique_node_ids(&nodes)?;
     let edges = parse_edge_sequence(&fields[3])?;
     ensure_edges_name_nodes(&edges, &node_ids)?;
@@ -124,17 +125,17 @@ fn admit_sequence(sequences: &impl SequenceAdmission, graph: &SequenceFields<'_>
     Ok(())
 }
 
-fn parse_node_sequence(value: &PackedValue) -> Result<Vec<JobNode>> {
+fn parse_node_sequence(value: &PackedValue, order: &impl AmbientTokenOrder) -> Result<Vec<JobNode>> {
     let items = required_sequence(record_field(value, "nodes")?, "job nodes")?;
     ensure_count_at_most(items.len(), MAX_JOB_NODES, "job nodes")?;
     let mut nodes = Vec::with_capacity(items.len());
     for item in items {
-        push_bounded(&mut nodes, parse_job_node_value(item)?, MAX_JOB_NODES, "job nodes")?;
+        push_bounded(&mut nodes, parse_job_node_value(item, order)?, MAX_JOB_NODES, "job nodes")?;
     }
     Ok(nodes)
 }
 
-pub fn parse_job_node_value(value: &PackedValue) -> Result<JobNode> {
+pub fn parse_job_node_value(value: &PackedValue, order: &impl AmbientTokenOrder) -> Result<JobNode> {
     let fields = top_record(value, "job-node-v1", NODE_ARITY)?;
     require_schema(&fields[0], molten_preserves_core::schema::JOB_DAG_NODE_SCHEMA, "job node")?;
     let id = record_string(&fields[1], "id")?;
@@ -145,7 +146,7 @@ pub fn parse_job_node_value(value: &PackedValue) -> Result<JobNode> {
     let input_ports = record_port_sequence(&fields[4], "inputs")?;
     let output_ports = record_port_sequence(&fields[5], "outputs")?;
     let config = record_inner(&fields[6], "config")?;
-    reject_mobile_closure_config(&config)?;
+    reject_mobile_closure_config(&config, order)?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "stage-artifact-not-closure", "job node")?;
     Ok(JobNode {

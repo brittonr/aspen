@@ -24,22 +24,25 @@ fn descriptor_value() -> Packed {
 }
 
 fn request_value(descriptor: &Packed) -> Packed {
-    remote_execution_request_value(&RemoteExecutionRequestInput {
-        execution_id: "remote-execution-parity".to_string(),
-        root_artifact_ref: remote("root"),
-        closure_descriptor: descriptor.clone(),
-        entrypoint_id: "main".to_string(),
-        argument: record("argument-ref", vec![string(remote("argument"))]),
-        effect_manifest_ref: remote("effect"),
-        handler_profile: "local-echo-v1".to_string(),
-        capability_refs: vec![remote("capability")],
-        policy_refs: vec![remote("policy")],
-        provenance_refs: vec![remote("provenance")],
-        source_gate_refs: vec![remote("source-gate")],
-        resource_refs: vec![remote("resource")],
-        reply_route_ref: remote("reply"),
-        evidence_refs: vec![remote("source-gate"), remote("resource")],
-    })
+    remote_execution_request_value(
+        &RemoteExecutionRequestInput {
+            execution_id: "remote-execution-parity".to_string(),
+            root_artifact_ref: remote("root"),
+            closure_descriptor: descriptor.clone(),
+            entrypoint_id: "main".to_string(),
+            argument: record("argument-ref", vec![string(remote("argument"))]),
+            effect_manifest_ref: remote("effect"),
+            handler_profile: "local-echo-v1".to_string(),
+            capability_refs: vec![remote("capability")],
+            policy_refs: vec![remote("policy")],
+            provenance_refs: vec![remote("provenance")],
+            source_gate_refs: vec![remote("source-gate")],
+            resource_refs: vec![remote("resource")],
+            reply_route_ref: remote("reply"),
+            evidence_refs: vec![remote("source-gate"), remote("resource")],
+        },
+        &CanonicalOrder,
+    )
     .expect("remote request")
 }
 
@@ -71,7 +74,7 @@ fn admission(request: &Packed, plan: &Packed, fetched: Vec<String>) -> RemoteExe
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn remote_execution_records_match_base() {
+pub(super) fn remote_execution_records_match_base() {
     let descriptor = descriptor_value();
     pin("remote.descriptor", &canonical_hash(&descriptor));
     let request = request_value(&descriptor);

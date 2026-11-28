@@ -29,17 +29,20 @@ pub(super) fn op_arg(name: &str, argument: &str) -> Packed {
 }
 
 fn plain_node(id: &str, kind: &str, input_ports: &[String], config: Packed) -> Packed {
-    job_node_value(NodeValueInput {
-        id,
-        kind,
-        stage_artifact_ref: None,
-        input_ports,
-        output_ports: &ids(&["out"]),
-        config,
-        effect_manifest_refs: &[],
-        policy_refs: &[],
-        evidence_refs: &[],
-    })
+    job_node_value(
+        NodeValueInput {
+            id,
+            kind,
+            stage_artifact_ref: None,
+            input_ports,
+            output_ports: &ids(&["out"]),
+            config,
+            effect_manifest_refs: &[],
+            policy_refs: &[],
+            evidence_refs: &[],
+        },
+        &CanonicalOrder,
+    )
     .expect("node value")
 }
 
@@ -114,7 +117,7 @@ pub(super) fn dag_sum_value(nodes: &Nodes) -> Packed {
 }
 
 pub(super) fn parsed(value: &Packed) -> JobDag {
-    parse_job_dag_value(value, &KahnOracle, &LegacyOnly).expect("parse job dag")
+    parse_job_dag_value(value, &KahnOracle, &LegacyOnly, &CanonicalOrder).expect("parse job dag")
 }
 
 /// The capture's sync, admission and execution request chain over the v1 graph.

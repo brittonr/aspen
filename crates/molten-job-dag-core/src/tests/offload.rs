@@ -3,6 +3,7 @@
 
 use molten_preserves_core::build::*;
 
+use super::*;
 use crate::offload::*;
 
 type Packed = molten_preserves_core::model::PackedValue;
@@ -82,7 +83,7 @@ fn request_input(fixture: &Fixture) -> RemoteExecutionRequestInput {
 
 fn admission_input(fixture: &Fixture) -> RemoteExecutionAdmissionInput {
     RemoteExecutionAdmissionInput {
-        request: remote_execution_request_value(&request_input(fixture)).expect("request"),
+        request: remote_execution_request_value(&request_input(fixture), &CanonicalOrder).expect("request"),
         closure_plan: fixture.plan.value.clone(),
         fetched_refs: vec![fixture.dependency.clone()],
         verified_artifact_refs: vec![fixture.dependency.clone()],
@@ -239,8 +240,9 @@ fn descriptor_builder_refuses_missing_root_dependency() {
 #[test]
 fn request_builder_refuses_mismatches_and_ambient_argument() {
     let fixture = fixture();
-    let refusal =
-        |input: RemoteExecutionRequestInput| remote_execution_request_value(&input).expect_err("refused").to_string();
+    let refusal = |input: RemoteExecutionRequestInput| {
+        remote_execution_request_value(&input, &CanonicalOrder).expect_err("refused").to_string()
+    };
     let root = RemoteExecutionRequestInput {
         root_artifact_ref: fixture.extra.clone(),
         ..request_input(&fixture)
@@ -285,7 +287,7 @@ fn parsers_round_trip_builder_output() {
     assert_eq!(rebuilt, fixture.descriptor);
 
     let input = request_input(&fixture);
-    let request_value = remote_execution_request_value(&input).expect("request");
+    let request_value = remote_execution_request_value(&input, &CanonicalOrder).expect("request");
     let request = parse_remote_execution_request(&request_value).expect("parse request");
     assert_eq!(request.closure_descriptor, descriptor);
     assert_eq!(request.argument, input.argument);

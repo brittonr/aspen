@@ -26,7 +26,7 @@ fn request(flow: &Flow) -> JobWorkerRequest {
         evidence_refs: &[r("parity-sync-receipt"), flow.admission.receipt_ref.clone()],
     })
     .expect("worker request value");
-    parse_job_worker_request_value(&value).expect("worker request")
+    parse_job_worker_request_value(&value, &CanonicalOrder).expect("worker request")
 }
 
 fn status(request: &JobWorkerRequest, state: &str, execution_receipt_ref: Option<&str>) -> String {
@@ -96,7 +96,7 @@ fn schedule(flow: &Flow, request: &JobWorkerRequest, receipt_ref: &str, result_r
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn worker_records_match_base() {
+pub(super) fn worker_records_match_base() {
     let flow = flow();
     let request = request(&flow);
     pin("worker_request.request_ref", &request.request_ref);
@@ -142,7 +142,7 @@ fn worker_records_match_base() {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn worker_schedule_and_replay_match_base() {
+pub(super) fn worker_schedule_and_replay_match_base() {
     let flow = flow();
     let request = request(&flow);
     let execution_receipt_ref = r("parity-execution-receipt");

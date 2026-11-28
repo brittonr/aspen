@@ -12,16 +12,22 @@ files:
   - src/node/ingress/*.rs
   - src/node/parts/identity/p001/body.rs
   - src/node/parts/identity/p004/body.rs
+  - src/job/dag/admission/gatekeeping.rs
   - src/job/dag/execution/launches.rs
   - src/job/dag/execution/targeting.rs
-  - src/job/dag/runner/ingest.rs
+  - src/job/dag/runner/caching.rs
   - src/job/dag/runner/emit.rs
+  - src/job/dag/runner/ingest.rs
+  - src/job/dag/runner/operators.rs
+  - crates/molten-job-dag-core/src/**/*.rs
   - tools/ast-grep/runtime-authority/fixtures/positive/node_state_ambient_authority.rs
   - tools/ast-grep/runtime-authority/fixtures/negative/node_state_capability_shell.rs
 ignores:
   - "**/tests/**"
   - src/node/ingress/tests.rs
   - src/node/daemon/state/ambient.rs
+  # `#[cfg(test)]` parity pins that read archived evidence inputs, mounted from src/node/daemon.rs.
+  - src/node/daemon/protocol/parity.rs
 rule:
   any:
     - pattern: std::fs::read($PATH)

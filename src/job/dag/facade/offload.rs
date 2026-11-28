@@ -27,7 +27,9 @@ pub fn parse_remote_execution_closure_descriptor(
 
 pub fn remote_execution_request_value(input: &super::RemoteExecutionRequestInput) -> super::Result<super::IoValue> {
     let input = input.clone().map_values(&mut packed_value)?;
-    super::convert::shell(molten_job_dag_core::offload::remote_execution_request_value(&input).map_err(denied)?)
+    let value = molten_job_dag_core::offload::remote_execution_request_value(&input, &super::ports::ValueOrder)
+        .map_err(denied)?;
+    super::convert::shell(value)
 }
 
 pub fn parse_remote_execution_request(value: &super::IoValue) -> super::Result<super::RemoteExecutionRequest> {

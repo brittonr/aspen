@@ -20,7 +20,8 @@ pub fn job_worker_request_value(input: super::JobWorkerRequestValueInput<'_>) ->
 
 pub fn parse_job_worker_request_value(value: &super::IoValue) -> super::Result<super::JobWorkerRequest> {
     let packed = super::convert::packed(value)?;
-    let request = molten_job_dag_core::delegation::parse_job_worker_request_value(&packed).map_err(denied)?;
+    let request = molten_job_dag_core::delegation::parse_job_worker_request_value(&packed, &super::ports::ValueOrder)
+        .map_err(denied)?;
     request.map_values(&mut super::convert::shell)
 }
 

@@ -8,7 +8,7 @@ fn receipt(input: JobReceiptInput<'_>) -> String {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn job_receipts_match_base() {
+pub(super) fn job_receipts_match_base() {
     let flow = flow();
     let policy = [r("parity-receipt-policy")];
     let outputs = [r("parity-receipt-output")];
@@ -62,7 +62,7 @@ fn job_receipts_match_base() {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn deny_and_analysis_receipts_match_base() {
+pub(super) fn deny_and_analysis_receipts_match_base() {
     let flow = flow();
     let request_ref = r("parity-receipt-request");
     let denied = ids(&["parity denied"]);
@@ -98,7 +98,7 @@ fn deny_and_analysis_receipts_match_base() {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn admission_and_execution_receipts_match_base() {
+pub(super) fn admission_and_execution_receipts_match_base() {
     let flow = flow();
     pin("admission_receipt.receipt_ref", &flow.admission.receipt_ref);
     let stage_refs = [
@@ -137,7 +137,7 @@ fn admission_and_execution_receipts_match_base() {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn admission_plan_records_match_base() {
+pub(super) fn admission_plan_records_match_base() {
     let flow = flow();
     let verdicts = vec![
         JobAdmissionStageVerdict {
@@ -168,7 +168,7 @@ fn admission_plan_records_match_base() {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn blob_ref_statuses_and_receipts_match_base() {
+pub(super) fn blob_ref_statuses_and_receipts_match_base() {
     let (_, submission) = submission();
     let queued =
         blob_ref_job_status_value(&submission, "queued", &[], &[("submission-valid", "pass")]).expect("queued");
@@ -214,7 +214,7 @@ fn blob_ref_statuses_and_receipts_match_base() {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn sync_loopback_receipts_match_base() {
+pub(super) fn sync_loopback_receipts_match_base() {
     let flow = flow();
     let request = parse_job_sync_request_value(&flow.sync_value).expect("sync request");
     let plan_ref = r("parity-sync-plan");

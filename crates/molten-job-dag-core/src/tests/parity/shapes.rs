@@ -6,7 +6,7 @@ use super::*;
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn nodes_edges_and_dags_match_base() {
+pub(super) fn nodes_edges_and_dags_match_base() {
     let nodes = nodes();
     pin("node.source", &canonical_hash(&nodes.source));
     pin("node.map_wrap", &canonical_hash(&nodes.map));
@@ -14,17 +14,20 @@ fn nodes_edges_and_dags_match_base() {
     pin("node.reduce_sum_u64", &canonical_hash(&nodes.reduce));
     pin("node.materialize_inline", &canonical_hash(&nodes.materialize));
     let identity_ref = builtin_stage_operation_ref("identity").expect("identity ref");
-    let annotated = job_node_value(NodeValueInput {
-        id: "annotated",
-        kind: "map",
-        stage_artifact_ref: Some(&identity_ref),
-        input_ports: &ids(&["in"]),
-        output_ports: &ids(&["out"]),
-        config: op("identity"),
-        effect_manifest_refs: &[r("parity-node-effect")],
-        policy_refs: &[r("parity-node-policy")],
-        evidence_refs: &[r("parity-node-evidence")],
-    })
+    let annotated = job_node_value(
+        NodeValueInput {
+            id: "annotated",
+            kind: "map",
+            stage_artifact_ref: Some(&identity_ref),
+            input_ports: &ids(&["in"]),
+            output_ports: &ids(&["out"]),
+            config: op("identity"),
+            effect_manifest_refs: &[r("parity-node-effect")],
+            policy_refs: &[r("parity-node-policy")],
+            evidence_refs: &[r("parity-node-evidence")],
+        },
+        &CanonicalOrder,
+    )
     .expect("annotated node");
     pin("node.annotated_identity", &canonical_hash(&annotated));
     pin("edge.stream", &canonical_hash(&stream("source", "map")));
@@ -66,7 +69,7 @@ fn explicit_request_value(dag: &JobDag) -> Packed {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn output_requests_match_base() {
+pub(super) fn output_requests_match_base() {
     let nodes = nodes();
     let dag = parsed(&dag_v1_value(&nodes));
     let sum = parsed(&dag_sum_value(&nodes));
@@ -111,7 +114,7 @@ fn pin_analysis(label: &str, dag: &JobDag, request: &JobOutputRequest) {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn plans_profiles_fusion_and_order_match_base() {
+pub(super) fn plans_profiles_fusion_and_order_match_base() {
     let nodes = nodes();
     let dag = parsed(&dag_v1_value(&nodes));
     let sum = parsed(&dag_sum_value(&nodes));
@@ -149,7 +152,7 @@ const BUILTIN_OPERATIONS: [&str; 14] = [
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn requests_match_base() {
+pub(super) fn requests_match_base() {
     let flow = flow();
     pin("sync_request.value", &canonical_hash(&flow.sync_value));
     let sync = parse_job_sync_request_value(&flow.sync_value).expect("sync request");
@@ -161,7 +164,7 @@ fn requests_match_base() {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn content_refs_and_submission_match_base() {
+pub(super) fn content_refs_and_submission_match_base() {
     let executable_value = job_content_ref_value(&executable()).expect("executable content ref");
     pin("content_ref.executable", &canonical_hash(&executable_value));
     let input_value = job_content_ref_value(&input_content()).expect("input content ref");
@@ -173,7 +176,7 @@ fn content_refs_and_submission_match_base() {
 
 #[test]
 // r[verify molten.job_dag.no_std_job_dag_kernel]
-fn builtin_operations_and_local_refs_match_base() {
+pub(super) fn builtin_operations_and_local_refs_match_base() {
     for operation in BUILTIN_OPERATIONS {
         let reference = builtin_stage_operation_ref(operation).expect("builtin operation ref");
         pin(&format!("builtin_op.{operation}"), &reference);

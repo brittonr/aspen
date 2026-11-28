@@ -1,7 +1,8 @@
 //! Parity pins against the pre-extraction root job DAG (`6c0716b44`, root test
-//! `job_dag_parity_capture`): every pure row of that capture is rebuilt here from the same fixed
-//! inputs with the kernel's public builders and must yield the same canonical `blake3:` ref (or,
-//! for order/chain rows, the same listing).
+//! `job_dag_parity_capture`, kept with its output and regeneration command in the change's
+//! `evidence/job-dag-parity-capture/`): every pure row of that capture is rebuilt here from the
+//! same fixed inputs with the kernel's public builders and must yield the same canonical
+//! `blake3:` ref (or, for order/chain rows, the same listing).
 //!
 //! Pinned: nodes, edges, the v1 and sum graphs and their job refs, output requests (explicit and
 //! default), plan/profile/fusion records and Trellis-style order and dependency indices for the v1
@@ -29,6 +30,7 @@ mod shapes;
 use fixtures::*;
 use molten_preserves_core::build::*;
 
+use super::*;
 use crate::delegation::*;
 use crate::estimates::*;
 use crate::graph::*;
@@ -92,8 +94,51 @@ fn pin(row: &str, actual: &str) {
     assert_eq!(actual, expected(row), "parity row {row}");
 }
 
+std::thread_local! {
+    /// The pins this thread's rows looked up, for `every_pin_is_unique_and_used_by_a_row`.
+    static LOOKED_UP: core::cell::RefCell<alloc::collections::BTreeSet<&'static str>> =
+        const { core::cell::RefCell::new(alloc::collections::BTreeSet::new()) };
+}
+
 /// The base capture's value for `row`.
 fn expected(row: &str) -> &'static str {
     let pinned = pins::CAPTURED.iter().find(|(name, _)| *name == row);
-    pinned.map(|(_, value)| *value).unwrap_or_else(|| panic!("no parity pin for row {row}"))
+    let &(name, value) = pinned.unwrap_or_else(|| panic!("no parity pin for row {row}"));
+    LOOKED_UP.with(|looked_up| looked_up.borrow_mut().insert(name));
+    value
+}
+
+/// Every parity row test. A row test missing here leaves its pins unused and fails the check.
+const ROW_TESTS: [fn(); 15] = [
+    shapes::nodes_edges_and_dags_match_base,
+    shapes::output_requests_match_base,
+    shapes::plans_profiles_fusion_and_order_match_base,
+    shapes::requests_match_base,
+    shapes::content_refs_and_submission_match_base,
+    shapes::builtin_operations_and_local_refs_match_base,
+    ledgers::job_receipts_match_base,
+    ledgers::deny_and_analysis_receipts_match_base,
+    ledgers::admission_and_execution_receipts_match_base,
+    ledgers::admission_plan_records_match_base,
+    ledgers::blob_ref_statuses_and_receipts_match_base,
+    ledgers::sync_loopback_receipts_match_base,
+    delegates::worker_records_match_base,
+    delegates::worker_schedule_and_replay_match_base,
+    offloads::remote_execution_records_match_base,
+];
+
+/// Every base-capture pin is unique and some row looks it up, so a pin no row checks cannot sit
+/// unnoticed in `pins`.
+#[test]
+// r[verify molten.job_dag.no_std_job_dag_kernel]
+fn every_pin_is_unique_and_used_by_a_row() {
+    let names = pins::CAPTURED.iter().map(|(name, _)| *name).collect::<alloc::collections::BTreeSet<_>>();
+    assert_eq!(names.len(), pins::CAPTURED.len(), "duplicate parity pin rows");
+    LOOKED_UP.with(|looked_up| looked_up.borrow_mut().clear());
+    for row_test in ROW_TESTS {
+        row_test();
+    }
+    let looked_up = LOOKED_UP.with(|looked_up| looked_up.borrow().clone());
+    let unused = names.difference(&looked_up).collect::<Vec<_>>();
+    assert!(unused.is_empty(), "parity pins no row looks up: {unused:?}");
 }

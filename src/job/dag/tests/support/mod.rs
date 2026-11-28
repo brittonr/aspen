@@ -182,7 +182,9 @@ pub(crate) fn execution_order(nodes: &[JobNode], edges: &[JobEdge]) -> Result<Ve
 /// A node value parsed by the kernel, as the shell's `IOValue` node record.
 pub(crate) fn parse_job_node_value(value: &IoValue) -> Result<JobNode> {
     let packed = crate::workload::convert::packed(value)?;
-    let node = molten_job_dag_core::graph::parse_job_node_value(&packed).map_err(crate::workload::convert::denied)?;
+    let order = crate::workload::ports::ValueOrder;
+    let node =
+        molten_job_dag_core::graph::parse_job_node_value(&packed, &order).map_err(crate::workload::convert::denied)?;
     node.map_values(&mut crate::workload::convert::shell)
 }
 

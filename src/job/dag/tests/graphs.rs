@@ -261,3 +261,23 @@ fn planning_and_profile_reject_output_requests_for_missing_roots() {
     .expect_err("run rejects missing output root before stage execution");
     assert!(run_error.to_string().contains("job output root missing is not a node"));
 }
+
+#[test]
+fn profile_reports_a_bad_topology_before_an_unreadable_cache() {
+    let root = temp_dir("job-profile-precedence");
+    let cache_file = root.join("cache-file");
+    std::fs::write(&cache_file, b"not an eval cache").expect("cache file");
+    let dag = parse_job_dag_value(&pipeline_value().expect("dag")).expect("parse dag");
+    let cache_error = profile_job_dag(&dag, None, Some(&cache_file)).expect_err("unreadable cache");
+    assert!(!cache_error.to_string().contains("trellis"), "{cache_error}");
+    let mut cyclic = dag.clone();
+    let forward = cyclic.edges[0].clone();
+    cyclic.edges.push(JobEdge {
+        from_node: forward.to_node.clone(),
+        to_node: forward.from_node.clone(),
+        ..forward
+    });
+    let error = profile_job_dag(&cyclic, None, Some(&cache_file)).expect_err("cyclic graph");
+    let expected = "trellis topo_sort rejected cyclic job dag";
+    assert!(matches!(&error, MoltenError::InvalidHarness(message) if message == expected), "{error:?}");
+}

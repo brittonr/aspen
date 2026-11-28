@@ -9,7 +9,8 @@ fn denied(error: Kernel) -> super::MoltenError {
 
 pub fn job_node_value(input: super::NodeValueInput<'_>) -> super::Result<super::IoValue> {
     let input = input.map_values(&mut |config| super::convert::packed(&config))?;
-    super::convert::shell(molten_job_dag_core::graph::job_node_value(input).map_err(denied)?)
+    let value = molten_job_dag_core::graph::job_node_value(input, &super::ports::ValueOrder).map_err(denied)?;
+    super::convert::shell(value)
 }
 
 pub fn job_edge_value(input: super::EdgeValueInput<'_>) -> super::Result<super::IoValue> {
@@ -30,13 +31,14 @@ pub fn builtin_stage_operation_ref(operation: &str) -> super::Result<String> {
 }
 
 /// Parse and admit a `job-dag-v1` or selected-sequence graph under Trellis ordering and the
-/// selected-sequence registry.
+/// selected-sequence registry, naming any ambient stage-config token in value order.
 pub fn parse_job_dag_value(value: &super::IoValue) -> super::Result<super::JobDag> {
     let packed = super::convert::packed(value)?;
     let dag = molten_job_dag_core::graph::parse_job_dag_value(
         &packed,
         &super::ports::Trellis,
         &super::ports::SelectedRegistry,
+        &super::ports::ValueOrder,
     )
     .map_err(denied)?;
     dag.map_values(&mut super::convert::shell)
