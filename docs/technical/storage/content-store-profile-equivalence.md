@@ -12,7 +12,7 @@ Local effects also remain subordinate to the [typed local-root boundary](../../l
 
 ## Preflight defines the comparable operation
 
-In [preflight implementation](../../../crates/molten-core/src/content_store_adapter/preflight.rs), `preflight_content_operation` validates profile, manifest, command shape, binding, and resources before returning accepted, denied, or cancelled. It compares `command.adapter_ref` with `profile.profile_ref`, compares manifest refs, checks required capabilities, and checks all manifest transforms against the supported set.
+In [preflight implementation](../../../crates/molten-core/src/content_store_adapter/gate.rs), `preflight_content_operation` validates profile, manifest, command shape, binding, and resources before returning accepted, denied, or cancelled. It compares `command.adapter_ref` with `profile.profile_ref`, compares manifest refs, checks required capabilities, and checks all manifest transforms against the supported set.
 
 Bounds include total bytes, chunk count and size, concurrent operations, queued bytes, memory, logical deadlines, retry count, and requested range. Checked arithmetic makes overflow a distinct admission issue rather than an accidental budget bypass. A profile lacking a requested capability is not equivalent to one that implements it simply because both can retrieve ordinary chunks.
 
@@ -28,7 +28,7 @@ A completed sequence becomes `Verified`; the separate `mark_content_durable` tra
 
 ## Illustrative duplicate and interruption example
 
-Consider an illustrative manifest containing ordered occurrences `[A, A, B]`, with each occurrence four bytes long. After verifying the first `A`, the prefix is `[A]`, the missing suffix is `[A, B]`, and verified bytes equal four. A set-based representation would incorrectly erase the second occurrence and could overstate completion. The implementation retains vectors, reconstructs the suffix by prefix length, and has a [repeated-ref regression case](../../../crates/molten-core/src/content_store_adapter/tests.rs).
+Consider an illustrative manifest containing ordered occurrences `[A, A, B]`, with each occurrence four bytes long. After verifying the first `A`, the prefix is `[A]`, the missing suffix is `[A, B]`, and verified bytes equal four. A set-based representation would incorrectly erase the second occurrence and could overstate completion. The implementation retains vectors, reconstructs the suffix by prefix length, and has a [repeated-ref regression case](../../../crates/molten-core/src/content_store_adapter/tests/lifecycle.rs).
 
 A range starting at byte three with length three overlaps both occurrences of `A`; the range planner returns both, not one deduplicated identity. Identity reuse saves no logical position in the manifest.
 
@@ -46,7 +46,7 @@ Availability is not authorization. Backend protection effects do not grant read,
 
 - [Content-store adapter runtime](../../content-store-adapter.md)
 - [Local filesystem authority](../../local-filesystem-authority.md)
-- [Pure preflight and range planning](../../../crates/molten-core/src/content_store_adapter/preflight.rs)
+- [Pure preflight and range planning](../../../crates/molten-core/src/content_store_adapter/gate.rs)
 - [Partial state, verification, failure, and authority transitions](../../../crates/molten-core/src/content_store_adapter/transition.rs)
 - [Core content adapter regression cases](../../../crates/molten-core/src/content_store_adapter/tests.rs)
 - [Technical companion](../README.md)

@@ -1,16 +1,11 @@
-use alloc::collections;
-
-use super::domain;
-use super::planning;
-
 /// Reject unbounded collections before inspecting any of their members.
-pub(super) fn validate(input: &domain::CurrentnessInput) -> Result<(), domain::WitnessIssue> {
+pub(super) fn validate(input: &super::domain::CurrentnessInput) -> Result<(), super::domain::WitnessIssue> {
     count(input.policy.allowed_witnesses.len())?;
     count(input.policy.minimum_quorum)?;
     retained_count(&input.retained)?;
     match input.observation.as_ref() {
-        Some(domain::WitnessObservation::Available(value)) => count(value.quorum.witnesses.len())?,
-        Some(domain::WitnessObservation::Fork { checkpoint_ids, .. }) => count(checkpoint_ids.len())?,
+        Some(super::domain::WitnessObservation::Available(value)) => count(value.quorum.witnesses.len())?,
+        Some(super::domain::WitnessObservation::Fork { checkpoint_ids, .. }) => count(checkpoint_ids.len())?,
         _ => {}
     }
     label(&input.operation_id)?;
@@ -18,8 +13,8 @@ pub(super) fn validate(input: &domain::CurrentnessInput) -> Result<(), domain::W
     labels(&input.policy.allowed_witnesses)?;
     retained(&input.retained)?;
     match input.observation.as_ref() {
-        Some(domain::WitnessObservation::Available(value)) => available(value.as_ref()),
-        Some(domain::WitnessObservation::Fork {
+        Some(super::domain::WitnessObservation::Available(value)) => available(value.as_ref()),
+        Some(super::domain::WitnessObservation::Fork {
             provider_id,
             checkpoint_ids,
         }) => {
@@ -30,7 +25,7 @@ pub(super) fn validate(input: &domain::CurrentnessInput) -> Result<(), domain::W
     }
 }
 
-pub(super) fn validate_stage(staged: &planning::StagedClaim) -> Result<(), domain::WitnessIssue> {
+pub(super) fn validate_stage(staged: &super::planning::StagedClaim) -> Result<(), super::domain::WitnessIssue> {
     retained_count(&staged.retained)?;
     label(&staged.operation_id)?;
     label(&staged.transition.choregraph_after_identity)?;
@@ -40,51 +35,51 @@ pub(super) fn validate_stage(staged: &planning::StagedClaim) -> Result<(), domai
     retained(&staged.retained)
 }
 
-fn count(value: usize) -> Result<(), domain::WitnessIssue> {
-    if value > domain::MAX_WITNESSES {
-        return Err(domain::WitnessIssue::BoundsExceeded);
+fn count(value: usize) -> Result<(), super::domain::WitnessIssue> {
+    if value > super::domain::MAX_WITNESSES {
+        return Err(super::domain::WitnessIssue::BoundsExceeded);
     }
     Ok(())
 }
 
-fn label(value: &str) -> Result<(), domain::WitnessIssue> {
-    if value.len() > domain::MAX_WITNESS_LABEL_BYTES {
-        return Err(domain::WitnessIssue::BoundsExceeded);
+fn label(value: &str) -> Result<(), super::domain::WitnessIssue> {
+    if value.len() > super::domain::MAX_WITNESS_LABEL_BYTES {
+        return Err(super::domain::WitnessIssue::BoundsExceeded);
     }
     Ok(())
 }
 
-fn labels(values: &collections::BTreeSet<String>) -> Result<(), domain::WitnessIssue> {
+fn labels(values: &alloc::collections::BTreeSet<String>) -> Result<(), super::domain::WitnessIssue> {
     for value in values {
         label(value)?;
     }
     Ok(())
 }
 
-fn contract(value: &domain::ProviderContract) -> Result<(), domain::WitnessIssue> {
+fn contract(value: &super::domain::ProviderContract) -> Result<(), super::domain::WitnessIssue> {
     label(&value.provider_id)?;
     for field in [&value.contract_id, &value.source_revision, &value.license] {
-        if field.len() > domain::MAX_WITNESS_CONTRACT_BYTES {
-            return Err(domain::WitnessIssue::BoundsExceeded);
+        if field.len() > super::domain::MAX_WITNESS_CONTRACT_BYTES {
+            return Err(super::domain::WitnessIssue::BoundsExceeded);
         }
     }
     Ok(())
 }
 
-fn checkpoint(value: &domain::SignedCheckpoint) -> Result<(), domain::WitnessIssue> {
+fn checkpoint(value: &super::domain::SignedCheckpoint) -> Result<(), super::domain::WitnessIssue> {
     label(&value.provider_id)?;
     label(&value.checkpoint_id)
 }
 
-fn retained_count(value: &domain::RetainedWitnessState) -> Result<(), domain::WitnessIssue> {
-    if let domain::RetainedWitnessState::Present(highest) = value {
+fn retained_count(value: &super::domain::RetainedWitnessState) -> Result<(), super::domain::WitnessIssue> {
+    if let super::domain::RetainedWitnessState::Present(highest) = value {
         count(highest.quorum.len())?;
     }
     Ok(())
 }
 
-fn retained(value: &domain::RetainedWitnessState) -> Result<(), domain::WitnessIssue> {
-    if let domain::RetainedWitnessState::Present(highest) = value {
+fn retained(value: &super::domain::RetainedWitnessState) -> Result<(), super::domain::WitnessIssue> {
+    if let super::domain::RetainedWitnessState::Present(highest) = value {
         checkpoint(&highest.checkpoint)?;
         if let Some(predecessor) = &highest.consistency_predecessor {
             label(predecessor)?;
@@ -94,7 +89,7 @@ fn retained(value: &domain::RetainedWitnessState) -> Result<(), domain::WitnessI
     Ok(())
 }
 
-fn available(value: &domain::AvailableWitnessObservation) -> Result<(), domain::WitnessIssue> {
+fn available(value: &super::domain::AvailableWitnessObservation) -> Result<(), super::domain::WitnessIssue> {
     contract(&value.contract)?;
     checkpoint(&value.checkpoint)?;
     label(&value.append.operation_id)?;

@@ -51,7 +51,11 @@ mod clockwork;
 pub mod cluster_harness;
 pub mod codec;
 #[path = "collaborationscope/mod.rs"]
-pub mod collaboration_scope;
+mod tenancy;
+// Internal module: tenancy.
+pub mod collaboration_scope {
+    pub use super::tenancy::*;
+}
 pub mod committed_stream;
 #[path = "compute_capacity/mod.rs"]
 mod provisioning;
@@ -67,8 +71,13 @@ mod salvage;
 pub mod consensus_recovery {
     pub use super::salvage::*;
 }
+#[path = "content_store_adapter/mod.rs"]
+mod blobgate;
 pub mod content_replication;
-pub mod content_store_adapter;
+// Internal module: blobgate.
+pub mod content_store_adapter {
+    pub use super::blobgate::*;
+}
 pub mod coordination_delivery;
 pub mod dag_sync;
 #[cfg(feature = "executable-extents")]
@@ -124,7 +133,12 @@ pub mod live_binding {
 }
 #[path = "startup_binding/mod.rs"]
 mod candidacy;
-pub mod marble_store;
+#[path = "marble_store/mod.rs"]
+mod quarry;
+// Internal module: quarry.
+pub mod marble_store {
+    pub use super::quarry::*;
+}
 pub mod node_ingress;
 pub mod nominal;
 pub mod outside_in;
@@ -152,6 +166,8 @@ mod sysext;
 pub mod system_extension {
     pub use super::sysext::*;
 }
+#[path = "world_witness/mod.rs"]
+mod testimony;
 pub mod world_benchmark;
 #[cfg(feature = "std")]
 pub mod world_branch_authority;
@@ -167,7 +183,10 @@ pub mod world_promotion;
 pub mod world_replay;
 pub mod world_snapshot;
 pub mod world_state_oracle;
-pub mod world_witness;
+// Internal module: testimony.
+pub mod world_witness {
+    pub use super::testimony::*;
+}
 
 pub mod prelude {
     pub use crate::codec::CodecIssue;

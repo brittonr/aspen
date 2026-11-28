@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 /// The non-claims every spike decision record carries.
 pub const SPIKE_NON_CLAIMS: &[&str] = &[
     "the spike changes no dataspace, vat, networking, or replication semantics",
@@ -118,7 +115,7 @@ type MeasurementKey = (String, StoreBackend, SpikeMetric);
 // r[impl aspen.marble_store.boundary]
 // r[impl aspen.marble_store.spike]
 pub fn validate_spike_decision(decision: &SpikeDecision) -> Vec<SpikeDecisionIssue> {
-    let mut issues = BTreeSet::new();
+    let mut issues = alloc::collections::BTreeSet::new();
     if decision.claim_verb == ClaimVerb::Proves {
         issues.insert(SpikeDecisionIssue::Overclaim);
     }
@@ -139,9 +136,9 @@ pub fn validate_spike_decision(decision: &SpikeDecision) -> Vec<SpikeDecisionIss
 
 fn index_measurements(
     measurements: &[SpikeMeasurement],
-    issues: &mut BTreeSet<SpikeDecisionIssue>,
-) -> BTreeMap<MeasurementKey, u64> {
-    let mut values = BTreeMap::new();
+    issues: &mut alloc::collections::BTreeSet<SpikeDecisionIssue>,
+) -> alloc::collections::BTreeMap<MeasurementKey, u64> {
+    let mut values = alloc::collections::BTreeMap::new();
     for measurement in measurements {
         if measurement.unit != measurement.metric.unit() {
             issues.insert(SpikeDecisionIssue::WrongUnit(measurement.metric));
@@ -158,11 +155,14 @@ fn index_measurements(
     values
 }
 
-fn workloads(values: &BTreeMap<MeasurementKey, u64>) -> BTreeSet<String> {
+fn workloads(values: &alloc::collections::BTreeMap<MeasurementKey, u64>) -> alloc::collections::BTreeSet<String> {
     values.keys().map(|(workload_ref, _, _)| workload_ref.clone()).collect()
 }
 
-fn check_completeness(values: &BTreeMap<MeasurementKey, u64>, issues: &mut BTreeSet<SpikeDecisionIssue>) {
+fn check_completeness(
+    values: &alloc::collections::BTreeMap<MeasurementKey, u64>,
+    issues: &mut alloc::collections::BTreeSet<SpikeDecisionIssue>,
+) {
     let mut recorded = workloads(values);
     if recorded.is_empty() {
         recorded.insert(String::new());
@@ -182,7 +182,10 @@ fn check_completeness(values: &BTreeMap<MeasurementKey, u64>, issues: &mut BTree
     }
 }
 
-fn check_replacement(values: &BTreeMap<MeasurementKey, u64>, issues: &mut BTreeSet<SpikeDecisionIssue>) {
+fn check_replacement(
+    values: &alloc::collections::BTreeMap<MeasurementKey, u64>,
+    issues: &mut alloc::collections::BTreeSet<SpikeDecisionIssue>,
+) {
     for workload_ref in workloads(values) {
         for metric in SpikeMetric::ALL {
             let current = values.get(&(workload_ref.clone(), StoreBackend::RedbCurrent, metric));

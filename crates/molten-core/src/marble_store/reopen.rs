@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 /// The index and catalog rebuilt from the objects a reopened heap holds.
@@ -27,10 +24,10 @@ pub struct RecoveredIndex {
 pub struct IndexRecovery {
     layout: ObjectIdLayout,
     max_object_bytes: u32,
-    entries: BTreeMap<Digest, (u64, blake3::Hash)>,
-    redundant: BTreeSet<u64>,
+    entries: alloc::collections::BTreeMap<Digest, (u64, blake3::Hash)>,
+    redundant: alloc::collections::BTreeSet<u64>,
     catalog: Option<MarbleCatalog>,
-    issues: BTreeSet<MarbleStoreIssue>,
+    issues: alloc::collections::BTreeSet<MarbleStoreIssue>,
 }
 
 impl IndexRecovery {
@@ -38,10 +35,10 @@ impl IndexRecovery {
         Self {
             layout,
             max_object_bytes,
-            entries: BTreeMap::new(),
-            redundant: BTreeSet::new(),
+            entries: alloc::collections::BTreeMap::new(),
+            redundant: alloc::collections::BTreeSet::new(),
             catalog: None,
-            issues: BTreeSet::new(),
+            issues: alloc::collections::BTreeSet::new(),
         }
     }
 

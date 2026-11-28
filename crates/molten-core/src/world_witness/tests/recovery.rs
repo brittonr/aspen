@@ -1,9 +1,3 @@
-use transactional_reconciliation_core;
-
-use super::super::domain;
-use super::super::reconciliation;
-use super::support;
-
 struct Deriver;
 
 impl transactional_reconciliation_core::Blake3IdentityDeriver for Deriver {
@@ -19,7 +13,7 @@ fn identity(label: &str) -> transactional_reconciliation_core::Identity {
     transactional_reconciliation_core::Identity::new(*blake3::hash(label.as_bytes()).as_bytes()).unwrap()
 }
 
-fn fixture() -> reconciliation::ReconciliationInput {
+fn fixture() -> super::super::settlement::ReconciliationInput {
     let revision = transactional_reconciliation_core::Revision::observed(1);
     let desired = identity("after");
     let policy = identity("policy");
@@ -45,14 +39,14 @@ fn fixture() -> reconciliation::ReconciliationInput {
         identity("attempt"),
     )
     .unwrap();
-    let finalization = support::finalization();
+    let finalization = super::support::finalization();
     let terminal = Some(transactional_reconciliation_core::TerminalObservation::new(
         reservation.plan_identity(),
         reservation.operation_identity(),
         reservation.attempt_identity(),
         transactional_reconciliation_core::EffectTerminal::Succeeded(identity("receipt")),
     ));
-    reconciliation::ReconciliationInput {
+    super::super::settlement::ReconciliationInput {
         finalization,
         reservation,
         terminal,
@@ -73,14 +67,20 @@ fn fixture() -> reconciliation::ReconciliationInput {
 #[test]
 fn exact_successful_append_recovers_to_finalization_and_complete_publication() {
     let mut input = fixture();
-    assert!(matches!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::Finalize(_)));
+    assert!(matches!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::Finalize(_)
+    ));
     input.publication_observation = transactional_reconciliation_core::PublicationObservation::Applied {
         predecessor: input.publication_intent.expected_revision(),
         successor: input.publication_intent.successor_revision(),
         successor_content_identity: input.publication_intent.successor_content_identity(),
     };
     input.finalization.current_head = Some(input.finalization.staged.transition.after.clone());
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::AlreadyComplete);
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::AlreadyComplete
+    );
 }
 
 // r[verify molten.world_witness.reconciliation]
@@ -88,10 +88,16 @@ fn exact_successful_append_recovers_to_finalization_and_complete_publication() {
 fn uncertain_append_and_local_commit_do_not_become_duplicate_dispatch() {
     let mut input = fixture();
     input.terminal = None;
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::ManualReview);
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::ManualReview
+    );
     input = fixture();
     input.publication_observation = transactional_reconciliation_core::PublicationObservation::OutcomeUnknown;
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::ManualReview);
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::ManualReview
+    );
     input = fixture();
     input.terminal = Some(transactional_reconciliation_core::TerminalObservation::new(
         input.reservation.plan_identity(),
@@ -99,7 +105,10 @@ fn uncertain_append_and_local_commit_do_not_become_duplicate_dispatch() {
         identity("other-attempt"),
         transactional_reconciliation_core::EffectTerminal::Succeeded(identity("receipt")),
     ));
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::ManualReview);
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::ManualReview
+    );
 }
 
 // r[verify molten.world_witness.reconciliation]
@@ -112,17 +121,26 @@ fn failed_append_is_retryable_and_superseded_or_mismatched_publications_are_not_
         input.reservation.attempt_identity(),
         transactional_reconciliation_core::EffectTerminal::Failed(identity("failure")),
     ));
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::Retryable);
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::Retryable
+    );
     input.publication_observation = transactional_reconciliation_core::PublicationObservation::NotApplied {
         current_revision: transactional_reconciliation_core::Revision::observed(4),
     };
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::Superseded);
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::Superseded
+    );
     input.publication_observation = transactional_reconciliation_core::PublicationObservation::Applied {
         predecessor: input.publication_intent.expected_revision(),
         successor: input.publication_intent.successor_revision(),
         successor_content_identity: identity("other-content"),
     };
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::Conflict);
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::Conflict
+    );
 }
 
 // r[verify molten.world_witness.provider_boundary]
@@ -131,12 +149,15 @@ fn recovered_append_cannot_override_current_authority_denial() {
     let mut input = fixture();
     input.finalization.authority.admitted = false;
     assert_eq!(
-        reconciliation::reconcile(&input),
-        reconciliation::ReconciliationDecision::Denied(domain::WitnessIssue::AuthorityDenied)
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::Denied(super::super::domain::WitnessIssue::AuthorityDenied)
     );
     input.finalization.authority.admitted = true;
-    input.finalization.currentness.operation_id = support::reference("other-operation");
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::ManualReview);
+    input.finalization.currentness.operation_id = super::support::reference("other-operation");
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::ManualReview
+    );
 }
 
 // r[verify molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
@@ -151,5 +172,8 @@ fn uppercase_operation_digest_does_not_bind_the_reconciliation_identity() {
     assert_ne!(uppercase, lowercase, "fixture digest must contain hex letters");
     input.finalization.staged.operation_id = uppercase.clone();
     input.finalization.currentness.operation_id = uppercase;
-    assert_eq!(reconciliation::reconcile(&input), reconciliation::ReconciliationDecision::ManualReview);
+    assert_eq!(
+        super::super::settlement::reconcile(&input),
+        super::super::settlement::ReconciliationDecision::ManualReview
+    );
 }

@@ -1,5 +1,4 @@
 use super::*;
-use crate::prolly_map::NodeRef;
 
 /// The version byte of every block frame.
 pub const BLOCK_FRAME_VERSION: u8 = 1;
@@ -19,7 +18,7 @@ pub struct BlockFrame<'a> {
 /// Only the canonical form, `blake3:` followed by 64 lowercase hexadecimal
 /// digits, is accepted, so the digest renders back to the identical reference.
 // r[impl aspen.marble_store.art_index]
-pub fn digest_of_node_ref(node_ref: &NodeRef) -> Result<Digest, MarbleStoreIssue> {
+pub fn digest_of_node_ref(node_ref: &crate::prolly_map::NodeRef) -> Result<Digest, MarbleStoreIssue> {
     let hex = node_ref.as_str().strip_prefix(NODE_REF_PREFIX).ok_or(MarbleStoreIssue::InvalidNodeRef)?;
     if hex.len() != DIGEST_BYTES * 2 {
         return Err(MarbleStoreIssue::InvalidNodeRef);
@@ -35,14 +34,14 @@ pub fn digest_of_node_ref(node_ref: &NodeRef) -> Result<Digest, MarbleStoreIssue
 }
 
 /// Render a digest as its canonical Prolly node reference.
-pub fn node_ref_of_digest(digest: &Digest) -> NodeRef {
+pub fn node_ref_of_digest(digest: &Digest) -> crate::prolly_map::NodeRef {
     let mut text = String::with_capacity(NODE_REF_PREFIX.len() + DIGEST_BYTES * 2);
     text.push_str(NODE_REF_PREFIX);
     for byte in digest {
         text.push(hex_digit(byte >> 4));
         text.push(hex_digit(byte & 0x0f));
     }
-    NodeRef::new(text)
+    crate::prolly_map::NodeRef::new(text)
 }
 
 /// Frame a block payload under its digest for the marble heap.
@@ -65,8 +64,8 @@ pub fn encode_block_frame(digest: &Digest, payload: &[u8], max_object_bytes: u32
 
 /// Decode one block frame read back from the heap.
 pub fn decode_block_frame(frame: &[u8], max_object_bytes: u32) -> Result<BlockFrame<'_>, MarbleStoreIssue> {
-    let within_bound = u32::try_from(frame.len()).is_ok_and(|length| length <= max_object_bytes);
-    if !within_bound {
+    let is_within_bound = u32::try_from(frame.len()).is_ok_and(|length| length <= max_object_bytes);
+    if !is_within_bound {
         return Err(MarbleStoreIssue::PayloadTooLarge);
     }
     let (&version, rest) = frame.split_first().ok_or(MarbleStoreIssue::TruncatedFrame)?;
