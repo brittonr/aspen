@@ -6,10 +6,7 @@
 //! Durable work is never treated as a still-valid callback of a previous
 //! instance.
 
-use super::Generation;
-use super::Incarnation;
-use super::LifecycleState;
-use super::valid_ref;
+use crate::accumulate::VecSink;
 
 /// The class of the work being presented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,8 +29,8 @@ impl WorkClass {
 pub struct DeliveryClaim {
     pub claim_ref: String,
     pub class: WorkClass,
-    pub generation: Generation,
-    pub incarnation: Incarnation,
+    pub generation: super::Generation,
+    pub incarnation: super::Incarnation,
 }
 
 /// The work presented for admission.
@@ -41,8 +38,8 @@ pub struct DeliveryClaim {
 pub struct WorkPresentation {
     pub work_ref: String,
     pub class: WorkClass,
-    pub generation: Generation,
-    pub incarnation: Incarnation,
+    pub generation: super::Generation,
+    pub incarnation: super::Incarnation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,9 +47,18 @@ pub enum ReadmissionIssue {
     MalformedWorkRef(String),
     MalformedClaimRef(String),
     MissingClaim,
-    ClassMismatch { presented: WorkClass, claimed: WorkClass },
-    StaleGeneration { actual: Generation, active: Generation },
-    StaleIncarnation { actual: Incarnation, active: Incarnation },
+    ClassMismatch {
+        presented: WorkClass,
+        claimed: WorkClass,
+    },
+    StaleGeneration {
+        actual: super::Generation,
+        active: super::Generation,
+    },
+    StaleIncarnation {
+        actual: super::Incarnation,
+        active: super::Incarnation,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,8 +66,8 @@ pub struct ReadmissionAdmission {
     pub work_ref: String,
     pub claim_ref: Option<String>,
     pub class: WorkClass,
-    pub generation: Generation,
-    pub incarnation: Incarnation,
+    pub generation: super::Generation,
+    pub incarnation: super::Incarnation,
 }
 
 /// Admit one presented work item against the executing instance.
@@ -72,12 +78,12 @@ pub struct ReadmissionAdmission {
 /// class never admits work of the other.
 // r[impl molten.system_extension.durable_readmission]
 pub fn admit_work_delivery(
-    state: &LifecycleState,
+    state: &super::LifecycleState,
     presentation: &WorkPresentation,
     claim: Option<&DeliveryClaim>,
 ) -> Result<ReadmissionAdmission, Vec<ReadmissionIssue>> {
     let mut issues = Vec::new();
-    if !valid_ref(&presentation.work_ref) {
+    if !super::valid_ref(&presentation.work_ref) {
         issues.push(ReadmissionIssue::MalformedWorkRef(presentation.work_ref.clone()));
     }
     if presentation.generation != state.generation {
@@ -87,57 +93,13 @@ pub fn admit_work_delivery(
         });
     }
     match presentation.class {
-        WorkClass::RuntimeLocal => {
-            if let Some(claim) = claim {
-                if claim.class != WorkClass::RuntimeLocal {
-                    issues.push(ReadmissionIssue::ClassMismatch {
-                        presented: presentation.class,
-                        claimed: claim.class,
-                    });
-                }
-                if !valid_ref(&claim.claim_ref) {
-                    issues.push(ReadmissionIssue::MalformedClaimRef(claim.claim_ref.clone()));
-                }
-            }
-            if presentation.incarnation != state.incarnation {
-                issues.push(ReadmissionIssue::StaleIncarnation {
-                    actual: presentation.incarnation,
-                    active: state.incarnation,
-                });
-            }
-        }
+        WorkClass::RuntimeLocal => check_runtime_local(state, presentation, claim, &mut issues),
         WorkClass::Durable => {
             let Some(claim) = claim else {
                 issues.push(ReadmissionIssue::MissingClaim);
                 return Err(issues);
             };
-            if !valid_ref(&claim.claim_ref) {
-                issues.push(ReadmissionIssue::MalformedClaimRef(claim.claim_ref.clone()));
-            }
-            if claim.class != WorkClass::Durable {
-                issues.push(ReadmissionIssue::ClassMismatch {
-                    presented: presentation.class,
-                    claimed: claim.class,
-                });
-            }
-            if claim.generation != state.generation {
-                issues.push(ReadmissionIssue::StaleGeneration {
-                    actual: claim.generation,
-                    active: state.generation,
-                });
-            }
-            if claim.incarnation != state.incarnation {
-                issues.push(ReadmissionIssue::StaleIncarnation {
-                    actual: claim.incarnation,
-                    active: state.incarnation,
-                });
-            }
-            if presentation.incarnation > state.incarnation {
-                issues.push(ReadmissionIssue::StaleIncarnation {
-                    actual: presentation.incarnation,
-                    active: state.incarnation,
-                });
-            }
+            check_durable(state, presentation, claim, &mut issues);
         }
     }
     if !issues.is_empty() {
@@ -150,4 +112,64 @@ pub fn admit_work_delivery(
         generation: state.generation,
         incarnation: state.incarnation,
     })
+}
+
+fn check_runtime_local(
+    state: &super::LifecycleState,
+    presentation: &WorkPresentation,
+    claim: Option<&DeliveryClaim>,
+    issues: &mut impl VecSink<ReadmissionIssue>,
+) {
+    if let Some(claim) = claim {
+        if claim.class != WorkClass::RuntimeLocal {
+            issues.push_item(ReadmissionIssue::ClassMismatch {
+                presented: presentation.class,
+                claimed: claim.class,
+            });
+        }
+        if !super::valid_ref(&claim.claim_ref) {
+            issues.push_item(ReadmissionIssue::MalformedClaimRef(claim.claim_ref.clone()));
+        }
+    }
+    if presentation.incarnation != state.incarnation {
+        issues.push_item(ReadmissionIssue::StaleIncarnation {
+            actual: presentation.incarnation,
+            active: state.incarnation,
+        });
+    }
+}
+
+fn check_durable(
+    state: &super::LifecycleState,
+    presentation: &WorkPresentation,
+    claim: &DeliveryClaim,
+    issues: &mut impl VecSink<ReadmissionIssue>,
+) {
+    if !super::valid_ref(&claim.claim_ref) {
+        issues.push_item(ReadmissionIssue::MalformedClaimRef(claim.claim_ref.clone()));
+    }
+    if claim.class != WorkClass::Durable {
+        issues.push_item(ReadmissionIssue::ClassMismatch {
+            presented: presentation.class,
+            claimed: claim.class,
+        });
+    }
+    if claim.generation != state.generation {
+        issues.push_item(ReadmissionIssue::StaleGeneration {
+            actual: claim.generation,
+            active: state.generation,
+        });
+    }
+    if claim.incarnation != state.incarnation {
+        issues.push_item(ReadmissionIssue::StaleIncarnation {
+            actual: claim.incarnation,
+            active: state.incarnation,
+        });
+    }
+    if presentation.incarnation > state.incarnation {
+        issues.push_item(ReadmissionIssue::StaleIncarnation {
+            actual: presentation.incarnation,
+            active: state.incarnation,
+        });
+    }
 }

@@ -190,7 +190,7 @@ fn admit_materialized_effect_output(
     profile: &AdmittedNativeHostProfile,
     output: &PortEffectOutput,
 ) -> crate::fabric::FabricPortResult<()> {
-    molten_core::system_extension::admit_materialized_native_effect_output(
+    molten_core::system_extension::admit_native_effect_output(
         profile,
         &output.output_ref,
         output.materialized_output.as_ref(),

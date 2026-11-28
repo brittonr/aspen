@@ -4,7 +4,7 @@ Replacing a system extension combines three distinct questions: whether the new 
 
 ## Compatibility is directional admission
 
-`plan_state_migration` accepts a destination admitted manifest plus source and target schema names. It checks both names for valid token shape, requires the source schema in the destination's `compatible_state_schemas`, and requires the target to equal the destination's `state_schema`. Its result contains source and target schema names. The function neither reads checkpoint bytes nor transforms application state. This is visible in the [manifest and migration implementation](../../../crates/molten-core/src/system_extension/manifest.rs).
+`plan_state_migration` accepts a destination admitted manifest plus source and target schema names. It checks both names for valid token shape, requires the source schema in the destination's `compatible_state_schemas`, and requires the target to equal the destination's `state_schema`. Its result contains source and target schema names. The function neither reads checkpoint bytes nor transforms application state. This is visible in the [manifest and migration implementation](../../../crates/molten-core/src/system_extension/manifest/).
 
 Compatibility is therefore directional. A destination that accepts an old schema does not imply that the old implementation accepts the new schema. Rollback needs its own admissible direction; artifact retention alone does not supply it. Self-compatibility is separately required at manifest admission, ensuring that the current schema is not excluded from the declared accepted set.
 
@@ -20,9 +20,9 @@ This ordering matters on failure. The destination executor is installed before i
 
 ## Quarantine is not an unlimited restart loop
 
-The [supervision law](../../../crates/molten-core/src/system_extension/supervision.rs) permits restart only for `Retryable` failure while `restart_attempts < max_restart_attempts`. Fatal, policy, resource, and generation failures quarantine. The lifecycle's failure helper selects `Failed` or `Quarantined` with corresponding health, while `BeginRestart` increments the attempt count with checked arithmetic. A healthy later phase does not, in the inspected transition code, automatically reset that counter.
+The [supervision law](../../../crates/molten-core/src/system_extension/supervision/verdicts.rs) permits restart only for `Retryable` failure while `restart_attempts < max_restart_attempts`. Fatal, policy, resource, and generation failures quarantine. The lifecycle's failure helper selects `Failed` or `Quarantined` with corresponding health, while `BeginRestart` increments the attempt count with checked arithmetic. A healthy later phase does not, in the inspected transition code, automatically reset that counter.
 
-The [transition relation](../../../crates/molten-core/src/system_extension/lifecycle.rs) allows upgrade from running or drained state. Rollback also admits failed and quarantined states. Both create the next generation; rollback does not decrement the generation to the number formerly used by old code. Quarantine closes normal request dispatch because those callbacks require `Running`, but it is not an assertion that no operator-controlled lifecycle action is possible. Shutdown and an admissible rollback remain explicit paths.
+The [transition relation](../../../crates/molten-core/src/system_extension/lifecycle/stepper.rs) allows upgrade from running or drained state. Rollback also admits failed and quarantined states. Both create the next generation; rollback does not decrement the generation to the number formerly used by old code. Quarantine closes normal request dispatch because those callbacks require `Running`, but it is not an assertion that no operator-controlled lifecycle action is possible. Shutdown and an admissible rollback remain explicit paths.
 
 The plugin-specific [lifecycle FSM](../../plugin-lifecycle-fsm.md) also has upgrade and recovery guards, but those guard receipts do not replace system-extension migration admission or generation checks.
 
@@ -49,9 +49,9 @@ The cutover does not claim atomic migration across providers, automatic rollback
 - [System-extension runtime](../../system-extension-runtime.md)
 - [Native system-extension host](../../native-system-extension-host.md)
 - [Plugin lifecycle FSM](../../plugin-lifecycle-fsm.md)
-- [State migration admission](../../../crates/molten-core/src/system_extension/manifest.rs)
-- [Lifecycle and generation transitions](../../../crates/molten-core/src/system_extension/lifecycle.rs)
-- [Failure supervision](../../../crates/molten-core/src/system_extension/supervision.rs)
+- [State migration admission](../../../crates/molten-core/src/system_extension/manifest/upgrade.rs)
+- [Lifecycle and generation transitions](../../../crates/molten-core/src/system_extension/lifecycle/stepper.rs)
+- [Failure supervision](../../../crates/molten-core/src/system_extension/supervision/verdicts.rs)
 - [Generation replacement ordering](../../../src/system_extension/parts/host/p003/body.rs)
 - [Host outcome failure classification](../../../src/system_extension/parts/host/p001/body.rs)
 - [Core lifecycle regression cases](../../../crates/molten-core/src/system_extension/tests.rs)

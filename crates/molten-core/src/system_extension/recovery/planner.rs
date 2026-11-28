@@ -1,15 +1,8 @@
-use super::FailureClass;
-use super::MAX_RECOVERY_HISTORY;
-use super::RecoveryGroupDeclaration;
-use super::RecoveryGroupMember;
-use super::RestartClass;
-use super::validate_recovery_group;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecoveryExit {
     pub member_id: String,
     pub was_successful: bool,
-    pub failure: Option<FailureClass>,
+    pub failure: Option<super::FailureClass>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,7 +13,7 @@ pub struct RecoveryAttempt {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecoveryPlanInput<'a> {
-    pub group: &'a RecoveryGroupDeclaration,
+    pub group: &'a super::RecoveryGroupDeclaration,
     pub exit: &'a RecoveryExit,
     pub history: &'a [RecoveryAttempt],
     pub now_tick: u64,
@@ -64,36 +57,16 @@ pub enum RecoveryPlanIssue {
 // r[impl molten.system_extension.recovery_groups]
 // r[impl molten.system_extension.restart_rate_budget]
 pub fn plan_recovery(input: &RecoveryPlanInput<'_>) -> Result<RecoveryPlan, RecoveryPlanIssue> {
-    if !validate_recovery_group(input.group).is_empty() {
-        return Err(RecoveryPlanIssue::InvalidGroup);
-    }
-    let failed_index = input
-        .group
-        .members
-        .iter()
-        .position(|member| member.member_id == input.exit.member_id)
-        .ok_or_else(|| RecoveryPlanIssue::UnknownMember(input.exit.member_id.clone()))?;
-    if input.history.len() > MAX_RECOVERY_HISTORY {
-        return Err(RecoveryPlanIssue::HistoryBoundExceeded);
-    }
-    for attempt in input.history {
-        if !input.group.members.iter().any(|member| member.member_id == attempt.member_id) {
-            return Err(RecoveryPlanIssue::UnknownMember(attempt.member_id.clone()));
-        }
-        if attempt.observed_at_tick > input.now_tick {
-            return Err(RecoveryPlanIssue::FutureObservation {
-                member_id: attempt.member_id.clone(),
-                observed_at_tick: attempt.observed_at_tick,
-                now_tick: input.now_tick,
-            });
-        }
-    }
-
+    let failed_index = failed_member_index(input)?;
     let failed = &input.group.members[failed_index];
     let needs_restart = match failed.restart_class {
-        RestartClass::Permanent => input.exit.was_successful || input.exit.failure == Some(FailureClass::Retryable),
-        RestartClass::Transient => !input.exit.was_successful && input.exit.failure == Some(FailureClass::Retryable),
-        RestartClass::Temporary => false,
+        super::RestartClass::Permanent => {
+            input.exit.was_successful || input.exit.failure == Some(super::FailureClass::Retryable)
+        }
+        super::RestartClass::Transient => {
+            !input.exit.was_successful && input.exit.failure == Some(super::FailureClass::Retryable)
+        }
+        super::RestartClass::Temporary => false,
     };
     let affected = &input.group.members[failed_index..];
     if !needs_restart {
@@ -129,6 +102,39 @@ pub fn plan_recovery(input: &RecoveryPlanInput<'_>) -> Result<RecoveryPlan, Reco
         return Ok(quarantine_plan(affected, &failed.member_id));
     }
 
+    Ok(restart_plan(affected))
+}
+
+/// Validates the group and history, then locates the exited member.
+fn failed_member_index(input: &RecoveryPlanInput<'_>) -> Result<usize, RecoveryPlanIssue> {
+    if !super::validate_recovery_group(input.group).is_empty() {
+        return Err(RecoveryPlanIssue::InvalidGroup);
+    }
+    let failed_index = input
+        .group
+        .members
+        .iter()
+        .position(|member| member.member_id == input.exit.member_id)
+        .ok_or_else(|| RecoveryPlanIssue::UnknownMember(input.exit.member_id.clone()))?;
+    if input.history.len() > super::MAX_RECOVERY_HISTORY {
+        return Err(RecoveryPlanIssue::HistoryBoundExceeded);
+    }
+    for attempt in input.history {
+        if !input.group.members.iter().any(|member| member.member_id == attempt.member_id) {
+            return Err(RecoveryPlanIssue::UnknownMember(attempt.member_id.clone()));
+        }
+        if attempt.observed_at_tick > input.now_tick {
+            return Err(RecoveryPlanIssue::FutureObservation {
+                member_id: attempt.member_id.clone(),
+                observed_at_tick: attempt.observed_at_tick,
+                now_tick: input.now_tick,
+            });
+        }
+    }
+    Ok(failed_index)
+}
+
+fn restart_plan(affected: &[super::RecoveryGroupMember]) -> RecoveryPlan {
     let mut actions = Vec::with_capacity(affected.len().saturating_mul(2));
     for member in affected.iter().rev() {
         actions.push(RecoveryAction::Stop {
@@ -140,14 +146,14 @@ pub fn plan_recovery(input: &RecoveryPlanInput<'_>) -> Result<RecoveryPlan, Reco
             member_id: member.member_id.clone(),
         });
     }
-    Ok(RecoveryPlan {
+    RecoveryPlan {
         decision: RecoveryDecision::Restart,
         actions,
         consumed_restart: true,
-    })
+    }
 }
 
-fn quarantine_plan(affected: &[RecoveryGroupMember], failed_member: &str) -> RecoveryPlan {
+fn quarantine_plan(affected: &[super::RecoveryGroupMember], failed_member: &str) -> RecoveryPlan {
     let mut actions = Vec::with_capacity(affected.len().saturating_add(1));
     for member in affected.iter().rev() {
         actions.push(RecoveryAction::Stop {
@@ -164,7 +170,7 @@ fn quarantine_plan(affected: &[RecoveryGroupMember], failed_member: &str) -> Rec
     }
 }
 
-fn escalate_plan(group: &RecoveryGroupDeclaration, affected: &[RecoveryGroupMember]) -> RecoveryPlan {
+fn escalate_plan(group: &super::RecoveryGroupDeclaration, affected: &[super::RecoveryGroupMember]) -> RecoveryPlan {
     let mut actions = Vec::with_capacity(affected.len().saturating_add(1));
     for member in affected.iter().rev() {
         actions.push(RecoveryAction::Stop {

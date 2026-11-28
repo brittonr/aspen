@@ -43,6 +43,7 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
@@ -80,7 +81,12 @@ pub mod protocol_oracle;
 pub mod release_dependency;
 pub mod stack;
 pub mod startup_binding;
-pub mod system_extension;
+// Internal module `sysext` holds the system-extension cores; `system_extension` republishes it.
+#[path = "system_extension/mod.rs"]
+mod sysext;
+pub mod system_extension {
+    pub use super::sysext::*;
+}
 pub mod world_benchmark;
 #[cfg(feature = "std")]
 pub mod world_branch_authority;

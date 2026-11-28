@@ -7,12 +7,14 @@
 //! intents, and timer intents`, and the shell lowers those into the canonical
 //! envelopes the extension interface already defines.
 
-mod admission;
+mod charter;
+mod ingress;
 mod lowering;
 mod semantics;
 #[cfg(test)]
 mod tests;
 
-pub use admission::*;
+pub use charter::*;
+pub use ingress::*;
 pub use lowering::*;
 pub use semantics::*;

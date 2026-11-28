@@ -1,3 +1,13 @@
+fn step(state: &super::LifecycleState, kind: super::LifecycleEventKind, expectation: &str) -> super::LifecycleState {
+    super::plan_lifecycle_transition(
+        state,
+        &super::LifecycleEvent::simple(kind, state.generation, state.incarnation),
+        super::ResourceUsage::default(),
+        4,
+    )
+    .expect(expectation)
+}
+
 #[test]
 fn drained_members_can_checkpoint_before_generation_replacement() {
     let running = super::LifecycleState {
@@ -9,31 +19,13 @@ fn drained_members_can_checkpoint_before_generation_replacement() {
         checkpoint_ref: None,
     };
     let usage = super::ResourceUsage::default();
-    let drain = super::plan_lifecycle_transition(
-        &running,
-        &super::LifecycleEvent::simple(super::LifecycleEventKind::BeginDrain, running.generation, running.incarnation),
-        usage,
-        4,
-    )
-    .expect("running member begins draining");
-    let drained = super::plan_lifecycle_transition(
-        &drain,
-        &super::LifecycleEvent::simple(super::LifecycleEventKind::DrainSucceeded, drain.generation, drain.incarnation),
-        usage,
-        4,
-    )
-    .expect("idle member drains");
-    let checkpointing = super::plan_lifecycle_transition(
+    let drain = step(&running, super::LifecycleEventKind::BeginDrain, "running member begins draining");
+    let drained = step(&drain, super::LifecycleEventKind::DrainSucceeded, "idle member drains");
+    let checkpointing = step(
         &drained,
-        &super::LifecycleEvent::simple(
-            super::LifecycleEventKind::BeginCheckpoint,
-            drained.generation,
-            drained.incarnation,
-        ),
-        usage,
-        4,
-    )
-    .expect("drained member must be checkpointable without accepting more work");
+        super::LifecycleEventKind::BeginCheckpoint,
+        "drained member must be checkpointable without accepting more work",
+    );
     let checkpoint_ref = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string();
     let completed = super::plan_lifecycle_transition(
         &checkpointing,
