@@ -1,9 +1,14 @@
 const REQUIRED_PRODUCTION_DEPENDENCIES: [&str; 3] = ["cap-fs-ext", "cap-std", "molten-core"];
 /// Optional `no_std` kernels whose typed errors `Failure` converts from
 /// (`crates/molten-node-host/src/error/convert.rs`): `molten-preserves-core`
-/// (`crates/molten-preserves-core/src/fault/mod.rs`) and `molten-dataspace-core`
-/// (`crates/molten-dataspace-core/src/error.rs`).
-const ADMITTED_KERNEL_DEPENDENCIES: [&str; 2] = ["molten-dataspace-core", "molten-preserves-core"];
+/// (`crates/molten-preserves-core/src/fault/mod.rs`), `molten-dataspace-core`
+/// (`crates/molten-dataspace-core/src/error.rs`) and `molten-retention-core`
+/// (`crates/molten-retention-core/src/failure.rs`).
+const ADMITTED_KERNEL_DEPENDENCIES: [&str; 3] = [
+    "molten-dataspace-core",
+    "molten-preserves-core",
+    "molten-retention-core",
+];
 
 fn production_dependencies(source: &str) -> Result<std::collections::BTreeSet<String>, String> {
     let manifest = source.parse::<toml::Table>().map_err(|error| error.to_string())?;
