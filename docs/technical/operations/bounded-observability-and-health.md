@@ -20,7 +20,7 @@ Confidentiality is another admission dimension. The governing contract requires 
 
 ## Readiness combines state, freshness, and scope
 
-The [health evaluator](../../../crates/molten-core/src/fabric_observability/health.rs) indexes inputs by source ID and visits the policy's required sources. Missing sources make state unavailable. For a present source, `as_of_tick > valid_until_tick` produces a stale observation and unavailable state. Equality at the expiry tick is therefore not stale under this particular comparison. Other input-validation issues can still deny readiness.
+The [health evaluator](../../../crates/molten-core/src/fabric_observability/vitals.rs) indexes inputs by source ID and visits the policy's required sources. Missing sources make state unavailable. For a present source, `as_of_tick > valid_until_tick` produces a stale observation and unavailable state. Equality at the expiry tick is therefore not stale under this particular comparison. Other input-validation issues can still deny readiness.
 
 The evaluator combines state using severity, gathers supporting refs, and tracks the strongest supplied scope. Requesting a stronger target scope without scope evidence produces `ClaimScopeOverreach`. It then decides readiness separately from the state value. Structural and scope issues deny; missing, stale, or unavailable required observations can produce unavailable. Degraded input produces a degraded decision only when the policy permits it. A result's state and readiness should be read together rather than collapsed into a single green/red field.
 
@@ -47,5 +47,5 @@ No such runtime checks were executed for this article. Read-only integrity findi
 - [Fabric observability and integrity](../../fabric-observability.md)
 - [Production operator runbooks](../../production-operator-runbooks.md)
 - [Metric aggregation implementation](../../../crates/molten-core/src/fabric_observability/aggregation.rs)
-- [Health and readiness implementation](../../../crates/molten-core/src/fabric_observability/health.rs)
+- [Health and readiness implementation](../../../crates/molten-core/src/fabric_observability/vitals.rs)
 - [Technical companion](../README.md)

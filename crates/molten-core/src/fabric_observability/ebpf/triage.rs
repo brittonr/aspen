@@ -61,15 +61,15 @@ pub fn decide_ebpf_service(required: bool, fact: EbpfLifecycleFact) -> EbpfServi
         EbpfLifecycleFact::FinalCloseFailed => AdapterOutcomeKind::Failed,
         EbpfLifecycleFact::Unsupported => AdapterOutcomeKind::Unsupported,
     };
-    let complete = fact == EbpfLifecycleFact::Complete;
+    let is_complete = fact == EbpfLifecycleFact::Complete;
     EbpfServiceDecision {
         kind,
-        health: if complete {
+        health: if is_complete {
             HealthState::Healthy
         } else {
             HealthState::Unavailable
         },
-        deny_required_readiness: required && !complete,
+        deny_required_readiness: required && !is_complete,
     }
 }
 

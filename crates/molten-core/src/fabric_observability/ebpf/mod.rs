@@ -1,19 +1,18 @@
+//! Linux eBPF observation windows: admission, aggregation and canonical projection.
+
 mod admission;
-mod export;
-mod lifecycle;
+mod decoding;
 mod model;
-mod status;
+mod provider;
+mod triage;
 pub use admission::*;
-pub use export::*;
-pub use lifecycle::*;
+pub use decoding::*;
 pub use model::*;
-pub use status::*;
+pub use provider::*;
+pub use triage::*;
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod readiness;
 
 // r[impl linux_ebpf_observability.admission]
 // r[impl linux_ebpf_observability.projection]
@@ -43,7 +42,7 @@ pub fn project_ebpf_window(
         return Err(EbpfIssue::Stale);
     }
     let totals = aggregate(adapter, window)?;
-    let complete = accounting_complete(window)?;
+    let is_complete = accounting_complete(window)?;
     let mut samples = Vec::with_capacity(totals.len());
     for (signal, value) in totals {
         let mapping = adapter.mappings.iter().find(|mapping| mapping.signal == signal).ok_or(EbpfIssue::Mapping)?;
@@ -66,7 +65,7 @@ pub fn project_ebpf_window(
         schema: super::HEALTH_INPUT_SCHEMA.to_string(),
         health_ref: context.source_ref.clone(),
         context: context.clone(),
-        state: if complete {
+        state: if is_complete {
             super::HealthState::Healthy
         } else {
             super::HealthState::Unavailable
@@ -76,7 +75,7 @@ pub fn project_ebpf_window(
     Ok(EbpfProjection {
         samples,
         health,
-        complete,
+        complete: is_complete,
     })
 }
 

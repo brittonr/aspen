@@ -43,6 +43,7 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
@@ -50,7 +51,12 @@ pub mod codec;
 #[path = "collaborationscope/mod.rs"]
 pub mod collaboration_scope;
 pub mod committed_stream;
-pub mod compute_capacity;
+#[path = "compute_capacity/mod.rs"]
+mod provisioning;
+// Internal module: `provisioning`.
+pub mod compute_capacity {
+    pub use super::provisioning::*;
+}
 pub mod consensus_recovery;
 pub mod content_replication;
 pub mod content_store_adapter;
@@ -63,7 +69,12 @@ pub mod fabric_crypto_identity;
 pub mod fabric_durability;
 pub mod fabric_execution;
 pub mod fabric_membership;
-pub mod fabric_observability;
+#[path = "fabric_observability/mod.rs"]
+mod monitoring;
+// Internal module: `monitoring`.
+pub mod fabric_observability {
+    pub use super::monitoring::*;
+}
 pub mod fabric_simulation;
 pub mod fabric_time;
 pub mod fabric_transport;

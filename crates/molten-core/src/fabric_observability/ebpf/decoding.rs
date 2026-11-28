@@ -1,6 +1,5 @@
 use super::super::*;
 use super::*;
-use crate::fabric_observability;
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EbpfProfileExport {
@@ -108,17 +107,15 @@ fn validate_export(export: &EbpfProfileExport, profile: &ObservationProfile) -> 
     }
     Ok(())
 }
-pub fn ebpf_observation_profile(
-    export: &EbpfProfileExport,
-) -> Result<fabric_observability::ObservationProfile, EbpfIssue> {
+pub fn ebpf_observation_profile(export: &EbpfProfileExport) -> Result<ObservationProfile, EbpfIssue> {
     if !crate::fabric::valid_blake3_ref(&export.profile_ref) {
         return Err(EbpfIssue::Canonical);
     }
-    Ok(fabric_observability::ObservationProfile {
-        schema: fabric_observability::OBSERVATION_PROFILE_SCHEMA.into(),
+    Ok(ObservationProfile {
+        schema: OBSERVATION_PROFILE_SCHEMA.into(),
         profile_id: "linux-ebpf".into(),
         profile_ref: export.profile_ref.clone(),
-        bounds: fabric_observability::ObservationBounds {
+        bounds: ObservationBounds {
             max_descriptors: 6,
             max_labels_per_sample: 1,
             max_label_name_bytes: 32,
@@ -134,13 +131,11 @@ pub fn ebpf_observation_profile(
             min_export_interval_ticks: 1,
         },
         redaction_rules: Vec::new(),
-        non_claims: fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
+        non_claims: REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
     })
 }
 
-pub fn ebpf_metric_descriptors(
-    export: &EbpfProfileExport,
-) -> Result<Vec<fabric_observability::MetricDescriptor>, EbpfIssue> {
+pub fn ebpf_metric_descriptors(export: &EbpfProfileExport) -> Result<Vec<MetricDescriptor>, EbpfIssue> {
     if export.mappings.is_empty() || export.mappings.len() > 6 {
         return Err(EbpfIssue::Bounds);
     }
@@ -154,22 +149,22 @@ pub fn ebpf_metric_descriptors(
         .iter()
         .map(|mapping| {
             let name = match mapping.signal {
-                fabric_observability::EbpfSignal::Process => "linux-ebpf-process-exits",
-                fabric_observability::EbpfSignal::Scheduler => "linux-ebpf-scheduler-switches",
-                fabric_observability::EbpfSignal::Block => "linux-ebpf-current-task-block-issues",
-                fabric_observability::EbpfSignal::Network => "linux-ebpf-current-task-network-queues",
-                fabric_observability::EbpfSignal::Pressure => "linux-ebpf-runnable-preemptions",
-                fabric_observability::EbpfSignal::AdapterHealth => "linux-ebpf-observed-source-events",
+                EbpfSignal::Process => "linux-ebpf-process-exits",
+                EbpfSignal::Scheduler => "linux-ebpf-scheduler-switches",
+                EbpfSignal::Block => "linux-ebpf-current-task-block-issues",
+                EbpfSignal::Network => "linux-ebpf-current-task-network-queues",
+                EbpfSignal::Pressure => "linux-ebpf-runnable-preemptions",
+                EbpfSignal::AdapterHealth => "linux-ebpf-observed-source-events",
             };
-            fabric_observability::MetricDescriptor {
-                schema: fabric_observability::METRIC_DESCRIPTOR_SCHEMA.into(),
+            MetricDescriptor {
+                schema: METRIC_DESCRIPTOR_SCHEMA.into(),
                 descriptor_id: name.into(),
                 descriptor_ref: mapping.descriptor_ref.clone(),
                 profile_ref: export.profile_ref.clone(),
                 name: name.into(),
                 unit: "count".into(),
-                kind: fabric_observability::MetricKind::Counter,
-                aggregation: fabric_observability::MetricAggregation::Sum,
+                kind: MetricKind::Counter,
+                aggregation: MetricAggregation::Sum,
                 allowed_label_names: Vec::new(),
                 description: "Current-task-cgroup scoped kernel event count; not application correctness or PSI".into(),
             }

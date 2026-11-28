@@ -1,12 +1,23 @@
+use super::super::*;
 use super::*;
-use crate::fabric_observability;
+
+mod scoping;
+
+const SIGNALS: [EbpfSignal; 6] = [
+    EbpfSignal::Process,
+    EbpfSignal::Scheduler,
+    EbpfSignal::Block,
+    EbpfSignal::Network,
+    EbpfSignal::Pressure,
+    EbpfSignal::AdapterHealth,
+];
 
 fn synthetic_ref(index: u8) -> String {
     format!("blake3:{index:064x}")
 }
 
-pub(super) fn fixture() -> (EbpfProfile, EbpfWindow) {
-    let binding = EbpfBinding {
+fn fixture_binding() -> EbpfBinding {
+    EbpfBinding {
         machine: "fixture-machine".into(),
         generation: "fixture-generation".into(),
         pack: format!("onix:blake3:bpf-pack:{:064x}", 20),
@@ -18,35 +29,33 @@ pub(super) fn fixture() -> (EbpfProfile, EbpfWindow) {
         scope: synthetic_ref(25),
         accounting: synthetic_ref(26),
         adapter: synthetic_ref(27),
-    };
-    let signals = [
-        EbpfSignal::Process,
-        EbpfSignal::Scheduler,
-        EbpfSignal::Block,
-        EbpfSignal::Network,
-        EbpfSignal::Pressure,
-        EbpfSignal::AdapterHealth,
-    ];
-    let mappings = signals
+    }
+}
+
+fn fixture_mappings() -> Vec<EbpfMapping> {
+    SIGNALS
         .iter()
         .enumerate()
         .map(|(index, signal)| EbpfMapping {
             signal: *signal,
-            descriptor: fabric_observability::MetricDescriptor {
-                schema: fabric_observability::METRIC_DESCRIPTOR_SCHEMA.into(),
+            descriptor: MetricDescriptor {
+                schema: METRIC_DESCRIPTOR_SCHEMA.into(),
                 descriptor_id: format!("signal-{index}"),
                 descriptor_ref: format!("fixture-descriptor-{index}"),
                 profile_ref: "fixture-profile".into(),
                 name: format!("signal_{index}"),
                 unit: "count".into(),
-                kind: fabric_observability::MetricKind::Counter,
-                aggregation: fabric_observability::MetricAggregation::Sum,
+                kind: MetricKind::Counter,
+                aggregation: MetricAggregation::Sum,
                 allowed_label_names: Vec::new(),
                 description: "Synthetic normalized records; not live BPF evidence".into(),
             },
         })
-        .collect();
-    let records = signals
+        .collect()
+}
+
+fn fixture_records() -> Vec<EbpfRecord> {
+    SIGNALS
         .iter()
         .enumerate()
         .map(|(index, signal)| EbpfRecord {
@@ -56,10 +65,14 @@ pub(super) fn fixture() -> (EbpfProfile, EbpfWindow) {
             signal: *signal,
             value: (index as u64) + 1,
         })
-        .collect();
+        .collect()
+}
+
+fn fixture() -> (EbpfProfile, EbpfWindow) {
+    let binding = fixture_binding();
     let profile = EbpfProfile {
         binding: binding.clone(),
-        mappings,
+        mappings: fixture_mappings(),
         max_records: 32,
         max_bytes: 4096,
         max_streams: 8,
@@ -73,7 +86,7 @@ pub(super) fn fixture() -> (EbpfProfile, EbpfWindow) {
         generation: 1,
         start: 0,
         end: 10,
-        records,
+        records: fixture_records(),
         encoded_bytes: 192,
         accounting: Some(EbpfAccounting {
             attempts: 6,

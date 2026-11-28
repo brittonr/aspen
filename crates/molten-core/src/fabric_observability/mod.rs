@@ -4,21 +4,22 @@
 //! stores, exporters, processes, networks, environment state, or adapter
 //! handles, and it never performs repair or other mutation.
 
-mod adapter;
 mod aggregation;
-mod ebpf;
-mod health;
-mod integrity;
+mod audit;
 mod model;
+#[path = "ebpf/mod.rs"]
+mod probe;
+mod relay;
 mod validation;
+mod vitals;
 
-pub use adapter::*;
 pub use aggregation::*;
-pub use ebpf::*;
-pub use health::*;
-pub use integrity::*;
+pub use audit::*;
 pub use model::*;
+pub use probe::*;
+pub use relay::*;
 pub use validation::*;
+pub use vitals::*;
 
 #[cfg(test)]
 mod tests;
