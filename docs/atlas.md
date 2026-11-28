@@ -58,7 +58,7 @@ Components:
 
 Messages:
 - `transport` → `admission`: authenticated session and bounded frame observation
-  - Payload: `ReceiveObservation` {peer_identity, peer_context_ref, service_id, alpn, generation, role} in `crates/molten-core/src/fabric_transport/receive.rs`
+  - Payload: `ReceiveObservation` {peer_identity, peer_context_ref, service_id, alpn, generation, role} in `crates/molten-core/src/fabric_transport/intake/mod.rs`
 - `admission` → `effects`: admitted operation scope, never ambient authority
   - Payload: `AdmittedOperation` {request, peer, authority_ref} in `src/fabric_transport/cross_process/iroh/direct.rs`
 
@@ -105,7 +105,7 @@ Questions:
 | `runtime` | `content-store` | content operation and canonical manifest ref | `ContentCommand` {operation_ref, adapter_ref, operation, manifest_ref, range, deadline_tick} in `crates/molten-core/src/content_store_adapter/model.rs` | Storage and world state |
 | `prolly` | `redb` | immutable block publication and generation check | `ProllyPublicationReceipt` {map_id, prior_root_ref, next_root_ref, generation, staged_block_refs, status} in `src/prolly_map/records.rs` | Storage and world state |
 | `world` | `node-state` | content-addressed root objects, canonical commit, and capture receipt | `CaptureReceipt` {decision, commit_ref, persisted_roots, revision_fences, publication} in `src/worldcommit/wire.rs` | Storage and world state |
-| `transport` | `admission` | authenticated session and bounded frame observation | `ReceiveObservation` {peer_identity, peer_context_ref, service_id, alpn, generation, role} in `crates/molten-core/src/fabric_transport/receive.rs` | Networking and admission |
+| `transport` | `admission` | authenticated session and bounded frame observation | `ReceiveObservation` {peer_identity, peer_context_ref, service_id, alpn, generation, role} in `crates/molten-core/src/fabric_transport/intake/mod.rs` | Networking and admission |
 | `admission` | `effects` | admitted operation scope, never ambient authority | `AdmittedOperation` {request, peer, authority_ref} in `src/fabric_transport/cross_process/iroh/direct.rs` | Networking and admission |
 | `runtime` | `qualification` | canonical profile-scoped execution observations, never ambient authority | `ObservedReadback` {subjects, binding_ref, validation_ref, receipt_refs} in `src/capability_qualification/model.rs` | Evidence and qualification |
 

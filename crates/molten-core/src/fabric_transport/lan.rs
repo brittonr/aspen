@@ -113,7 +113,7 @@ pub fn validate_direct_peer(
     let observed = inbound.observation();
     if expected.endpoint_id.is_empty()
         || expected.endpoint_id.len() > MAX_TRANSPORT_TEXT_BYTES
-        || !valid_blake3_ref(&expected.peer_context_ref)
+        || !crate::fabric::valid_blake3_ref(&expected.peer_context_ref)
     {
         return Err(DirectStreamIssue::InvalidPeer);
     }

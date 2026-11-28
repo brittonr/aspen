@@ -50,14 +50,14 @@ impl Listener {
         )
         .map_err(|issues| validation_error("cross-process listener readiness", &issues))?
         .next;
-        let _export = plan_endpoint_export(
-            &input.profile.profile,
-            &input.protocol,
-            &endpoint_artifact.descriptor,
-            &state,
-            input.admission,
-            input.observed_tick,
-        )
+        let _export = plan_endpoint_export(EndpointExportInput {
+            profile: &input.profile.profile,
+            protocol: &input.protocol,
+            descriptor: &endpoint_artifact.descriptor,
+            listener: &state,
+            admission: input.admission,
+            observed_tick: input.observed_tick,
+        })
         .map_err(|issues| validation_error("cross-process endpoint publication", &issues))?;
         let endpoint_status = endpoint_status(&endpoint_artifact.descriptor)?;
         Ok(Self {

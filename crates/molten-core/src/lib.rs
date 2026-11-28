@@ -43,6 +43,7 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
@@ -51,6 +52,8 @@ pub mod codec;
 pub mod collaboration_scope;
 pub mod committed_stream;
 pub mod compute_capacity;
+#[path = "fabric_transport/mod.rs"]
+mod conduit;
 pub mod consensus_recovery;
 pub mod content_replication;
 pub mod content_store_adapter;
@@ -66,7 +69,10 @@ pub mod fabric_membership;
 pub mod fabric_observability;
 pub mod fabric_simulation;
 pub mod fabric_time;
-pub mod fabric_transport;
+// Public facade for the internal `conduit` module.
+pub mod fabric_transport {
+    pub use super::conduit::*;
+}
 pub mod federation;
 #[cfg(feature = "std")]
 pub mod live_binding;

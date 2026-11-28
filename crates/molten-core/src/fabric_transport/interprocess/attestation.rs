@@ -1,4 +1,7 @@
+//! Evidence that a cross-process exchange really ran between two parent-observed processes.
+
 use super::*;
+use crate::accumulate::VecSink;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DistinctProcessParticipantEvidence {
@@ -178,7 +181,7 @@ pub fn assess_distinct_process_transport_evidence(
 fn validate_participant_refs(
     participant: &DistinctProcessParticipantEvidence,
     role_label: &'static str,
-    issues: &mut Vec<DistinctProcessEvidenceIssue>,
+    issues: &mut impl VecSink<DistinctProcessEvidenceIssue>,
 ) {
     for (field, reference) in [
         (role_label, participant.invocation_ref.as_str()),
@@ -194,42 +197,46 @@ fn validate_participant_refs(
     }
 }
 
-fn validate_ref_for_evidence(field: &'static str, reference: &str, issues: &mut Vec<DistinctProcessEvidenceIssue>) {
+fn validate_ref_for_evidence(
+    field: &'static str,
+    reference: &str,
+    issues: &mut impl VecSink<DistinctProcessEvidenceIssue>,
+) {
     if !crate::fabric::valid_blake3_ref(reference) {
-        issues.push(DistinctProcessEvidenceIssue::MalformedContentRef(field));
+        issues.push_item(DistinctProcessEvidenceIssue::MalformedContentRef(field));
     }
 }
 
 fn compare_participant_bindings(
     listener: &DistinctProcessParticipantEvidence,
     client: &DistinctProcessParticipantEvidence,
-    issues: &mut Vec<DistinctProcessEvidenceIssue>,
+    issues: &mut impl VecSink<DistinctProcessEvidenceIssue>,
 ) {
     if listener.descriptor_ref != client.descriptor_ref {
-        issues.push(DistinctProcessEvidenceIssue::DescriptorMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::DescriptorMismatch);
     }
     if listener.profile_id != client.profile_id {
-        issues.push(DistinctProcessEvidenceIssue::ProfileMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::ProfileMismatch);
     }
     if listener.protocol_id != client.protocol_id {
-        issues.push(DistinctProcessEvidenceIssue::ProtocolMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::ProtocolMismatch);
     }
     if listener.alpn != client.alpn {
-        issues.push(DistinctProcessEvidenceIssue::AlpnMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::AlpnMismatch);
     }
     if listener.service_id != client.service_id {
-        issues.push(DistinctProcessEvidenceIssue::ServiceMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::ServiceMismatch);
     }
     if listener.generation != client.generation {
-        issues.push(DistinctProcessEvidenceIssue::GenerationMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::GenerationMismatch);
     }
     if listener.request_ref != client.request_ref {
-        issues.push(DistinctProcessEvidenceIssue::RequestMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::RequestMismatch);
     }
     if listener.payload_ref != client.payload_ref {
-        issues.push(DistinctProcessEvidenceIssue::PayloadMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::PayloadMismatch);
     }
     if listener.acknowledgement_ref != client.acknowledgement_ref {
-        issues.push(DistinctProcessEvidenceIssue::AcknowledgementMismatch);
+        issues.push_item(DistinctProcessEvidenceIssue::AcknowledgementMismatch);
     }
 }
