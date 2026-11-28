@@ -43,6 +43,7 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
@@ -77,7 +78,11 @@ pub mod outside_in;
 pub mod planning;
 pub mod prolly_map;
 pub mod protocol_oracle;
-pub mod release_dependency;
+// `release_dependency` republishes the internal `provenance` module.
+mod provenance;
+pub mod release_dependency {
+    pub use super::provenance::*;
+}
 pub mod stack;
 pub mod startup_binding;
 pub mod system_extension;
