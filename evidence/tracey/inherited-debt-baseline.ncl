@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3173,
-  referenced = 1200,
-  covered = 714,
+  requirements = 3177,
+  referenced = 1204,
+  covered = 718,
   uncovered = 2459,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -82,7 +82,9 @@ let metadata | BaselineMetadata = {
   # compiled `impl` and `verify` markers, so covered rose to 713. Extracting the protocol-session kernel gave
   # `molten.runtime_spine.canonical_content_refs.migration` a compiled `verify` marker on the shared content-ref
   # parser test in `crates/molten-protocol-session-core/src/tests/rules.rs`, beside its compiled `impl` markers,
-  # so it left the debt list (2,459) and covered rose to 714.
+  # so it left the debt list (2,459) and covered rose to 714. Archiving
+  # `repair-live-raft-liveness-safety-and-transport-auth` then accepted four requirements (3,177), all carrying
+  # compiled `impl` and `verify` markers, so covered rose to 718 and the 2,459-entry baseline is unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",
