@@ -324,6 +324,30 @@ Floating branches, tags without immutable commits, unreviewed SSH-only release
 sources, manifest/lock/Nix drift, duplicate canonical package identity, stale archive
 bytes, and missing configured distribution evidence fail closed.
 
+## Test-only features in the Nix build
+
+`build-plan.json` is resolved with dev-dependencies, so Cargo unifies test-only
+features into the one plan: the root crate's dev-dependency turns on
+`molten-node-host`'s `test-seams` feature, which compiles the public
+`publication_seam` lock hook. unit2nix's per-member test graph adds dev-dependencies
+only to its target member and reuses the normal derivation for every other crate,
+so one `molten-node-host` derivation cannot serve both graphs. `flake.nix` therefore
+builds two:
+
+- `workspaceCrateOverrides` strips `test-seams` from every `molten-node-host`
+  derivation (as it strips the root crate's own `test-fixtures` outside test builds),
+  so `packages.molten` and everything else built from the normal graph links a
+  hook-free `molten-node-host`.
+- `moltenRootTestBinaries`, the builder for the root crate's test binaries
+  (`moltenTestBinaries`, `fastpathMutantTests`), links a second `molten-node-host`
+  that re-adds `test-seams` through buildRustCrate's `features` argument, which the
+  crate override does not see. The root crate is `molten-node-host`'s only reverse
+  dependency, so no binary links both copies. `molten-node-host`'s own tests reach
+  the hook through `cfg(test)` and need neither.
+
+Regenerating the plans keeps this split; a new test-only feature on another crate
+needs the same treatment.
+
 ## AGPL distribution profile
 
 `AGPL-3.0-or-later` is an accepted Molten project choice. The profile records

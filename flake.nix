@@ -833,6 +833,23 @@
               inherit features;
               CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
             };
+          # The root crate's dev-dependency enables this crate's `test-seams` lock hook, and Cargo
+          # resolves one shared molten-node-host unit for the plan. Strip it from every derivation here.
+          # unit2nix's per-member test graph gives only its target member dev-dependencies and reuses
+          # this normal derivation for all other crates, so the root test build would lose the hook too.
+          # `moltenRootTestBinaries` therefore links a second molten-node-host derivation that re-adds
+          # the feature through buildRustCrate's `features` argument, which this override never sees.
+          # Release packages keep the hook-free derivation; node-host's own tests use `cfg(test)`.
+          molten-node-host =
+            attrs:
+            let
+              features = pkgs.lib.filter (feature: feature != "test-seams") (attrs.features or [ ]);
+            in
+            (overflowCheckedCrate attrs)
+            // {
+              inherit features;
+              CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+            };
           # nickel-lang-core's Nix FFI is disabled in this workspace.
           nickel-lang-core = attrs: { };
           # verus_prettyplease vendors its implementation; no native library is needed.
@@ -947,15 +964,36 @@
         fastpathMutantWs = mkUnit2nixWorkspace {
           src = fastpathQuint.mutateSource sourceForConfigChecks;
         };
-        # Explicit test derivation: retain Cargo's test-support feature without enabling it in packages.
-        fastpathMutantTests =
-          ((fastpathMutantWs.test.workspaceMembers."molten".build).override (old: {
-            buildTests = true;
-            features = (old.features or [ ]) ++ [ "test-fixtures" ];
-          })).overrideAttrs
-            (old: {
-              CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," old.crateFeatures;
-            });
+        # Explicit root test derivations: retain Cargo's test-support features without enabling them in
+        # packages. workspaceCrateOverrides strips `test-fixtures` from molten and `test-seams` from
+        # molten-node-host; buildRustCrate's own `features` argument re-adds them here.
+        moltenRootTestBinaries =
+          workspace:
+          let
+            withCargoFeatureEnv =
+              drv:
+              drv.overrideAttrs (old: {
+                CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," old.crateFeatures;
+              });
+            isNodeHost = dependency: dependency.crateName == "molten-node-host";
+            nodeHostWithSeams = withCargoFeatureEnv (
+              workspace.workspaceMembers."molten-node-host".build.override (old: {
+                features = (old.features or [ ]) ++ [ "test-seams" ];
+              })
+            );
+          in
+          withCargoFeatureEnv (
+            (workspace.test.workspaceMembers."molten".build).override (old: {
+              buildTests = true;
+              features = (old.features or [ ]) ++ [ "test-fixtures" ];
+              # molten is molten-node-host's only reverse dependency, so no second copy is linked.
+              dependencies =
+                assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+                  "molten root tests must depend on molten-node-host";
+                map (dependency: if isNodeHost dependency then nodeHostWithSeams else dependency) old.dependencies;
+            })
+          );
+        fastpathMutantTests = moltenRootTestBinaries fastpathMutantWs;
         kacheWs = mkUnit2nixWorkspace { enableKache = true; };
         kacheWrappedRust = mkUnit2nixRust { enableKache = true; };
 
@@ -1379,15 +1417,7 @@
               touch "$out"
             '';
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
-        # Test support is explicit here and removed by workspaceCrateOverrides from non-test builds.
-        moltenTestBinaries =
-          ((ws.test.workspaceMembers."molten".build).override (old: {
-            buildTests = true;
-            features = (old.features or [ ]) ++ [ "test-fixtures" ];
-          })).overrideAttrs
-            (old: {
-              CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," old.crateFeatures;
-            });
+        moltenTestBinaries = moltenRootTestBinaries ws;
         # r[impl molten.testing.ci_workspace_member_coverage]
         # Every workspace member's test binaries; each per-member graph adds only that member's dev-deps.
         # The no_std kernel crates run here under their default (std) feature set, like molten-core;
