@@ -5,16 +5,20 @@
 
 mod admission;
 #[path = "artifact/auth.rs"]
-mod artifact_auth;
+mod crosscheck;
 mod model;
-mod rotation;
-mod tpm2;
+mod platform;
+mod records;
+mod succession;
+mod verdict;
 
 pub use admission::*;
-pub use artifact_auth::*;
+pub use crosscheck::*;
 pub use model::*;
-pub use rotation::*;
-pub use tpm2::*;
+pub use platform::*;
+pub use records::*;
+pub use succession::*;
+pub use verdict::*;
 
 #[cfg(test)]
 mod tests;

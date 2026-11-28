@@ -4,7 +4,7 @@ An opaque key handle is a public description of a permitted cryptographic role, 
 
 ## What the handle identifies
 
-The core `OpaqueKeyHandle` carries a schema, `handle_ref`, `profile_ref`, purpose, generation, public-key reference, backend class and reference, currentness, currentness-evidence reference, and a `secret_material_exposed` flag. These are inspected fields of the [core model](../../../crates/molten-core/src/fabric_crypto_identity/model.rs), not a claim that arbitrary callers may select their meaning. In particular, a backend reference is not a filesystem path or a secret-store credential.
+The core `OpaqueKeyHandle` carries a schema, `handle_ref`, `profile_ref`, purpose, generation, public-key reference, backend class and reference, currentness, currentness-evidence reference, and a `secret_material_exposed` flag. These are inspected fields of the [core model](../../../crates/molten-core/src/fabric_crypto_identity/records.rs), not a claim that arbitrary callers may select their meaning. In particular, a backend reference is not a filesystem path or a secret-store credential.
 
 The five purposes are `TransportEndpoint`, `FederationOrigin`, `Delegation`, `EvidenceSigning`, and `Authority`. Purpose is not inferred from the public key's encoding. Two operations can use the same signature algorithm while belonging to different authority contexts. Naming the role explicitly prevents an endpoint identity from silently becoming a federation-origin signing identity merely because both use Ed25519.
 
@@ -42,7 +42,7 @@ Handle admission does not prove membership, capability possession, trust-root se
 
 - [Cryptographic identity contract](../../fabric-cryptographic-identity.md)
 - [Nominal authority references](../../nominal-authority-references.md)
-- [Core key model](../../../crates/molten-core/src/fabric_crypto_identity/model.rs)
+- [Core key model](../../../crates/molten-core/src/fabric_crypto_identity/records.rs)
 - [Core signing admission](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs)
 - [Canonical handle construction](../../../src/fabric_crypto_identity/parts/canonical/p000/body.rs)
 - [Capability-file signing](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs)

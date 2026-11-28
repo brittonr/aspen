@@ -72,7 +72,12 @@ pub mod dag_sync;
 #[cfg(feature = "executable-extents")]
 pub mod executable_extent;
 pub mod fabric;
-pub mod fabric_crypto_identity;
+#[path = "fabric_crypto_identity/mod.rs"]
+mod notary;
+// Public facade over the internal `notary` module.
+pub mod fabric_crypto_identity {
+    pub use super::notary::*;
+}
 // `fabric_durability` republishes the internal `permanence` mount.
 #[path = "fabric_durability/mod.rs"]
 mod permanence;
@@ -80,7 +85,12 @@ pub mod fabric_durability {
     pub use super::permanence::*;
 }
 pub mod fabric_execution;
-pub mod fabric_membership;
+#[path = "fabric_membership/mod.rs"]
+mod roster;
+// Public facade over the internal `roster` module.
+pub mod fabric_membership {
+    pub use super::roster::*;
+}
 #[path = "fabric_observability/mod.rs"]
 mod monitoring;
 // Internal module: `monitoring`.

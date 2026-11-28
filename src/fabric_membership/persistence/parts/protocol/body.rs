@@ -42,9 +42,11 @@ fn admit_initialization(
             &predecessor.assignment,
             &predecessor.assignment_ref,
             assignment,
-            quarantine.clearance,
-            reconciliation,
-            &quarantine.fence,
+            &crate::fabric_membership::QuarantineSuccessionEvidence {
+                clearance: quarantine.clearance,
+                reconciliation,
+                observed_fence: &quarantine.fence,
+            },
         ),
         (None, Some(_)) => {
             return Err(crate::fabric::FabricPortError::storage("quarantine successor requires a quarantined role-slot owner"));

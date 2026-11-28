@@ -8,7 +8,7 @@ Connectivity answers whether a transport interaction is possible under the condi
 
 The identity documentation explicitly excludes membership and capability authority from signature-verification claims. It also separates transport keys from federation, delegation, evidence, and authority purposes. Consequently, even a correctly authenticated transport peer cannot acquire membership merely by maintaining a connection. Conversely, a temporarily unreachable member does not disappear from an immutable membership snapshot. These are authority boundaries, not recommendations to distrust all transport information: transport observations may inform a separately admitted failure observation without becoming the membership source.
 
-The [pure membership types](../../../crates/molten-core/src/fabric_membership/mod.rs) make this separation inspectable. `MembershipMember` contains `node_id`, `descriptor_ref`, and `eligibility_ref`; it is not a socket or endpoint handle. `MembershipView` carries a source-profile reference, source evidence, authority and eligibility-policy references, an epoch, and freshness bounds. The profile records provider kind, authority strength, and authority scope. These fields identify the context in which a statement about membership is meaningful.
+The [pure membership types](../../../crates/molten-core/src/fabric_membership/model.rs) make this separation inspectable. `MembershipMember` contains `node_id`, `descriptor_ref`, and `eligibility_ref`; it is not a socket or endpoint handle. `MembershipView` carries a source-profile reference, source evidence, authority and eligibility-policy references, an epoch, and freshness bounds. The profile records provider kind, authority strength, and authority scope. These fields identify the context in which a statement about membership is meaningful.
 
 ## Admission is a bounded consistency check
 
@@ -48,7 +48,7 @@ The model does not provide global discovery, establish process death, or prove a
 
 - [Fabric membership and placement runtime](../../fabric-membership-placement.md)
 - [Fabric cryptographic identity adapters](../../fabric-cryptographic-identity.md)
-- [Membership types and admission](../../../crates/molten-core/src/fabric_membership/mod.rs)
+- [Membership types and admission](../../../crates/molten-core/src/fabric_membership/admission.rs)
 - [Provider observation shell](../../../src/fabric_membership/shell.rs)
 - [Provider adapter mechanisms](../../../src/fabric_membership/adapters.rs)
-- [Membership regression cases](../../../crates/molten-core/src/fabric_membership/tests.rs)
+- [Membership regression cases](../../../crates/molten-core/src/fabric_membership/tests/intake.rs)

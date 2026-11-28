@@ -6,7 +6,7 @@ A verified signature establishes a relationship between a public key and an exac
 
 The shell's `IrohEd25519::verify` parses the supplied public key, checks canonical domain and signature representations, parses the signature, and attempts Ed25519 verification over the expected canonical domain bytes. It derives the actual public-key reference from the parsed key rather than relying solely on carrier metadata. These are concrete [shell observations](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs).
 
-The core receives a `VerificationRequest` containing those observations and the caller's expected domain, signer currentness, signer generation, and policy reference. `evaluate_verification` deterministically checks consistency and returns `Accept` or `Deny` with issues. It does not perform cryptographic I/O or discover a trust root. Crucially, `cryptographic_verification_passed` is an input to this pure function. Calling the core with that field set to true is not evidence that the shell actually verified anything. The [admission implementation](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs) makes the boundary visible rather than hiding it behind a cryptographic-sounding name.
+The core receives a `VerificationRequest` containing those observations and the caller's expected domain, signer currentness, signer generation, and policy reference. `evaluate_verification` deterministically checks consistency and returns `Accept` or `Deny` with issues. It does not perform cryptographic I/O or discover a trust root. Crucially, `cryptographic_verification_passed` is an input to this pure function. Calling the core with that field set to true is not evidence that the shell actually verified anything. The [admission implementation](../../../crates/molten-core/src/fabric_crypto_identity/verdict.rs) makes the boundary visible rather than hiding it behind a cryptographic-sounding name.
 
 An accepted decision therefore means that the supplied observations and declared context passed this admission procedure. To obtain an operational claim, the consumer must preserve the provenance of those observations, including how currentness was determined. The ordinary verification method takes currentness and generation from `VerificationInput`; it does not query an authoritative remote revocation service.
 
@@ -38,7 +38,7 @@ The contract further describes capability-rooted operational receipts and replay
 
 For each consumer, draw the boundary from external bytes to cryptographic observation, from observation to canonical outcome, and from outcome to the separate policy decision. Identify which component selects the expected key and context and which supplies currentness. A verifier supplied with an attacker-selected key can accurately verify that attacker's signature without establishing the identity the application intended.
 
-Suggested checks include wrong-key verification, stale or revoked currentness, purpose mismatch, tampered carrier identities, and successful standalone verification with authority admission still false. Existing [standalone shell scenarios](../../../src/fabric_crypto_identity/parts/tests/p001/body.rs) and [core scenarios](../../../crates/molten-core/src/fabric_crypto_identity/tests.rs) locate relevant review material. No test execution or production attestation is claimed by this article.
+Suggested checks include wrong-key verification, stale or revoked currentness, purpose mismatch, tampered carrier identities, and successful standalone verification with authority admission still false. Existing [standalone shell scenarios](../../../src/fabric_crypto_identity/parts/tests/p001/body.rs) and [core scenarios](../../../crates/molten-core/src/fabric_crypto_identity/tests/adoption.rs) locate relevant review material. No test execution or production attestation is claimed by this article.
 
 ## Limits and non-claims
 
@@ -48,7 +48,7 @@ This explanation does not select trust roots or prescribe a new policy engine. I
 
 - [Cryptographic identity contract and authority non-claims](../../fabric-cryptographic-identity.md)
 - [Nominal authority references](../../nominal-authority-references.md)
-- [Core verification admission](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs)
+- [Core verification admission](../../../crates/molten-core/src/fabric_crypto_identity/verdict.rs)
 - [Required cryptographic non-claims](../../../crates/molten-core/src/fabric_crypto_identity/model.rs)
 - [Shell cryptographic observations](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs)
 - [Consumer verification gates](../../../src/fabric_crypto_identity/integration.rs)

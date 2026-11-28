@@ -4,7 +4,7 @@ Placement asks where roles could fit under explicit constraints. Assignment asks
 
 ## The planner's result is deliberately advisory
 
-The pure [`plan_placement`](../../../crates/molten-core/src/fabric_membership/mod.rs) function receives an admitted view and a request containing requirements, current assignments, reservations, observations, time, conflicting-view references, and tie-break order. It validates the request, reduces failure observations, and computes residual capacity. None of these steps reserves operating-system resources or starts an extension.
+The pure [`plan_placement`](../../../crates/molten-core/src/fabric_membership/allocator/mod.rs) function receives an admitted view and a request containing requirements, current assignments, reservations, observations, time, conflicting-view references, and tie-break order. It validates the request, reduces failure observations, and computes residual capacity. None of these steps reserves operating-system resources or starts an extension.
 
 Residual capacity is componentwise CPU, memory, and storage accounting. Unreleased reservations are subtracted with checked arithmetic; excess reservations become validation issues rather than negative available capacity. Candidate selection requires sufficient residual resources, required runtime features, and hard labels whose authority meets each constraint. Preferred labels contribute scores only when their values and authority thresholds match. Scored candidates are ordered by descending score, explicit tie rank, then node identifier.
 
@@ -14,7 +14,7 @@ An advisory result is useful precisely because it can be inspected before effect
 
 ## Assignment adds identity, authority, and lifecycle
 
-An `AssignmentProposal` separately binds extension, service, role, node, service generation, assignment epoch, fencing token, fencing profile, reservation, plan, and authority references. [`propose_assignment`](../../../crates/molten-core/src/fabric_membership/transition.rs) validates proposal shape and creates a `Proposed` assignment; it does not turn a plan directly into running work.
+An `AssignmentProposal` separately binds extension, service, role, node, service generation, assignment epoch, fencing token, fencing profile, reservation, plan, and authority references. [`propose_assignment`](../../../crates/molten-core/src/fabric_membership/tenure/lifecycle.rs) validates proposal shape and creates a `Proposed` assignment; it does not turn a plan directly into running work.
 
 The normal transition chain is `Proposed → Reserved → Assigned → Acknowledged → Active`. Acknowledgement and activation are distinct so that possession of assignment information is not mistaken for completed role activation. Other commands model drain, replacement, release, failure, and quarantine. A delayed acknowledgement cannot move a released assignment back to life because that state/command pair is absent from the transition table.
 
@@ -50,8 +50,8 @@ The planner is not a reservation transaction. The assignment shell is not an exa
 
 - [Fabric membership and placement runtime](../../fabric-membership-placement.md)
 - [Fabric cryptographic identity adapters](../../fabric-cryptographic-identity.md)
-- [Placement implementation](../../../crates/molten-core/src/fabric_membership/mod.rs)
-- [Assignment state machine](../../../crates/molten-core/src/fabric_membership/transition.rs)
+- [Placement implementation](../../../crates/molten-core/src/fabric_membership/allocator/mod.rs)
+- [Assignment state machine](../../../crates/molten-core/src/fabric_membership/tenure/lifecycle.rs)
 - [Intent/effect/commit shell](../../../src/fabric_membership/shell.rs)
 - [In-memory persistence mechanism](../../../src/fabric_membership/persistence.rs)
 - [Capability-rooted durable assignment mechanism](../../../src/fabric_membership/persistence.rs)

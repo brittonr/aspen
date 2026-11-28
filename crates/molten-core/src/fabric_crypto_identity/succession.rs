@@ -1,6 +1,5 @@
 use super::*;
-use crate::fabric::valid_blake3_ref;
-use crate::fabric::valid_fabric_token;
+use crate::accumulate::VecSink;
 
 /// Rotation overlap is verification-only: an overlapping old key can verify signatures it made
 /// before the rotation boundary but can never sign again.
@@ -69,61 +68,9 @@ pub fn plan_key_rotation(
     request: &KeyRotationRequest,
 ) -> Result<KeyRotationPlan, Vec<CryptoIdentityIssue>> {
     let mut issues = validate_crypto_profile(profile);
-    validate_token("rotation-operation-id", &request.operation_id, &mut issues);
-    for (field, value) in [
-        ("rotation-profile-ref", request.profile_ref.as_str()),
-        ("rotation-backend-ref", request.backend_ref.as_str()),
-        ("old-handle-ref", request.old_handle_ref.as_str()),
-        ("old-public-key-ref", request.old_public_key_ref.as_str()),
-        ("rotation-policy-ref", request.policy_ref.as_str()),
-        ("activation-boundary-ref", request.activation_boundary_ref.as_str()),
-    ] {
-        validate_ref(field, value, &mut issues);
-    }
-    if request.profile_ref != profile.profile_ref || current.profile_ref != profile.profile_ref {
-        issues.push(CryptoIdentityIssue::ProfileMismatch);
-    }
-    if request.purpose != current.purpose {
-        issues.push(CryptoIdentityIssue::PurposeMismatch);
-    }
-    if (request.backend_class == KeyBackendClass::Tpm2Sealed || current.backend_class == KeyBackendClass::Tpm2Sealed)
-        && request.purpose != KeyPurpose::TransportEndpoint
-    {
-        issues.push(CryptoIdentityIssue::UnsupportedPurpose(request.purpose));
-    }
-    let same_backend = request.backend_class == current.backend_class && request.backend_ref == current.backend_ref;
-    let sealed_migration = matches!(
-        (current.backend_class, request.backend_class),
-        (KeyBackendClass::CapabilityFile, KeyBackendClass::Tpm2Sealed)
-            | (KeyBackendClass::Tpm2Sealed, KeyBackendClass::CapabilityFile)
-    );
-    if (!same_backend && !sealed_migration)
-        || !profile.backend_classes.contains(&current.backend_class)
-        || !profile.backend_classes.contains(&request.backend_class)
-    {
-        issues.push(CryptoIdentityIssue::RotationPolicyMismatch);
-    }
-    if request.old_handle_ref != current.handle_ref || request.old_public_key_ref != current.public_key_ref {
-        issues.push(CryptoIdentityIssue::HandleRefStale);
-    }
-    if request.old_generation != current.generation {
-        issues.push(CryptoIdentityIssue::HandleGenerationStale {
-            expected: current.generation,
-            actual: request.old_generation,
-        });
-    }
-    if request.new_generation <= request.old_generation {
-        issues.push(CryptoIdentityIssue::GenerationNotAdvanced);
-    }
-    if !current.currentness.permits_signing() {
-        issues.push(CryptoIdentityIssue::HandleNotCurrent(current.currentness));
-    }
-    if matches!(request.overlap, RotationOverlapPolicy::None) && request.revocation_evidence_ref.is_none() {
-        issues.push(CryptoIdentityIssue::RevocationEvidenceRequired);
-    }
-    if let Some(revocation_ref) = request.revocation_evidence_ref.as_deref() {
-        validate_ref("revocation-evidence-ref", revocation_ref, &mut issues);
-    }
+    validate_rotation_fields(request, &mut issues);
+    validate_rotation_backend(profile, current, request, &mut issues);
+    validate_rotation_currentness(current, request, &mut issues);
     if !issues.is_empty() {
         return Err(issues);
     }
@@ -138,6 +85,79 @@ pub fn plan_key_rotation(
         activate_new_generation: true,
         old_key_next_currentness,
     })
+}
+
+fn validate_rotation_fields(request: &KeyRotationRequest, issues: &mut impl VecSink<CryptoIdentityIssue>) {
+    validate_token("rotation-operation-id", &request.operation_id, issues);
+    for (field, value) in [
+        ("rotation-profile-ref", request.profile_ref.as_str()),
+        ("rotation-backend-ref", request.backend_ref.as_str()),
+        ("old-handle-ref", request.old_handle_ref.as_str()),
+        ("old-public-key-ref", request.old_public_key_ref.as_str()),
+        ("rotation-policy-ref", request.policy_ref.as_str()),
+        ("activation-boundary-ref", request.activation_boundary_ref.as_str()),
+    ] {
+        validate_ref(field, value, issues);
+    }
+}
+
+fn validate_rotation_backend(
+    profile: &CryptoAdapterProfile,
+    current: &OpaqueKeyHandle,
+    request: &KeyRotationRequest,
+    issues: &mut impl VecSink<CryptoIdentityIssue>,
+) {
+    if request.profile_ref != profile.profile_ref || current.profile_ref != profile.profile_ref {
+        issues.push_item(CryptoIdentityIssue::ProfileMismatch);
+    }
+    if request.purpose != current.purpose {
+        issues.push_item(CryptoIdentityIssue::PurposeMismatch);
+    }
+    if (request.backend_class == KeyBackendClass::Tpm2Sealed || current.backend_class == KeyBackendClass::Tpm2Sealed)
+        && request.purpose != KeyPurpose::TransportEndpoint
+    {
+        issues.push_item(CryptoIdentityIssue::UnsupportedPurpose(request.purpose));
+    }
+    let is_same_backend = request.backend_class == current.backend_class && request.backend_ref == current.backend_ref;
+    let is_sealed_migration = matches!(
+        (current.backend_class, request.backend_class),
+        (KeyBackendClass::CapabilityFile, KeyBackendClass::Tpm2Sealed)
+            | (KeyBackendClass::Tpm2Sealed, KeyBackendClass::CapabilityFile)
+    );
+    if (!is_same_backend && !is_sealed_migration)
+        || !profile.backend_classes.contains(&current.backend_class)
+        || !profile.backend_classes.contains(&request.backend_class)
+    {
+        issues.push_item(CryptoIdentityIssue::RotationPolicyMismatch);
+    }
+}
+
+fn validate_rotation_currentness(
+    current: &OpaqueKeyHandle,
+    request: &KeyRotationRequest,
+    issues: &mut impl VecSink<CryptoIdentityIssue>,
+) {
+    if request.old_handle_ref != current.handle_ref || request.old_public_key_ref != current.public_key_ref {
+        issues.push_item(CryptoIdentityIssue::HandleRefStale);
+    }
+    if request.old_generation != current.generation {
+        issues.push_item(CryptoIdentityIssue::HandleGenerationStale {
+            expected: current.generation,
+            actual: request.old_generation,
+        });
+    }
+    if request.new_generation <= request.old_generation {
+        issues.push_item(CryptoIdentityIssue::GenerationNotAdvanced);
+    }
+    if !current.currentness.permits_signing() {
+        issues.push_item(CryptoIdentityIssue::HandleNotCurrent(current.currentness));
+    }
+    if matches!(request.overlap, RotationOverlapPolicy::None) && request.revocation_evidence_ref.is_none() {
+        issues.push_item(CryptoIdentityIssue::RevocationEvidenceRequired);
+    }
+    if let Some(revocation_ref) = request.revocation_evidence_ref.as_deref() {
+        validate_ref("revocation-evidence-ref", revocation_ref, issues);
+    }
 }
 
 // r[impl molten.crypto_identity.rotation_revocation]
@@ -185,18 +205,4 @@ pub fn complete_key_rotation(
         policy_ref: plan.request.policy_ref.clone(),
         revocation_evidence_ref: plan.request.revocation_evidence_ref.clone(),
     })
-}
-
-fn validate_token(field: &'static str, value: &str, issues: &mut Vec<CryptoIdentityIssue>) {
-    if value.is_empty() {
-        issues.push(CryptoIdentityIssue::EmptyField(field));
-    } else if value.len() > MAX_CRYPTO_TEXT_BYTES || !valid_fabric_token(value) {
-        issues.push(CryptoIdentityIssue::MalformedToken(field));
-    }
-}
-
-fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<CryptoIdentityIssue>) {
-    if !valid_blake3_ref(value) {
-        issues.push(CryptoIdentityIssue::MalformedRef(field));
-    }
 }
