@@ -88,7 +88,7 @@ fn a_quarantined_adapter_admits_only_status_and_reopen() {
 }
 
 fn state_with(sequence: u64) -> DurableState {
-    let mut state = DurableState::empty(crate::fabric_durability::tests::descriptor());
+    let mut state = DurableState::empty(super::super::tests::descriptor());
     state.durable_log.push(LogRecord {
         sequence,
         value: vec![1, 2, 3],

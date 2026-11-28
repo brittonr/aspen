@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 /// One Raft entry identity.
@@ -44,7 +42,7 @@ pub struct EntryRepairInput {
     /// its checks.
     pub local_commit_index: u64,
     /// The admitted voters of the current membership, the participant included.
-    pub voters: BTreeSet<String>,
+    pub voters: alloc::collections::BTreeSet<String>,
     pub participant_id: String,
     pub peer_reports: Vec<PeerEntryReport>,
 }
@@ -66,7 +64,7 @@ pub enum EntryRepairDecision {
     ConflictingHistory,
 }
 
-fn quorum(voters: &BTreeSet<String>) -> usize {
+fn quorum(voters: &alloc::collections::BTreeSet<String>) -> usize {
     voters.len() / 2 + 1
 }
 
@@ -83,7 +81,7 @@ pub fn decide_entry_repair(input: &EntryRepairInput) -> EntryRepairDecision {
         .iter()
         .filter_map(|report| report.committed_entry(input.index).map(|entry| (report.peer_id.as_str(), entry)))
         .collect::<Vec<_>>();
-    let distinct = committed.iter().map(|(_, entry)| *entry).collect::<BTreeSet<_>>();
+    let distinct = committed.iter().map(|(_, entry)| *entry).collect::<alloc::collections::BTreeSet<_>>();
     if distinct.len() > 1 {
         return EntryRepairDecision::ConflictingHistory;
     }
@@ -208,7 +206,7 @@ pub fn decide_snapshot_repair(local: Option<&SnapshotFact>, peers: &[PeerSnapsho
         .iter()
         .filter(|report| report.snapshot.last_included_index == best_index)
         .collect::<Vec<_>>();
-    if at_best.iter().map(|report| &report.snapshot).collect::<BTreeSet<_>>().len() > 1 {
+    if at_best.iter().map(|report| &report.snapshot).collect::<alloc::collections::BTreeSet<_>>().len() > 1 {
         return SnapshotRepairDecision::ConflictingContent;
     }
     match (local, at_best.first()) {

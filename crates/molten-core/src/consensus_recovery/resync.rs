@@ -74,64 +74,7 @@ pub fn reconcile_participant(input: &ReconcileInput) -> Reconciliation {
         return observations::unresolved(input);
     };
     let peers = &input.peers;
-    let mut entry_input = EntryRepairInput {
-        index: input.local_commit_index,
-        local: LocalEntry::Missing,
-        local_commit_index: input.local_commit_index,
-        voters: input.voters.clone(),
-        participant_id: input.participant_id.clone(),
-        peer_reports: Vec::with_capacity(peers.len()),
-    };
-    let decisions =
-        indices
-            .into_iter()
-            .map(|index| {
-                entry_input.peer_reports.clear();
-                entry_input.peer_reports.extend(
-                    peers.iter().filter(|peer| !observations::is_compacted(peer, index)).map(|peer| PeerEntryReport {
-                        peer_id: peer.peer_id.clone(),
-                        entry: peer.entries.get(&index).cloned(),
-                        commit_index: peer.commit_index,
-                    }),
-                );
-                let local = input.local_entries.get(&index);
-                entry_input.index = index;
-                entry_input.local = local.cloned().unwrap_or(LocalEntry::Missing);
-                let decision = decide_entry_repair(&entry_input);
-                let decision = match (local, decision) {
-                    (Some(LocalEntry::Present(_)), EntryRepairDecision::ReplaceWithCommitted { .. })
-                        if index <= input.local_commit_index =>
-                    {
-                        EntryRepairDecision::ConflictingHistory
-                    }
-                    (None | Some(LocalEntry::Missing | LocalEntry::Faulty), decision)
-                        if !matches!(
-                            decision,
-                            EntryRepairDecision::FetchCommitted { .. } | EntryRepairDecision::ConflictingHistory
-                        ) =>
-                    {
-                        observations::decide_unreadable(input, index, local)
-                    }
-                    (_, EntryRepairDecision::RemoveUncommitted) if index <= input.local_commit_index => {
-                        EntryRepairDecision::Wait
-                    }
-                    (Some(LocalEntry::Present(local)), EntryRepairDecision::Wait)
-                        if peers
-                            .iter()
-                            .filter(|peer| {
-                                !observations::is_compacted(peer, index) && peer.entries.get(&index) == Some(local)
-                            })
-                            .count()
-                            + 1
-                            >= quorum(&input.voters) =>
-                    {
-                        EntryRepairDecision::KeepLocal
-                    }
-                    (_, decision) => decision,
-                };
-                (index, decision)
-            })
-            .collect::<Vec<_>>();
+    let decisions = decide_entries(input, indices);
     let peer_snapshots = peers
         .iter()
         .filter_map(|peer| {
@@ -149,24 +92,7 @@ pub fn reconcile_participant(input: &ReconcileInput) -> Reconciliation {
     } else {
         decide_hard_state(&input.local_hard_state, peers.iter().map(|peer| peer.current_term).max())
     };
-    // Snapshot installation changes the log's base. Re-observe it before planning
-    // entry mutations; a conflict anywhere must preserve all local evidence.
-    let has_conflict = decisions.iter().any(|(_, decision)| *decision == EntryRepairDecision::ConflictingHistory)
-        || snapshot == SnapshotRepairDecision::ConflictingContent;
-    let effects = if has_conflict {
-        Vec::new()
-    } else {
-        match &snapshot {
-            SnapshotRepairDecision::InstallFrom { peer_id, snapshot } => vec![RecoveryEffect::InstallSnapshot {
-                from_peer: peer_id.clone(),
-                snapshot: snapshot.clone(),
-            }],
-            SnapshotRepairDecision::KeepLocal | SnapshotRepairDecision::Wait => {
-                plan_recovery_effects(&decisions, &peers.iter().map(|peer| peer.peer_id.clone()).collect::<Vec<_>>())
-            }
-            SnapshotRepairDecision::ConflictingContent => Vec::new(),
-        }
-    };
+    let effects = plan_effects(input, &decisions, &snapshot);
     let has_quorum_of_reports = peers.len() + quorum(&input.voters) > input.voters.len();
     let is_reconciled = has_quorum_of_reports
         && snapshot == SnapshotRepairDecision::KeepLocal
@@ -188,5 +114,105 @@ pub fn reconcile_participant(input: &ReconcileInput) -> Reconciliation {
         effects,
         is_reconciled,
         admission,
+    }
+}
+
+/// Decide every validated index, in index order, from the participant's storage and the admitted
+/// peers that have not compacted the index.
+fn decide_entries(
+    input: &ReconcileInput,
+    indices: alloc::collections::BTreeSet<u64>,
+) -> Vec<(u64, EntryRepairDecision)> {
+    let peers = &input.peers;
+    let mut entry_input = EntryRepairInput {
+        index: input.local_commit_index,
+        local: LocalEntry::Missing,
+        local_commit_index: input.local_commit_index,
+        voters: input.voters.clone(),
+        participant_id: input.participant_id.clone(),
+        peer_reports: Vec::with_capacity(peers.len()),
+    };
+    indices
+        .into_iter()
+        .map(|index| {
+            entry_input.peer_reports.clear();
+            entry_input
+                .peer_reports
+                .extend(peers.iter().filter(|peer| !observations::is_compacted(peer, index)).map(|peer| {
+                    PeerEntryReport {
+                        peer_id: peer.peer_id.clone(),
+                        entry: peer.entries.get(&index).cloned(),
+                        commit_index: peer.commit_index,
+                    }
+                }));
+            let local = input.local_entries.get(&index);
+            entry_input.index = index;
+            entry_input.local = local.cloned().unwrap_or(LocalEntry::Missing);
+            (index, settle_entry(input, index, local, decide_entry_repair(&entry_input)))
+        })
+        .collect::<Vec<_>>()
+}
+
+/// Correct one index decision with the participant's own commitment: a committed local entry is
+/// never replaced or removed, an unreadable slot is decided by peer absence, and a readable local
+/// entry a quorum holds is kept.
+fn settle_entry(
+    input: &ReconcileInput,
+    index: u64,
+    local: Option<&LocalEntry>,
+    decision: EntryRepairDecision,
+) -> EntryRepairDecision {
+    match (local, decision) {
+        (Some(LocalEntry::Present(_)), EntryRepairDecision::ReplaceWithCommitted { .. })
+            if index <= input.local_commit_index =>
+        {
+            EntryRepairDecision::ConflictingHistory
+        }
+        (None | Some(LocalEntry::Missing | LocalEntry::Faulty), decision)
+            if !matches!(
+                decision,
+                EntryRepairDecision::FetchCommitted { .. } | EntryRepairDecision::ConflictingHistory
+            ) =>
+        {
+            observations::decide_unreadable(input, index, local)
+        }
+        (_, EntryRepairDecision::RemoveUncommitted) if index <= input.local_commit_index => EntryRepairDecision::Wait,
+        (Some(LocalEntry::Present(local)), EntryRepairDecision::Wait)
+            if input
+                .peers
+                .iter()
+                .filter(|peer| !observations::is_compacted(peer, index) && peer.entries.get(&index) == Some(local))
+                .count()
+                + 1
+                >= quorum(&input.voters) =>
+        {
+            EntryRepairDecision::KeepLocal
+        }
+        (_, decision) => decision,
+    }
+}
+
+/// Snapshot installation changes the log's base, so it is the only effect of its pass and the shell
+/// re-observes the log before entry mutations; a conflict anywhere must preserve all local
+/// evidence.
+fn plan_effects(
+    input: &ReconcileInput,
+    decisions: &[(u64, EntryRepairDecision)],
+    snapshot: &SnapshotRepairDecision,
+) -> Vec<RecoveryEffect> {
+    let has_conflict = decisions.iter().any(|(_, decision)| *decision == EntryRepairDecision::ConflictingHistory)
+        || *snapshot == SnapshotRepairDecision::ConflictingContent;
+    if has_conflict {
+        return Vec::new();
+    }
+    match snapshot {
+        SnapshotRepairDecision::InstallFrom { peer_id, snapshot } => vec![RecoveryEffect::InstallSnapshot {
+            from_peer: peer_id.clone(),
+            snapshot: snapshot.clone(),
+        }],
+        SnapshotRepairDecision::KeepLocal | SnapshotRepairDecision::Wait => {
+            plan_recovery_effects(decisions, &input.peers.iter().map(|peer| peer.peer_id.clone()).collect::<Vec<_>>())
+        }
+        SnapshotRepairDecision::ConflictingContent => Vec::new(),
     }
 }

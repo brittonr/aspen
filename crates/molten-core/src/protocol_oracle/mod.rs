@@ -16,25 +16,21 @@
     reason = "the pure core constructs bounded projections, cohorts, and results, never infrastructure adapters"
 )]
 
-mod cohort;
-mod counters;
-mod evidence;
-mod liveness;
-mod novelty;
-mod profile;
-mod projection;
-mod safety;
-mod value;
+mod assembly;
+mod bundle;
+mod capture;
+mod checks;
+mod encoding;
+mod exploration;
+mod settings;
 
-pub use cohort::*;
-pub use counters::*;
-pub use evidence::*;
-pub use liveness::*;
-pub use novelty::*;
-pub use profile::*;
-pub use projection::*;
-pub use safety::*;
-pub use value::*;
+pub use assembly::*;
+pub use bundle::*;
+pub use capture::*;
+pub use checks::*;
+pub use encoding::*;
+pub use exploration::*;
+pub use settings::*;
 
 #[cfg(test)]
 mod tests;

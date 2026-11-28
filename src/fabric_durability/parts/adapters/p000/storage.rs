@@ -202,10 +202,12 @@ impl RedbDurableStateAdapter {
         let transition = truncate_snapshot_covered(
             &self.profile.profile,
             &self.state,
-            generation,
-            snapshot_ref,
-            retain_from_sequence,
-            authority_ref,
+            &molten_core::fabric_durability::CoveredTruncationInput {
+                generation,
+                snapshot_ref,
+                retain_from_sequence,
+                authority_ref,
+            },
         )
         .map_err(|issues| adapter_validation_error("covered truncation", &issues))?;
         let attempt = remove_log_before(&self.database, retain_from_sequence);

@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 const MAX_RECORDS: u32 = 65_536;
@@ -165,7 +163,7 @@ pub fn oracle_ref_of(identity: &OracleIdentity) -> String {
 /// Validate a profile before any projection is admitted under it.
 // r[impl molten.fabric_simulation.protocol_projection]
 pub fn validate_oracle_profile(profile: &ProtocolOracleProfile) -> Vec<ProfileIssue> {
-    let mut issues = BTreeSet::new();
+    let mut issues = alloc::collections::BTreeSet::new();
     if profile.oracle_ref != oracle_ref_of(&profile.oracle) {
         issues.insert(ProfileIssue::OracleRefMismatch);
     }
@@ -180,7 +178,7 @@ pub fn validate_oracle_profile(profile: &ProtocolOracleProfile) -> Vec<ProfileIs
             issues.insert(ProfileIssue::EmptyField(field));
         }
     }
-    let mut services = BTreeSet::new();
+    let mut services = alloc::collections::BTreeSet::new();
     for service in &profile.services {
         if !services.insert(service.service.as_str()) {
             issues.insert(ProfileIssue::DuplicateService(service.service.clone()));
@@ -189,7 +187,7 @@ pub fn validate_oracle_profile(profile: &ProtocolOracleProfile) -> Vec<ProfileIs
             issues.insert(ProfileIssue::EmptyField("safety"));
         }
     }
-    let mut participants = BTreeSet::new();
+    let mut participants = alloc::collections::BTreeSet::new();
     for participant in &profile.participants {
         if !participants.insert(participant.participant.as_str()) {
             issues.insert(ProfileIssue::DuplicateParticipant(participant.participant.clone()));
@@ -198,7 +196,7 @@ pub fn validate_oracle_profile(profile: &ProtocolOracleProfile) -> Vec<ProfileIs
             issues.insert(ProfileIssue::UndeclaredService(participant.service.clone()));
         }
     }
-    let mut counters = BTreeSet::new();
+    let mut counters = alloc::collections::BTreeSet::new();
     for counter in &profile.counters {
         if !counters.insert(counter.name.as_str()) {
             issues.insert(ProfileIssue::DuplicateCounter(counter.name.clone()));
@@ -212,7 +210,7 @@ pub fn validate_oracle_profile(profile: &ProtocolOracleProfile) -> Vec<ProfileIs
     issues.into_iter().collect()
 }
 
-fn validate_bounds(profile: &ProtocolOracleProfile, issues: &mut BTreeSet<ProfileIssue>) {
+fn validate_bounds(profile: &ProtocolOracleProfile, issues: &mut alloc::collections::BTreeSet<ProfileIssue>) {
     let bounds = &profile.bounds;
     for (name, is_valid) in [
         ("max-records", (1..=MAX_RECORDS).contains(&bounds.max_records)),

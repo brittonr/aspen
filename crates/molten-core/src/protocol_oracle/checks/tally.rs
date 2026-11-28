@@ -1,5 +1,3 @@
-use alloc::collections::BTreeMap;
-
 use super::*;
 
 /// One observation of a named work counter.
@@ -11,7 +9,7 @@ pub struct CounterObservation {
 }
 
 /// The final value of every declared counter in one run.
-pub type CounterTotals = BTreeMap<String, u64>;
+pub type CounterTotals = alloc::collections::BTreeMap<String, u64>;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CounterIssue {
@@ -36,13 +34,19 @@ pub fn admit_counters(
     observations: &[CounterObservation],
 ) -> Result<CounterTotals, Vec<CounterIssue>> {
     let mut issues = Vec::with_capacity(observations.len());
-    let mut last = BTreeMap::<String, (u64, u64)>::new();
+    // Only declared counters are tracked, so the schema bounds the table. Building it from the
+    // schema in reverse keeps the first declaration of a repeated name, as a forward search finds it.
+    let mut last = schema
+        .iter()
+        .rev()
+        .map(|counter| (counter.name.as_str(), (counter, None)))
+        .collect::<alloc::collections::BTreeMap<&str, (&CounterSchema, Option<(u64, u64)>)>>();
     for observation in observations {
-        let Some(declared) = schema.iter().find(|counter| counter.name == observation.name) else {
+        let Some((declared, previous)) = last.get_mut(observation.name.as_str()) else {
             issues.push(CounterIssue::UndeclaredCounter(observation.name.clone()));
             continue;
         };
-        if let Some((generation, value)) = last.get(&observation.name).copied() {
+        if let Some((generation, value)) = *previous {
             if observation.generation < generation {
                 issues.push(CounterIssue::GenerationRegression(observation.name.clone()));
                 continue;
@@ -57,12 +61,15 @@ pub fn admit_counters(
                 continue;
             }
         }
-        last.insert(observation.name.clone(), (observation.generation, observation.value));
+        *previous = Some((observation.generation, observation.value));
     }
     if !issues.is_empty() {
         return Err(issues);
     }
-    Ok(last.into_iter().map(|(name, (_, value))| (name, value)).collect())
+    Ok(last
+        .into_iter()
+        .filter_map(|(name, (_, previous))| previous.map(|(_, value)| (name.to_owned(), value)))
+        .collect())
 }
 
 /// The identities a counter comparison must share exactly.

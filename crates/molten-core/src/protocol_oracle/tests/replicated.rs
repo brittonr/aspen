@@ -1,7 +1,4 @@
-use std::collections::BTreeMap;
-
 use super::*;
-use crate::fabric::ReferenceSystemKind;
 use crate::fabric_simulation::*;
 
 fn log_state(entries: &[u64], next_offset: u64, retained_from: u64, replicated: Option<u64>) -> ReferenceServiceState {
@@ -55,9 +52,9 @@ fn reference_profile() -> ProtocolOracleProfile {
 // r[verify molten.fabric_simulation.protocol_projection]
 #[test]
 fn reference_states_project_canonically_and_decode_back_exactly() {
-    let mut values = BTreeMap::new();
+    let mut values = std::collections::BTreeMap::new();
     values.insert("k".to_owned(), content("v"));
-    let mut jobs = BTreeMap::new();
+    let mut jobs = std::collections::BTreeMap::new();
     jobs.insert("job-a".to_owned(), ReferenceJobState {
         phase: ReferenceJobPhase::Completed,
         lease_owner: Some("worker-a".to_owned()),
@@ -120,7 +117,7 @@ fn the_executor_guard_and_the_oracle_share_one_local_rule_function() {
     assert_eq!(
         guard_reference_transition(&before, &operation, &impossible),
         Err(ReferenceGuardViolation {
-            service: ReferenceSystemKind::ReplicatedLog,
+            service: crate::fabric::ReferenceSystemKind::ReplicatedLog,
             rule: "log-offsets-contiguous",
         })
     );

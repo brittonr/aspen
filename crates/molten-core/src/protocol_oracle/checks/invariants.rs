@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 /// The extension-owned meaning of a protocol's projections.
@@ -124,15 +121,22 @@ fn local_failure(
     rule: &str,
     semantics: &dyn ProtocolSemantics,
 ) -> OracleVerdict {
-    let mut previous = BTreeMap::<&str, &ProtocolProjection>::new();
+    let in_service = cohort.projections.iter().filter(|admitted| admitted.projection.service == service.service);
+    // One slot per participant exists before the walk, so the walk never grows the table.
+    let mut previous = in_service
+        .clone()
+        .map(|admitted| (admitted.projection.participant.as_str(), None))
+        .collect::<alloc::collections::BTreeMap<&str, Option<&ProtocolProjection>>>();
     let mut is_evaluated = false;
-    for admitted in cohort.projections.iter().filter(|admitted| admitted.projection.service == service.service) {
-        let participant = admitted.projection.participant.as_str();
+    for admitted in in_service {
+        let Some(slot) = previous.get_mut(admitted.projection.participant.as_str()) else {
+            continue;
+        };
         is_evaluated = true;
-        if semantics.check_local(previous.get(participant).copied(), &admitted.projection).contains(&rule) {
+        if semantics.check_local(*slot, &admitted.projection).contains(&rule) {
             return OracleVerdict::Fail(witness(admitted, None));
         }
-        previous.insert(participant, &admitted.projection);
+        *slot = Some(&admitted.projection);
     }
     if is_evaluated {
         OracleVerdict::Pass
@@ -150,16 +154,24 @@ fn agreement(
     service: &ServiceProfile,
     level: SafetyLevel,
 ) -> OracleVerdict {
-    let mut first_at_position = BTreeMap::<u64, &AdmittedProjection>::new();
-    let mut seen = BTreeSet::<(u64, &str)>::new();
+    let in_service = cohort.projections.iter().filter(|admitted| admitted.projection.service == service.service);
+    // One slot per logical position exists before the walk, so the walk never grows the table.
+    let mut first_at_position = in_service
+        .clone()
+        .map(|admitted| (admitted.projection.logical_position, None))
+        .collect::<alloc::collections::BTreeMap<u64, Option<&AdmittedProjection>>>();
+    let mut seen = alloc::collections::BTreeSet::<(u64, &str)>::new();
     let mut is_compared = false;
-    for admitted in cohort.projections.iter().filter(|admitted| admitted.projection.service == service.service) {
+    for admitted in in_service {
         let position = admitted.projection.logical_position;
         if !seen.insert((position, admitted.projection.participant.as_str())) {
             continue;
         }
-        let Some(first) = first_at_position.get(&position) else {
-            first_at_position.insert(position, admitted);
+        let Some(slot) = first_at_position.get_mut(&position) else {
+            continue;
+        };
+        let Some(first) = *slot else {
+            *slot = Some(admitted);
             continue;
         };
         is_compared = true;
@@ -193,7 +205,8 @@ fn agreement(
 /// A recovered projection must restore a state the participant actually held
 /// at the same logical position before the recovery.
 fn durability(cohort: &ProtocolCohort, service: &ServiceProfile) -> OracleVerdict {
-    let mut held = BTreeMap::<(&str, u64), (BTreeSet<&str>, &AdmittedProjection)>::new();
+    let mut held =
+        alloc::collections::BTreeMap::<(&str, u64), (alloc::collections::BTreeSet<&str>, &AdmittedProjection)>::new();
     let mut is_compared = false;
     let mut is_missing_reference = false;
     for admitted in cohort.projections.iter().filter(|admitted| admitted.projection.service == service.service) {
@@ -209,7 +222,7 @@ fn durability(cohort: &ProtocolCohort, service: &ServiceProfile) -> OracleVerdic
                 None => is_missing_reference = true,
             }
         }
-        let entry = held.entry(key).or_insert_with(|| (BTreeSet::new(), admitted));
+        let entry = held.entry(key).or_insert_with(|| (alloc::collections::BTreeSet::new(), admitted));
         entry.0.insert(admitted.projection.state_ref.as_str());
         entry.1 = admitted;
     }

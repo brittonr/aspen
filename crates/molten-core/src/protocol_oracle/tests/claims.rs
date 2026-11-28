@@ -107,7 +107,8 @@ fn a_complete_passing_run_admits_only_a_simulation_claim() {
             "simulation evidence is never promoted"
         );
     }
-    assert_eq!(evidence_ref(&passing), evidence_ref(&passing.clone()));
+    let copy = passing.clone();
+    assert_eq!(evidence_ref(&passing), evidence_ref(&copy));
     assert!(is_content_ref(&evidence_ref(&passing)));
 }
 

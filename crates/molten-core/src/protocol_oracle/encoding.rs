@@ -7,6 +7,8 @@
 // end with the end tag. No sets or dictionaries are produced, so no ordering
 // rule beyond construction order applies; callers sort where order matters.
 
+use crate::accumulate::VecSink;
+
 /// One canonical value.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CanonicalValue {
@@ -80,43 +82,59 @@ pub fn is_content_ref(value: &str) -> bool {
     })
 }
 
-fn write_value(bytes: &mut Vec<u8>, value: &CanonicalValue) {
+/// One pending encoder step: a value to open, or the end tag that closes a record or sequence.
+enum Pending<'a> {
+    Open(&'a CanonicalValue),
+    Close,
+}
+
+/// Encode depth-first without recursion. The explicit stack holds one entry per unwritten node or
+/// unclosed container of `value`, so the value's own size bounds it.
+fn write_value(bytes: &mut impl VecSink<u8>, value: &CanonicalValue) {
+    let mut pending = vec![Pending::Open(value)];
+    while let Some(step) = pending.pop() {
+        match step {
+            Pending::Close => bytes.push_item(TAG_END),
+            Pending::Open(value) => open_value(bytes, value, &mut pending),
+        }
+    }
+}
+
+/// Write a value's leading bytes. A record or sequence schedules its children in order, then its
+/// end tag: the stack pops the reversed children first.
+fn open_value<'a>(bytes: &mut impl VecSink<u8>, value: &'a CanonicalValue, pending: &mut impl VecSink<Pending<'a>>) {
     match value {
         CanonicalValue::Integer(integer) => write_atom(bytes, TAG_SIGNED_INTEGER, &minimal_twos_complement(*integer)),
         CanonicalValue::String(text) => write_atom(bytes, TAG_STRING, text.as_bytes()),
         CanonicalValue::Bytes(raw) => write_atom(bytes, TAG_BYTE_STRING, raw),
         CanonicalValue::Symbol(name) => write_atom(bytes, TAG_SYMBOL, name.as_bytes()),
         CanonicalValue::Record { label, fields } => {
-            bytes.push(TAG_RECORD);
+            bytes.push_item(TAG_RECORD);
             write_atom(bytes, TAG_SYMBOL, label.as_bytes());
-            for field in fields {
-                write_value(bytes, field);
-            }
-            bytes.push(TAG_END);
+            pending.push_item(Pending::Close);
+            pending.extend_items(fields.iter().rev().map(Pending::Open));
         }
         CanonicalValue::Sequence(items) => {
-            bytes.push(TAG_SEQUENCE);
-            for item in items {
-                write_value(bytes, item);
-            }
-            bytes.push(TAG_END);
+            bytes.push_item(TAG_SEQUENCE);
+            pending.push_item(Pending::Close);
+            pending.extend_items(items.iter().rev().map(Pending::Open));
         }
     }
 }
 
-fn write_atom(bytes: &mut Vec<u8>, tag: u8, payload: &[u8]) {
-    bytes.push(tag);
+fn write_atom(bytes: &mut impl VecSink<u8>, tag: u8, payload: &[u8]) {
+    bytes.push_item(tag);
     let mut length = payload.len();
     loop {
         let low = length.to_le_bytes()[0] & VARINT_PAYLOAD_MASK;
         length >>= VARINT_PAYLOAD_BITS;
         if length == 0 {
-            bytes.push(low);
+            bytes.push_item(low);
             break;
         }
-        bytes.push(low | VARINT_CONTINUATION);
+        bytes.push_item(low | VARINT_CONTINUATION);
     }
-    bytes.extend_from_slice(payload);
+    bytes.extend_cloned_items(payload);
 }
 
 /// The shortest big-endian two's complement form; zero is empty.
