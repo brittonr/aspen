@@ -1,5 +1,4 @@
-use super::MAX_FABRIC_COLLECTION_ITEMS;
-use super::has_duplicates;
+use crate::accumulate::VecSink;
 
 const REQUIRED_MECHANISM_COUNT: usize = 11;
 const REQUIRED_NON_CLAIM_COUNT: usize = 9;
@@ -199,38 +198,38 @@ pub fn validate_fabric_boundary(
     })
 }
 
-fn validate_identity(descriptor: &FabricBoundaryDescriptor, issues: &mut Vec<FabricBoundaryIssue>) {
+fn validate_identity(descriptor: &FabricBoundaryDescriptor, issues: &mut impl VecSink<FabricBoundaryIssue>) {
     if descriptor.identity != FabricIdentity::WorkloadNeutralDistributedSystemsFabric {
-        issues.push(FabricBoundaryIssue::WrongIdentity(descriptor.identity));
+        issues.push_item(FabricBoundaryIssue::WrongIdentity(descriptor.identity));
     }
 }
 
-fn validate_mechanisms(descriptor: &FabricBoundaryDescriptor, issues: &mut Vec<FabricBoundaryIssue>) {
-    if descriptor.mechanisms.len() > MAX_FABRIC_COLLECTION_ITEMS {
-        issues.push(FabricBoundaryIssue::TooManyMechanisms {
+fn validate_mechanisms(descriptor: &FabricBoundaryDescriptor, issues: &mut impl VecSink<FabricBoundaryIssue>) {
+    if descriptor.mechanisms.len() > super::MAX_FABRIC_COLLECTION_ITEMS {
+        issues.push_item(FabricBoundaryIssue::TooManyMechanisms {
             actual: descriptor.mechanisms.len(),
-            maximum: MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: super::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
-    if has_duplicates(&descriptor.mechanisms) {
-        issues.push(FabricBoundaryIssue::DuplicateMechanism);
+    if super::has_duplicates(&descriptor.mechanisms) {
+        issues.push_item(FabricBoundaryIssue::DuplicateMechanism);
     }
     for required in REQUIRED_FABRIC_MECHANISMS {
         if !descriptor.mechanisms.contains(&required) {
-            issues.push(FabricBoundaryIssue::MissingMechanism(required));
+            issues.push_item(FabricBoundaryIssue::MissingMechanism(required));
         }
     }
 }
 
-fn validate_semantic_ownership(descriptor: &FabricBoundaryDescriptor, issues: &mut Vec<FabricBoundaryIssue>) {
-    if descriptor.core_owned_semantics.len() > MAX_FABRIC_COLLECTION_ITEMS {
-        issues.push(FabricBoundaryIssue::TooManyCoreSemantics {
+fn validate_semantic_ownership(descriptor: &FabricBoundaryDescriptor, issues: &mut impl VecSink<FabricBoundaryIssue>) {
+    if descriptor.core_owned_semantics.len() > super::MAX_FABRIC_COLLECTION_ITEMS {
+        issues.push_item(FabricBoundaryIssue::TooManyCoreSemantics {
             actual: descriptor.core_owned_semantics.len(),
-            maximum: MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: super::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
     for semantic in &descriptor.core_owned_semantics {
-        issues.push(FabricBoundaryIssue::ExtensionSemanticOwnedByCore(*semantic));
+        issues.push_item(FabricBoundaryIssue::ExtensionSemanticOwnedByCore(*semantic));
     }
 }
 
@@ -238,62 +237,30 @@ pub(crate) fn validate_required_non_claims(
     non_claims: &[FabricNonClaim],
     mut missing: impl FnMut(FabricNonClaim),
 ) -> bool {
-    let mut complete = true;
+    let mut is_complete = true;
     for required in REQUIRED_FABRIC_NON_CLAIMS {
         if !non_claims.contains(&required) {
-            complete = false;
+            is_complete = false;
             missing(required);
         }
     }
-    complete
+    is_complete
 }
 
-fn validate_non_claims(descriptor: &FabricBoundaryDescriptor, issues: &mut Vec<FabricBoundaryIssue>) {
-    if descriptor.non_claims.len() > MAX_FABRIC_COLLECTION_ITEMS {
-        issues.push(FabricBoundaryIssue::TooManyNonClaims {
+fn validate_non_claims(descriptor: &FabricBoundaryDescriptor, issues: &mut impl VecSink<FabricBoundaryIssue>) {
+    if descriptor.non_claims.len() > super::MAX_FABRIC_COLLECTION_ITEMS {
+        issues.push_item(FabricBoundaryIssue::TooManyNonClaims {
             actual: descriptor.non_claims.len(),
-            maximum: MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: super::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
-    if has_duplicates(&descriptor.non_claims) {
-        issues.push(FabricBoundaryIssue::DuplicateNonClaim);
+    if super::has_duplicates(&descriptor.non_claims) {
+        issues.push_item(FabricBoundaryIssue::DuplicateNonClaim);
     }
     validate_required_non_claims(&descriptor.non_claims, |missing| {
-        issues.push(FabricBoundaryIssue::MissingNonClaim(missing));
+        issues.push_item(FabricBoundaryIssue::MissingNonClaim(missing));
     });
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // r[verify molten.fabric_boundary.fabric_identity]
-    // r[verify molten.fabric_boundary.mechanism_semantics_separation]
-    // r[verify molten.fabric_boundary.non_claims]
-    #[test]
-    fn workload_neutral_boundary_accepts_mechanisms_without_workload_semantics() {
-        let report = validate_fabric_boundary(&default_fabric_boundary_descriptor()).expect("valid fabric boundary");
-
-        assert_eq!(report.identity, FabricIdentity::WorkloadNeutralDistributedSystemsFabric);
-        assert_eq!(report.mechanisms, REQUIRED_FABRIC_MECHANISMS);
-        assert_eq!(report.non_claims, REQUIRED_FABRIC_NON_CLAIMS);
-    }
-
-    // r[verify molten.fabric_boundary.mechanism_semantics_separation]
-    // r[verify molten.fabric_boundary.non_claims]
-    #[test]
-    fn boundary_rejects_database_identity_semantic_leakage_and_missing_non_claim() {
-        let mut descriptor = default_fabric_boundary_descriptor();
-        descriptor.identity = FabricIdentity::DatabaseFramework;
-        descriptor.core_owned_semantics = vec![WorkloadSemantic::TransactionIsolation];
-        descriptor.non_claims.retain(|claim| *claim != FabricNonClaim::DatabaseCorrectness);
-
-        let issues = validate_fabric_boundary(&descriptor).expect_err("semantic leakage must deny");
-
-        assert!(issues.contains(&FabricBoundaryIssue::WrongIdentity(FabricIdentity::DatabaseFramework)));
-        assert!(
-            issues.contains(&FabricBoundaryIssue::ExtensionSemanticOwnedByCore(WorkloadSemantic::TransactionIsolation))
-        );
-        assert!(issues.contains(&FabricBoundaryIssue::MissingNonClaim(FabricNonClaim::DatabaseCorrectness)));
-    }
-}
+mod tests;

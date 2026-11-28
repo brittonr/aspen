@@ -43,10 +43,10 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
-pub mod codec;
 #[path = "collaborationscope/mod.rs"]
 pub mod collaboration_scope;
 pub mod committed_stream;
@@ -56,9 +56,10 @@ pub mod content_replication;
 pub mod content_store_adapter;
 pub mod coordination_delivery;
 pub mod dag_sync;
+#[path = "stack/mod.rs"]
+mod ensemble;
 #[cfg(feature = "executable-extents")]
 pub mod executable_extent;
-pub mod fabric;
 pub mod fabric_crypto_identity;
 pub mod fabric_durability;
 pub mod fabric_execution;
@@ -68,8 +69,12 @@ pub mod fabric_simulation;
 pub mod fabric_time;
 pub mod fabric_transport;
 pub mod federation;
+#[path = "codec.rs"]
+mod intake;
 #[cfg(feature = "std")]
 pub mod live_binding;
+#[path = "fabric/mod.rs"]
+mod loom;
 pub mod marble_store;
 pub mod node_ingress;
 pub mod nominal;
@@ -78,7 +83,6 @@ pub mod planning;
 pub mod prolly_map;
 pub mod protocol_oracle;
 pub mod release_dependency;
-pub mod stack;
 pub mod startup_binding;
 pub mod system_extension;
 pub mod world_benchmark;
@@ -97,6 +101,21 @@ pub mod world_replay;
 pub mod world_snapshot;
 pub mod world_state_oracle;
 pub mod world_witness;
+
+// `codec` republishes the internal `intake` module.
+pub mod codec {
+    pub use super::intake::*;
+}
+
+// `fabric` republishes the internal `loom` module.
+pub mod fabric {
+    pub use super::loom::*;
+}
+
+// `stack` republishes the internal `ensemble` module.
+pub mod stack {
+    pub use super::ensemble::*;
+}
 
 pub mod prelude {
     pub use crate::codec::CodecIssue;

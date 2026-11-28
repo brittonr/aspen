@@ -4,7 +4,7 @@ Stack evidence composition checks whether heterogeneous evidence members use a r
 
 ## An envelope of distinct roles
 
-The [stack implementation](../../../crates/molten-core/src/stack.rs) defines seven required `StackEvidenceRole` variants: Basalt, Ucan, Trellis, Octet, Valence, Cairn, and Mantle. Each `StackEvidenceMember` carries its role, schema, artifact reference, verification role, and non-claims. `StackEvidenceEnvelope` supplies the members as an explicit slice. There is no ambient discovery of missing members from disk or the network.
+The [stack implementation](../../../crates/molten-core/src/stack/mod.rs) defines seven required `StackEvidenceRole` variants: Basalt, Ucan, Trellis, Octet, Valence, Cairn, and Mantle. Each `StackEvidenceMember` carries its role, schema, artifact reference, verification role, and non-claims. `StackEvidenceEnvelope` supplies the members as an explicit slice. There is no ambient discovery of missing members from disk or the network.
 
 `validate_stack_evidence_envelope` iterates over the required roles. Missing roles and duplicate roles produce issues; each matching member is validated rather than choosing a duplicate as an authoritative winner. Basic member checks cover BLAKE3-reference syntax, supported schema shape, a nonempty verification role, an evidence-only non-claim, and a prohibited authority-overclaim phrase. A successful summary records member count and that the required roles were present.
 
@@ -39,6 +39,6 @@ For consumers, review both the mapping table and the underlying artifacts. Check
 - [Valence stack evidence adapter](../../valence-stack-evidence-adapter.md)
 - [Proof workflow](../../proof-workflow.md)
 - [Replay coverage readiness](../../replay-coverage-readiness.md)
-- [Stack roles, validators, mappings, and tests](../../../crates/molten-core/src/stack.rs)
+- [Stack roles and mappings](../../../crates/molten-core/src/stack/mod.rs), [validators](../../../crates/molten-core/src/stack/checks.rs), and [tests](../../../crates/molten-core/src/stack/tests.rs)
 - [Release profile validation](../../../src/prod/release/parts/profile/p000/body.rs)
 - [Technical companion](../README.md)

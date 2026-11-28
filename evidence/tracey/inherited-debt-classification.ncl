@@ -74,8 +74,8 @@ let metadata | ClassificationMetadata = {
     },
     {
       requirement_id = "molten.evidence.valence_stack_adapter.docs",
-      implementation_path = "crates/molten-core/src/stack.rs",
-      verification_path = "crates/molten-core/src/stack.rs",
+      implementation_path = "crates/molten-core/src/stack/mod.rs",
+      verification_path = "crates/molten-core/src/stack/tests.rs",
     },
     {
       requirement_id = "molten.testing.receipt_driven_traceability.coverage_derivation",
