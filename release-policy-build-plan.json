@@ -9,7 +9,7 @@
     "molten-release-policy": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-release-policy#0.1.0"
   },
   "cargoLockHash": "adc7fd30d02a6abb2e6fcda429ef8a108b9100aab813d3710834cdb000e0d2fa",
-  "inputsHash": "afca11574df49a71839a42a87e84dbe7837a16c5658afffeeac9f8627f7aa029",
+  "inputsHash": "d046e1e91af47a24d833f226bb76165d41ed97ba20d852a9aea77c83f1f63826",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",

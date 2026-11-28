@@ -9,7 +9,7 @@
     "molten-protocol-session-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-protocol-session-core#0.1.0"
   },
   "cargoLockHash": "adc7fd30d02a6abb2e6fcda429ef8a108b9100aab813d3710834cdb000e0d2fa",
-  "inputsHash": "88906fb347225c2e18e17cbfdb415dbaf30cffaf21d6856f928272b6d2383c18",
+  "inputsHash": "7a4c80560f2b58ec020da8ae300b36b4e57ac5b80dfff0c9c2ab7daaf4c2d35c",
   "crates": {
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",

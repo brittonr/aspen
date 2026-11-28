@@ -1501,20 +1501,35 @@
             };
         };
         # Package names of every workspace member, read from the manifests so a new member joins the
-        # workspace Octet run and its scope check without a second list to maintain. A `<dir>/*` member
-        # expands to every directory under `<dir>`, as Cargo does.
+        # workspace Octet run and its scope check without a second list to maintain. A `<dir>/<prefix>*`
+        # member expands to every directory under `<dir>` whose name starts with `<prefix>`, as Cargo
+        # does; any other glob form fails evaluation rather than being misread.
         workspaceMemberPaths = builtins.concatMap (
           member:
-          if pkgs.lib.hasSuffix "/*" member then
-            let
-              parent = pkgs.lib.removeSuffix "/*" member;
-              entries = builtins.readDir (./. + "/${parent}");
-            in
-            map (name: "${parent}/${name}") (
-              builtins.attrNames (pkgs.lib.filterAttrs (_name: type: type == "directory") entries)
+          let
+            hasGlobMark =
+              text:
+              builtins.any (mark: pkgs.lib.hasInfix mark text) [
+                "*"
+                "?"
+                "["
+              ];
+            parent = builtins.dirOf member;
+            name = builtins.baseNameOf member;
+            prefix = pkgs.lib.removeSuffix "*" name;
+          in
+          if !(hasGlobMark member) then
+            [ member ]
+          else if pkgs.lib.hasSuffix "*" name && !(hasGlobMark parent) && !(hasGlobMark prefix) then
+            map (entry: "${parent}/${entry}") (
+              builtins.attrNames (
+                pkgs.lib.filterAttrs (entry: type: type == "directory" && pkgs.lib.hasPrefix prefix entry) (
+                  builtins.readDir (./. + "/${parent}")
+                )
+              )
             )
           else
-            [ member ]
+            throw "unsupported workspace member glob ${member}: expected <dir>/<prefix>*"
         ) rootCargoManifest.workspace.members;
         workspacePackageNames = map (
           member: (builtins.fromTOML (builtins.readFile (./. + "/${member}/Cargo.toml"))).package.name
@@ -5645,7 +5660,7 @@
                   planted="$TMPDIR/planted-scope"
                   mkdir -p "$planted/.config"
                   cp Cargo.toml "$planted/"
-                  for member in crates/*/; do
+                  for member in crates/molten-*/; do
                     mkdir -p "$planted/$member"
                     cp "$member/Cargo.toml" "$planted/$member/"
                   done

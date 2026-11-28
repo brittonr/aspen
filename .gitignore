@@ -2,6 +2,7 @@
 target/
 **/target/
 Cargo.lock.bak
+rustc-ice-*.txt
 
 # Nix
 /result*

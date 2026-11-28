@@ -53,7 +53,7 @@ const OPTION_BASELINE: &str = "--baseline";
 const OPTION_WRITE_BASELINE: &str = "--write-baseline";
 const ADJACENT_PAIR_WIDTH: usize = 2;
 const CARGO_MANIFEST: &str = "Cargo.toml";
-const MEMBER_GLOB_SUFFIX: &str = "/*";
+const MEMBER_GLOB_MARKS: &[char] = &['*', '?', '['];
 const TARGET_SECTIONS: &[&str] = &["[lib]", "[[bin]]", "[[test]]", "[[bench]]", "[[example]]"];
 const CONVENTIONAL_TARGETS: &[&str] = &["src/lib.rs", "src/main.rs", "build.rs"];
 const AUTO_TARGET_DIRECTORIES: &[(&str, &str)] = &[
@@ -429,7 +429,8 @@ fn quoted_strings(text: &str) -> Vec<String> {
 }
 
 /// Workspace member package directories named by the root manifest (the root package alone without
-/// one). A `<dir>/*` member expands to every directory under `<dir>`, as Cargo's member glob does.
+/// one). A `<dir>/<prefix>*` member expands to every directory under `<dir>` whose name starts with
+/// `<prefix>`, as Cargo's member glob does.
 fn workspace_members(root: &Path) -> Result<Vec<PathBuf>, String> {
     let manifest_path = root.join(CARGO_MANIFEST);
     let manifest =
@@ -444,21 +445,37 @@ fn workspace_members(root: &Path) -> Result<Vec<PathBuf>, String> {
     }
     let mut packages = Vec::new();
     for member in &members {
-        match member.strip_suffix(MEMBER_GLOB_SUFFIX) {
-            Some(parent) => packages.extend(member_directories(&root.join(parent))?),
+        match member_glob(member)? {
+            Some((parent, prefix)) => packages.extend(member_directories(&root.join(parent), prefix)?),
             None => packages.push(normalize(&root.join(member))),
         }
     }
     Ok(packages)
 }
 
-/// The directories directly under one `<dir>/*` member glob, in path order.
-fn member_directories(parent: &Path) -> Result<Vec<PathBuf>, String> {
+/// Splits a `<dir>/<prefix>*` member glob into its parent directory and literal name prefix, or
+/// `None` for a literal member path. Any other glob form fails closed rather than being misread.
+fn member_glob(member: &str) -> Result<Option<(&str, &str)>, String> {
+    if !member.contains(MEMBER_GLOB_MARKS) {
+        return Ok(None);
+    }
+    let split = member.rsplit_once('/').and_then(|(parent, name)| Some((parent, name.strip_suffix('*')?)));
+    match split {
+        Some((parent, prefix)) if !parent.contains(MEMBER_GLOB_MARKS) && !prefix.contains(MEMBER_GLOB_MARKS) => {
+            Ok(Some((parent, prefix)))
+        }
+        _ => Err(format!("unsupported workspace member glob {member}: expected <dir>/<prefix>*")),
+    }
+}
+
+/// The directories directly under `parent` whose names start with `prefix`, in path order.
+fn member_directories(parent: &Path, prefix: &str) -> Result<Vec<PathBuf>, String> {
     let entries = fs::read_dir(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
     let mut directories = Vec::new();
     for entry in entries {
         let path = entry.map_err(|error| format!("{}: {error}", parent.display()))?.path();
-        if path.is_dir() {
+        let matches = path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(prefix));
+        if matches && path.is_dir() {
             directories.push(normalize(&path));
         }
     }
@@ -1704,5 +1721,34 @@ r[appendix]
         let references = read_references(&explicit.0).expect("explicit references");
         assert_eq!(references.covered(), set(&["code.covered", "code.mounted"]));
         assert_eq!(references.uncompiled_marker_files, set(&["crates/beta/src/lib.rs"]));
+    }
+
+    #[test]
+    fn prefixed_member_globs_skip_non_matching_directories_and_fail_closed() {
+        // r[verify molten.testing.traceability_code_backed_coverage]
+        let crate_manifest = |name: &str| format!("[package]\nname = \"{name}\"\n");
+        let root_manifest = "[workspace]\nmembers = [\".\", \"crates/molten-*\"]\n[package]\nname = \"root\"\n";
+        let (alpha, beta) = (crate_manifest("molten-alpha"), crate_manifest("molten-beta"));
+        let fixture = FixtureRoot::new("member-prefix-glob", &[
+            (CARGO_MANIFEST, root_manifest),
+            ("crates/molten-alpha/Cargo.toml", &alpha),
+            ("crates/molten-beta/Cargo.toml", &beta),
+            ("crates/molten-notes.txt", "not a directory\n"),
+        ]);
+        let root = &fixture.0;
+        // A leftover non-package directory that does not match the prefix is not a member.
+        fs::create_dir_all(root.join("crates/aspen-stray/tests/ui")).expect("stray directory");
+        let member = |path: &str| normalize(&root.join(path));
+        let expected = vec![member("."), member("crates/molten-alpha"), member("crates/molten-beta")];
+        assert_eq!(workspace_members(root).expect("prefixed members"), expected);
+        // A new matching crate joins without an edit.
+        fs::create_dir_all(root.join("crates/molten-gamma")).expect("new crate directory");
+        let grown = workspace_members(root).expect("grown members");
+        assert!(grown.contains(&member("crates/molten-gamma")), "{grown:?}");
+        // An unreadable glob parent and an unmodelled glob form fail closed.
+        fs::write(root.join(CARGO_MANIFEST), "[workspace]\nmembers = [\"absent/molten-*\"]\n").expect("manifest");
+        assert!(workspace_members(root).is_err());
+        fs::write(root.join(CARGO_MANIFEST), "[workspace]\nmembers = [\"crates/*-core\"]\n").expect("manifest");
+        assert!(workspace_members(root).is_err());
     }
 }

@@ -108,7 +108,7 @@ def fail(diagnostics: list[str]) -> int:
 
 
 def workspace_members(root: Path) -> list[str]:
-    """Package names of `[workspace] members`, expanding globs such as `crates/*` the way Cargo does."""
+    """Package names of `[workspace] members`, expanding globs such as `crates/molten-*` the way Cargo does."""
     manifest = tomllib.loads((root / "Cargo.toml").read_text())
     names = []
     for member in manifest["workspace"]["members"]:

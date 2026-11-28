@@ -6,7 +6,7 @@
 - [x] [serial] Implement bounded chunking in `advance_leader_commit` within `max_effects_per_step`, ensure followers can compact before hitting `max_log_entries`, and fix boundary term verification in `rejoin::repair::install_snapshot`. r[molten.consensus.raft_replication_and_recovery_liveness]
 - [x] [serial] Authenticate actual remote `EndpointId` against peer context and `envelope.from` in `fabric_transport/cross_process/iroh` and `raft/iroh/mod.rs`, and isolate per-connection handshake timeouts in `raft/iroh/pump.rs`. r[molten.fabric_transport.raft_peer_auth_and_isolation]
 - [x] [serial] Restrict local `Teardown` acceptance to `self.admission.endpoint`, harden write replay protection across failover/compaction, enforce fail-stop quarantine exit and `snapshot_if_due` in `Host::perform`/`wait`, and fix `fastpath/stable.rs` session dedup and voter checks. r[molten.consensus.reliability_replay_and_failstop] r[molten.consensus.raft_replication_and_recovery_liveness]
-- [ ] [serial] Add positive and negative multi-process/simulation regression tests for all 8 defects and run focused Raft/reliability tests, Clippy, Octet, and strict Cairn validation. r[molten.consensus.raft_timer_lifecycle_safety] r[molten.consensus.raft_replication_and_recovery_liveness] r[molten.consensus.reliability_replay_and_failstop] r[molten.fabric_transport.raft_peer_auth_and_isolation]
+- [x] [serial] Add positive and negative multi-process/simulation regression tests for all 8 defects and run focused Raft/reliability tests, Clippy, Octet, and strict Cairn validation. r[molten.consensus.raft_timer_lifecycle_safety] r[molten.consensus.raft_replication_and_recovery_liveness] r[molten.consensus.reliability_replay_and_failstop] r[molten.fabric_transport.raft_peer_auth_and_isolation]
 
 ## Verification (2026-11-26, tasks 5-6: transport auth, replay fencing, fail-stop, fast-path ledger)
 
@@ -184,3 +184,39 @@ Commands (leviathan via `aremote`/`anix`, formatting locally):
 - `anix build -L .#checks.x86_64-linux.{molten-raft-core-no-std,production-raft-model,consensus-fastpath-quint}`: all three exit 0 (the no-std check's raft-core suite: 59 passed).
 - Strict `cairn validate`: valid.
 - The final task stays unchecked for the parent's repository-wide validation; the defect-8 multi-replica simulation noted above is outside this pass.
+
+## Verification (2026-11-28, final task)
+
+All three reasons the final validation left task 9 unchecked are resolved on integration commit `720434387`:
+- Defect 7 now has distinct-process coverage (fourth pass above).
+- Defect 8's multi-replica simulation is merged.
+- Workspace Octet is clean.
+
+Coverage per defect, with the highest level first. Test names are in the sections cited.
+1. **Timer races.** In-process live multi-node, deterministic simulation and unit (final validation, item 1).
+2. **ReadProbe at a lagging follower.** In-process live multi-node and deterministic simulation with a negative case (final validation, item 2).
+3. **Retried `request_ref` after a partition.** In-process live multi-node and deterministic simulation with a negative case (final validation, item 3).
+4. **Commit chunking and the follower log bound.** Deterministic simulation plus the real executor (final validation, item 4; why not live is stated there). The concurrent send rounds of defect 7b are covered over live loopback Iroh (fourth pass, item 9).
+5. **Recovery snapshot boundary term.** Deterministic multi-replica simulation (final validation, item 5).
+6. **Transport authentication and isolation.**
+   - In-process live multi-endpoint and multi-node (final validation, item 6), plus the egress and heartbeat tests (third pass and fourth pass, item 9).
+   - Distinct-process: `harness::failover::two_recipe_hosts_elect_and_commit_while_the_first_voter_is_down`. Two separate host processes elect and commit over loopback Iroh while the third voter is down.
+7. **Teardown and write replay, fail-stop.** The final validation's unit-level gap is closed.
+   - Distinct-process: `src/reliability/service/harness/`, three reliability host processes on the production `Configuration::assemble` → `launch::start` → `Host::serve` path (defect-7 sections and fourth pass).
+   - `harness::locality::a_teardown_replayed_to_another_host_is_denied_while_its_named_host_stops_and_forwarding_continues`, `harness::replay::signed_write_replays_are_denied_after_failover_and_restart_while_resigned_retries_commit` and `harness::failstop::a_quarantined_leader_answers_uncertainty_and_fail_stops_while_plain_denials_keep_it_serving` each assert the admitted path and the denial.
+   - The second and third passes record mutation checks for the Teardown scope, durable nonce, term fence and fail-stop latch. The fourth pass records 50/50 harness runs under forced load (1-minute load 45–78).
+   - The unit tests named in the final validation, item 7, still run.
+8. **Fast-path ledger.** Deterministic multi-replica simulation:
+   - `molten-fastpath-core` `tests::cluster::simulated_replicas_converge_on_session_keyed_ledgers_and_ignore_non_member_acknowledgements`.
+   - The unit tests named in the final validation, item 8.
+
+Commands on `720434387` (leviathan via `aremote`/`anix`):
+- `cargo test -p molten-fastpath-core`: 26 passed, including the cluster simulation.
+- `cargo test -p molten-raft-core`: 59 passed.
+- `cargo test -p molten --lib -- fabric_consistency raft live_cluster reliability fastpath fabric_transport::cross_process collaboration`: 280 passed, 0 failed, 1 ignored. This includes the reliability harness and the collaboration three-process test.
+- `cargo nextest run --workspace --profile ci`: 3,918 of 3,922 passed. Four tests hit the 180 s timeout under load, and each passed when run alone (the slowest took 69 s).
+- Workspace `cargo octet check`: clean, 0 findings.
+- These `anix build` checks passed: `octet-workspace`, `nextest-config`, `ci-coverage-audit`, `inherited-tracey-debt`, `node-state-authority`, `license-boundary` and `feature-matrix`.
+- Strict `cairn validate`: valid.
+- `cargo clippy -p molten -p molten-raft-core -p molten-fastpath-core --all-targets -- -D warnings`: clean, exit 0 (rerun at closeout on the same source).
+- After the sync, `tools/tracey/inherited_debt_guard.rs` reports 3,177 requirements, 1,204 referenced and 718 covered. The four requirements of this change carry compiled `impl` and `verify` markers, so the 2,459-entry debt baseline is unchanged.

@@ -8,7 +8,7 @@
     "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-wasm-policy-core#0.1.0"
   },
   "cargoLockHash": "adc7fd30d02a6abb2e6fcda429ef8a108b9100aab813d3710834cdb000e0d2fa",
-  "inputsHash": "487ebaef530bb8f6f5bc8f00de9cab70b3f800cdbe7278cd50b60646d8605e7c",
+  "inputsHash": "94deb2e7279307faff783f97f19f3467c0b6b56a9b5146ce1001ee7d43c9f8eb",
   "crates": {
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-wasm-policy-core#0.1.0": {
       "crateName": "molten-wasm-policy-core",
