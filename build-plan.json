@@ -12,6 +12,7 @@
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge#molten@0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-capability-authority-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-composition-core#0.1.0",
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-coordination-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-dataspace-core#0.1.0",
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-evidence-proof-core#0.1.0",
@@ -34,6 +35,7 @@
     "molten": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge#molten@0.1.0",
     "molten-capability-authority-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-capability-authority-core#0.1.0",
     "molten-composition-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-composition-core#0.1.0",
+    "molten-coordination-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-coordination-core#0.1.0",
     "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-core#0.1.0",
     "molten-dataspace-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-dataspace-core#0.1.0",
     "molten-evidence-proof-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-evidence-proof-core#0.1.0",
@@ -51,8 +53,8 @@
     "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-wasm-policy-core#0.1.0",
     "vm-cohort-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "8591820d9cff77d7d691e60f280cb00d3c89fe5921aaa73d7dc84495efa89a34",
-  "inputsHash": "79a90b4915bd3da4a1f3fc70fe6620edd2f0bb73ecb7198469c590e0c6ad4ce7",
+  "cargoLockHash": "274bb37308163169c13b37f7b5b4937baaf4d82949ff572b31e3bd992b9b0d3f",
+  "inputsHash": "8f29d09cafbf9263341a2528e8e5d5c70169a1103406ba0d79039783b357759c",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2156,6 +2158,10 @@
           "externCrateName": "molten_composition_core"
         },
         {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-coordination-core#0.1.0",
+          "externCrateName": "molten_coordination_core"
+        },
+        {
           "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
@@ -2483,6 +2489,41 @@
       "crateBin": [],
       "links": null,
       "description": "no_std service recovery composition vocabulary and property evaluation for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-coordination-core#0.1.0": {
+      "crateName": "molten-coordination-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-coordination-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "no_std coordination primitives, fencing tokens, lease time, and control-registry transitions for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-core#0.1.0": {

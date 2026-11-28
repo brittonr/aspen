@@ -1,24 +1,30 @@
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::error::Result<T>;
+type PackedValue = molten_preserves_core::model::PackedValue;
 
-pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::IOValue> {
+/// Coordination artifacts are packed values; the CLI reads and writes their Preserves text form.
+pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<PackedValue> {
     let text = std::fs::read_to_string(path).map_err(molten::error::Failure::from)?;
-    molten::preserves_rail::parse_text(&text)
+    molten::preserves_rail::packed_from_iovalue(&molten::preserves_rail::parse_text(&text)?)
 }
 
-pub(super) fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[preserves::IOValue]) -> Outcome<()> {
+pub(super) fn to_text(value: &PackedValue) -> Outcome<String> {
+    molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(value)?)
+}
+
+pub(super) fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[PackedValue]) -> Outcome<()> {
     for (index, value) in values.iter().enumerate() {
-        write_file(&out.join(format!("{prefix}-{index}.preserves")), &molten::preserves_rail::to_text(value)?)?;
+        write_file(&out.join(format!("{prefix}-{index}.preserves")), &to_text(value)?)?;
     }
     Ok(())
 }
 
-pub(super) fn write_optional_preserves(out: Option<&FilePath>, value: &preserves::IOValue) -> Outcome<bool> {
+pub(super) fn write_optional_preserves(out: Option<&FilePath>, value: &PackedValue) -> Outcome<bool> {
     if let Some(path) = out {
-        write_file(path, &molten::preserves_rail::to_text(value)?)?;
+        write_file(path, &to_text(value)?)?;
         Ok(true)
     } else {
-        println!("{}", molten::preserves_rail::to_text(value)?);
+        println!("{}", to_text(value)?);
         Ok(false)
     }
 }

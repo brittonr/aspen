@@ -89,7 +89,7 @@
             "regresses below committed time 50",
         );
         let other_basis = fixture_ref("other-coordination-clock");
-        runtime.clock = CoordinationClock::new(
+        let other_clock = CoordinationClock::new(
             other_basis.clone(),
             Box::new(FixtureClockAdapter {
                 profile_ref: other_basis,
@@ -97,6 +97,7 @@
             }),
         )
         .expect("other clock");
+        runtime.install_clock_for_test(other_clock);
         apply_generated_denial(
             &mut runtime,
             &request(SERVICE_LOCK, OP_ACQUIRE, "resource:other-basis", "holder", 3, None),
@@ -115,8 +116,9 @@
     fn transient_clock_failure_is_unrecorded_and_a_retry_with_the_same_operation_id_commits() {
         // r[verify molten.coordination.truthful_tokens_assertions_and_expiry]
         let mut runtime = runtime();
-        runtime.clock =
-            CoordinationClock::new(coordination_fixture_time_basis_ref(), Box::new(FailingClockAdapter)).expect("failing clock");
+        runtime.install_clock_for_test(
+            CoordinationClock::new(coordination_fixture_time_basis_ref(), Box::new(FailingClockAdapter)).expect("failing clock"),
+        );
         let acquire = request(SERVICE_LOCK, OP_ACQUIRE, "resource:retry", "holder", 1, None);
         let operation_id = parse_coordination_request(&acquire).expect("request").operation_id_ref;
         let before_state = runtime.state.clone();

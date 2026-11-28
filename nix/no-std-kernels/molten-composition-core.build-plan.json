@@ -7,8 +7,8 @@
   "workspaceMembers": {
     "molten-composition-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-composition-core#0.1.0"
   },
-  "cargoLockHash": "8591820d9cff77d7d691e60f280cb00d3c89fe5921aaa73d7dc84495efa89a34",
-  "inputsHash": "e2cc1c675a27983e47e74769e4536eff152fc7ec720ccb306dbf5cfa11b9915f",
+  "cargoLockHash": "274bb37308163169c13b37f7b5b4937baaf4d82949ff572b31e3bd992b9b0d3f",
+  "inputsHash": "beb378f22b5d6caad5811eb7bf1c194417bb86f8b56e6732a5a6f8d1d59fedfe",
   "crates": {
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-composition-core#0.1.0": {
       "crateName": "molten-composition-core",

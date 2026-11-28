@@ -10,8 +10,8 @@
     "molten-runtime-admission-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-runtime-admission-core#0.1.0",
     "molten-service-fsm-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-service-fsm-core#0.1.0"
   },
-  "cargoLockHash": "8591820d9cff77d7d691e60f280cb00d3c89fe5921aaa73d7dc84495efa89a34",
-  "inputsHash": "525581792a805feb42da35d9030f7ef01d7ceb285dfe648b6b40f5ed2ee38de4",
+  "cargoLockHash": "274bb37308163169c13b37f7b5b4937baaf4d82949ff572b31e3bd992b9b0d3f",
+  "inputsHash": "a356a7468c36b881a44bf160fd33dc35310cfcc97b177f0e4a4fb5cb5b8968d8",
   "crates": {
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-dataspace-core#0.1.0": {
       "crateName": "molten-dataspace-core",

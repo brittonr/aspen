@@ -14,12 +14,13 @@ fn string(value: impl AsRef<str>) -> IoValue {
     crate::preserves_rail::string(value.as_ref())
 }
 
-pub const SCOPE_ACTOR_TURN: &str = "actor-turn";
-pub const SCOPE_SERVICE_LIFECYCLE: &str = "service-lifecycle";
-pub const SCOPE_PROTOCOL_SESSION: &str = "protocol-session";
-pub const SCOPE_REMOTE_TOPIC: &str = "remote-dataspace-topic";
-pub const SCOPE_JOB_WORKER: &str = "job-worker";
-pub const SCOPE_CONTROL_COMMAND: &str = "control-plane-command";
+pub use molten_coordination_core::operation_id::OperationIdInput;
+pub use molten_coordination_core::operation_id::SCOPE_ACTOR_TURN;
+pub use molten_coordination_core::operation_id::SCOPE_CONTROL_COMMAND;
+pub use molten_coordination_core::operation_id::SCOPE_JOB_WORKER;
+pub use molten_coordination_core::operation_id::SCOPE_PROTOCOL_SESSION;
+pub use molten_coordination_core::operation_id::SCOPE_REMOTE_TOPIC;
+pub use molten_coordination_core::operation_id::SCOPE_SERVICE_LIFECYCLE;
 
 const STORE_FILE: &str = "delivery-idempotency.redb";
 const STORE_WINDOWS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("delivery_windows_v1");
@@ -39,17 +40,6 @@ const _: () = assert!(MAX_SCOPE_NAME_LEN <= 4096);
 pub enum GapPolicy {
     Deny,
     Retry,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OperationIdInput {
-    pub scope_ref: String,
-    pub producer: String,
-    pub consumer: String,
-    pub sequence: u64,
-    pub intent: String,
-    pub payload_ref: String,
-    pub policy_refs: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,21 +207,15 @@ impl<'a> CheckInput<'a> {
     }
 }
 
+/// The delivery scope profile record, derived by `molten_coordination_core::operation_id`.
 pub fn scope_profile_value(profile: &str, scope_name: &str, retention_refs: &[String]) -> Result<IoValue> {
-    validate_scope_profile(profile)?;
-    validate_name(scope_name, "delivery scope name")?;
-    validate_refs(retention_refs, "delivery scope retention ref")?;
-    Ok(record("delivery-scope-profile-v1", vec![
-        string(crate::preserves_rail::DELIVERY_SCOPE_PROFILE_SCHEMA),
-        record("profile", vec![string(profile)]),
-        record("scope-name", vec![string(scope_name)]),
-        record("retention", vec![strings_sequence(retention_refs)]),
-        checks_value(&[("scoped-not-global", "pass"), ("retention-policy-declared", "pass")]),
-    ]))
+    let value = molten_coordination_core::operation_id::scope_profile_value(profile, scope_name, retention_refs)
+        .map_err(MoltenError::from_kernel)?;
+    crate::preserves_rail::iovalue_from_packed(&value)
 }
 
 pub fn scope_ref(profile: &str, scope_name: &str) -> Result<String> {
-    crate::preserves_rail::canonical_hash(&scope_profile_value(profile, scope_name, &[])?)
+    molten_coordination_core::operation_id::scope_ref(profile, scope_name).map_err(MoltenError::from_kernel)
 }
 
 pub fn remote_topic_scope_ref(topic: &str, consumer_peer: &str) -> Result<String> {
@@ -251,29 +235,29 @@ pub fn service_lifecycle_scope_ref(service_id: &str) -> Result<String> {
 }
 
 pub fn control_command_scope_ref(group_ref: &str, client_session: &str) -> Result<String> {
-    scope_ref(SCOPE_CONTROL_COMMAND, &format!("{group_ref}:{client_session}"))
+    molten_coordination_core::operation_id::control_command_scope_ref(group_ref, client_session)
+        .map_err(MoltenError::from_kernel)
 }
 
+/// The operation-id record, derived by `molten_coordination_core::operation_id`.
 pub fn operation_id_value(input: &OperationIdInput) -> Result<IoValue> {
-    validate_operation_input(input)?;
-    Ok(record("operation-id-v1", vec![
-        string(crate::preserves_rail::DELIVERY_OPERATION_ID_SCHEMA),
-        record("scope", vec![string(&input.scope_ref)]),
-        record("producer", vec![string(&input.producer)]),
-        record("consumer", vec![string(&input.consumer)]),
-        record("sequence", vec![crate::preserves_rail::u64_value(input.sequence)]),
-        record("intent", vec![string(&input.intent)]),
-        record("payload", vec![string(&input.payload_ref)]),
-        record("policy", vec![strings_sequence(&input.policy_refs)]),
-        checks_value(&[
-            ("canonical-operation-ref", "pass"),
-            ("scoped-sequence", "pass"),
-            ("no-wall-clock-or-path-identity", "pass"),
-        ]),
-    ]))
+    let value = molten_coordination_core::operation_id::operation_id_value(input).map_err(MoltenError::from_kernel)?;
+    crate::preserves_rail::iovalue_from_packed(&value)
 }
 
 pub fn derive_operation_id(input: OperationIdInput) -> Result<OperationId> {
-    let value = operation_id_value(&input)?;
-    parse_operation_id(&value)
+    let derived = molten_coordination_core::operation_id::derive_operation_id(input).map_err(MoltenError::from_kernel)?;
+    let value = crate::preserves_rail::iovalue_from_packed(&derived.value)?;
+    let input = derived.input;
+    Ok(OperationId {
+        operation_ref: derived.operation_ref,
+        scope_ref: input.scope_ref,
+        producer: input.producer,
+        consumer: input.consumer,
+        sequence: input.sequence,
+        intent: input.intent,
+        payload_ref: input.payload_ref,
+        policy_refs: input.policy_refs,
+        value,
+    })
 }

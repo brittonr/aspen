@@ -56,7 +56,7 @@
         assert!(denied.receipt.diagnostics.join(";").contains("local-stale"));
     }
 
-    fn receipt_check(receipt: &IoValue, name: &str) -> Option<String> {
+    fn receipt_check(receipt: &PackedValue, name: &str) -> Option<String> {
         let fields = simple_record(receipt, "coordination-receipt-v2", COORDINATION_RECEIPT_FIELD_COUNT).expect("fields");
         parse_checks(&fields[12])
             .expect("receipt checks")
@@ -64,7 +64,7 @@
             .find_map(|(check, status)| (check == name).then_some(status))
     }
 
-    fn mode_request(service: &str, operation: &str, key: &str, label: &str, mode: &str) -> IoValue {
+    fn mode_request(service: &str, operation: &str, key: &str, label: &str, mode: &str) -> PackedValue {
         let (auth, resources, policies) = refs();
         coordination_request_value(&CoordinationRequestInput {
             service: service.to_string(),
@@ -154,7 +154,7 @@
             policy_refs: vec![fixture_ref("batch-policy")],
         })
         .expect("batch envelope");
-        assert_eq!(crate::ledger::artifact_kind(&batch), "coordination-batch-envelope");
+        assert_eq!(artifact_kind(&batch), "coordination-batch-envelope");
         let applied = apply_coordination_batch(&mut batch_runtime, &batch).expect("apply batch");
         assert_eq!(applied.decision, "pass");
         assert_eq!(applied.results.len(), BATCH_EXPECTED_RESULTS);

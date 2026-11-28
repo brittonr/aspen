@@ -7,14 +7,14 @@ fn pass_fail(value: bool) -> &'static str {
 pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::error::Result<LocalResult> {
     let mut input = input;
     let final_state_value = molten::coordination::coordination_state_snapshot_value(&input.runtime.state)?;
-    let final_state_ref = molten::preserves_rail::canonical_hash(&final_state_value)?;
+    let final_state_ref = molten_preserves_core::build::canonical_hash(&final_state_value);
     input.evidence_values.push(final_state_value)?;
     let evidence_refs = input
         .evidence_values
         .as_slice()
         .iter()
-        .map(molten::preserves_rail::canonical_hash)
-        .collect::<molten::error::Result<Vec<_>>>()?;
+        .map(molten_preserves_core::build::canonical_hash)
+        .collect::<Vec<_>>();
     let decision = if input.diagnostics.is_empty() { "pass" } else { "deny" };
     let report_value =
         molten::coordination::coordination_apply_report_value(molten::coordination::ApplyReportValueInput {
@@ -25,7 +25,9 @@ pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::error::Result<LocalR
             assertion_refs: input.assertion_refs.as_slice(),
             evidence_refs: &evidence_refs,
         })?;
-    let report_ref = molten::preserves_rail::canonical_hash(&report_value)?;
+    let report_ref = molten_preserves_core::build::canonical_hash(&report_value);
+    // The ledger imports coordination reports as `IOValue` artifacts.
+    let report_value = molten::preserves_rail::iovalue_from_packed(&report_value)?;
     let refs = schedule_refs(&evidence_refs, input.worker);
     let receipt_value = receipt_value(&input, decision, &report_ref, &refs)?;
     let receipt_ref = molten::preserves_rail::canonical_hash(&receipt_value)?;
@@ -96,9 +98,14 @@ fn duplicate_replayed(input: &FinalizeInput<'_>) -> bool {
         .is_some_and(|duplicate| input.enqueue.is_some_and(|enqueue| duplicate_enqueue_replayed(enqueue, duplicate)))
 }
 
+/// The Preserves text of a packed coordination value, through the `IOValue` rail.
+fn packed_text(value: &Packed) -> molten::error::Result<String> {
+    molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(value)?)
+}
+
 fn write_outputs(
     input: &FinalizeInput<'_>,
-    evidence_values: &[preserves::IOValue],
+    evidence_values: &[Packed],
     report_value: &preserves::IOValue,
     receipt_value: &preserves::IOValue,
 ) -> molten::error::Result<()> {
@@ -109,15 +116,16 @@ fn write_outputs(
     )?;
     let coordination_out = input.input.out.join("coordination");
     std::fs::create_dir_all(&coordination_out).map_err(molten::error::Failure::from)?;
-    crate::cli_job::io::write_file(
-        &coordination_out.join("manifest.preserves"),
-        &molten::preserves_rail::to_text(&evidence_values[0])?,
-    )?;
+    crate::cli_job::io::write_file(&coordination_out.join("manifest.preserves"), &packed_text(&evidence_values[0])?)?;
     crate::cli_job::io::write_file(
         &coordination_out.join("report.preserves"),
         &molten::preserves_rail::to_text(report_value)?,
     )?;
-    crate::cli_job::io::write_indexed_values(&coordination_out, "evidence", evidence_values)?;
+    let evidence_values = evidence_values
+        .iter()
+        .map(molten::preserves_rail::iovalue_from_packed)
+        .collect::<molten::error::Result<Vec<_>>>()?;
+    crate::cli_job::io::write_indexed_values(&coordination_out, "evidence", &evidence_values)?;
     write_optional_receipts(input, &coordination_out)
 }
 
@@ -125,37 +133,37 @@ fn write_optional_receipts(input: &FinalizeInput<'_>, coordination_out: &std::pa
     if let Some(result) = input.enqueue {
         crate::cli_job::io::write_file(
             &coordination_out.join("enqueue-receipt.preserves"),
-            &molten::preserves_rail::to_text(&result.receipt.value)?,
+            &packed_text(&result.receipt.value)?,
         )?;
     }
     if let Some(result) = input.enqueue_duplicate {
         crate::cli_job::io::write_file(
             &coordination_out.join("enqueue-duplicate-receipt.preserves"),
-            &molten::preserves_rail::to_text(&result.receipt.value)?,
+            &packed_text(&result.receipt.value)?,
         )?;
     }
     if let Some(result) = input.dequeue {
         crate::cli_job::io::write_file(
             &coordination_out.join("dequeue-receipt.preserves"),
-            &molten::preserves_rail::to_text(&result.receipt.value)?,
+            &packed_text(&result.receipt.value)?,
         )?;
     }
     if let Some(result) = input.lease {
         crate::cli_job::io::write_file(
             &coordination_out.join("lease-receipt.preserves"),
-            &molten::preserves_rail::to_text(&result.receipt.value)?,
+            &packed_text(&result.receipt.value)?,
         )?;
         if let Some(token) = &result.token {
             crate::cli_job::io::write_file(
                 &coordination_out.join("fencing-token.preserves"),
-                &molten::preserves_rail::to_text(&token.value)?,
+                &packed_text(&token.value)?,
             )?;
         }
     }
     if let Some(result) = input.release {
         crate::cli_job::io::write_file(
             &coordination_out.join("release-receipt.preserves"),
-            &molten::preserves_rail::to_text(&result.receipt.value)?,
+            &packed_text(&result.receipt.value)?,
         )?;
     }
     Ok(())

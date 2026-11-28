@@ -17,7 +17,10 @@ type Apply = molten::coordination::CoordinationApplyResult;
 type Items<T> = super::core::Items<T>;
 type Request = molten::job_dag::JobWorkerRequest;
 type Runtime = molten::coordination::CoordinationRuntime;
+/// Job-DAG requests and receipts stay `IOValue`; coordination requests and evidence are packed
+/// values.
 type Value = preserves::IOValue;
+type Packed = molten_preserves_core::model::PackedValue;
 type Worker = molten::job_dag::JobWorkerExecution;
 
 const COORDINATION_DUPLICATE_REPLAY_TRANSITION: &str = "duplicate-replay";
@@ -74,7 +77,7 @@ struct RequestInput<'a> {
     client_session: &'a str,
     operation_label: &'a str,
     request_ref: &'a str,
-    payload: Option<Value>,
+    payload: Option<Packed>,
     refs: &'a CoordinationRefs,
 }
 
@@ -83,7 +86,7 @@ struct FinalizeInput<'a> {
     request: &'a Request,
     manifest_ref: &'a str,
     runtime: &'a Runtime,
-    evidence_values: Items<Value>,
+    evidence_values: Items<Packed>,
     receipt_refs: Items<String>,
     assertion_refs: Items<String>,
     enqueue: Option<&'a Apply>,
@@ -159,7 +162,7 @@ fn select(input: Vec<String>, fallback: Vec<String>) -> Vec<String> {
     if input.is_empty() { fallback } else { input }
 }
 
-fn coordination_request(input: RequestInput<'_>) -> Result<Value> {
+fn coordination_request(input: RequestInput<'_>) -> Result<Packed> {
     molten::coordination::coordination_request_value(&molten::coordination::CoordinationRequestInput {
         service: input.service.to_string(),
         operation: input.operation.to_string(),
@@ -176,7 +179,7 @@ fn coordination_request(input: RequestInput<'_>) -> Result<Value> {
 
 fn push_result(
     result: &Apply,
-    evidence_values: &mut Items<Value>,
+    evidence_values: &mut Items<Packed>,
     receipt_refs: &mut Items<String>,
     assertion_refs: &mut Items<String>,
 ) -> Result<()> {

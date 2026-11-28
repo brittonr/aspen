@@ -5,7 +5,7 @@ pub(super) struct ApplyInput<'a> {
     pub(super) input: &'a LocalInput<'a>,
     pub(super) refs: &'a CoordinationRefs,
     pub(super) request_ref: &'a str,
-    pub(super) evidence_values: &'a mut super::super::core::Items<preserves::IOValue>,
+    pub(super) evidence_values: &'a mut super::super::core::Items<Packed>,
     pub(super) receipt_refs: &'a mut super::super::core::Items<String>,
     pub(super) assertion_refs: &'a mut super::super::core::Items<String>,
     pub(super) diagnostics: &'a mut Vec<String>,
@@ -65,7 +65,7 @@ pub(super) struct WorkerInput<'a> {
     pub(super) request_ref: &'a str,
     pub(super) lease_key: &'a str,
     pub(super) lease: Option<&'a molten::coordination::CoordinationApplyResult>,
-    pub(super) evidence_values: &'a mut super::super::core::Items<preserves::IOValue>,
+    pub(super) evidence_values: &'a mut super::super::core::Items<Packed>,
     pub(super) receipt_refs: &'a mut super::super::core::Items<String>,
     pub(super) assertion_refs: &'a mut super::super::core::Items<String>,
     pub(super) diagnostics: &'a mut Vec<String>,
@@ -136,7 +136,9 @@ fn release_once(input: ReleaseInput<'_>) -> molten::error::Result<molten::coordi
         client_session: input.input.worker_session,
         operation_label: "worker-schedule-release",
         request_ref: input.request_ref,
-        payload: Some(molten::preserves_rail::record("token", vec![molten::preserves_rail::u64_value(input.token)])),
+        payload: Some(molten_preserves_core::build::record("token", vec![molten_preserves_core::build::u64_value(
+            input.token,
+        )])),
         refs: input.refs,
     })?;
     molten::coordination::apply_coordination_request(input.runtime, &request)

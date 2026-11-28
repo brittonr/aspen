@@ -799,6 +799,7 @@
           "molten"
           "molten-capability-authority-core"
           "molten-composition-core"
+          "molten-coordination-core"
           "molten-core"
           "molten-dataspace-core"
           "molten-evidence-proof-core"
@@ -1055,6 +1056,21 @@
             linkedAllowlist = [ ];
             compileProbeModule = "src/judgment.rs";
             sourceProbeModule = "src/vocabulary.rs";
+          };
+          # r[impl molten.coordination.no_std_coordination_and_registry_kernel]
+          "molten-coordination-core" = {
+            # molten-preserves-core supplies canonical content-ref checks and BLAKE3 identity.
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-preserves-core"
+            ];
+            compileProbeModule = "src/timing/time.rs";
+            sourceProbeModule = "src/record/tokens.rs";
           };
           # r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
           "molten-dataspace-core" = {
@@ -3747,6 +3763,7 @@
             molten-core-tests = ws.test.check."molten-core";
             molten-capability-authority-core-no-std = noStdKernelCheck "molten-capability-authority-core";
             molten-composition-core-no-std = noStdKernelCheck "molten-composition-core";
+            molten-coordination-core-no-std = noStdKernelCheck "molten-coordination-core";
             molten-dataspace-core-no-std = noStdKernelCheck "molten-dataspace-core";
             molten-evidence-proof-core-no-std = noStdKernelCheck "molten-evidence-proof-core";
             molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";

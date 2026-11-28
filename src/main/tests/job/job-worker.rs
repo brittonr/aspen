@@ -130,9 +130,11 @@
         let enqueue_value = read_preserves_file(&schedule_out.join("coordination").join("enqueue-receipt.preserves"))
             .expect("enqueue receipt");
         let enqueue_ref = canonical_hash(&enqueue_value).expect("enqueue ref");
+        let duplicate_enqueue_value =
+            read_preserves_file(&schedule_out.join("coordination").join("enqueue-duplicate-receipt.preserves"))
+                .expect("duplicate enqueue receipt");
         let duplicate_enqueue = molten::coordination::parse_coordination_receipt(
-            &read_preserves_file(&schedule_out.join("coordination").join("enqueue-duplicate-receipt.preserves"))
-                .expect("duplicate enqueue receipt"),
+            &molten::preserves_rail::packed_from_iovalue(&duplicate_enqueue_value).expect("packed duplicate receipt"),
         )
         .expect("parse duplicate enqueue receipt");
         assert_eq!(duplicate_enqueue.transition_kind, COORDINATION_DUPLICATE_REPLAY_TRANSITION);

@@ -16,6 +16,7 @@ default_scope = [
   "-p", "molten-capability-authority-core",
   "-p", "molten-protocol-session-core",
   "-p", "molten-composition-core",
+  "-p", "molten-coordination-core",
   "-p", "molten-dataspace-core",
   "-p", "molten-evidence-proof-core",
   "-p", "molten-fastpath-core",
@@ -155,6 +156,7 @@ molten-preserves-core = { path = "crates/molten-preserves-core" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
 molten-composition-core = { path = "crates/molten-composition-core" }
+molten-coordination-core = { path = "crates/molten-coordination-core" }
 molten-dataspace-core = { path = "crates/molten-dataspace-core" }
 molten-evidence-proof-core = { path = "crates/molten-evidence-proof-core" }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
@@ -249,6 +251,7 @@ nickel-lang-core = { git = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5
 molten = { overflow-checks = true }
 molten-capability-authority-core = { overflow-checks = true }
 molten-composition-core = { overflow-checks = true }
+molten-coordination-core = { overflow-checks = true }
 molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }

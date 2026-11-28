@@ -8,7 +8,7 @@ struct State<'a> {
     refs: CoordinationRefs,
     manifest_ref: String,
     runtime: Runtime,
-    evidence_values: Items<Value>,
+    evidence_values: Items<Packed>,
     receipt_refs: Items<String>,
     assertion_refs: Items<String>,
 }
@@ -84,7 +84,9 @@ fn enqueue_pair(state: &mut State<'_>) -> Result<EnqueueResults> {
         client_session: state.input.scheduler_session,
         operation_label: "worker-schedule-enqueue",
         request_ref: &state.request_ref,
-        payload: Some(molten::preserves_rail::record("item", vec![molten::preserves_rail::string(&state.request_ref)])),
+        payload: Some(molten_preserves_core::build::record("item", vec![molten_preserves_core::build::string(
+            &state.request_ref,
+        )])),
         refs: &state.refs,
     })?;
     let enqueue = molten::coordination::apply_coordination_request(&mut state.runtime, &enqueue_request)?;

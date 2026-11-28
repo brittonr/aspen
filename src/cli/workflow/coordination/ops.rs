@@ -39,9 +39,9 @@ fn manifest(command: Command) -> Outcome<()> {
     };
     let control_group_ref = match control_group_ref {
         Some(reference) => reference,
-        None => molten::preserves_rail::canonical_hash(
+        None => molten_preserves_core::build::canonical_hash(
             &molten::raft_control_plane::control_registry_fixture_manifest_value()?,
-        )?,
+        ),
     };
     let services = if services.is_empty() {
         molten::coordination::coordination_supported_services()
@@ -61,7 +61,7 @@ fn manifest(command: Command) -> Outcome<()> {
             resource_refs,
         },
     )?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten_preserves_core::build::canonical_hash(&value);
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
     super::io::print_or_log_summary(is_written_to_file, &format!("coordination manifest ref={reference}"));
     Ok(())
@@ -97,7 +97,7 @@ fn request(command: Command) -> Outcome<()> {
         resource_refs,
         policy_refs,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten_preserves_core::build::canonical_hash(&value);
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
     super::io::print_or_log_summary(is_written_to_file, &format!("coordination request ref={reference}"));
     Ok(())
@@ -106,7 +106,7 @@ fn request(command: Command) -> Outcome<()> {
 fn run_fixture(out: FilePath) -> Outcome<()> {
     let run = molten::coordination::run_coordination_fixture()?;
     std::fs::create_dir_all(&out).map_err(molten::error::Failure::from)?;
-    super::io::write_file(&out.join("report.preserves"), &molten::preserves_rail::to_text(&run.report_value)?)?;
+    super::io::write_file(&out.join("report.preserves"), &super::io::to_text(&run.report_value)?)?;
     super::io::write_indexed_values(&out, "evidence", &run.evidence_values)?;
     println!(
         "coordination fixture decision={} manifest={} state={} receipts={} assertions={} out={}",
@@ -159,13 +159,12 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
         }
     }
     let final_state_value = molten::coordination::coordination_state_snapshot_value(&runtime.state)?;
-    let final_state_ref = molten::preserves_rail::canonical_hash(&final_state_value)?;
+    let final_state_ref = molten_preserves_core::build::canonical_hash(&final_state_value);
     evidence_values.push(final_state_value)?;
     let evidence_values = evidence_values.into_vec();
     let receipt_refs = receipt_refs.into_vec();
     let assertion_refs = assertion_refs.into_vec();
-    let evidence_refs =
-        evidence_values.iter().map(molten::preserves_rail::canonical_hash).collect::<Outcome<Vec<_>>>()?;
+    let evidence_refs = evidence_values.iter().map(molten_preserves_core::build::canonical_hash).collect::<Vec<_>>();
     let report_value =
         molten::coordination::coordination_apply_report_value(molten::coordination::ApplyReportValueInput {
             decision,
@@ -176,7 +175,7 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
             evidence_refs: &evidence_refs,
         })?;
     std::fs::create_dir_all(&out).map_err(molten::error::Failure::from)?;
-    super::io::write_file(&out.join("report.preserves"), &molten::preserves_rail::to_text(&report_value)?)?;
+    super::io::write_file(&out.join("report.preserves"), &super::io::to_text(&report_value)?)?;
     super::io::write_indexed_values(&out, "evidence", &evidence_values)?;
     println!(
         "coordination apply decision={} manifest={} state={} receipts={} assertions={} evidence={} out={}",

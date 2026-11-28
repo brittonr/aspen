@@ -22,9 +22,9 @@ The governing [architecture](../../architecture.md#consensus-layer-in-tree-raft-
 
 ## Coordination evidence acceptance
 
-- [ ] **Was the actual runtime constructor reviewed?** The inspected [coordination constructor](../../../src/coordination/parts/mod/p002/body.rs) uses a fixture manifest and `new_control_registry_model_runtime`. Evidence: the selected call path, not a manifest field that merely names a control group. Do not approve a live-cluster claim using this CLI model alone.
-- [ ] **Is replay scope stated accurately?** Exact duplicates emit a new `duplicate-replay` receipt linking prior output, preserve state, and create no new commit/assertions. Evidence: `prior_receipt_ref`, transition kind, preserved-state reference, and [duplicate handler](../../../src/coordination/parts/mod/p013/body.rs). Changed requests under the same operation identity must be reviewed as conflicts.
-- [ ] **Are report aggregation rules understood?** Evidence: the [CLI apply loop](../../../src/cli/workflow/coordination/ops.rs) versus the [fixture report constructor](../../../src/coordination/parts/mod/p011/body.rs). Apply records a nonpassing aggregate when an operation denies; the mixed-case fixture constructs a passing fixture report despite intentional negative cases. Neither is a claim of atomic rollback of the entire batch.
+- [ ] **Was the actual runtime constructor reviewed?** The inspected [coordination constructor](../../../crates/molten-coordination-core/src/runtime.rs) uses a fixture manifest and `new_control_registry_model_runtime`. Evidence: the selected call path, not a manifest field that merely names a control group. Do not approve a live-cluster claim using this CLI model alone.
+- [ ] **Is replay scope stated accurately?** Exact duplicates emit a new `duplicate-replay` receipt linking prior output, preserve state, and create no new commit/assertions. Evidence: `prior_receipt_ref`, transition kind, preserved-state reference, and [duplicate handler](../../../crates/molten-coordination-core/src/apply/refusal.rs). Changed requests under the same operation identity must be reviewed as conflicts.
+- [ ] **Are report aggregation rules understood?** Evidence: the [CLI apply loop](../../../src/cli/workflow/coordination/ops.rs) versus the [fixture report constructor](../../../crates/molten-coordination-core/src/evidence/report.rs). Apply records a nonpassing aggregate when an operation denies; the mixed-case fixture constructs a passing fixture report despite intentional negative cases. Neither is a claim of atomic rollback of the entire batch.
 - [ ] **Is read consistency explicit?** Retain the requested mode and corresponding evidence. An observation-only status assertion must not silently become permission to act or a stronger freshness claim.
 
 ## Membership evidence acceptance
@@ -48,6 +48,6 @@ Final acceptance should state exactly what was executed, what was only inspected
 - [Typed choreography facade](../../choreography-typed-facade.md)
 - [Consistency and fast-path non-claims](../../technical/membership/consistency-and-fastpath-nonclaims.md)
 - [Connectivity versus membership](../../technical/membership/connectivity-versus-membership.md)
-- [Coordination model constructor](../../../src/coordination/parts/mod/p002/body.rs)
-- [Duplicate evidence implementation](../../../src/coordination/parts/mod/p013/body.rs)
+- [Coordination model constructor](../../../crates/molten-coordination-core/src/runtime.rs)
+- [Duplicate evidence implementation](../../../crates/molten-coordination-core/src/apply/refusal.rs)
 - [Membership preflight, commit, and tests](../../../src/raft/membership.rs)
