@@ -75,7 +75,22 @@ Commands run on leviathan after the Clippy and Octet fixes:
 
 After the live-bind change: `aremote 'cargo clippy -p molten --all-targets -- -D warnings'` is clean, and `cargo test -p molten --lib -- explicitbind transfers machine:: pilot:: quality::` passed 79, failed 0. `cargo test -p molten --test cliharness -- dogfood nixos_vm release` passed 7, failed 0. `cargo octet check` reports `Status: clean`.
 
-Task 3 is checked. Task 1 stays unchecked until `dogfood-local-node` builds; it is blocked only by the chunk-store Hegel timeout in `checks.nextest`. Task 4 stays unchecked for the same reason: the drift and traceability gates and the `journalctl` removal are built, but the dogfood stdout gates are verified only by that build. Task 9 (final validation) is left to the integration owner.
+Task 3 is checked.
+
+## Verification (2026-11-26, task 9 run on merge `b980a8b7b`)
+
+- `aremote 'cargo check -p molten --all-targets'`: 0 errors and 0 warnings.
+- Clippy `-D warnings`: clean.
+- `cargo test -p molten --lib -- explicitbind transfers machine:: pilot:: quality::`: 79 passed, 0 failed.
+- The cliharness filters `dogfood nixos_vm release`: 7 passed, 0 failed.
+- Workspace `cargo octet check`: `Status: clean`.
+- `cairn validate --strict` (local): valid.
+- `anix build -L` for `deterministic-drift-gate`, `requirement-traceability-gate`, `nixos-vm-unsigned-startup-denial` and `nixos-vm-multinode`: all four built.
+- `dogfood-local-node` failed in its own script, after `checks.nextest` passed (3743 run, 3743 passed, 41 skipped).
+  - The bundle, nix-release, signing and placeholder steps all pass, and both stale-candidate promotions deny as intended.
+  - The real promotion denies because the flake's pinned Cairn (`octet-toolchain.inputs.cairn`, `cairn-0.1.0` at `695124d`) emits no `receipt_hash`. The receipt verifier requires that hash (review finding 1), so the strict-run receipt is refused.
+  - A Cairn that emits `receipt_hash`, such as the swarm's pinned `cairn 0.2.1`, has to be selected for that step. This is a flake-input decision for the integration owner.
+- Tasks 1, 4 and 9 stay unchecked until `dogfood-local-node` builds with that Cairn.
 
 ## Verification (2026-11-26, tasks 5–6: evidence matrix and native capability producers)
 
