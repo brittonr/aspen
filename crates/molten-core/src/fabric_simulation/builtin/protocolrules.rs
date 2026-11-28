@@ -6,10 +6,7 @@
 // from the normal admission errors of `ReferenceServiceIssue`.
 
 use super::*;
-use crate::fabric::ReferenceSystemKind;
-use crate::protocol_oracle::ProtocolProjection;
 use crate::protocol_oracle::ProtocolSemantics;
-use crate::protocol_oracle::TransitionClass;
 
 const TRANSACTION_VERSION_MONOTONIC: &str = "transaction-version-monotonic";
 const CONFLICT_DOES_NOT_MUTATE: &str = "conflict-does-not-mutate";
@@ -19,21 +16,23 @@ const SINGLE_AUTHORITATIVE_COMPLETION: &str = "single-authoritative-completion";
 const COMPLETION_REQUIRES_CURRENT_LEASE: &str = "completion-requires-current-lease";
 
 /// The local rules of one reference service.
-pub const fn reference_rules(kind: ReferenceSystemKind) -> &'static [&'static str] {
+pub const fn reference_rules(kind: crate::fabric::ReferenceSystemKind) -> &'static [&'static str] {
     match kind {
-        ReferenceSystemKind::TransactionalKeyValue => &[TRANSACTION_VERSION_MONOTONIC, CONFLICT_DOES_NOT_MUTATE],
-        ReferenceSystemKind::ReplicatedLog => &[LOG_OFFSETS_CONTIGUOUS, RETENTION_FOLLOWS_REPLICATION],
-        ReferenceSystemKind::DistributedScheduler => {
+        crate::fabric::ReferenceSystemKind::TransactionalKeyValue => {
+            &[TRANSACTION_VERSION_MONOTONIC, CONFLICT_DOES_NOT_MUTATE]
+        }
+        crate::fabric::ReferenceSystemKind::ReplicatedLog => &[LOG_OFFSETS_CONTIGUOUS, RETENTION_FOLLOWS_REPLICATION],
+        crate::fabric::ReferenceSystemKind::DistributedScheduler => {
             &[SINGLE_AUTHORITATIVE_COMPLETION, COMPLETION_REQUIRES_CURRENT_LEASE]
         }
     }
 }
 
-fn kind_of_service(service: &str) -> Option<ReferenceSystemKind> {
+fn kind_of_service(service: &str) -> Option<crate::fabric::ReferenceSystemKind> {
     [
-        ReferenceSystemKind::TransactionalKeyValue,
-        ReferenceSystemKind::ReplicatedLog,
-        ReferenceSystemKind::DistributedScheduler,
+        crate::fabric::ReferenceSystemKind::TransactionalKeyValue,
+        crate::fabric::ReferenceSystemKind::ReplicatedLog,
+        crate::fabric::ReferenceSystemKind::DistributedScheduler,
     ]
     .into_iter()
     .find(|kind| kind.as_str() == service)
@@ -43,17 +42,17 @@ fn kind_of_service(service: &str) -> Option<ReferenceSystemKind> {
 pub const fn reference_transition_class(
     operation: &ReferenceServiceOperation,
     decision: ReferenceTransitionDecision,
-) -> TransitionClass {
+) -> crate::protocol_oracle::TransitionClass {
     let is_recovery = matches!(
         operation,
         ReferenceServiceOperation::TransactionalKeyValue(TransactionalKeyValueOperation::Recover { .. })
             | ReferenceServiceOperation::ReplicatedLog(ReplicatedLogOperation::Recover { .. })
     );
     match decision {
-        _ if is_recovery => TransitionClass::Recovered,
-        ReferenceTransitionDecision::Applied => TransitionClass::Applied,
-        ReferenceTransitionDecision::Conflict => TransitionClass::Conflict,
-        ReferenceTransitionDecision::Denied => TransitionClass::Denied,
+        _ if is_recovery => crate::protocol_oracle::TransitionClass::Recovered,
+        ReferenceTransitionDecision::Applied => crate::protocol_oracle::TransitionClass::Applied,
+        ReferenceTransitionDecision::Conflict => crate::protocol_oracle::TransitionClass::Conflict,
+        ReferenceTransitionDecision::Denied => crate::protocol_oracle::TransitionClass::Denied,
     }
 }
 
@@ -63,10 +62,13 @@ pub const fn reference_transition_class(
 pub fn reference_local_violations(
     previous: Option<&ReferenceServiceState>,
     next: &ReferenceServiceState,
-    class: TransitionClass,
+    class: crate::protocol_oracle::TransitionClass,
 ) -> Vec<&'static str> {
     let mut violations = Vec::with_capacity(2);
-    let is_unchanged_required = matches!(class, TransitionClass::Conflict | TransitionClass::Denied);
+    let is_unchanged_required = matches!(
+        class,
+        crate::protocol_oracle::TransitionClass::Conflict | crate::protocol_oracle::TransitionClass::Denied
+    );
     if is_unchanged_required && previous.is_some_and(|previous| previous != next) {
         violations.push(CONFLICT_DOES_NOT_MUTATE);
     }
@@ -76,7 +78,7 @@ pub fn reference_local_violations(
                 Some(ReferenceServiceState::TransactionalKeyValue(previous)) => previous.version,
                 _ => next.version,
             };
-            if class != TransitionClass::Recovered && next.version < previous_version {
+            if class != crate::protocol_oracle::TransitionClass::Recovered && next.version < previous_version {
                 violations.push(TRANSACTION_VERSION_MONOTONIC);
             }
         }
@@ -91,7 +93,7 @@ pub fn reference_local_violations(
             }
         }
         (_, ReferenceServiceState::DistributedScheduler(next)) => {
-            if class != TransitionClass::Recovered
+            if class != crate::protocol_oracle::TransitionClass::Recovered
                 && let Some(ReferenceServiceState::DistributedScheduler(previous)) = previous
             {
                 let is_completion_kept = previous.jobs.iter().all(|(job_id, job)| {
@@ -140,7 +142,11 @@ impl ProtocolSemantics for ReferenceProtocolSemantics {
         kind_of_service(service).map_or(&[], reference_rules)
     }
 
-    fn check_local(&self, previous: Option<&ProtocolProjection>, next: &ProtocolProjection) -> Vec<&'static str> {
+    fn check_local(
+        &self,
+        previous: Option<&crate::protocol_oracle::ProtocolProjection>,
+        next: &crate::protocol_oracle::ProtocolProjection,
+    ) -> Vec<&'static str> {
         let all = self.local_rules(&next.service).to_vec();
         let Some(next_state) = decode_reference_state(&next.state) else {
             return all;
@@ -163,7 +169,7 @@ impl ProtocolSemantics for ReferenceProtocolSemantics {
 /// quarantine, denial, or fail-stop policy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReferenceGuardViolation {
-    pub service: ReferenceSystemKind,
+    pub service: crate::fabric::ReferenceSystemKind,
     pub rule: &'static str,
 }
 

@@ -1,24 +1,20 @@
 mod adapters;
 mod admission;
+mod builtin;
+mod consumer;
 mod framing;
-mod installed;
-mod live_differential;
-mod protocol;
-mod protocolrules;
-mod reference;
-mod replay;
-mod scheduler;
+mod pacing;
+mod parity;
+mod triage;
 mod types;
 
 pub use adapters::*;
 pub use admission::*;
-pub use installed::*;
-pub use live_differential::*;
-pub use protocol::*;
-pub use protocolrules::*;
-pub use reference::*;
-pub use replay::*;
-pub use scheduler::*;
+pub use builtin::*;
+pub use consumer::*;
+pub use pacing::*;
+pub use parity::*;
+pub use triage::*;
 pub use types::*;
 
 #[cfg(test)]

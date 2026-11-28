@@ -1680,8 +1680,8 @@
           cp -R ${./crates/molten-core/src/committed_stream} "$out/src/committed_stream"
           chmod u+w "$out/src/committed_stream/tests/mod.rs"
           cp ${./checks/world-faults-octet/empty-tests.rs} "$out/src/committed_stream/tests/mod.rs"
-          chmod u+w "$out/src/world_faults/tests.rs"
-          cp ${./checks/world-faults-octet/empty-tests.rs} "$out/src/world_faults/tests.rs"
+          chmod u+w "$out/src/world_faults/tests/mod.rs"
+          cp ${./checks/world-faults-octet/empty-tests.rs} "$out/src/world_faults/tests/mod.rs"
         '';
         worldStateOracleOctetWorkspace = pkgs.runCommand "molten-world-state-oracle-octet-workspace" { } ''
           mkdir -p "$out/src"
@@ -1745,7 +1745,7 @@
             "$out/src/system_extension/generation/mod.rs"
           cp -R ${./crates/molten-core/src/addressable_actor} "$out/src/addressable_actor"
           chmod -R u+w "$out/src/addressable_actor"
-          rm -rf "$out/src/addressable_actor/tests.rs"
+          rm -rf "$out/src/addressable_actor/tests"
           cp ${./checks/addressable-actor-octet/empty-tests.rs} \
             "$out/src/addressable_actor/tests.rs"
         '';

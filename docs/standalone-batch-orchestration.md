@@ -77,7 +77,7 @@ before generating a patch. Apply and test it only in a fresh worktree at
 `bb6f3830ee7327da9875ea85a8c8e25697eddc35`, never over a moved mainline checkout.
 
 Current mainline uses an assignment token binding job, owner and lease epoch in
-`crates/molten-core/src/fabric_simulation/reference.rs`. The historical overlay's
+`crates/molten-core/src/fabric_simulation/builtin/lease.rs`. The historical overlay's
 `lease_epoch` command field is not reapplied or substituted for that contract.
 The adoption's historical test execution and moved-checkout refusal are recorded
 with its Cairn evidence; passing the standalone workspace alone does not validate

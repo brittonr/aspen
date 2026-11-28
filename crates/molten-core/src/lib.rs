@@ -43,6 +43,7 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
@@ -64,7 +65,12 @@ pub mod fabric_durability;
 pub mod fabric_execution;
 pub mod fabric_membership;
 pub mod fabric_observability;
-pub mod fabric_simulation;
+#[path = "fabric_simulation/mod.rs"]
+mod sandbox;
+// `fabric_simulation` republishes the internal `sandbox` module.
+pub mod fabric_simulation {
+    pub use super::sandbox::*;
+}
 pub mod fabric_time;
 pub mod fabric_transport;
 pub mod federation;

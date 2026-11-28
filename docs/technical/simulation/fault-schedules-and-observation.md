@@ -6,13 +6,13 @@ A fault schedule is an explicit intervention at a modeled boundary, not permissi
 
 Fabric faults name a target, boundary, activation, duration, resource cost, and expected observation. The governing model includes transport disturbances, resource pressure, process lifecycle changes, time disturbances, authority revocation, membership changes, placement replacement, and quorum loss. That vocabulary describes modeled interventions. It does not imply that a given platform adapter implements every fault, nor that all combinations have been explored.
 
-The admission path verifies that each fault target names an admitted node or port, that its boundary has an admitted profile, and that the profile declares the fault kind. It rejects duplicate fault identities, zero resource cost, and `direct_extension_state_mutation`. These checks appear in [admission.rs](../../../crates/molten-core/src/fabric_simulation/admission.rs). A fault that directly rewrites an extension's transaction table would bypass the very transition logic the experiment is meant to exercise.
+The admission path verifies that each fault target names an admitted node or port, that its boundary has an admitted profile, and that the profile declares the fault kind. It rejects duplicate fault identities, zero resource cost, and `direct_extension_state_mutation`. These checks appear in [admission/content.rs](../../../crates/molten-core/src/fabric_simulation/admission/content.rs). A fault that directly rewrites an extension's transaction table would bypass the very transition logic the experiment is meant to exercise.
 
 This preserves a useful ownership boundary. The fabric checks universal invariants such as stale-generation mutation and resource-bound bypass; extensions own transaction conflicts, replicated-log retention, or authoritative job completion. Injecting a delivery interruption may expose an extension error. Defining the extension's correct recovery decision inside the injector would instead collapse implementation and oracle into one component.
 
 ## Stateful transport, not renamed events
 
-The [deterministic adapters](../../../crates/molten-core/src/fabric_simulation/adapters.rs) maintain separate pending, dropped, delivered, active-partition, and healed-partition collections. A submitted transmission carries destination, port, request reference, generation, submission tick, and eligibility tick. Delaying a pending transmission raises its eligibility tick using a maximum; it does not move the transmission backward in modeled time. Dropping removes the pending entry and records it in the dropped collection.
+The [deterministic adapters](../../../crates/molten-core/src/fabric_simulation/adapters/wire.rs) maintain separate pending, dropped, delivered, active-partition, and healed-partition collections. A submitted transmission carries destination, port, request reference, generation, submission tick, and eligibility tick. Delaying a pending transmission raises its eligibility tick using a maximum; it does not move the transmission backward in modeled time. Dropping removes the pending entry and records it in the dropped collection.
 
 A partition targets a destination and has a healing tick. The transport computes effective readiness using the maximum of transmission eligibility and applicable partition healing ticks. Eligibility for delivery additionally requires that the destination is not currently blocked. `heal_ready_partitions` moves partitions whose healing time has arrived out of the active collection. Consequently, advancing the clock and applying the corresponding lifecycle transition are distinct operations in this state model; reading a future healing timestamp is not itself a mutation of partition state.
 
@@ -30,7 +30,7 @@ This example is reasoning over inspected adapter functions, not a reported run. 
 
 Invariant evaluation scans observations for the first failure of each universal invariant. Extension-semantic invariants come from the independent protocol oracle's local safety results over canonical projections, never from a transition's reported names; an unsupported or incomplete result fails. This makes the observation producer part of the evidence boundary: a passing evaluator is agreement with supplied observations, not an independent sensor for unmodeled shell activity.
 
-The [shrinker](../../../crates/molten-core/src/fabric_simulation/replay.rs) first admits and reruns the original world. Its failure fingerprint binds decision, the sorted and deduplicated failed-invariant identities, and first-failure sequence; every field is length-framed under a domain-separated BLAKE3 key, so an invariant identifier containing a separator cannot imitate two invariants. Candidate reductions remove workload suffix steps, trailing faults, eligible unused nodes, or reduce positive resource and trace bounds. Each candidate is re-admitted and retained only when rerunning preserves the fingerprint. Invalid candidates are rejected without hidden repair.
+The [shrinker](../../../crates/molten-core/src/fabric_simulation/triage.rs) first admits and reruns the original world. Its failure fingerprint binds decision, the sorted and deduplicated failed-invariant identities, and first-failure sequence; every field is length-framed under a domain-separated BLAKE3 key, so an invariant identifier containing a separator cannot imitate two invariants. Candidate reductions remove workload suffix steps, trailing faults, eligible unused nodes, or reduce positive resource and trace bounds. Each candidate is re-admitted and retained only when rerunning preserves the fingerprint. Invalid candidates are rejected without hidden repair.
 
 Replay comparison checks every recorded scheduler field: position, virtual tick, the selected choice's generation, identity, kind, node, and ready tick, the semantic output, and the full eligible set including each choice's metadata. A replay that selects the same choice identifier on a different node, or offers the same identifiers with different readiness, diverges. Live differential workloads use the same length-framed identity, reject control characters in ordering keys, and treat a simulated `unsupported` outcome as incomplete and a simulated outcome outside the declared permitted set as a failure.
 
@@ -46,8 +46,8 @@ The [distributed testing guide](../../distributed-testing.md) distinguishes diag
 
 - [Whole-system Fabric Simulation](../../fabric-whole-system-simulation.md)
 - [Distributed testing evidence](../../distributed-testing.md)
-- [Fault admission and invariant evaluation](../../../crates/molten-core/src/fabric_simulation/admission.rs)
-- [Stateful deterministic adapters](../../../crates/molten-core/src/fabric_simulation/adapters.rs)
-- [Scheduler choice validation](../../../crates/molten-core/src/fabric_simulation/scheduler.rs)
-- [Failure fingerprints and causal shrinking](../../../crates/molten-core/src/fabric_simulation/replay.rs)
+- [Fault admission and invariant evaluation](../../../crates/molten-core/src/fabric_simulation/admission/content.rs)
+- [Stateful deterministic adapters](../../../crates/molten-core/src/fabric_simulation/adapters/mod.rs)
+- [Scheduler choice validation](../../../crates/molten-core/src/fabric_simulation/pacing.rs)
+- [Failure fingerprints and causal shrinking](../../../crates/molten-core/src/fabric_simulation/triage.rs)
 - [Technical companion](../README.md)

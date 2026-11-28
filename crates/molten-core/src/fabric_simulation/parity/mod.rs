@@ -1,9 +1,8 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
+mod verdict;
 
-use crate::fabric::FabricPortClass;
-use crate::fabric_simulation::framing::FramedDigest;
-use crate::fabric_simulation::valid_ref;
+pub use verdict::*;
+
+use super::*;
 
 pub const MAX_LIVE_WORKLOAD_STEPS: usize = 64;
 const MAX_ORDERING_KEY_BYTES: usize = 256;
@@ -33,7 +32,7 @@ impl OutcomeClass {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveWorkloadStep {
     pub sequence: u64,
-    pub class: FabricPortClass,
+    pub class: crate::fabric::FabricPortClass,
     pub request_ref: String,
     pub permitted: Vec<OutcomeClass>,
     pub ordering_key: Option<String>,
@@ -168,7 +167,7 @@ impl LiveWorkload {
                 maximum: MAX_LIVE_WORKLOAD_STEPS,
             });
         }
-        let mut sequences = BTreeSet::new();
+        let mut sequences = alloc::collections::BTreeSet::new();
         for (index, step) in steps.iter().enumerate() {
             if !sequences.insert(step.sequence) {
                 issues.push(LiveDifferentialIssue::DuplicateSequence(step.sequence));
@@ -179,7 +178,7 @@ impl LiveWorkload {
             if step.permitted.is_empty() {
                 issues.push(LiveDifferentialIssue::EmptyPermittedClasses(index));
             }
-            let mut permitted = BTreeSet::new();
+            let mut permitted = alloc::collections::BTreeSet::new();
             for class in &step.permitted {
                 if !permitted.insert(*class) {
                     issues.push(LiveDifferentialIssue::DuplicatePermittedClass {
@@ -207,7 +206,7 @@ fn valid_ordering_key(value: &str) -> bool {
 
 // r[impl molten.fabric_simulation.collision_free_workload_and_complete_comparison]
 pub(super) fn workload_ref(steps: &[LiveWorkloadStep]) -> String {
-    let mut framed = FramedDigest::new(WORKLOAD_DOMAIN);
+    let mut framed = super::framing::FramedDigest::new(WORKLOAD_DOMAIN);
     framed.count(steps.len());
     for step in steps {
         framed.number(step.sequence);
@@ -237,114 +236,4 @@ pub fn adapter_unavailable(workload: &LiveWorkload) -> LiveDifferentialDecision 
             .collect(),
         divergences: Vec::new(),
     }
-}
-
-// r[impl molten.fabric_simulation.live_differential]
-// r[impl molten.fabric_simulation.differential_results]
-pub fn evaluate_live_differential(
-    workload: &LiveWorkload,
-    simulated: &[Option<OutcomeClass>],
-    live: &[Option<OutcomeClass>],
-) -> LiveDifferentialDecision {
-    let mut incomplete = Vec::new();
-    let mut divergences = Vec::new();
-    for (step, declared) in workload.steps.iter().enumerate() {
-        let simulated_class = simulated.get(step).copied().flatten();
-        let live_class = live.get(step).copied().flatten();
-        let live_unsupported = live_class == Some(OutcomeClass::Unsupported);
-        let simulated_unsupported = simulated_class == Some(OutcomeClass::Unsupported);
-        if live_unsupported {
-            incomplete.push(IncompleteStep {
-                step,
-                side: DifferentialSide::Live,
-                reason: IncompleteReason::Unsupported,
-            });
-        }
-        if simulated_unsupported {
-            incomplete.push(IncompleteStep {
-                step,
-                side: DifferentialSide::Simulated,
-                reason: IncompleteReason::Unsupported,
-            });
-        }
-        if live_unsupported || simulated_unsupported {
-            continue;
-        }
-        let (Some(simulated_class), Some(live_class)) = (simulated_class, live_class) else {
-            incomplete.push(IncompleteStep {
-                step,
-                side: if simulated_class.is_none() {
-                    DifferentialSide::Simulated
-                } else {
-                    DifferentialSide::Live
-                },
-                reason: if simulated_class.is_none() && live_class.is_none() {
-                    IncompleteReason::AdapterUnavailable
-                } else {
-                    IncompleteReason::NotExecuted
-                },
-            });
-            continue;
-        };
-        // r[impl molten.fabric_simulation.collision_free_workload_and_complete_comparison]
-        if !declared.permitted.contains(&live_class) || !declared.permitted.contains(&simulated_class) {
-            return LiveDifferentialDecision::Failure {
-                outcome: UnpermittedOutcome {
-                    step,
-                    simulated: simulated_class,
-                    live: live_class,
-                },
-            };
-        }
-        if simulated_class != live_class {
-            divergences.push(PermittedDivergence {
-                step,
-                simulated: simulated_class,
-                live: live_class,
-            });
-        }
-    }
-    if !incomplete.is_empty() {
-        return LiveDifferentialDecision::Incomplete {
-            incomplete,
-            divergences,
-        };
-    }
-    let ordering = ordering_divergences(workload, simulated, live);
-    if !divergences.is_empty() || !ordering.is_empty() {
-        return LiveDifferentialDecision::PermittedDivergence { divergences, ordering };
-    }
-    LiveDifferentialDecision::Agreement {
-        steps: workload.steps.len(),
-    }
-}
-
-fn ordering_divergences(
-    workload: &LiveWorkload,
-    simulated: &[Option<OutcomeClass>],
-    live: &[Option<OutcomeClass>],
-) -> Vec<OrderingDivergence> {
-    let mut keys: BTreeMap<&str, (Vec<OutcomeClass>, Vec<OutcomeClass>)> = BTreeMap::new();
-    for (step, declared) in workload.steps.iter().enumerate() {
-        let Some(key) = declared.ordering_key.as_deref() else {
-            continue;
-        };
-        let Some(simulated_class) = simulated.get(step).copied().flatten() else {
-            continue;
-        };
-        let Some(live_class) = live.get(step).copied().flatten() else {
-            continue;
-        };
-        let entry = keys.entry(key).or_default();
-        entry.0.push(simulated_class);
-        entry.1.push(live_class);
-    }
-    keys.into_iter()
-        .filter(|(_, (simulated, live))| simulated != live)
-        .map(|(key, (simulated, live))| OrderingDivergence {
-            key: key.to_string(),
-            simulated,
-            live,
-        })
-        .collect()
 }
