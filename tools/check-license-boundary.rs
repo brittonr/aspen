@@ -16,7 +16,7 @@ const NOTICE_REVISION_RULE: &str = "notice-revision";
 const PACKAGE_SECTION: &str = "[package]";
 const WORKSPACE_PACKAGE_SECTION: &str = "[workspace.package]";
 const LICENSE_KEY: &str = "license";
-const MEMBER_GLOB_SUFFIX: &str = "/*";
+const MEMBER_GLOB_MARKS: &[char] = &['*', '?', '['];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum RuleKind {
@@ -316,6 +316,49 @@ fn run_self_tests() {
     assert!(validate_workspace_coverage(globbed, &three_crates, &complete_rules).is_err());
     assert!(validate_workspace_coverage(globbed, &no_globs, &complete_rules).is_err());
 
+    // A `crates/molten-*` member covers only the matching directories: a leftover non-package
+    // directory such as `crates/aspen-stray` is not a member and needs no rule, a new `molten-*`
+    // crate without its rule still denies, an unreadable parent fails closed, and a glob form the
+    // reader does not model fails closed.
+    let prefixed = "[workspace]\nmembers = [\"crates/molten-*\"]\n";
+    let prefixed_rules = vec![
+        Rule {
+            kind: RuleKind::Package,
+            path: PathBuf::from("crates/molten-core/Cargo.toml"),
+            value: "MPL-2.0".to_owned(),
+        },
+        Rule {
+            kind: RuleKind::Package,
+            path: PathBuf::from("crates/molten-shell/Cargo.toml"),
+            value: "AGPL-3.0-or-later".to_owned(),
+        },
+    ];
+    let with_stray = |_: &str| -> Result<Vec<String>, String> {
+        Ok(vec![
+            "aspen-stray".to_owned(),
+            "molten-core".to_owned(),
+            "molten-shell".to_owned(),
+        ])
+    };
+    let with_new_kernel = |_: &str| -> Result<Vec<String>, String> {
+        Ok(vec![
+            "aspen-stray".to_owned(),
+            "molten-core".to_owned(),
+            "molten-extra".to_owned(),
+            "molten-shell".to_owned(),
+        ])
+    };
+    let manifests = workspace_member_manifests(prefixed, &with_stray).expect("prefixed members");
+    assert_eq!(manifests, vec![
+        PathBuf::from("crates/molten-core/Cargo.toml"),
+        PathBuf::from("crates/molten-shell/Cargo.toml")
+    ]);
+    assert!(validate_workspace_coverage(prefixed, &with_stray, &prefixed_rules).is_ok());
+    assert!(validate_workspace_coverage(prefixed, &with_new_kernel, &prefixed_rules).is_err());
+    assert!(validate_workspace_coverage(prefixed, &no_globs, &prefixed_rules).is_err());
+    let unmodelled = "[workspace]\nmembers = [\"crates/*-core\"]\n";
+    assert!(validate_workspace_coverage(unmodelled, &with_stray, &prefixed_rules).is_err());
+
     let mut strict_rules = complete_rules.clone();
     strict_rules.push(Rule {
         kind: RuleKind::WorkspacePackageSet,
@@ -450,11 +493,27 @@ fn quoted_strings(line: &str) -> Vec<String> {
     values
 }
 
-/// Names the directories directly under a `<dir>/*` member glob's parent directory.
+/// Names the directories directly under a `<dir>/<prefix>*` member glob's parent directory.
 type ListDirectories<'a> = &'a dyn Fn(&str) -> Result<Vec<String>, String>;
 
-/// Member manifests of `[workspace] members`; a `<dir>/*` member expands to the manifest of every
-/// directory `list_directories` names under `<dir>`, as Cargo's member glob does.
+/// Splits a `<dir>/<prefix>*` member glob into its parent directory and literal name prefix, or
+/// `None` for a literal member path. Any other glob form fails closed rather than being misread.
+fn member_glob(member: &str) -> Result<Option<(&str, &str)>, String> {
+    if !member.contains(MEMBER_GLOB_MARKS) {
+        return Ok(None);
+    }
+    let split = member.rsplit_once('/').and_then(|(parent, name)| Some((parent, name.strip_suffix('*')?)));
+    match split {
+        Some((parent, prefix)) if !parent.contains(MEMBER_GLOB_MARKS) && !prefix.contains(MEMBER_GLOB_MARKS) => {
+            Ok(Some((parent, prefix)))
+        }
+        _ => Err(format!("unsupported workspace member glob {member}: expected <dir>/<prefix>*")),
+    }
+}
+
+/// Member manifests of `[workspace] members`; a `<dir>/<prefix>*` member expands to the manifest of
+/// every directory `list_directories` names under `<dir>` whose name starts with `<prefix>`, as
+/// Cargo's member glob does.
 fn workspace_member_manifests(contents: &str, list_directories: ListDirectories) -> Result<Vec<PathBuf>, String> {
     let mut manifests = Vec::new();
     let mut in_workspace = false;
@@ -470,9 +529,10 @@ fn workspace_member_manifests(contents: &str, list_directories: ListDirectories)
         }
         if in_members {
             for member in quoted_strings(line) {
-                if let Some(parent) = member.strip_suffix(MEMBER_GLOB_SUFFIX) {
+                if let Some((parent, prefix)) = member_glob(&member)? {
                     let directories = list_directories(parent)?;
-                    manifests.extend(directories.iter().map(|name| Path::new(parent).join(name).join("Cargo.toml")));
+                    let matching = directories.iter().filter(|name| name.starts_with(prefix));
+                    manifests.extend(matching.map(|name| Path::new(parent).join(name).join("Cargo.toml")));
                 } else if member == "." {
                     manifests.push(PathBuf::from("Cargo.toml"));
                 } else {

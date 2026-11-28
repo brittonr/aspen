@@ -93,9 +93,16 @@ class NextestScopeTests(Fixture):
         )
 
     def test_all_filter_selects_every_member_including_globbed_ones(self):
-        write(self.root, "Cargo.toml", '[workspace]\nmembers = [".", "crates/*"]\n[package]\nname = "molten"\n')
+        write(self.root, "Cargo.toml", '[workspace]\nmembers = [".", "crates/molten-*"]\n[package]\nname = "molten"\n')
         write(self.root, "crates/molten-planted-core/Cargo.toml", '[package]\nname = "molten-planted-core"\n')
         self.assertEqual(coverage.workspace_members(self.root), ["molten", "molten-core", "molten-planted-core"])
+        self.nextest("all()", "all()")
+        self.assertEqual(run("--root", str(self.root), "nextest-scope"), (0, []))
+
+    def test_prefixed_glob_skips_non_matching_directory_without_manifest(self):
+        write(self.root, "Cargo.toml", '[workspace]\nmembers = [".", "crates/molten-*"]\n[package]\nname = "molten"\n')
+        (self.root / "crates/aspen-stray/tests/ui").mkdir(parents=True)
+        self.assertEqual(coverage.workspace_members(self.root), ["molten", "molten-core"])
         self.nextest("all()", "all()")
         self.assertEqual(run("--root", str(self.root), "nextest-scope"), (0, []))
 

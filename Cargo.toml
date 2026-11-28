@@ -1,6 +1,7 @@
 [workspace]
-# Every directory under `crates/` is a workspace member.
-members = [".", "crates/*"]
+# Every `crates/molten-*` directory is a workspace member; other leftover directories under `crates/`
+# (for example untracked non-package trees) are not.
+members = [".", "crates/molten-*"]
 exclude = ["vendor"]
 resolver = "3"
 

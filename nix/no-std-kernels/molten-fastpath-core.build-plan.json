@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-integration-repair",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-member-glob",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-integration-repair/crates/molten-fastpath-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-member-glob/crates/molten-fastpath-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-fastpath-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-integration-repair/crates/molten-fastpath-core#0.1.0"
+    "molten-fastpath-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-member-glob/crates/molten-fastpath-core#0.1.0"
   },
   "cargoLockHash": "2f5b9fd57e96c4e0eb6fdcd7f2850a2e361ce08be31a41ed5837359f056e4c28",
-  "inputsHash": "2636f8e4c6c3e5bc516b7a36c45b6688dd977937bc637fbd0ef58d21e2db217c",
+  "inputsHash": "f9e0579ebf8458c5227faac134c52c279c7400c036e0d7470b7ca09e2b6e390c",
   "crates": {
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-integration-repair/crates/molten-fastpath-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-member-glob/crates/molten-fastpath-core#0.1.0": {
       "crateName": "molten-fastpath-core",
       "version": "0.1.0",
       "edition": "2024",

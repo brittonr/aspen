@@ -165,7 +165,7 @@ A denial identifies the invariant that failed before side effects, such as missi
 
 ## CI workspace scope
 
-r[impl molten.testing.ci_workspace_member_coverage] The workspace members are the root `molten` crate and every directory under `crates/` (`members = [".", "crates/*"]` in `Cargo.toml`): `molten-core`, `molten-node-host`, `molten-release-policy`, and the extracted no_std kernel crates. The `ci` and `deterministic` nextest profiles select them with `all()`, so a new crate joins both without an edit. This is exactly what each CI rail covers:
+r[impl molten.testing.ci_workspace_member_coverage] The workspace members are the root `molten` crate and every `crates/molten-*` directory (`members = [".", "crates/molten-*"]` in `Cargo.toml`): `molten-core`, `molten-node-host`, `molten-release-policy`, and the extracted no_std kernel crates. The `ci` and `deterministic` nextest profiles select them with `all()`, so a new crate joins both without an edit. This is exactly what each CI rail covers:
 
 | Rail | What runs | Fails closed when |
 | --- | --- | --- |
