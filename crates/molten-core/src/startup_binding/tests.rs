@@ -1,6 +1,6 @@
 use super::*;
 
-fn reference(byte: char) -> string::String {
+fn reference(byte: char) -> alloc::string::String {
     format!("blake3:{}", byte.to_string().repeat(64))
 }
 

@@ -59,4 +59,4 @@ Accept only after the importer distinguishes the denial, obtains the exact recei
 - [CLI-generated reference helper](../../../src/cli/core/artifact/io.rs)
 - [Dependency denial fixture](../../../src/artifacts/parts/mod/tests/m000/p001/body.rs)
 - [Pure binding checks](../../../crates/molten-core/src/live_binding/binding.rs)
-- [Semantic compatibility admission](../../../crates/molten-core/src/live_binding/semantic.rs)
+- [Semantic compatibility admission](../../../crates/molten-core/src/live_binding/operation.rs)

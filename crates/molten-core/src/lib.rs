@@ -95,7 +95,15 @@ pub mod fabric_time;
 pub mod fabric_transport;
 pub mod federation;
 #[cfg(feature = "std")]
-pub mod live_binding;
+#[path = "live_binding/mod.rs"]
+mod hotswap;
+// Facade for the internal `hotswap` mount.
+#[cfg(feature = "std")]
+pub mod live_binding {
+    pub use super::hotswap::*;
+}
+#[path = "startup_binding/mod.rs"]
+mod candidacy;
 pub mod marble_store;
 pub mod node_ingress;
 pub mod nominal;
@@ -114,7 +122,10 @@ pub mod release_dependency {
     pub use super::provenance::*;
 }
 pub mod stack;
-pub mod startup_binding;
+// Facade for the internal `candidacy` mount.
+pub mod startup_binding {
+    pub use super::candidacy::*;
+}
 // Internal module `sysext` holds the system-extension cores; `system_extension` republishes it.
 #[path = "system_extension/mod.rs"]
 mod sysext;

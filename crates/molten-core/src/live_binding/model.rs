@@ -1,21 +1,3 @@
-use artifact_binding_core::ArtifactAttribution;
-use artifact_binding_core::ArtifactId;
-use artifact_binding_core::BindingSnapshot;
-use artifact_binding_core::GenerationId;
-use artifact_binding_core::GraphEdge;
-use artifact_binding_core::GraphRoot;
-use artifact_binding_core::Resolution;
-use artifact_binding_core::ResolutionRequest;
-use artifact_binding_core::RetirementDecision;
-use artifact_binding_core::RootClassCompleteness;
-use artifact_binding_core::RootClassId;
-use artifact_binding_core::SnapshotId;
-use artifact_binding_core::TransitionPlan;
-use artifact_binding_core::TransitionRequest;
-use kamacite_core::CompatibilityContext;
-use kamacite_core::Identity;
-use kamacite_core::SemanticOperationCompatibility;
-
 pub const ARTIFACT_BINDING_REVISION: &str = "5f3962d7471d1547e044f57daeda72f56621fd52";
 pub const KAMACITE_SEMANTIC_REVISION: &str = "d76fe4abe543724d8fc0ac4b362187caf2e27622";
 pub const ARTIFACT_BINDING_SOURCE: &str = "https://github.com/OnixResearch/onix-artifact.git";
@@ -106,13 +88,13 @@ pub struct ProductGateFacts {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MoltenCutoverRequest {
-    pub transition: TransitionRequest,
+    pub transition: artifact_binding_core::TransitionRequest,
     pub gates: ProductGateFacts,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MoltenCutoverPlan {
-    pub shared_plan: TransitionPlan,
+    pub shared_plan: artifact_binding_core::TransitionPlan,
     pub publication_authorized: bool,
     pub non_claims: Vec<String>,
 }
@@ -128,15 +110,15 @@ pub enum UnitBoundary {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ArtifactDependencyClosure {
-    pub artifact: ArtifactId,
-    pub dependencies: Vec<ArtifactId>,
+    pub artifact: artifact_binding_core::ArtifactId,
+    pub dependencies: Vec<artifact_binding_core::ArtifactId>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UnitResolutionInput {
     pub boundary: UnitBoundary,
-    pub request: ResolutionRequest,
-    pub snapshot: Option<BindingSnapshot>,
+    pub request: artifact_binding_core::ResolutionRequest,
+    pub snapshot: Option<artifact_binding_core::BindingSnapshot>,
     pub closures: Vec<ArtifactDependencyClosure>,
     pub nested_lookup: bool,
     pub nested_late_binding_declared: bool,
@@ -145,8 +127,8 @@ pub struct UnitResolutionInput {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UnitResolution {
     pub boundary: UnitBoundary,
-    pub shared_resolution: Resolution,
-    pub pinned_dependencies: Vec<ArtifactId>,
+    pub shared_resolution: artifact_binding_core::Resolution,
+    pub pinned_dependencies: Vec<artifact_binding_core::ArtifactId>,
     pub nested_lookup_authorized: bool,
     pub non_claims: Vec<String>,
 }
@@ -160,22 +142,22 @@ pub struct SystemExtensionCallbackInput {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RootInventoryInput {
     pub profile: String,
-    pub snapshot: SnapshotId,
-    pub generation: GenerationId,
+    pub snapshot: artifact_binding_core::SnapshotId,
+    pub generation: artifact_binding_core::GenerationId,
     pub instrumented: bool,
-    pub roots: Vec<GraphRoot>,
-    pub edges: Vec<GraphEdge>,
-    pub class_completeness: Vec<RootClassCompleteness>,
+    pub roots: Vec<artifact_binding_core::GraphRoot>,
+    pub edges: Vec<artifact_binding_core::GraphEdge>,
+    pub class_completeness: Vec<artifact_binding_core::RootClassCompleteness>,
     pub edge_inventory_complete: bool,
     pub attribution_inventory_complete: bool,
-    pub attributions: Vec<ArtifactAttribution>,
+    pub attributions: Vec<artifact_binding_core::ArtifactAttribution>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MoltenRetirementReport {
     pub profile: String,
-    pub snapshot: SnapshotId,
-    pub decision: RetirementDecision,
+    pub snapshot: artifact_binding_core::SnapshotId,
+    pub decision: artifact_binding_core::RetirementDecision,
     pub observation_only: bool,
     pub retention_authorized: bool,
     pub deletion_authorized: bool,
@@ -201,23 +183,23 @@ pub enum DeployDiagnostic {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticSurfaceBindings {
-    pub manifest: Identity,
-    pub handler_binding: Identity,
-    pub handle: Identity,
-    pub request: Identity,
-    pub response: Identity,
-    pub effect_log: Identity,
-    pub adapter_import: Identity,
-    pub remote_execution: Identity,
-    pub runtime_receipt: Identity,
-    pub replay_identity: Identity,
-    pub evaluation_cache_key: Identity,
-    pub job: Identity,
-    pub upgrade_check: Identity,
+    pub manifest: kamacite_core::Identity,
+    pub handler_binding: kamacite_core::Identity,
+    pub handle: kamacite_core::Identity,
+    pub request: kamacite_core::Identity,
+    pub response: kamacite_core::Identity,
+    pub effect_log: kamacite_core::Identity,
+    pub adapter_import: kamacite_core::Identity,
+    pub remote_execution: kamacite_core::Identity,
+    pub runtime_receipt: kamacite_core::Identity,
+    pub replay_identity: kamacite_core::Identity,
+    pub evaluation_cache_key: kamacite_core::Identity,
+    pub job: kamacite_core::Identity,
+    pub upgrade_check: kamacite_core::Identity,
 }
 
 impl SemanticSurfaceBindings {
-    pub fn identities(&self) -> [&Identity; SEMANTIC_SURFACE_COUNT] {
+    pub fn identities(&self) -> [&kamacite_core::Identity; SEMANTIC_SURFACE_COUNT] {
         [
             &self.manifest,
             &self.handler_binding,
@@ -238,10 +220,10 @@ impl SemanticSurfaceBindings {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticCompatibilityAdmissionInput {
-    pub compatibility: SemanticOperationCompatibility,
-    pub source_operation: Identity,
-    pub target_operation: Identity,
-    pub context: CompatibilityContext,
+    pub compatibility: kamacite_core::SemanticOperationCompatibility,
+    pub source_operation: kamacite_core::Identity,
+    pub target_operation: kamacite_core::Identity,
+    pub context: kamacite_core::CompatibilityContext,
     pub molten_policy_admitted: bool,
     pub capability_admitted: bool,
     pub provenance_admitted: bool,
@@ -250,9 +232,9 @@ pub struct SemanticCompatibilityAdmissionInput {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticCompatibilityAdmission {
-    pub source_operation: Identity,
-    pub target_operation: Identity,
-    pub context: CompatibilityContext,
+    pub source_operation: kamacite_core::Identity,
+    pub target_operation: kamacite_core::Identity,
+    pub context: kamacite_core::CompatibilityContext,
     pub compatibility_admitted: bool,
     pub runtime_authorized_by_identity: bool,
     pub non_claims: Vec<String>,
@@ -284,7 +266,7 @@ impl SemanticDerivedKind {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticDerivedIdentityInput {
     pub kind: SemanticDerivedKind,
-    pub operation: Identity,
+    pub operation: kamacite_core::Identity,
     pub subject_ref: String,
     pub handler_profile_ref: String,
     pub dependency_closure_ref: String,
@@ -307,7 +289,7 @@ pub enum LiveBindingError {
     SemanticContextDenied,
 }
 
-pub fn root_class(value: &str) -> Result<RootClassId, LiveBindingError> {
-    RootClassId::try_new(value, IDENTIFIER_MAXIMUM_BYTES)
+pub fn root_class(value: &str) -> Result<artifact_binding_core::RootClassId, LiveBindingError> {
+    artifact_binding_core::RootClassId::try_new(value, IDENTIFIER_MAXIMUM_BYTES)
         .map_err(|error| LiveBindingError::InvalidRootClass(format!("{error:?}")))
 }

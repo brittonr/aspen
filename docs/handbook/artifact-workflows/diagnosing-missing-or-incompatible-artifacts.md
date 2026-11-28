@@ -46,7 +46,7 @@ The useful response is to retain the key, observed record, and mismatch evidence
 
 ## Symptom: content loads, but binding or handler use is denied
 
-**Discriminating evidence:** inspect the failing [product gate](../../../crates/molten-core/src/live_binding/binding.rs), missing/duplicate closure error, implicit nested lookup, or [semantic compatibility context](../../../crates/molten-core/src/live_binding/semantic.rs). Target availability does not discharge migration, policy, capability, provenance, resource, or lifecycle obligations. Exact handler identities must agree; matching names or shapes are insufficient.
+**Discriminating evidence:** inspect the failing [product gate](../../../crates/molten-core/src/live_binding/binding.rs), missing/duplicate closure error, implicit nested lookup, or [semantic compatibility context](../../../crates/molten-core/src/live_binding/operation.rs). Target availability does not discharge migration, policy, capability, provenance, resource, or lifecycle obligations. Exact handler identities must agree; matching names or shapes are insufficient.
 
 **Safe next action:** collect evidence for the denied gate and preserve the old binding. For stale compare-and-swap publication, reload current state through the owning shell and obtain a new checked plan rather than reapplying an uncertain effect. For semantic mismatch, require exact equality or explicitly directional, context-bound compatibility plus current admission.
 
