@@ -13,7 +13,7 @@ The typed source of truth is [`verification/verified-node-replication-pilot/prof
 - bounded probe timeout and saved-log size;
 - trusted-boundary counts, promotion criteria, and non-claims.
 
-The dedicated `verified-node-replication-octet` flake input preserves this exact historical provider and its complete locked dependency closure. Current linting uses the independent `octet-toolchain` input; advancing that cohort does not rebind or relabel the frozen verifier replay. Neither input is a fallback for the other.
+The pilot's own flake, [`verification/verified-node-replication-pilot/flake.nix`](../verification/verified-node-replication-pilot/flake.nix), pins this exact historical provider, and its separate `flake.lock` preserves the provider's complete locked dependency closure. It is deliberately outside the root flake: the root `flake.lock` carries one reviewed Octet revision (`octet-toolchain`), which lints Aspen, and `checks.governance-pins` rejects a second one there. Advancing that cohort does not rebind or relabel the frozen verifier replay. Neither pin is a fallback for the other.
 
 The exact upstream Git tree API response ships as
 [`upstream-tree.json`](../verification/verified-node-replication-pilot/upstream-tree.json).
@@ -27,15 +27,16 @@ bytes that do not match the existing profile hash before replacing the copy.
 Run the reproducible pilot with:
 
 ```bash
-nix build .#packages.x86_64-linux.verified-node-replication-pilot \
+nix build ./verification/verified-node-replication-pilot \
   --no-link --print-out-paths -L
 ```
 
-The pilot is **opt-in research**: it is a package, not a member of `checks`, so
-default `nix flake check` does not build the extra Octet/Verus verifier cohort
-for this unused external crate. Earlier records that name
-`.#checks.x86_64-linux.verified-node-replication-pilot` refer to the same
-derivation before it left the default check set.
+The pilot is **opt-in research**: it is neither a root-flake package nor a member of
+`checks`, so default `nix flake check` and the root lock do not carry the extra
+Octet/Verus verifier cohort for this unused external crate. Earlier records that
+name `.#checks.x86_64-linux.verified-node-replication-pilot` or
+`.#packages.x86_64-linux.verified-node-replication-pilot` refer to the same probe
+before it moved into its own flake.
 
 ## Decision
 

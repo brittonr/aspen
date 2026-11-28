@@ -288,6 +288,33 @@ existing files and feature sets; the newer source adds package license files
 and prospectively declares AGPL-3.0-or-later while preserving earlier grants.
 Historical source-migration receipts remain scoped to their original cohort.
 
+## Single governance pins
+
+r[impl molten.project.unified_governance_pins_and_defect_tracking] The root
+`flake.nix`, `flake.lock`, `Cargo.toml` and `Cargo.lock` name one reviewed revision
+per governance tool:
+
+| Tool | Revision | Root consumers |
+| --- | --- | --- |
+| Cairn | `965591480848b144bd7e4e7288d3c17675f2ea31` | `cairn-validator` (strict validation check and app), `cairn-policy/` vendored source, Octet's Cairn input |
+| Octet | `3f7abb641ee604f54629da415bc7686f89662065` | `octet-toolchain` (dev shell, workspace and startup gates, every `*-octet-deny-all` check, provider catalog, archived Valence-cutover evidence), Cairn's Octet input |
+| ChaosControl | `ec8aa799bad4735bf1028a092ca39feb08fb4bb7` | `chaoscontrol-src`, Cargo `chaoscontrol-snapshot-descriptor` and optional `chaoscontrol-smr` |
+
+The upstream flakes' own Cairn and Octet inputs follow these pins
+(`inputs.octet.follows`, `inputs.cairn.follows`), so the root lock holds no second
+revision. Molten has no Cargo dependency on Cairn. `cairn-policy/` is vendored from
+the Cairn revision above (see `cairn-policy/UPSTREAM.md`), and its accepted Valence
+policy hashes are the reviewed export digests of that revision.
+`checks.governance-pins` runs `scripts/check-governance-pins.py`, which rejects a
+second revision of any of the three tools across those four files, a placeholder or
+unbound accepted policy hash and any `.stale-bak` file, and hashes every policy-export
+digest against the pinned Cairn source. The frozen
+[verified node-replication pilot](verified-node-replication-pilot.md#exact-inputs)
+keeps its historical Octet cohort in its own flake under `verification/` and is
+outside the root pin set. Sibling checkouts are never governance pins: there is no
+`--override-input` for Cairn, and `molten-release-policy` requires explicit
+`--evidence-source` paths instead of reading `../valence` or `../octet`.
+
 ## Updating pins
 
 r[verify molten.dependency_audit.registry_refresh] The before/after audit

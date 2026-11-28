@@ -32,7 +32,7 @@
     },
     "class": "opaque-exact-snapshot",
     "dataset_ref": "blake3:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-    "hardware_cohort": "chaoscontrol-exact-x86-kvm-v1",
+    "hardware_cohort": "chaoscontrol-exact-x86-kvm-v2",
     "operations": [
       "snapshot-share"
     ],

@@ -774,16 +774,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2e93abca9e28e0a1b9877922aacb20576e05d4679ffa78c3d6dc22a26a216659"
 
 [[package]]
-name = "cairn-core"
-version = "0.1.0"
-source = "git+https://github.com/OnixResearch/cairn.git?rev=3b4c280b893f2709aebea21fc51a4f9eeba3fe3b#3b4c280b893f2709aebea21fc51a4f9eeba3fe3b"
-dependencies = [
- "blake3",
- "preserves 4.996.0",
- "serde_json",
-]
-
-[[package]]
 name = "cap-fs-ext"
 version = "3.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -979,7 +969,7 @@ dependencies = [
 [[package]]
 name = "chaoscontrol-snapshot-descriptor"
 version = "0.1.0"
-source = "git+https://github.com/brittonr/chaoscontrol.git?rev=b8c440ea3b19df796542e58e8ee36200e1c3db85#b8c440ea3b19df796542e58e8ee36200e1c3db85"
+source = "git+https://github.com/brittonr/chaoscontrol.git?rev=ec8aa799bad4735bf1028a092ca39feb08fb4bb7#ec8aa799bad4735bf1028a092ca39feb08fb4bb7"
 dependencies = [
  "blake3",
  "serde",
@@ -1009,7 +999,7 @@ source = "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4
 dependencies = [
  "blake3",
  "choregraph-core",
- "preserves 5.0.0-rc.10",
+ "preserves",
  "serde",
 ]
 
@@ -4486,7 +4476,7 @@ version = "0.1.0"
 source = "git+https://github.com/OnixResearch/kamacite.git?rev=d76fe4abe543724d8fc0ac4b362187caf2e27622#d76fe4abe543724d8fc0ac4b362187caf2e27622"
 dependencies = [
  "blake3",
- "preserves 5.0.0-rc.10",
+ "preserves",
  "serde",
  "serde_json",
 ]
@@ -4966,7 +4956,6 @@ dependencies = [
  "blake3",
  "bounded-exec",
  "bytes",
- "cairn-core",
  "cap-fs-ext 3.4.5",
  "cap-std 3.4.5",
  "cap-tempfile",
@@ -5018,7 +5007,7 @@ dependencies = [
  "nickel-eval",
  "nickel-lang",
  "num-bigint",
- "preserves 5.0.0-rc.10",
+ "preserves",
  "preserves-schema",
  "quint-connect",
  "redb 4.1.0",
@@ -5660,20 +5649,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "num"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23"
-dependencies = [
- "num-bigint",
- "num-complex",
- "num-integer",
- "num-iter",
- "num-rational",
- "num-traits",
-]
-
-[[package]]
 name = "num-bigint"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5698,15 +5673,6 @@ dependencies = [
  "rand 0.8.6",
  "smallvec",
  "zeroize",
-]
-
-[[package]]
-name = "num-complex"
-version = "0.4.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495"
-dependencies = [
- "num-traits",
 ]
 
 [[package]]
@@ -6411,21 +6377,6 @@ dependencies = [
 
 [[package]]
 name = "preserves"
-version = "4.996.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c921411091a6e538644181cee222cf93963bf792d2ed22dc072a7df9361cc12"
-dependencies = [
- "base64 0.13.1",
- "dtoa",
- "lazy_static",
- "num",
- "regex",
- "serde",
- "serde_bytes",
-]
-
-[[package]]
-name = "preserves"
 version = "5.0.0-rc.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a09e9ff7936d8ee550d7295e80105a13da705556bc8f17e88608883203226e96"
@@ -6450,7 +6401,7 @@ dependencies = [
  "convert_case 0.4.0",
  "glob",
  "lazy_static",
- "preserves 5.0.0-rc.10",
+ "preserves",
  "regex",
  "structopt",
 ]
@@ -8284,7 +8235,7 @@ dependencies = [
  "hmac",
  "lazy_static",
  "parking_lot",
- "preserves 5.0.0-rc.10",
+ "preserves",
  "preserves-schema",
  "syndicate-schema-plugin",
  "tai64",
@@ -8302,7 +8253,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea904332d3f9fa5223c613d0d406431dff86d31ea68295ee55fdb897910a5950"
 dependencies = [
  "lazy_static",
- "preserves 5.0.0-rc.10",
+ "preserves",
  "preserves-schema",
 ]
 

@@ -13,6 +13,18 @@ components or handles. Streams, futures, implicit cancellation and transport
 extensions are rejected. See `config/component-rpc/profile.ncl` and the two
 explicit Basalt policy sources in that directory.
 
+Wasmtime 33 stays isolated behind the optional `component-rpc` feature rather than
+moving to the manifest-selected Wasmtime 49 cohort. No `wrpc-runtime-wasmtime`
+release targets Wasmtime 49 (0.30 uses 38, 0.31 uses 45). wRPC `main` used 49 only
+between 2026-10-06 and 2026-10-23 (wRPC 0.17–0.18), where the runtime crate is the
+renamed `wrpc-wasmtime` and transport and value encoding changed incompatibly, and
+the admitted Mantle bundle declares this exact host cohort, so a migration needs a
+new Mantle producer build that Molten may not substitute locally. The default
+workspace and both release plans therefore carry only Wasmtime 49;
+`checks.governance-pins` rejects a second Wasmtime version in `build-plan.json` or
+`release-policy-build-plan.json` and any second-cohort dependency that is not
+optional or is enabled by a feature other than `component-rpc`.
+
 Mantle owns guest compilation, bindings, WAC composition, WASI virtualization
 and all production artifact bytes. Molten contains no guest-build command.
 Mantle's `wrpc-reference-bundle` supplies:

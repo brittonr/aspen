@@ -53,8 +53,8 @@
     "molten-wasm-policy-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-wasm-policy-core#0.1.0",
     "vm-cohort-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "274bb37308163169c13b37f7b5b4937baaf4d82949ff572b31e3bd992b9b0d3f",
-  "inputsHash": "8f29d09cafbf9263341a2528e8e5d5c70169a1103406ba0d79039783b357759c",
+  "cargoLockHash": "adc7fd30d02a6abb2e6fcda429ef8a108b9100aab813d3710834cdb000e0d2fa",
+  "inputsHash": "236fcdeb8ead506adc17879b8f37537f57d2f81b26e62b0845960b629fa79653",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -449,46 +449,6 @@
       "description": "Bounded child-process execution with concurrent capture, deadlines, cancellation, and owned teardown.",
       "license": "AGPL-3.0-or-later",
       "repository": "https://github.com/OnixResearch/bounded-exec"
-    },
-    "git+https://github.com/OnixResearch/cairn.git?rev=3b4c280b893f2709aebea21fc51a4f9eeba3fe3b#cairn-core@0.1.0": {
-      "crateName": "cairn-core",
-      "version": "0.1.0",
-      "edition": "2021",
-      "sha256": null,
-      "source": {
-        "type": "git",
-        "url": "https://github.com/OnixResearch/cairn.git",
-        "rev": "3b4c280b893f2709aebea21fc51a4f9eeba3fe3b",
-        "subDir": "crates/cairn-core",
-        "sha256": "sha256-F1J1IE0gquK3y0F99MPNQGV9gxwNB8TGNKR9FEgB0nw="
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
-          "externCrateName": "blake3"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@4.996.0",
-          "externCrateName": "preserves"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
-          "externCrateName": "serde_json"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/onixresearch/cairn"
     },
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
@@ -930,7 +890,7 @@
       "license": "MPL-2.0",
       "repository": "https://github.com/OnixResearch/valence"
     },
-    "git+https://github.com/brittonr/chaoscontrol.git?rev=b8c440ea3b19df796542e58e8ee36200e1c3db85#chaoscontrol-snapshot-descriptor@0.1.0": {
+    "git+https://github.com/brittonr/chaoscontrol.git?rev=ec8aa799bad4735bf1028a092ca39feb08fb4bb7#chaoscontrol-snapshot-descriptor@0.1.0": {
       "crateName": "chaoscontrol-snapshot-descriptor",
       "version": "0.1.0",
       "edition": "2021",
@@ -938,9 +898,9 @@
       "source": {
         "type": "git",
         "url": "https://github.com/brittonr/chaoscontrol.git",
-        "rev": "b8c440ea3b19df796542e58e8ee36200e1c3db85",
+        "rev": "ec8aa799bad4735bf1028a092ca39feb08fb4bb7",
         "subDir": "crates/chaoscontrol-snapshot-descriptor",
-        "sha256": "sha256-rFuxBDZY7Z9v1/KDT/C4jZJqXSOxa4XI5AQoC0pgrEU="
+        "sha256": "sha256-BE2LOEEOiKEtMbttrpR4qRRh00eFlBlGL45E7epz5VE="
       },
       "features": [],
       "dependencies": [
@@ -2074,10 +2034,6 @@
           "externCrateName": "bounded_exec"
         },
         {
-          "packageId": "git+https://github.com/OnixResearch/cairn.git?rev=3b4c280b893f2709aebea21fc51a4f9eeba3fe3b#cairn-core@0.1.0",
-          "externCrateName": "cairn"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-fs-ext@3.4.5",
           "externCrateName": "cap_fs_ext"
         },
@@ -2086,7 +2042,7 @@
           "externCrateName": "cap_std"
         },
         {
-          "packageId": "git+https://github.com/brittonr/chaoscontrol.git?rev=b8c440ea3b19df796542e58e8ee36200e1c3db85#chaoscontrol-snapshot-descriptor@0.1.0",
+          "packageId": "git+https://github.com/brittonr/chaoscontrol.git?rev=ec8aa799bad4735bf1028a092ca39feb08fb4bb7#chaoscontrol-snapshot-descriptor@0.1.0",
           "externCrateName": "chaoscontrol_snapshot_descriptor"
         },
         {
@@ -19297,41 +19253,6 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-num/num-bigint"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#num-complex@0.4.6": {
-      "crateName": "num-complex",
-      "version": "0.4.6",
-      "edition": "2021",
-      "sha256": "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-traits@0.2.19",
-          "externCrateName": "num_traits"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "The Rust Project Developers"
-      ],
-      "description": "Complex numbers implementation for Rust",
-      "homepage": "https://github.com/rust-num/num-complex",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/rust-num/num-complex"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#num-conv@0.2.2": {
       "crateName": "num-conv",
       "version": "0.2.2",
@@ -19404,10 +19325,7 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [
-        "i128",
-        "std"
-      ],
+      "features": [],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-integer@0.1.46",
@@ -19500,7 +19418,6 @@
       "features": [
         "default",
         "num-bigint",
-        "num-bigint-std",
         "std"
       ],
       "dependencies": [
@@ -19577,63 +19494,6 @@
       "homepage": "https://github.com/rust-num/num-traits",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-num/num-traits"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#num@0.4.3": {
-      "crateName": "num",
-      "version": "0.4.3",
-      "edition": "2021",
-      "sha256": "35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "default",
-        "num-bigint",
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-bigint@0.4.6",
-          "externCrateName": "num_bigint"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-complex@0.4.6",
-          "externCrateName": "num_complex"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-integer@0.1.46",
-          "externCrateName": "num_integer"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-iter@0.1.45",
-          "externCrateName": "num_iter"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-rational@0.4.2",
-          "externCrateName": "num_rational"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-traits@0.2.19",
-          "externCrateName": "num_traits"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "The Rust Project Developers"
-      ],
-      "description": "A collection of numeric types and traits for Rust, including bigint, complex, rational, range iterators, generic integers, and more! ",
-      "homepage": "https://github.com/rust-num/num",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/rust-num/num"
     },
     "registry+https://github.com/rust-lang/crates.io-index#num_enum@0.7.6": {
       "crateName": "num_enum",
@@ -21480,63 +21340,6 @@
         "Tony Garnock-Jones <tonyg@leastfixedpoint.com>"
       ],
       "description": "Implementation of Preserves Schema code generation and support for Rust.",
-      "homepage": "https://preserves.dev/",
-      "license": "Apache-2.0",
-      "repository": "https://gitlab.com/preserves/preserves-rs"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#preserves@4.996.0": {
-      "crateName": "preserves",
-      "version": "4.996.0",
-      "edition": "2018",
-      "sha256": "6c921411091a6e538644181cee222cf93963bf792d2ed22dc072a7df9361cc12",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.13.1",
-          "externCrateName": "base64"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#dtoa@0.4.8",
-          "externCrateName": "dtoa"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#lazy_static@1.5.0",
-          "externCrateName": "lazy_static"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num@0.4.3",
-          "externCrateName": "num"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#regex@1.12.3",
-          "externCrateName": "regex"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
-          "externCrateName": "serde"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_bytes@0.11.19",
-          "externCrateName": "serde_bytes"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Tony Garnock-Jones <tonyg@leastfixedpoint.com>"
-      ],
-      "description": "Implementation of the Preserves serialization format via serde.",
       "homepage": "https://preserves.dev/",
       "license": "Apache-2.0",
       "repository": "https://gitlab.com/preserves/preserves-rs"

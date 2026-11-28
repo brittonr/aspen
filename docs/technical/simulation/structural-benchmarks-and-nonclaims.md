@@ -34,7 +34,7 @@ Now change one run from cold to declared warm. Receipt comparison checks prepara
 
 ## Opaque snapshots and extraction limits
 
-Opaque results require a snapshot binding, while logical results reject one. Validation checks the exact ChaosControl revision and completeness profile, together with descriptor-reference shape. The governing guide pins revision `b8c440ea3b19df796542e58e8ee36200e1c3db85` and profile `exact-x86-kvm-v1`. Descriptor validity concerns exact metadata, not demonstrated clone realization, replay, portability, semantic equivalence, or KVM correctness.
+Opaque results require a snapshot binding, while logical results reject one. Validation checks the exact ChaosControl revision and completeness profile, together with descriptor-reference shape. The governing guide pins revision `ec8aa799bad4735bf1028a092ca39feb08fb4bb7` and profile `exact-x86-kvm-v2`. Descriptor validity concerns exact metadata, not demonstrated clone realization, replay, portability, semantic equivalence, or KVM correctness.
 
 The guide's extraction dispositions are similarly bounded: retain the current approach, optimize in place, or evaluate a shared component given the supplied evidence and policy. None creates a repository, approves a dependency, transfers ownership, or authorizes release. Finite structural results cannot establish asymptotic complexity or universal performance.
 

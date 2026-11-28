@@ -49,7 +49,7 @@ Its cohort binds architecture, runtime build and ABI, KVM state profile, CPU fea
 
 All cohort fields must match. Aspen does not fall back to logical restoration after an opaque mismatch.
 
-Aspen pins `chaoscontrol-snapshot-descriptor` at consumer revision `b8c440ea3b19df796542e58e8ee36200e1c3db85`. The adapter validates the exact portable descriptor and maps it without importing ChaosControl policy types.
+Aspen pins `chaoscontrol-snapshot-descriptor` at the single reviewed ChaosControl revision `ec8aa799bad4735bf1028a092ca39feb08fb4bb7`, whose exact profile is `exact-x86-kvm-v2` (state schema 4, payload codec `simulation-snapshot-cbor-zstd-v4`, 18 fixed state owners). Descriptors of the earlier `exact-x86-kvm-v1` profile are denied. The adapter validates the exact portable descriptor and maps it without importing ChaosControl policy types.
 
 ## Host handles and authority
 

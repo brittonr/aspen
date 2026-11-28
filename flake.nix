@@ -54,11 +54,9 @@
       url = "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b";
       flake = false;
     };
+    # The single reviewed ChaosControl revision: both Cargo packages (`chaoscontrol-snapshot-descriptor`,
+    # optional `chaoscontrol-smr`) and the world-snapshot cohort source come from this commit.
     chaoscontrol-src = {
-      url = "git+https://github.com/brittonr/chaoscontrol.git?rev=b8c440ea3b19df796542e58e8ee36200e1c3db85";
-      flake = false;
-    };
-    chaoscontrol-conformance-src = {
       url = "git+https://github.com/brittonr/chaoscontrol.git?rev=ec8aa799bad4735bf1028a092ca39feb08fb4bb7";
       flake = false;
     };
@@ -66,37 +64,22 @@
       url = "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f";
       flake = false;
     };
-    executable-extent-octet = {
-      url = "github:OnixResearch/octet/cf04e894e53eb0947230118a086ef6066ddba38c";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.cairn.inputs.artifact.url =
-        "git+https://github.com/OnixResearch/onix-artifact.git?rev=e41340bec587b6d049b5cc518ec7db925dde84be";
-    };
     kamacite-src = {
       url = "github:OnixResearch/kamacite/d76fe4abe543724d8fc0ac4b362187caf2e27622";
-      flake = false;
-    };
-    cairn-src = {
-      url = "github:OnixResearch/cairn/3b4c280b893f2709aebea21fc51a4f9eeba3fe3b";
       flake = false;
     };
     hegel-src = {
       url = "github:hegeldev/hegel-rust/ed949b8084595cb467e983747f1089e214965ac6";
       flake = false;
     };
-    octet-cutover-src = {
-      url = "github:OnixResearch/octet/4367300e10740ecc99ba4b2171ace561b4787327";
-      flake = false;
-    };
+    # The single reviewed Octet revision: the dev-shell `cargo-octet`, the workspace and startup Octet gates,
+    # every focused `*-octet-deny-all` consumer check, the nominal provider catalog and the archived
+    # standalone-Valence cutover evidence. Its Cairn input follows the single reviewed `cairn-validator`.
     octet-toolchain = {
       url = "github:OnixResearch/octet?rev=3f7abb641ee604f54629da415bc7686f89662065";
-      inputs.cairn.url = "github:OnixResearch/cairn/695124d459574ba7aeba6097310d237f393c243c";
-      inputs.cairn.inputs.artifact.url =
-        "github:OnixResearch/onix-artifact/e41340bec587b6d049b5cc518ec7db925dde84be";
+      inputs.cairn.follows = "cairn-validator";
       inputs.valence.url = "github:OnixResearch/valence/7546a78b4eeef8686c6837e187aa12420f4f03bb";
     };
-    # The frozen verifier pilot replays its original cohort, not the current lint provider.
-    verified-node-replication-octet.url = "github:OnixResearch/octet?rev=fc38f59330b626961d166febfdf1a5aa6575460f";
     valence-src = {
       url = "github:OnixResearch/valence/9201074343cd9da0ffaf6ec9db690af5b445d663";
       flake = false;
@@ -138,9 +121,14 @@
       url = "git+https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5fdG9F.git?rev=2d1fb2b59f373967cc69e13ec289759d9cd4df46";
       flake = false;
     };
-    # Pinned Cairn validator for `checks.cairn-validate-strict`; its package carries the matching generated
-    # policy export at share/cairn/cairn-policy.json. Not the Cargo `cairn-src` dependency source above.
-    cairn-validator.url = "github:OnixResearch/cairn/965591480848b144bd7e4e7288d3c17675f2ea31";
+    # The single reviewed Cairn revision for `checks.cairn-validate-strict` and the `cairn-validate-strict` app; its
+    # package carries the matching generated policy export at share/cairn/cairn-policy.json, and
+    # `cairn-policy/` is vendored from the same commit. Its Octet and nested Cairn inputs follow the single pins.
+    cairn-validator = {
+      url = "github:OnixResearch/cairn/965591480848b144bd7e4e7288d3c17675f2ea31";
+      inputs.octet.follows = "octet-toolchain";
+      inputs.nickel-export.inputs.cairn.follows = "cairn-validator";
+    };
     flake-utils.url = "github:numtide/flake-utils/11707dc2f618dd54ca8739b309ec4fc024de578b";
   };
 
@@ -164,13 +152,9 @@
       choregraph-src,
       chaoscontrol-src,
       executable-extent-src,
-      executable-extent-octet,
       kamacite-src,
-      cairn-src,
       hegel-src,
-      octet-cutover-src,
       octet-toolchain,
-      verified-node-replication-octet,
       valence-src,
       schema-identity-src,
       schema-migration-core-src,
@@ -435,7 +419,7 @@
             && choregraphHistoryManifest.package.name == "choregraph-history"
           ) "Molten Choregraph history/construction Cargo/Nix source identity, package set, or license drifted";
           choregraph-src;
-        chaosControlRevision = "b8c440ea3b19df796542e58e8ee36200e1c3db85";
+        chaosControlRevision = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7";
         chaosControlRepository = "https://github.com/brittonr/chaoscontrol.git";
         chaosControlDependency = artifactRootDependencies."chaoscontrol-snapshot-descriptor";
         chaosControlExpectedLockSource = "git+${chaosControlRepository}?rev=${chaosControlRevision}#${chaosControlRevision}";
@@ -470,8 +454,11 @@
             && chaosControlDependency.rev == chaosControlRevision
             && chaosControlDependency.version == "0.1.0"
             && chaoscontrol-src.rev == chaosControlRevision
-            && builtins.length chaosControlLockPackages == 1
-            && (builtins.head chaosControlLockPackages).name == "chaoscontrol-snapshot-descriptor"
+            && builtins.sort builtins.lessThan (map (package: package.name) chaosControlLockPackages) == [
+              "chaoscontrol-smr"
+              "chaoscontrol-snapshot-descriptor"
+            ]
+            && artifactRootDependencies."chaoscontrol-smr".rev == chaosControlRevision
             && chaosControlDescriptorManifest.package.name == "chaoscontrol-snapshot-descriptor"
             && chaosControlDescriptorManifest.package.license == "AGPL-3.0-or-later"
             && vmCohortDependency.path == "vendor/vm-cohort/crates/vm-cohort-core"
@@ -492,11 +479,9 @@
           };
         executableExtentRevision = "025d9636f0161777710dac37b3c210ca0ad9483f";
         executableExtentRepository = "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git";
-        executableExtentOctetRevision = "cf04e894e53eb0947230118a086ef6066ddba38c";
-        executableExtentOctetAdmitted =
-          assert pkgs.lib.assertMsg (
-            executable-extent-octet.rev == executableExtentOctetRevision
-          ) "Molten executable-extent Octet input drifted";
+        octetRevision = "3f7abb641ee604f54629da415bc7686f89662065";
+        octetToolchainAdmitted =
+          assert pkgs.lib.assertMsg (octet-toolchain.rev == octetRevision) "Molten Octet input drifted";
           true;
         executableExtentDependencies = [
           artifactRootDependencies.executable-extent-core
@@ -667,8 +652,6 @@
           "${kamaciteRepository}#${kamaciteRevision}" = maybeCleanLocalGitSource kamaciteSource;
           "https://github.com/OnixResearch/basalt.git#89675cd4f585f837323c049e4a25f7b94c903038" =
             maybeCleanLocalGitSource basalt-src;
-          "https://github.com/OnixResearch/cairn.git#3b4c280b893f2709aebea21fc51a4f9eeba3fe3b" =
-            maybeCleanLocalGitSource cairn-src;
           "https://github.com/OnixResearch/valence.git#9201074343cd9da0ffaf6ec9db690af5b445d663" =
             maybeCleanLocalGitSource valence-src;
           "https://github.com/OnixResearch/release-channel.git#fa389e19d5c9bd84cd75df914cc5418c70d92bfb" =
@@ -1833,15 +1816,6 @@
           cp ${./checks/addressable-actor-octet/empty-tests.rs} \
             "$out/src/addressable_actor/tests.rs"
         '';
-        verifiedNodeReplicationPilot = import ./nix/verified-node-replication-pilot.nix {
-          inherit pkgs;
-          octetPackages = verified-node-replication-octet.packages.${system};
-          octetRevision = "fc38f59330b626961d166febfdf1a5aa6575460f";
-          profileDir = ./verification/verified-node-replication-pilot;
-          workspaceSource = sourceForConfigChecks;
-          savedEvidenceDir = ./.cairn/archive/2026-07-11-consume-octet-verus-toolchain/evidence;
-        };
-
         vmSignedSourceCheck = import ./nix/vm-signed-source-check.nix {
           inherit pkgs startupSourceBinding sourceForConfigChecks;
           moltenVmNodeModule = moltenVmNodeModule;
@@ -1993,7 +1967,6 @@
         }
         // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           flux-profiler-cli = fluxProfilerCli;
-          verified-node-replication-pilot = verifiedNodeReplicationPilot.check;
         };
 
         checks =
@@ -3013,7 +2986,7 @@
                   molten-release-policy \
                     --root . \
                     --evidence-source valence-integrity=${valence-src} \
-                    --evidence-source octet-cutover=${octet-cutover-src} \
+                    --evidence-source octet-cutover=${octet-toolchain} \
                     --evidence-source hardened-wasmtime-resumable=${hardenedWasmtimeSource} \
                     --evidence-source mantle-wasm-consumer-verifier=${mantleWasmVerifierSource} \
                     > "$out"
@@ -3838,8 +3811,8 @@
                 '';
             vendored-sources = vendoredSourcesCheck;
             executable-extent-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = executableExtentOctetWorkspace;
                 packages = [ "molten-executable-extent-octet" ];
@@ -3850,8 +3823,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             fabric-execution-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = fabricExecutionOctetWorkspace;
                 packages = [ "molten-fabric-execution-octet" ];
@@ -3862,8 +3835,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             native-system-extension-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = nativeSystemExtensionOctetWorkspace;
                 packages = [ "molten-native-system-extension-octet" ];
@@ -3874,8 +3847,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             world-commit-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldCommitOctetWorkspace;
                 packages = [ "molten-world-commit-octet" ];
@@ -3886,8 +3859,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             world-head-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldHeadOctetWorkspace;
                 packages = [ "molten-world-head-octet" ];
@@ -3898,8 +3871,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             world-merge-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldMergeOctetWorkspace;
                 packages = [ "molten-world-merge-octet" ];
@@ -3910,8 +3883,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             world-distribution-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldDistributionOctetWorkspace;
                 packages = [ "molten-world-distribution-octet" ];
@@ -3922,8 +3895,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             world-snapshot-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldSnapshotOctetWorkspace;
                 packages = [ "molten-world-snapshot-octet" ];
@@ -3951,8 +3924,8 @@
                   touch "$out"
                 '';
             world-benchmark-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldBenchmarkOctetWorkspace;
                 packages = [ "molten-world-benchmark-octet" ];
@@ -3963,8 +3936,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             world-authority-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldAuthorityOctetWorkspace;
                 packages = [ "molten-world-authority-octet" ];
@@ -4015,8 +3988,8 @@
                   touch "$out"
                 '';
             world-replay-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldReplayOctetWorkspace;
                 packages = [ "molten-world-replay-octet" ];
@@ -4045,8 +4018,8 @@
                 '';
             # r[verify molten.world_operator.verification]
             world-operator-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldOperatorOctetWorkspace;
                 packages = [ "molten-world-operator-octet" ];
@@ -4058,8 +4031,8 @@
                 });
             # r[verify molten.world_state_oracle.verification]
             world-state-oracle-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldStateOracleOctetWorkspace;
                 packages = [ "molten-world-state-oracle-octet" ];
@@ -4132,8 +4105,8 @@
                 '';
             # r[verify molten.prolly_map.verification]
             prolly-map-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = prollyMapOctetWorkspace;
                 packages = [ "molten-prolly-map-octet" ];
@@ -4171,8 +4144,8 @@
                 '';
             # r[verify molten.coordination_delivery.final_validation]
             coordination-delivery-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = coordinationDeliveryOctetWorkspace;
                 packages = [ "molten-coordination-delivery-octet" ];
@@ -4183,8 +4156,8 @@
                   DYLINT_RUSTFLAGS = "--deny warnings";
                 });
             node-ingress-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = nodeIngressOctetWorkspace;
                 packages = [ "molten-node-ingress-octet" ];
@@ -4229,8 +4202,8 @@
                 '';
             # r[verify molten.addressable_actor.verification]
             addressable-actor-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = addressableActorOctetWorkspace;
                 packages = [ "molten-addressable-actor-octet" ];
@@ -4269,8 +4242,8 @@
                 '';
             # r[verify molten.world_faults.verification]
             world-faults-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldFaultsOctetWorkspace;
                 packages = [ "molten-world-faults-octet" ];
@@ -4344,8 +4317,8 @@
                   touch "$out"
                 '';
             world-promotion-octet-deny-all =
-              assert executableExtentOctetAdmitted;
-              (executable-extent-octet.lib.mkConsumerCheck {
+              assert octetToolchainAdmitted;
+              (octet-toolchain.lib.mkConsumerCheck {
                 inherit system;
                 src = worldPromotionOctetWorkspace;
                 packages = [ "molten-world-promotion-octet" ];
@@ -4512,6 +4485,39 @@
                   cd "$src"
                   python3 scripts/test_check_docs_embeds.py
                   python3 scripts/check-docs-embeds.py --root .
+                  touch "$out"
+                '';
+            # r[impl molten.project.unified_governance_pins_and_defect_tracking]
+            # One reviewed revision each for Cairn, Octet and ChaosControl across flake.nix, flake.lock, Cargo.toml and
+            # Cargo.lock; no placeholder Cairn policy hash or `.stale-bak` file. Every policy-export digest and the
+            # Valence integrity receipt hash in the vendored policy must hash the bytes of the pinned Cairn revision.
+            governance-pins =
+              pkgs.runCommand "molten-governance-pins"
+                {
+                  nativeBuildInputs = [
+                    pkgs.python3
+                    pkgs.jq
+                    pkgs.b3sum
+                  ];
+                  src = sourceForConfigChecks;
+                }
+                ''
+                  set -euo pipefail
+                  cd "$src"
+                  python3 scripts/test_check_governance_pins.py
+                  python3 scripts/check-governance-pins.py --root .
+                  jq -r '.authenticated_evidence_policy
+                    | (.policy_exports[] | "\(.path) \(.digest_blake3)"),
+                      "\(.accepted_valence_integrity_receipt_path) \(.accepted_valence_integrity_receipt_hash)"' \
+                    cairn-policy/generated/cairn-policy.json > "$TMPDIR/bound-digests"
+                  test "$(wc -l < "$TMPDIR/bound-digests")" -eq 3
+                  while read -r path digest; do
+                    observed="$(b3sum --no-names "${cairn-validator}/$path")"
+                    if [ "$observed" != "$digest" ]; then
+                      echo "$path: policy digest $digest does not hash the pinned Cairn bytes ($observed)" >&2
+                      exit 1
+                    fi
+                  done < "$TMPDIR/bound-digests"
                   touch "$out"
                 '';
             # r[impl molten.project.documentation_links.local_targets]
@@ -5775,8 +5781,6 @@
           // import ./nix/production-raft-model.nix { inherit pkgs; }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
             dev-function-profiling = fluxProfilerCli;
-            # The verified node-replication pilot is opt-in research, built as
-            # packages.x86_64-linux.verified-node-replication-pilot, not a default check.
             tpm2-sealed-identity = import ./nix/tpm2-identity.nix {
               inherit pkgs rustLibDir;
               testBinaries = moltenTestBinaries;
