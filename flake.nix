@@ -1467,10 +1467,9 @@
           member: (builtins.fromTOML (builtins.readFile (./. + "/${member}/Cargo.toml"))).package.name
         ) workspaceMemberPaths;
         # r[impl molten.evidence_gates.ci_octet_and_cairn_hermetic]
-        # The startup gate's pinned Octet cohort, run over every workspace member. The strict startup gate
-        # keeps `[workspace.metadata.octet] default_scope`; `checks.octet-workspace` compares this run with
-        # the reviewed debt baseline. The planted run adds one molten-core violation that must surface; the
-        # planted crate source is kept so the check can anchor that run's findings to their source lines.
+        # The startup gate's pinned Octet cohort, run over every workspace member, which
+        # `[workspace.metadata.octet] default_scope` also lists; `checks.octet-workspace` denies any finding.
+        # The planted run adds one molten-core violation that must surface.
         workspaceOctetFindings = import ./nix/startup-octet-cohort.nix {
           inherit pkgs system;
           source = sourceForConfigChecks;
@@ -1485,9 +1484,6 @@
             printf '\n%s\n' 'pub fn planted_octet_violation(value: Option<u8>) -> u8 { value.unwrap() }' \
               >> crates/molten-core/src/codec.rs
             cargo octet check -p molten-core --artifact-dir "$out/planted"
-            mkdir -p "$out/planted-source/crates"
-            cp Cargo.toml "$out/planted-source/Cargo.toml"
-            cp -R crates/molten-core "$out/planted-source/crates/molten-core"
           '';
         };
         cairnValidator = cairn-validator.packages.${system}.cairn;
@@ -1917,8 +1913,6 @@
           doltlite-oracle = doltliteOracle;
           molten-kache = kacheWs.workspaceMembers."molten".build;
           molten-kache-rust = kacheWrappedRust;
-          # Raw workspace Octet findings; regenerate the reviewed debt baseline from this output.
-          octet-workspace-findings = workspaceOctetFindings;
           all = ws.allWorkspaceMembers;
         }
         // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
@@ -5613,9 +5607,9 @@
                 '';
 
             # r[impl molten.evidence_gates.ci_octet_and_cairn_hermetic]
-            # Workspace Octet over all four members against the reviewed baseline of individual finding
-            # identities (molten and molten-node-host pinned at zero). New identities and unrecorded
-            # repairs both deny, and the planted molten-core violation must be reported as a new finding.
+            # Workspace Octet over every member must report no finding at all, every member must be in
+            # `[workspace.metadata.octet] default_scope`, and the planted molten-core violation must be the
+            # planted run's only diagnostic.
             octet-workspace =
               pkgs.runCommand "molten-octet-workspace"
                 {
@@ -5627,19 +5621,20 @@
                   set -euo pipefail
                   cd "$src"
                   python3 scripts/test_ci_coverage.py
-                  python3 scripts/ci-coverage.py octet-baseline check --artifacts "$findings/workspace" \
+                  python3 scripts/ci-coverage.py octet-clean --artifacts "$findings/workspace" \
                     --scope ${pkgs.lib.concatStringsSep "," workspacePackageNames}
                   mkdir -p "$out"
-                  if python3 scripts/ci-coverage.py --root "$findings/planted-source" octet-baseline check \
-                    --artifacts "$findings/planted" --baseline "$src/config/testing/octet-workspace-baseline.json" \
-                    --scope molten-core --crate molten_core 2> "$out/planted.txt"; then
-                    echo "workspace Octet baseline admitted the planted molten-core violation" >&2
+                  if python3 scripts/ci-coverage.py octet-clean --artifacts "$findings/planted" \
+                    --scope molten-core 2> "$out/planted.txt"; then
+                    echo "workspace Octet check admitted the planted molten-core violation" >&2
                     exit 1
                   fi
-                  grep -Eq '^octet-new-finding:molten_core:crates/molten-core/src/codec.rs:no_unwrap:sha256:' "$out/planted.txt"
-                  # Every other molten-core identity must still match its baseline row.
-                  if grep -v '^octet-new-finding:molten_core:crates/molten-core/src/codec.rs:' "$out/planted.txt"; then
-                    echo "planted Octet run reported diagnostics beyond the planted violation" >&2
+                  # The planted line follows a blank line appended after the last line of codec.rs.
+                  planted_line=$(( $(wc -l < crates/molten-core/src/codec.rs) + 2 ))
+                  expected="octet-finding:molten_core:crates/molten-core/src/codec.rs:$planted_line:no_unwrap"
+                  if ! printf '%s\n' "$expected" | cmp -s - "$out/planted.txt"; then
+                    echo "planted Octet run must report exactly $expected" >&2
+                    cat "$out/planted.txt" >&2
                     exit 1
                   fi
                   cp "$findings/workspace/summary.txt" "$out/workspace-summary.txt"

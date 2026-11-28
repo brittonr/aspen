@@ -64,7 +64,7 @@ class Fixture(unittest.TestCase):
             self.root,
             "Cargo.toml",
             '[workspace]\nmembers = [".", "crates/molten-core"]\n'
-            '[workspace.metadata.octet]\ndefault_scope = ["-p", "molten"]\n'
+            '[workspace.metadata.octet]\ndefault_scope = ["-p", "molten", "-p", "molten-core"]\n'
             '[package]\nname = "molten"\n',
         )
         write(self.root, "crates/molten-core/Cargo.toml", '[package]\nname = "molten-core"\n')
@@ -392,24 +392,28 @@ class HegelCoverageTests(Fixture):
 
 
 SOURCE_A = "crates/molten-core/src/a.rs"
-LINES_A = "fn first() {\n    let a = 1;\n    value.unwrap();\n}\n\nfn second() {\n    let b = 2;\n    value.unwrap();\n}\n"
-# Lines FIRST and SECOND are identical `value.unwrap();` statements in different functions.
-FIRST, SECOND = 3, 8
+CODEC = "crates/molten-core/src/codec.rs"
 
 
-class OctetBaselineTests(Fixture):
+class OctetCleanTests(Fixture):
     SCOPE = "molten,molten-core"
 
-    def setUp(self) -> None:
-        super().setUp()
-        write(self.root, SOURCE_A, LINES_A)
-        write(self.root, "crates/molten-core/src/codec.rs", "pub fn planted(value: Option<u8>) -> u8 { value.unwrap() }\n")
-        write(self.root, "src/lib.rs", "fn main() { value.unwrap(); }\n")
+    def default_scope(self, scope: str) -> None:
+        write(
+            self.root,
+            "Cargo.toml",
+            '[workspace]\nmembers = [".", "crates/molten-core"]\n'
+            f"[workspace.metadata.octet]\ndefault_scope = [{scope}]\n"
+            '[package]\nname = "molten"\n',
+        )
 
-    def anchor(self, line: int, file: str = SOURCE_A) -> str:
-        return coverage.finding_anchor(self.root, file, line)
-
-    def artifacts(self, findings: list[tuple[str, str, str, int]], command: str = "cargo octet check -p molten -p molten-core") -> Path:
+    def artifacts(
+        self,
+        findings: list[tuple[str, str, str, int]],
+        command: str = "cargo octet check -p molten -p molten-core",
+        classification: str = "success",
+        total: int | None = None,
+    ) -> Path:
         directory = self.root / "octet"
         directory.mkdir(exist_ok=True)
         index = "".join(
@@ -417,111 +421,55 @@ class OctetBaselineTests(Fixture):
         )
         # Real summaries close the index with a `---` rule.
         (directory / "summary.txt").write_text(SUMMARY_HEADER.format(total=len(findings)) + index + "---\n")
-        status = {"total_findings": len(findings), "cargo_process_exit": {"classification": "success"}}
+        status = {
+            "total_findings": len(findings) if total is None else total,
+            "cargo_process_exit": {"classification": classification},
+        }
         (directory / "status.json").write_text(json.dumps(status))
         (directory / "command.txt").write_text(command + " --artifact-dir out\n")
         return directory
 
-    def check(self, artifacts: Path, *extra: str) -> tuple[int, list[str]]:
-        return run("--root", str(self.root), "octet-baseline", "check", "--artifacts", str(artifacts), "--scope", self.SCOPE, *extra)
+    def check(self, artifacts: Path, scope: str = SCOPE) -> tuple[int, list[str]]:
+        return run("--root", str(self.root), "octet-clean", "--artifacts", str(artifacts), "--scope", scope)
 
-    def write_baseline(self, artifacts: Path) -> tuple[int, list[str]]:
-        return run("--root", str(self.root), "octet-baseline", "write", "--artifacts", str(artifacts), "--scope", self.SCOPE)
+    def test_clean_run_over_every_member_passes(self):
+        self.assertEqual(self.check(self.artifacts([])), (0, []))
 
-    def recorded(self) -> Path:
-        artifacts = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, FIRST)] * 2)
-        self.assertEqual(self.write_baseline(artifacts), (0, []))
-        return artifacts
-
-    def baseline(self) -> dict:
-        return json.loads((self.root / "config/testing/octet-workspace-baseline.json").read_text())
-
-    def rewrite_baseline(self, document: dict) -> None:
-        (self.root / "config/testing/octet-workspace-baseline.json").write_text(json.dumps(document))
-
-    def test_written_baseline_records_identities_and_matches_its_run(self):
-        artifacts = self.recorded()
-        document = self.baseline()
-        self.assertEqual(document["total"], 2)
-        self.assertEqual(document["findings"], [
-            {"crate": "molten_core", "file": SOURCE_A, "lint": "no_unwrap", "anchor": self.anchor(FIRST), "count": 2}
-        ])
-        self.assertEqual(self.check(artifacts), (0, []))
-
-    def test_unrelated_line_shift_keeps_identity(self):
-        self.recorded()
-        write(self.root, SOURCE_A, "// unrelated\n// header\n// lines\n\n" + LINES_A)
-        self.assertEqual(self.check(self.artifacts([("no_unwrap", "molten_core", SOURCE_A, FIRST + 4)] * 2)), (0, []))
-
-    def swap(self, before: int, after: int) -> None:
-        artifacts = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, before)])
-        self.assertEqual(self.write_baseline(artifacts), (0, []))
-        swapped = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, after)])
-        key = f"molten_core:{SOURCE_A}:no_unwrap"
-        status, diagnostics = self.check(swapped)
+    def test_any_finding_in_any_member_denies(self):
+        artifacts = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, 3), ("bool_naming", "molten", "src/lib.rs", 7)])
         self.assertEqual(
-            (status, sorted(diagnostics)),
-            (1, [f"octet-baseline-stale:{key}:{self.anchor(before)}:1->0", f"octet-new-finding:{key}:{self.anchor(after)}:0->1"]),
+            self.check(artifacts),
+            (1, [f"octet-finding:molten_core:{SOURCE_A}:3:no_unwrap", "octet-finding:molten:src/lib.rs:7:bool_naming"]),
         )
 
-    def test_swapped_finding_on_an_identical_line_elsewhere_denies(self):
-        # Finding A on line FIRST is repaired and the same lint appears on the identical line SECOND in
-        # another function: the line text and the per-file count are unchanged.
-        lines = (self.root / SOURCE_A).read_text().splitlines()
-        self.assertEqual(lines[FIRST - 1], lines[SECOND - 1])
-        self.swap(FIRST, SECOND)
+    def test_planted_violation_is_the_only_diagnostic(self):
+        # `checks.octet-workspace` plants one molten-core violation and requires exactly this diagnostic.
+        planted = self.artifacts([("no_unwrap", "molten_core", CODEC, 12)], "cargo octet check -p molten-core")
+        self.assertEqual(self.check(planted, "molten-core"), (1, [f"octet-finding:molten_core:{CODEC}:12:no_unwrap"]))
 
-    def test_swapped_finding_between_identical_windows_denies(self):
-        # Every line's two-line context is identical too; only the ordinal tells the findings apart.
-        write(self.root, SOURCE_A, "value.unwrap();\n" * 7)
-        self.assertEqual(coverage.file_anchors(self.root / SOURCE_A)[2].split("#")[0], self.anchor(5).split("#")[0])
-        self.swap(3, 5)
-
-    def test_new_and_reduced_findings_both_deny(self):
-        self.recorded()
-        key = f"molten_core:{SOURCE_A}:no_unwrap:{self.anchor(FIRST)}"
-        more = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, FIRST)] * 3)
-        self.assertEqual(self.check(more), (1, [f"octet-baseline-total-mismatch:2!=3", f"octet-new-finding:{key}:2->3"]))
-        fewer = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, FIRST)])
-        self.assertEqual(self.check(fewer), (1, [f"octet-baseline-total-mismatch:2!=1", f"octet-baseline-stale:{key}:2->1"]))
-
-    def test_duplicate_rows_and_wrong_total_deny(self):
-        artifacts = self.recorded()
-        document = self.baseline()
-        row = dict(document["findings"][0], count=1)
-        self.rewrite_baseline(dict(document, findings=[row, row]))
-        key = f"molten_core:{SOURCE_A}:no_unwrap:{self.anchor(FIRST)}"
-        self.assertEqual(self.check(artifacts), (1, [f"octet-baseline-duplicate-row:{key}"]))
-        self.rewrite_baseline(dict(document, total=5))
-        self.assertEqual(self.check(artifacts), (1, ["octet-baseline-total-mismatch:5!=2"]))
-
-    def test_old_schema_and_unanchored_findings_deny(self):
-        artifacts = self.recorded()
-        self.rewrite_baseline(dict(self.baseline(), schema="molten-octet-workspace-baseline-v1"))
-        status, diagnostics = self.check(artifacts)
-        self.assertEqual((status, diagnostics[0]), (1, f"octet-baseline-schema:molten-octet-workspace-baseline-v1!={coverage.BASELINE_SCHEMA}"))
-        beyond = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, 99)])
-        self.assertEqual(self.write_baseline(beyond), (1, [f"octet-finding-unanchored:molten_core:{SOURCE_A}:99:no_unwrap"]))
-
-    def test_zero_debt_crate_and_narrowed_scope_deny(self):
-        artifacts = self.artifacts([("no_unwrap", "molten", "src/lib.rs", 1)])
-        self.assertEqual(self.write_baseline(artifacts), (1, ["octet-zero-debt-crate-has-findings:molten:src/lib.rs:no_unwrap"]))
-        self.recorded()
-        narrowed = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, FIRST)] * 2, "cargo octet check -p molten")
+    def test_narrowed_run_scope_denies(self):
+        narrowed = self.artifacts([], "cargo octet check -p molten")
         self.assertEqual(self.check(narrowed), (1, ["octet-scope-missing-member:molten-core"]))
 
-    def test_crate_filter_compares_only_the_selected_crate(self):
-        self.recorded()
-        codec = "crates/molten-core/src/codec.rs"
-        planted = self.artifacts(
-            [("no_unwrap", "molten_core", SOURCE_A, FIRST)] * 2 + [("no_unwrap", "molten_core", codec, 1)],
-            "cargo octet check -p molten-core",
+    def test_member_outside_default_scope_denies(self):
+        self.default_scope('"-p", "molten"')
+        self.assertEqual(self.check(self.artifacts([])), (1, ["octet-default-scope-missing-member:molten-core"]))
+        self.default_scope('"--package", "molten", "-p", "molten-core"')
+        self.assertEqual(self.check(self.artifacts([])), (0, []))
+
+    def test_failed_cargo_and_incomplete_index_deny(self):
+        self.assertEqual(self.check(self.artifacts([], classification="failure")), (1, ["octet-cargo-process-failed"]))
+        incomplete = self.artifacts([("no_unwrap", "molten_core", SOURCE_A, 3)], total=2)
+        self.assertEqual(
+            self.check(incomplete),
+            (1, ["octet-index-incomplete:2!=1", f"octet-finding:molten_core:{SOURCE_A}:3:no_unwrap"]),
         )
-        status, diagnostics = run(
-            "--root", str(self.root), "octet-baseline", "check", "--artifacts", str(planted),
-            "--scope", "molten-core", "--crate", "molten_core",
-        )
-        self.assertEqual((status, diagnostics), (1, [f"octet-new-finding:molten_core:{codec}:no_unwrap:{self.anchor(1, codec)}:0->1"]))
+
+    def test_unparsed_index_line_fails(self):
+        artifacts = self.artifacts([])
+        (artifacts / "summary.txt").write_text(SUMMARY_HEADER.format(total=1) + "  F1 malformed\n---\n")
+        with self.assertRaises(ValueError):
+            self.check(artifacts)
 
 
 if __name__ == "__main__":

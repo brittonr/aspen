@@ -11,6 +11,8 @@ license = "AGPL-3.0-or-later"
 [workspace.metadata.octet]
 default_scope = [
   "-p", "molten",
+  "-p", "molten-core",
+  "-p", "molten-release-policy",
   "-p", "molten-node-host",
   "-p", "molten-preserves-core",
   "-p", "molten-capability-authority-core",

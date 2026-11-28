@@ -19,12 +19,11 @@ Subcommands (each exits 1 with one diagnostic per line on stderr when it denies)
                          classification records why it cannot.
   hegel-coverage         `crates/molten-core` declares at least one `#[hegel::test]` property and, with
                          `--junit`, every declared property executed and passed.
-  octet-baseline         Workspace Octet findings match the reviewed baseline of individual finding
-                         identities exactly (`check`), or rewrite that baseline from a fresh run (`write`).
-                         An identity is crate, file, lint, and an anchor: a hash of the finding's
-                         whitespace-normalized line with its two nearest non-blank lines above and below, plus
-                         that window's ordinal among identical windows in the file. It survives unrelated line
-                         shifts, and a finding repaired on one line cannot hide a new one on an identical line.
+  octet-clean            A workspace Octet run reports no finding in any crate. It must select every listed
+                         member with `-p`, its cargo process must succeed, and its index must list every counted
+                         finding. Every workspace member must also be in `[workspace.metadata.octet]
+                         default_scope`, which plain `cargo octet check`, the strict source gate and the
+                         startup binding read.
 
 r[impl molten.testing.ci_workspace_member_coverage]
 r[impl molten.testing.feature_and_ignore_ci_accounting]
@@ -32,8 +31,6 @@ r[impl molten.testing.molten_core_hegel_properties]
 r[impl molten.evidence_gates.ci_octet_and_cairn_hermetic]
 """
 import argparse
-import bisect
-import hashlib
 import json
 import os
 import re
@@ -81,23 +78,6 @@ FEATURE_CRATE_CFG = re.compile(r"^\s*#!\[cfg\((?!not\()(?P<predicate>[^\]]*\bfea
 FEATURE_DISPOSITIONS = ("ignored-inventory", "environment-blocked")
 OCTET_INDEX_LINE = re.compile(
     r"^\s*F\d+\s+(?P<lint>[a-z_]+)\s+(?P<crate>[A-Za-z0-9_-]+)\s+(?P<file>\S+?):(?P<line>\d+)\s*$"
-)
-# Members whose Octet debt is pinned at zero: every package in `[workspace.metadata.octet] default_scope`,
-# which the strict source gate checks with plain `cargo octet check`. Any finding in them fails regardless
-# of the baseline. Octet names library targets with underscores, so both spellings are pinned.
-def octet_zero_crates(root: Path) -> set[str]:
-    manifest = tomllib.loads((root / "Cargo.toml").read_text())
-    scope = manifest.get("workspace", {}).get("metadata", {}).get("octet", {}).get("default_scope", [])
-    packages = {value for flag, value in zip(scope, scope[1:]) if flag in ("-p", "--package")}
-    return packages | {package.replace("-", "_") for package in packages}
-
-
-BASELINE_SCHEMA = "molten-octet-workspace-baseline-v3"
-ANCHOR_CONTEXT = 2
-ANCHOR_DESCRIPTION = (
-    "sha256, first 16 hex digits, of the finding's whitespace-normalized source line together with the nearest "
-    f"{ANCHOR_CONTEXT} non-blank lines above and below it, then '#' and the 1-based ordinal of that window among "
-    "identical windows in the file"
 )
 
 
@@ -615,65 +595,6 @@ def hegel_coverage(root: Path, junit: Path | None) -> list[str]:
     return diagnostics
 
 
-def file_anchors(path: Path) -> list[str]:
-    """Anchor of every line: a hash of the line and its non-blank neighbours, plus the window's ordinal."""
-    lines = [" ".join(line.split()) for line in path.read_text(errors="replace").splitlines()] or [""]
-    non_blank = [index for index, text in enumerate(lines) if text]
-    anchors = []
-    seen: dict[str, int] = {}
-    for index, text in enumerate(lines):
-        position = bisect.bisect_left(non_blank, index)
-        above = non_blank[max(position - ANCHOR_CONTEXT, 0) : position]
-        below = non_blank[bisect.bisect_right(non_blank, index) :][:ANCHOR_CONTEXT]
-        window = [lines[other] for other in above] + [text] + [lines[other] for other in below]
-        digest = hashlib.sha256("\n".join(window).encode()).hexdigest()[:16]
-        seen[digest] = seen.get(digest, 0) + 1
-        anchors.append(f"sha256:{digest}#{seen[digest]}")
-    return anchors
-
-
-def finding_anchor(root: Path, file: str, line: int, cache: dict[str, list[str] | None] | None = None) -> str | None:
-    cache = {} if cache is None else cache
-    if file not in cache:
-        path = root / file
-        cache[file] = file_anchors(path) if path.is_file() else None
-    anchors = cache[file]
-    if anchors is None or not 1 <= line <= len(anchors):
-        return None
-    return anchors[line - 1]
-
-
-Identity = tuple[str, str, str, str]
-
-
-def octet_identities(root: Path, summary: Path) -> tuple[dict[Identity, int], int, list[str]]:
-    """Count each (crate, file, lint, anchor) identity in the summary index; also the index size."""
-    counts: dict[Identity, int] = {}
-    cache: dict[str, list[str] | None] = {}
-    diagnostics = []
-    indexed = 0
-    in_index = False
-    for line in summary.read_text().splitlines():
-        if line.strip() == "Index:":
-            in_index = True
-            continue
-        if not in_index or not line.strip():
-            continue
-        if line.strip() == "---":
-            break
-        match = OCTET_INDEX_LINE.match(line)
-        if match is None:
-            raise ValueError(f"unparsed Octet index line: {line!r}")
-        indexed += 1
-        crate, file, lint = match.group("crate"), match.group("file"), match.group("lint")
-        anchor = finding_anchor(root, file, int(match.group("line")), cache)
-        if anchor is None:
-            diagnostics.append(f"octet-finding-unanchored:{crate}:{file}:{match.group('line')}:{lint}")
-            continue
-        counts[(crate, file, lint, anchor)] = counts.get((crate, file, lint, anchor), 0) + 1
-    return counts, indexed, diagnostics
-
-
 def octet_status(artifacts: Path, indexed: int, scope: list[str]) -> list[str]:
     diagnostics = []
     status = json.loads((artifacts / "status.json").read_text())
@@ -689,67 +610,42 @@ def octet_status(artifacts: Path, indexed: int, scope: list[str]) -> list[str]:
     return diagnostics
 
 
-def baseline_identities(baseline: Path) -> tuple[dict[Identity, int], int, list[str]]:
-    """Recorded identity counts and `total`; diagnoses schema, duplicate rows, bad counts, and total drift."""
-    document = json.loads(baseline.read_text())
-    if document.get("schema") != BASELINE_SCHEMA:
-        return {}, 0, [f"octet-baseline-schema:{document.get('schema')}!={BASELINE_SCHEMA}"]
-    recorded: dict[Identity, int] = {}
-    diagnostics = []
-    for row in document.get("findings", []):
-        key = (row.get("crate", ""), row.get("file", ""), row.get("lint", ""), row.get("anchor", ""))
-        count = row.get("count")
-        if key in recorded:
-            diagnostics.append(f"octet-baseline-duplicate-row:{':'.join(key)}")
-        if not isinstance(count, int) or isinstance(count, bool) or count < 1 or not all(key):
-            diagnostics.append(f"octet-baseline-invalid-row:{':'.join(key)}:{count}")
+def octet_default_scope(root: Path) -> set[str]:
+    """Packages that `[workspace.metadata.octet] default_scope` selects with `-p`."""
+    manifest = tomllib.loads((root / "Cargo.toml").read_text())
+    scope = manifest.get("workspace", {}).get("metadata", {}).get("octet", {}).get("default_scope", [])
+    return {value for flag, value in zip(scope, scope[1:]) if flag in ("-p", "--package")}
+
+
+def octet_findings(summary: Path) -> list[str]:
+    """Every finding in the summary index as `crate:file:line:lint`."""
+    findings = []
+    in_index = False
+    for line in summary.read_text().splitlines():
+        if line.strip() == "Index:":
+            in_index = True
             continue
-        recorded[key] = recorded.get(key, 0) + count
-    total = document.get("total")
-    if total != sum(recorded.values()):
-        diagnostics.append(f"octet-baseline-total-mismatch:{total}!={sum(recorded.values())}")
-    return recorded, total if isinstance(total, int) else -1, diagnostics
+        if not in_index or not line.strip():
+            continue
+        if line.strip() == "---":
+            break
+        match = OCTET_INDEX_LINE.match(line)
+        if match is None:
+            raise ValueError(f"unparsed Octet index line: {line!r}")
+        findings.append(":".join(match.group("crate", "file", "line", "lint")))
+    return findings
 
 
-def octet_check(root: Path, artifacts: Path, baseline: Path, scope: list[str], crates: list[str]) -> list[str]:
-    counts, indexed, diagnostics = octet_identities(root, artifacts / "summary.txt")
-    diagnostics += octet_status(artifacts, indexed, scope)
-    expected, total, problems = baseline_identities(baseline)
-    diagnostics += problems
-    if crates:
-        counts = {key: value for key, value in counts.items() if key[0] in crates}
-        expected = {key: value for key, value in expected.items() if key[0] in crates}
-    elif not problems and total != indexed:
-        diagnostics.append(f"octet-baseline-total-mismatch:{total}!={indexed}")
-    for key in sorted(expected):
-        if key[0] in octet_zero_crates(root):
-            diagnostics.append(f"octet-baseline-admits-zero-debt-crate:{':'.join(key)}")
-    for key in sorted(set(counts) | set(expected)):
-        actual, recorded = counts.get(key, 0), expected.get(key, 0)
-        if actual > recorded:
-            diagnostics.append(f"octet-new-finding:{':'.join(key)}:{recorded}->{actual}")
-        elif actual < recorded:
-            diagnostics.append(f"octet-baseline-stale:{':'.join(key)}:{recorded}->{actual}")
-    return diagnostics
-
-
-def octet_write(root: Path, artifacts: Path, baseline: Path, scope: list[str]) -> list[str]:
-    counts, indexed, diagnostics = octet_identities(root, artifacts / "summary.txt")
-    diagnostics += octet_status(artifacts, indexed, scope)
-    zero_crates = octet_zero_crates(root)
+def octet_clean(root: Path, artifacts: Path, scope: list[str]) -> list[str]:
+    findings = octet_findings(artifacts / "summary.txt")
+    diagnostics = octet_status(artifacts, len(findings), scope)
+    default_scope = octet_default_scope(root)
     diagnostics += [
-        f"octet-zero-debt-crate-has-findings:{key[0]}:{key[1]}:{key[2]}" for key in counts if key[0] in zero_crates
+        f"octet-default-scope-missing-member:{member}"
+        for member in workspace_members(root)
+        if member not in default_scope
     ]
-    if diagnostics:
-        return diagnostics
-    rows = [
-        {"crate": crate, "file": file, "lint": lint, "anchor": anchor, "count": count}
-        for (crate, file, lint, anchor), count in sorted(counts.items())
-    ]
-    document = {"schema": BASELINE_SCHEMA, "anchor": ANCHOR_DESCRIPTION, "total": indexed, "findings": rows}
-    baseline.parent.mkdir(parents=True, exist_ok=True)
-    baseline.write_text(json.dumps(document, indent=1) + "\n")
-    return []
+    return diagnostics + [f"octet-finding:{finding}" for finding in findings]
 
 
 def parser() -> argparse.ArgumentParser:
@@ -776,12 +672,9 @@ def parser() -> argparse.ArgumentParser:
     features.add_argument("--out", type=Path, required=True)
     hegel = commands.add_parser("hegel-coverage")
     hegel.add_argument("--junit", type=Path)
-    octet = commands.add_parser("octet-baseline")
-    octet.add_argument("mode", choices=("check", "write"))
+    octet = commands.add_parser("octet-clean")
     octet.add_argument("--artifacts", type=Path, required=True)
-    octet.add_argument("--baseline", type=Path, default=Path("config/testing/octet-workspace-baseline.json"))
     octet.add_argument("--scope", default="", help="comma-separated packages the run must select with -p")
-    octet.add_argument("--crate", action="append", default=[], help="compare only these Octet crate names")
     return parser
 
 
@@ -801,9 +694,7 @@ def main(argv: list[str]) -> int:
     if arguments.command == "hegel-coverage":
         return fail(hegel_coverage(root, arguments.junit))
     scope = [member for member in arguments.scope.split(",") if member]
-    if arguments.mode == "write":
-        return fail(octet_write(root, arguments.artifacts, root / arguments.baseline, scope))
-    return fail(octet_check(root, arguments.artifacts, root / arguments.baseline, scope, arguments.crate))
+    return fail(octet_clean(root, arguments.artifacts, scope))
 
 
 if __name__ == "__main__":
