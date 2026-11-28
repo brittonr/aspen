@@ -1,15 +1,8 @@
-use super::AdmittedTimeProfile;
-use super::TimeProfileKind;
-use super::valid_time_id;
-use super::valid_time_ref;
+mod sampling;
+
+pub use sampling::*;
 
 const CHOICE_SAMPLE_BYTES: u64 = 8;
-const SPLITMIX_GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
-const SPLITMIX_MIX_A: u64 = 0xBF58_476D_1CE4_E5B9;
-const SPLITMIX_MIX_B: u64 = 0x94D0_49BB_1331_11EB;
-const SPLITMIX_SHIFT_A: u32 = 30;
-const SPLITMIX_SHIFT_B: u32 = 27;
-const SPLITMIX_SHIFT_C: u32 = 31;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntropyMode {
@@ -136,7 +129,7 @@ pub enum EntropyError {
 
 // r[impl molten.fabric_time.entropy]
 pub fn open_entropy_stream(
-    profile: &AdmittedTimeProfile,
+    profile: &super::AdmittedTimeProfile,
     active_generation: u64,
     request: &EntropyStreamRequest,
 ) -> Result<EntropyStreamState, EntropyError> {
@@ -144,8 +137,8 @@ pub fn open_entropy_stream(
         return Err(EntropyError::ProfileMismatch);
     }
     let expected_mode = match profile.kind {
-        TimeProfileKind::Live => EntropyMode::ProductionCryptographic,
-        TimeProfileKind::DeterministicSimulation => EntropyMode::DeterministicSimulation,
+        super::TimeProfileKind::Live => EntropyMode::ProductionCryptographic,
+        super::TimeProfileKind::DeterministicSimulation => EntropyMode::DeterministicSimulation,
     };
     if request.mode != expected_mode {
         return Err(EntropyError::WrongMode {
@@ -153,13 +146,13 @@ pub fn open_entropy_stream(
             actual: request.mode,
         });
     }
-    if !valid_time_id(&request.stream_id) {
+    if !super::valid_time_id(&request.stream_id) {
         return Err(EntropyError::MalformedStreamId(request.stream_id.clone()));
     }
-    if !valid_time_id(&request.purpose) {
+    if !super::valid_time_id(&request.purpose) {
         return Err(EntropyError::MalformedPurpose(request.purpose.clone()));
     }
-    if !valid_time_ref(&request.capability_ref) {
+    if !super::valid_time_ref(&request.capability_ref) {
         return Err(EntropyError::MalformedCapabilityRef(request.capability_ref.clone()));
     }
     if request.generation == 0 {
@@ -170,7 +163,7 @@ pub fn open_entropy_stream(
         EntropyMode::DeterministicSimulation => {
             let seed_ref =
                 request.explicit_simulation_seed_ref.clone().ok_or(EntropyError::MissingSimulationSeedRef)?;
-            if !valid_time_ref(&seed_ref) {
+            if !super::valid_time_ref(&seed_ref) {
                 return Err(EntropyError::MalformedSimulationSeedRef(seed_ref));
             }
             (
@@ -200,51 +193,6 @@ pub fn open_entropy_stream(
     })
 }
 
-pub fn draw_deterministic_entropy(
-    profile: &AdmittedTimeProfile,
-    active_generation: u64,
-    state: &EntropyStreamState,
-    request: EntropyRequest,
-) -> Result<EntropyTransition, EntropyError> {
-    validate_request(profile, active_generation, state, request)?;
-    if state.mode != EntropyMode::DeterministicSimulation {
-        return Err(EntropyError::WrongMode {
-            expected: EntropyMode::DeterministicSimulation,
-            actual: state.mode,
-        });
-    }
-    let byte_count = request.requested_bytes();
-    let output_len = usize::try_from(byte_count).map_err(|_| EntropyError::Overflow)?;
-    let seed = state.deterministic_state.ok_or(EntropyError::MissingSimulationSeed)?;
-    let bytes = deterministic_stream_bytes(seed, state.position_bytes, output_len)?;
-    finish_entropy_transition(state, request, bytes, Some(seed))
-}
-
-// The production shell obtains cryptographic bytes externally and supplies
-// them here. This core validates purpose, capability, generation, and bounds;
-// it neither reads ambient entropy nor treats output bytes as evidence.
-pub fn consume_production_entropy(
-    profile: &AdmittedTimeProfile,
-    active_generation: u64,
-    state: &EntropyStreamState,
-    request: EntropyRequest,
-    supplied_secret_bytes: Vec<u8>,
-) -> Result<EntropyTransition, EntropyError> {
-    validate_request(profile, active_generation, state, request)?;
-    if state.mode != EntropyMode::ProductionCryptographic {
-        return Err(EntropyError::WrongMode {
-            expected: EntropyMode::ProductionCryptographic,
-            actual: state.mode,
-        });
-    }
-    let actual = u64::try_from(supplied_secret_bytes.len()).map_err(|_| EntropyError::Overflow)?;
-    let expected = request.requested_bytes();
-    if actual != expected {
-        return Err(EntropyError::SuppliedByteCountMismatch { expected, actual });
-    }
-    finish_entropy_transition(state, request, supplied_secret_bytes, None)
-}
-
 // r[impl molten.fabric_time.entropy_capability_evidence]
 pub fn entropy_evidence_metadata(
     previous: &EntropyStreamState,
@@ -272,7 +220,7 @@ pub fn verify_entropy_evidence_capability(
     admitted: &EntropyStreamState,
     recorded_capability_ref: &str,
 ) -> Result<(), EntropyError> {
-    if !valid_time_ref(recorded_capability_ref) {
+    if !super::valid_time_ref(recorded_capability_ref) {
         return Err(EntropyError::MalformedCapabilityRef(recorded_capability_ref.to_string()));
     }
     if recorded_capability_ref != admitted.capability_ref {
@@ -282,97 +230,6 @@ pub fn verify_entropy_evidence_capability(
         });
     }
     Ok(())
-}
-
-fn validate_request(
-    profile: &AdmittedTimeProfile,
-    active_generation: u64,
-    state: &EntropyStreamState,
-    request: EntropyRequest,
-) -> Result<(), EntropyError> {
-    if state.profile_ref != profile.profile_ref {
-        return Err(EntropyError::ProfileMismatch);
-    }
-    ensure_generation(active_generation, state.generation)?;
-    let request_bytes = request.requested_bytes();
-    if request_bytes == 0 {
-        return Err(EntropyError::EmptyRequest);
-    }
-    if matches!(request, EntropyRequest::BoundedChoice { upper_exclusive: 0 }) {
-        return Err(EntropyError::InvalidChoiceBound);
-    }
-    if request_bytes > profile.max_entropy_request_bytes {
-        return Err(EntropyError::RequestLimitExceeded {
-            actual: request_bytes,
-            maximum: profile.max_entropy_request_bytes,
-        });
-    }
-    let total = state.position_bytes.checked_add(request_bytes).ok_or(EntropyError::Overflow)?;
-    if total > profile.max_entropy_total_bytes {
-        return Err(EntropyError::TotalLimitExceeded {
-            actual: total,
-            maximum: profile.max_entropy_total_bytes,
-        });
-    }
-    Ok(())
-}
-
-fn finish_entropy_transition(
-    state: &EntropyStreamState,
-    request: EntropyRequest,
-    bytes: Vec<u8>,
-    deterministic_state: Option<u64>,
-) -> Result<EntropyTransition, EntropyError> {
-    let request_bytes = request.requested_bytes();
-    let mut next = state.clone();
-    next.position_bytes = next.position_bytes.checked_add(request_bytes).ok_or(EntropyError::Overflow)?;
-    next.deterministic_state = deterministic_state;
-    let value = match request {
-        EntropyRequest::Bytes { .. } => EntropyValue::Bytes(bytes),
-        EntropyRequest::BoundedChoice { upper_exclusive } => {
-            let sample_bytes: [u8; CHOICE_SAMPLE_BYTES as usize] =
-                bytes.as_slice().try_into().map_err(|_| EntropyError::Overflow)?;
-            let sample = u64::from_le_bytes(sample_bytes);
-            EntropyValue::Choice(bounded_choice(sample, upper_exclusive))
-        }
-    };
-    Ok(EntropyTransition {
-        next,
-        value,
-        request_bytes,
-    })
-}
-
-fn deterministic_stream_bytes(seed: u64, start_position: u64, output_len: usize) -> Result<Vec<u8>, EntropyError> {
-    let mut bytes = Vec::with_capacity(output_len);
-    let mut absolute = start_position;
-    while bytes.len() < output_len {
-        let block_index = absolute / CHOICE_SAMPLE_BYTES;
-        let byte_index = usize::try_from(absolute % CHOICE_SAMPLE_BYTES).map_err(|_| EntropyError::Overflow)?;
-        let prior_blocks = SPLITMIX_GAMMA.wrapping_mul(block_index);
-        let mut generator = seed.wrapping_add(prior_blocks);
-        let sample_bytes = splitmix64_next(&mut generator).to_le_bytes();
-        let remaining = output_len - bytes.len();
-        let take = remaining.min(sample_bytes.len() - byte_index);
-        bytes.extend_from_slice(&sample_bytes[byte_index..byte_index + take]);
-        absolute = absolute
-            .checked_add(u64::try_from(take).map_err(|_| EntropyError::Overflow)?)
-            .ok_or(EntropyError::Overflow)?;
-    }
-    Ok(bytes)
-}
-
-fn splitmix64_next(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(SPLITMIX_GAMMA);
-    let mut mixed = *state;
-    mixed = (mixed ^ (mixed >> SPLITMIX_SHIFT_A)).wrapping_mul(SPLITMIX_MIX_A);
-    mixed = (mixed ^ (mixed >> SPLITMIX_SHIFT_B)).wrapping_mul(SPLITMIX_MIX_B);
-    mixed ^ (mixed >> SPLITMIX_SHIFT_C)
-}
-
-fn bounded_choice(sample: u64, upper_exclusive: u64) -> u64 {
-    let product = u128::from(sample) * u128::from(upper_exclusive);
-    (product >> u64::BITS) as u64
 }
 
 fn ensure_generation(expected: u64, actual: u64) -> Result<(), EntropyError> {

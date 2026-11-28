@@ -45,6 +45,8 @@ use crate::no_std_prelude::*;
 
 pub mod accumulate;
 pub mod addressable_actor;
+#[path = "fabric_time/mod.rs"]
+mod clockwork;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
 pub mod codec;
@@ -91,7 +93,10 @@ mod sandbox;
 pub mod fabric_simulation {
     pub use super::sandbox::*;
 }
-pub mod fabric_time;
+// Facade for the internal `clockwork` mount.
+pub mod fabric_time {
+    pub use super::clockwork::*;
+}
 pub mod fabric_transport;
 pub mod federation;
 #[cfg(feature = "std")]

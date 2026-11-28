@@ -1,10 +1,8 @@
 //! Bounded batch admission, expiry-aware release, and operator status.
 
-use super::*;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatchRequest {
-    pub items: Vec<ReservationRequest>,
+    pub items: Vec<super::ReservationRequest>,
     pub max_items: usize,
     pub max_bytes: u64,
     pub max_waiting_ticks: u64,
@@ -13,9 +11,9 @@ pub struct BatchRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatchItemOutcome {
     pub job_id: String,
-    pub outcome: ReservationOutcome,
-    pub issue: Option<ReservationIssue>,
-    pub reservation: Option<ReservationRecord>,
+    pub outcome: super::ReservationOutcome,
+    pub issue: Option<super::ReservationIssue>,
+    pub reservation: Option<super::ReservationRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +51,7 @@ pub enum ExpiryOutcome {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpiryTransition {
-    pub next: ReservationState_,
+    pub next: super::ReservationState_,
     pub outcome: ExpiryOutcome,
     pub issue: Option<ExpiryIssue>,
 }
@@ -81,11 +79,14 @@ pub struct ReservationStatus {
 
 /// Admits a bounded batch and evaluates every item independently.
 // r[impl molten.reservation_command.bounded_batches]
-pub fn admit_batch(state: &ReservationState_, request: &BatchRequest) -> Result<BatchOutcome, BatchIssue> {
-    if request.items.len() > request.max_items || request.items.len() > MAX_RESERVATION_BATCH_ITEMS {
+pub fn admit_batch(
+    state: &super::ReservationState_,
+    request: &BatchRequest,
+) -> Result<super::BatchOutcome, BatchIssue> {
+    if request.items.len() > request.max_items || request.items.len() > super::MAX_RESERVATION_BATCH_ITEMS {
         return Err(BatchIssue::TooManyItems {
             items: request.items.len(),
-            maximum: request.max_items.min(MAX_RESERVATION_BATCH_ITEMS),
+            maximum: request.max_items.min(super::MAX_RESERVATION_BATCH_ITEMS),
         });
     }
     let mut bytes = 0_u64;
@@ -112,7 +113,7 @@ pub fn admit_batch(state: &ReservationState_, request: &BatchRequest) -> Result<
     for item in &request.items {
         // Each item is its own atomic command. A batch never enlarges the set
         // of operations that commit together.
-        match apply_reservation(&next, item) {
+        match super::apply_reservation(&next, item) {
             Ok(transition) => {
                 let outcome = BatchItemOutcome {
                     job_id: item.job_id.clone(),
@@ -126,17 +127,17 @@ pub fn admit_batch(state: &ReservationState_, request: &BatchRequest) -> Result<
             Err(issue) => {
                 items.push(BatchItemOutcome {
                     job_id: item.job_id.clone(),
-                    outcome: ReservationOutcome::Rejected,
+                    outcome: super::ReservationOutcome::Rejected,
                     issue: Some(issue),
                     reservation: None,
                 });
             }
         }
     }
-    if !capacity_invariant_holds(&next) {
+    if !super::ledger::capacity_invariant_holds(&next) {
         return Err(BatchIssue::CapacityInvariantViolated);
     }
-    Ok(BatchOutcome { next, items })
+    Ok(super::BatchOutcome { next, items })
 }
 
 /// Marks an expired lease stale and releases its capacity only with an
@@ -149,13 +150,13 @@ pub fn admit_batch(state: &ReservationState_, request: &BatchRequest) -> Result<
 // r[impl molten.reservation_command.expiry_not_release]
 // r[impl molten.fabric_time.reservation_stale_release_and_worker_conservation]
 pub fn expire_reservation(
-    state: &ReservationState_,
+    state: &super::ReservationState_,
     expiry: &ReservationExpiry,
 ) -> Result<ExpiryTransition, ExpiryIssue> {
     let Some(index) = state.reservations.iter().position(|record| record.job_id == expiry.job_id) else {
         return Err(ExpiryIssue::UnknownJob(expiry.job_id.clone()));
     };
-    if state.reservations[index].state == ReservationState::Released {
+    if state.reservations[index].state == super::ReservationState::Released {
         return Err(ExpiryIssue::AlreadyReleased(expiry.job_id.clone()));
     }
     let mut next = state.clone();
@@ -165,11 +166,11 @@ pub fn expire_reservation(
             ExpiryOutcome::Released
         }
         None => {
-            next.reservations[index].state = ReservationState::Stale;
+            next.reservations[index].state = super::ReservationState::Stale;
             ExpiryOutcome::StaleCapacityRetained
         }
     };
-    if !capacity_invariant_holds(&next) {
+    if !super::ledger::capacity_invariant_holds(&next) {
         return Err(ExpiryIssue::CapacityInvariantViolated);
     }
     Ok(ExpiryTransition {
@@ -180,7 +181,7 @@ pub fn expire_reservation(
 }
 
 /// Returns one held reservation's capacity to the pool and its assigned worker.
-fn release_held_capacity(next: &mut ReservationState_, index: usize) -> Result<(), ExpiryIssue> {
+fn release_held_capacity(next: &mut super::ReservationState_, index: usize) -> Result<(), ExpiryIssue> {
     let record = next.reservations[index].clone();
     let requirements = record.requirements;
     let Some(worker) = next.workers.iter_mut().find(|worker| worker.worker_id == record.worker_id) else {
@@ -197,23 +198,23 @@ fn release_held_capacity(next: &mut ReservationState_, index: usize) -> Result<(
         pool.allocated_units.checked_sub(requirements.units).ok_or(ExpiryIssue::CapacityInvariantViolated)?;
     pool.allocated_bytes =
         pool.allocated_bytes.checked_sub(requirements.bytes).ok_or(ExpiryIssue::CapacityInvariantViolated)?;
-    next.reservations[index].state = ReservationState::Released;
+    next.reservations[index].state = super::ReservationState::Released;
     Ok(())
 }
 
 /// The operator-visible capacity status, including the shortfall behind stale
 /// reservations that cannot be released yet.
-pub fn reservation_status(state: &ReservationState_) -> ReservationStatus {
+pub fn reservation_status(state: &super::ReservationState_) -> ReservationStatus {
     let stale_units = state
         .reservations
         .iter()
-        .filter(|record| record.state == ReservationState::Stale)
+        .filter(|record| record.state == super::ReservationState::Stale)
         .map(|record| record.requirements.units)
         .sum::<u64>();
     let stale_bytes = state
         .reservations
         .iter()
-        .filter(|record| record.state == ReservationState::Stale)
+        .filter(|record| record.state == super::ReservationState::Stale)
         .map(|record| record.requirements.bytes)
         .sum::<u64>();
     ReservationStatus {
@@ -229,16 +230,8 @@ pub fn reservation_status(state: &ReservationState_) -> ReservationStatus {
 
 fn fact_is_admitted(fact: &EnforcementFact) -> bool {
     match fact {
-        EnforcementFact::ObservedStop { observation_ref } => valid_time_ref(observation_ref),
-        EnforcementFact::FencingTakeover { authority_ref } => valid_time_ref(authority_ref),
+        EnforcementFact::ObservedStop { observation_ref } => super::super::valid_time_ref(observation_ref),
+        EnforcementFact::FencingTakeover { authority_ref } => super::super::valid_time_ref(authority_ref),
         EnforcementFact::NonExternalWork => true,
     }
-}
-
-fn valid_time_ref(value: &str) -> bool {
-    let Some(hex) = value.strip_prefix("blake3:") else {
-        return false;
-    };
-    const BLAKE3_HEX_BYTES: usize = 64;
-    hex.len() == BLAKE3_HEX_BYTES && hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }

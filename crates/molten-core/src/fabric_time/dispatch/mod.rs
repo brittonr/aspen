@@ -1,9 +1,12 @@
 pub mod capacity;
-mod decision;
-pub use decision::*;
+mod guards;
+mod ranking;
+mod staging;
+mod upkeep;
 
-use super::AdmittedTimeProfile;
-use super::valid_time_id;
+pub use ranking::*;
+pub use staging::*;
+pub use upkeep::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RunnableKey {
@@ -186,7 +189,7 @@ pub enum SchedulerError {
     Overflow,
 }
 
-pub fn new_scheduler_state(profile: &AdmittedTimeProfile, generation: u64) -> SchedulerState {
+pub fn new_scheduler_state(profile: &super::AdmittedTimeProfile, generation: u64) -> SchedulerState {
     SchedulerState {
         profile_ref: profile.profile_ref.clone(),
         generation,
@@ -201,7 +204,7 @@ pub fn new_scheduler_state(profile: &AdmittedTimeProfile, generation: u64) -> Sc
 
 // r[impl molten.fabric_time.scheduler]
 pub fn apply_scheduler_command(
-    profile: &AdmittedTimeProfile,
+    profile: &super::AdmittedTimeProfile,
     policy: SchedulerPolicy,
     state: &SchedulerState,
     active_generation: u64,
@@ -213,18 +216,23 @@ pub fn apply_scheduler_command(
     Ok(SchedulerTransition {
         next,
         action,
-        runnable: command_key(command).clone(),
+        runnable: guards::command_key(command).clone(),
     })
 }
 
 pub fn choose_runnable(
-    profile: &AdmittedTimeProfile,
+    profile: &super::AdmittedTimeProfile,
     policy: SchedulerPolicy,
     state: &SchedulerState,
     active_generation: u64,
     recorded_choice: Option<&RunnableKey>,
 ) -> Result<SchedulerSelection, SchedulerError> {
-    let decision = preview_runnable_choice(profile, policy, state, active_generation, recorded_choice, None)?;
+    let decision = preview_runnable_choice(profile, state, ChoiceInput {
+        policy,
+        active_generation,
+        recorded_choice,
+        ready_indices: None,
+    })?;
     let selected = state.runnables[decision.index].as_ref().ok_or(SchedulerError::NoReadyRunnable)?.key.clone();
     let choice_sequence = decision.choice_sequence;
     let eligible_count = decision.eligible_count;
@@ -238,130 +246,11 @@ pub fn choose_runnable(
     })
 }
 
-pub fn cleanup_scheduler_generation(state: &SchedulerState, generation: u64) -> Result<SchedulerState, SchedulerError> {
-    let mut next = state.clone();
-    cleanup_scheduler_generation_in_place(&mut next, generation)?;
-    Ok(next)
-}
-
-// r[impl molten.audit_f11.retention]
-// r[impl molten.audit_f11.atomicity]
-pub fn cleanup_scheduler_generation_in_place(
-    state: &mut SchedulerState,
-    generation: u64,
-) -> Result<(), SchedulerError> {
-    let affected = u64::try_from(
-        state
-            .runnables
-            .iter()
-            .flatten()
-            .filter(|runnable| runnable.key.generation == generation && runnable.terminal_sequence.is_none())
-            .count(),
-    )
-    .map_err(|_| SchedulerError::Overflow)?;
-    state.next_terminal_sequence.checked_add(affected).ok_or(SchedulerError::Overflow)?;
-    for runnable in state.runnables.iter_mut().flatten() {
-        if runnable.key.generation == generation && runnable.terminal_sequence.is_none() {
-            runnable.phase = RunnablePhase::Cancelled;
-            runnable.terminal_sequence = Some(state.next_terminal_sequence);
-            state.next_terminal_sequence += 1;
-        }
-    }
-    reclaim_terminal_history(state);
-    Ok(())
-}
-
-// Terminal positions are unique and contiguous. Keeping the last admitted window
-// reclaims oldest terminals in one pass without moving any occupied slot.
-fn reclaim_terminal_history(state: &mut SchedulerState) {
-    let oldest_retained = state.next_terminal_sequence.saturating_sub(state.terminal_retention_limit);
-    for slot in &mut state.runnables {
-        if slot
-            .as_ref()
-            .and_then(|runnable| runnable.terminal_sequence)
-            .is_some_and(|sequence| sequence < oldest_retained)
-        {
-            *slot = None;
-        }
-    }
-}
-
-// r[impl molten.audit_f10.shared_admission]
-// r[impl molten.audit_f09.queue]
-fn ready_overload_action(
-    profile: &AdmittedTimeProfile,
-    policy: SchedulerPolicy,
-    state: &SchedulerState,
-    counts_as_new_work: bool,
-) -> Result<Option<SchedulerAction>, SchedulerError> {
-    let queued = count_phase(state, RunnablePhase::Ready)?;
-    if queued >= profile.max_scheduler_queue_depth {
-        return Ok(Some(overload_action(policy)));
-    }
-    if !counts_as_new_work {
-        return Ok(None);
-    }
-    let active = u64::try_from(
-        state
-            .runnables
-            .iter()
-            .flatten()
-            .filter(|runnable| !matches!(runnable.phase, RunnablePhase::Completed | RunnablePhase::Cancelled))
-            .count(),
-    )
-    .map_err(|_| SchedulerError::Overflow)?;
-    if active >= profile.max_runnables {
-        return Ok(Some(overload_action(policy)));
-    }
-    Ok(None)
-}
-
-fn overload_action(policy: SchedulerPolicy) -> SchedulerAction {
-    match policy.overload {
-        SchedulerOverloadPolicy::Reject => SchedulerAction::RejectedOverload,
-        SchedulerOverloadPolicy::Backpressure => SchedulerAction::Backpressure,
-    }
-}
-
-fn validate_scheduler_policy(profile: &AdmittedTimeProfile, actual: SchedulerPolicy) -> Result<(), SchedulerError> {
-    if profile.scheduler_policy != actual {
-        return Err(SchedulerError::PolicyMismatch {
-            expected: profile.scheduler_policy,
-            actual,
-        });
-    }
-    Ok(())
-}
-
-fn validate_scheduler_state(
-    profile: &AdmittedTimeProfile,
-    state: &SchedulerState,
-    active_generation: u64,
-) -> Result<(), SchedulerError> {
-    if state.profile_ref != profile.profile_ref {
-        return Err(SchedulerError::ProfileMismatch);
-    }
-    if state.generation != active_generation {
-        return Err(SchedulerError::StaleGeneration {
-            expected: active_generation,
-            actual: state.generation,
-        });
-    }
-    if state.terminal_retention_limit != profile.max_runnables {
-        return Err(SchedulerError::ProfileMismatch);
-    }
-    let physical_limit = profile.max_runnables.checked_mul(2).ok_or(SchedulerError::Overflow)?;
-    if u64::try_from(state.runnables.len()).map_err(|_| SchedulerError::Overflow)? > physical_limit {
-        return Err(SchedulerError::Overflow);
-    }
-    Ok(())
-}
-
 pub fn validate_runnable_key(key: &RunnableKey) -> Result<(), SchedulerError> {
-    if !valid_time_id(&key.service_id) {
+    if !super::valid_time_id(&key.service_id) {
         return Err(SchedulerError::MalformedServiceId(key.service_id.clone()));
     }
-    if !valid_time_id(&key.runnable_id) {
+    if !super::valid_time_id(&key.runnable_id) {
         return Err(SchedulerError::MalformedRunnableId(key.runnable_id.clone()));
     }
     if key.generation == 0 {
@@ -371,19 +260,4 @@ pub fn validate_runnable_key(key: &RunnableKey) -> Result<(), SchedulerError> {
         return Err(SchedulerError::ZeroOccurrenceSequence);
     }
     Ok(())
-}
-
-fn command_key(command: &SchedulerCommand) -> &RunnableKey {
-    match command {
-        SchedulerCommand::Wake { key, .. }
-        | SchedulerCommand::Yield { key }
-        | SchedulerCommand::Block { key }
-        | SchedulerCommand::Complete { key }
-        | SchedulerCommand::Cancel { key } => key,
-    }
-}
-
-fn count_phase(state: &SchedulerState, phase: RunnablePhase) -> Result<u64, SchedulerError> {
-    u64::try_from(state.runnables.iter().flatten().filter(|runnable| runnable.phase == phase).count())
-        .map_err(|_| SchedulerError::Overflow)
 }

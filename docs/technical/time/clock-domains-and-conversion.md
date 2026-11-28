@@ -4,7 +4,7 @@ Molten represents time as admitted, explicitly supplied data rather than a unive
 
 ## A coordinate includes its interpretation
 
-The four variants of `TimeValue` are not interchangeable timestamps. `WallClockObservation` carries `unix_nanos`, uncertainty, and an observation sequence; `MonotonicInstant` carries process-local ticks; `LogicalEventTime` carries an ordering position; and `VirtualInstant` carries simulation-controlled ticks. Each includes a `profile_ref`. Although `TimeValue::ticks` exposes their numeric coordinate through one accessor, that accessor does not erase the domain distinction in the checked operations ([domain implementation](../../../crates/molten-core/src/fabric_time/domain.rs)).
+The four variants of `TimeValue` are not interchangeable timestamps. `WallClockObservation` carries `unix_nanos`, uncertainty, and an observation sequence; `MonotonicInstant` carries process-local ticks; `LogicalEventTime` carries an ordering position; and `VirtualInstant` carries simulation-controlled ticks. Each includes a `profile_ref`. Although `TimeValue::ticks` exposes their numeric coordinate through one accessor, that accessor does not erase the domain distinction in the checked operations ([domain implementation](../../../crates/molten-core/src/fabric_time/quantity/mod.rs)).
 
 This distinction prevents a common error: interpreting equality of integers as equality of events or durations. Logical position 100 and monotonic tick 100 need not describe related moments. Two monotonic observations from different profiles also fail the profile check. Even matching profile references do not establish synchronized origins across independent processes; the live adapter anchors an origin using a host `Instant` when constructed ([live adapter](../../../src/fabric_time/parts/adapters/p000/body.rs)).
 
@@ -12,7 +12,7 @@ This distinction prevents a common error: interpreting equality of integers as e
 
 ## Conversion is explicit evidence-bearing arithmetic
 
-`ExplicitTimeConversion` names source and target profiles and domains, a signed offset, uncertainty, a target wall-observation sequence, and a conversion-evidence reference. `convert_time_value` validates the source, checks those bindings, verifies the reference's accepted shape, and checks uncertainty against the target profile. It then adds the offset in `i128` and converts the result to `u64` before constructing the target variant ([conversion implementation](../../../crates/molten-core/src/fabric_time/domain.rs)).
+`ExplicitTimeConversion` names source and target profiles and domains, a signed offset, uncertainty, a target wall-observation sequence, and a conversion-evidence reference. `convert_time_value` validates the source, checks those bindings, verifies the reference's accepted shape, and checks uncertainty against the target profile. It then adds the offset in `i128` and converts the result to `u64` before constructing the target variant ([conversion implementation](../../../crates/molten-core/src/fabric_time/quantity/mod.rs)).
 
 The evidence reference is an input, not a calibration procedure. This function does not contact a clock service, establish physical simultaneity, or authenticate the proposition that the supplied offset is correct. Nor does it infer a rate conversion. An offset mapping between coordinates is all that this arithmetic implements.
 
@@ -46,6 +46,6 @@ Runtime budget admission is a separate concern: [runtime limit profiles](../../r
 
 - [Fabric time, scheduler, and entropy runtime](../../fabric-time-scheduler-runtime.md)
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
-- [Time domains and explicit conversion](../../../crates/molten-core/src/fabric_time/domain.rs)
+- [Time domains and explicit conversion](../../../crates/molten-core/src/fabric_time/quantity/mod.rs)
 - [Live clock adapter and local deadlines](../../../src/fabric_time/parts/adapters/p000/body.rs)
 - [Technical companion](../README.md)

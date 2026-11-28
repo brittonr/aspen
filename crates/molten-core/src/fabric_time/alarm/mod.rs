@@ -1,6 +1,6 @@
-use super::AdmittedTimeProfile;
-use super::TimeDomain;
-use super::valid_time_id;
+mod progress;
+
+pub use progress::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct TimerKey {
@@ -54,7 +54,7 @@ impl TimerResourceCharge {
 pub struct TimerScheduleRequest {
     pub profile_ref: String,
     pub key: TimerKey,
-    pub domain: TimeDomain,
+    pub domain: super::TimeDomain,
     pub deadline_ticks: u64,
     pub kind: TimerKind,
     pub ordering_key: u64,
@@ -75,7 +75,7 @@ pub enum TimerPhase {
 pub struct TimerState {
     pub profile_ref: String,
     pub key: TimerKey,
-    pub domain: TimeDomain,
+    pub domain: super::TimeDomain,
     pub next_deadline_ticks: u64,
     pub kind: TimerKind,
     pub ordering_key: u64,
@@ -116,7 +116,7 @@ pub enum TimerError {
     ZeroGeneration,
     StaleGeneration { expected: u64, actual: u64 },
     ProfileMismatch,
-    UnsupportedDomain(TimeDomain),
+    UnsupportedDomain(super::TimeDomain),
     TimerLimitExceeded { active: u64, maximum: u64 },
     InvalidPeriod,
     InvalidCatchUpBound,
@@ -127,12 +127,12 @@ pub enum TimerError {
 
 // r[impl molten.fabric_time.timers]
 pub fn schedule_timer(
-    profile: &AdmittedTimeProfile,
+    profile: &super::AdmittedTimeProfile,
     active_generation: u64,
     active_timer_slots: u64,
     request: &TimerScheduleRequest,
 ) -> Result<TimerState, TimerError> {
-    if !valid_time_id(&request.key.service_id) {
+    if !super::valid_time_id(&request.key.service_id) {
         return Err(TimerError::MalformedServiceId(request.key.service_id.clone()));
     }
     if request.key.generation == 0 {
@@ -176,49 +176,6 @@ pub fn schedule_timer(
         fire_count: 0,
         skipped_count: 0,
     })
-}
-
-// r[impl molten.modularity.fabric_boundary.core]
-// r[impl molten.modularity.fabric_boundary.core.plan]
-// The transition is pure: callers provide the observed time and queue capacity.
-pub fn poll_timer(
-    state: &TimerState,
-    active_generation: u64,
-    now_ticks: u64,
-    delivery_capacity: u64,
-) -> Result<TimerTransition, TimerError> {
-    if state.phase != TimerPhase::Scheduled {
-        return Err(TimerError::TerminalTimer(state.phase));
-    }
-    if state.key.generation != active_generation {
-        let mut next = state.clone();
-        next.phase = TimerPhase::Cancelled;
-        return Ok(TimerTransition {
-            next,
-            action: TimerAction::DiscardedStaleGeneration,
-            delivery_count: 0,
-            skipped_count: 0,
-            lateness_ticks: 0,
-        });
-    }
-    if now_ticks < state.next_deadline_ticks {
-        return Ok(unchanged_transition(state, TimerAction::NotDue));
-    }
-
-    let lateness = now_ticks - state.next_deadline_ticks;
-    let periods_due = periods_due(state.kind, lateness)?;
-    if is_too_late(state.lateness, lateness) {
-        return advance_without_delivery(state, periods_due, lateness, TimerAction::DroppedLate);
-    }
-
-    let (requested_deliveries, policy_skipped, action) = delivery_plan(state.coalescing, periods_due);
-    let required_capacity = requested_deliveries
-        .checked_mul(state.resource_charge.delivery_queue_units)
-        .ok_or(TimerError::Overflow)?;
-    if delivery_capacity < required_capacity {
-        return overload_transition(state, periods_due, lateness);
-    }
-    advance_with_delivery(state, periods_due, requested_deliveries, policy_skipped, lateness, action)
 }
 
 pub fn cancel_timer(state: &TimerState, active_generation: u64) -> Result<TimerTransition, TimerError> {
@@ -274,132 +231,6 @@ pub fn order_due_timers(
     let maximum = usize::try_from(maximum).map_err(|_| TimerError::Overflow)?;
     due.truncate(maximum);
     Ok(due.into_iter().map(|state| state.key.clone()).collect())
-}
-
-fn periods_due(kind: TimerKind, lateness: u64) -> Result<u64, TimerError> {
-    match kind {
-        TimerKind::OneShot => Ok(1),
-        TimerKind::Periodic { period_ticks } => lateness
-            .checked_div(period_ticks)
-            .and_then(|missed| missed.checked_add(1))
-            .ok_or(TimerError::Overflow),
-    }
-}
-
-fn delivery_plan(policy: TimerCoalescingPolicy, periods_due: u64) -> (u64, u64, TimerAction) {
-    match policy {
-        TimerCoalescingPolicy::DeliverEach { max_catch_up } => {
-            let delivery_count = periods_due.min(max_catch_up);
-            let skipped_count = periods_due - delivery_count;
-            let action = if skipped_count == 0 {
-                TimerAction::Deliver
-            } else {
-                TimerAction::Coalesced
-            };
-            (delivery_count, skipped_count, action)
-        }
-        TimerCoalescingPolicy::CoalesceLatest => {
-            let skipped_count = periods_due.saturating_sub(1);
-            let action = if skipped_count == 0 {
-                TimerAction::Deliver
-            } else {
-                TimerAction::Coalesced
-            };
-            (1, skipped_count, action)
-        }
-        TimerCoalescingPolicy::SkipMissed => {
-            let skipped_count = periods_due.saturating_sub(1);
-            (1, skipped_count, TimerAction::Deliver)
-        }
-    }
-}
-
-fn is_too_late(policy: TimerLatenessPolicy, lateness: u64) -> bool {
-    match policy {
-        TimerLatenessPolicy::DeliverWithin { max_lateness_ticks } => lateness > max_lateness_ticks,
-        TimerLatenessPolicy::DeliverRegardless => false,
-    }
-}
-
-fn advance_with_delivery(
-    state: &TimerState,
-    periods_due: u64,
-    deliveries: u64,
-    skipped: u64,
-    lateness: u64,
-    action: TimerAction,
-) -> Result<TimerTransition, TimerError> {
-    let mut next = advance_deadline(state, periods_due)?;
-    next.fire_count = next.fire_count.checked_add(deliveries).ok_or(TimerError::Overflow)?;
-    next.skipped_count = next.skipped_count.checked_add(skipped).ok_or(TimerError::Overflow)?;
-    Ok(TimerTransition {
-        next,
-        action,
-        delivery_count: deliveries,
-        skipped_count: skipped,
-        lateness_ticks: lateness,
-    })
-}
-
-fn advance_without_delivery(
-    state: &TimerState,
-    periods_due: u64,
-    lateness: u64,
-    action: TimerAction,
-) -> Result<TimerTransition, TimerError> {
-    let mut next = advance_deadline(state, periods_due)?;
-    next.skipped_count = next.skipped_count.checked_add(periods_due).ok_or(TimerError::Overflow)?;
-    Ok(TimerTransition {
-        next,
-        action,
-        delivery_count: 0,
-        skipped_count: periods_due,
-        lateness_ticks: lateness,
-    })
-}
-
-fn overload_transition(state: &TimerState, periods_due: u64, lateness: u64) -> Result<TimerTransition, TimerError> {
-    match state.overload {
-        TimerOverloadPolicy::RejectAndRetain => Ok(TimerTransition {
-            next: state.clone(),
-            action: TimerAction::RetainedOverload,
-            delivery_count: 0,
-            skipped_count: 0,
-            lateness_ticks: lateness,
-        }),
-        TimerOverloadPolicy::Backpressure => Ok(TimerTransition {
-            next: state.clone(),
-            action: TimerAction::Backpressure,
-            delivery_count: 0,
-            skipped_count: 0,
-            lateness_ticks: lateness,
-        }),
-        TimerOverloadPolicy::DropDue => {
-            advance_without_delivery(state, periods_due, lateness, TimerAction::DroppedOverload)
-        }
-    }
-}
-
-fn advance_deadline(state: &TimerState, periods_due: u64) -> Result<TimerState, TimerError> {
-    let mut next = state.clone();
-    match state.kind {
-        TimerKind::OneShot => next.phase = TimerPhase::Completed,
-        TimerKind::Periodic { period_ticks } => {
-            let advance = period_ticks.checked_mul(periods_due).ok_or(TimerError::Overflow)?;
-            next.next_deadline_ticks = next.next_deadline_ticks.checked_add(advance).ok_or(TimerError::Overflow)?;
-        }
-    }
-    Ok(next)
-}
-
-fn unchanged_transition(state: &TimerState, action: TimerAction) -> TimerTransition {
-    TimerTransition {
-        next: state.clone(),
-        action,
-        delivery_count: 0,
-        skipped_count: 0,
-        lateness_ticks: 0,
-    }
 }
 
 fn ensure_generation(expected: u64, actual: u64) -> Result<(), TimerError> {
