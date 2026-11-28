@@ -44,12 +44,12 @@ let metadata | BaselineMetadata = {
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
   requirements = 3173,
   referenced = 1200,
-  covered = 713,
-  uncovered = 2460,
+  covered = 714,
+  uncovered = 2459,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "76be5b6530bbdf982b3e1807b4fd96265a0ade6655d2094e35f48bf4e7a5a686",
+  uncovered_list_blake3 = "68e7923e66e85f7c44ddf09629abf2e5322790748db5543159b53a2a43fd75db",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -79,7 +79,10 @@ let metadata | BaselineMetadata = {
   # (the applied-index tests in `src/collaborationscope/simulation/indextests.rs`), so it left the debt list
   # (2,460). Archiving `repair-canonical-identity-preserves-replay-and-dataspace-determinism` and
   # `fix-authority-bypasses-and-sandbox-isolation` then accepted twelve requirements (3,173), all carrying
-  # compiled `impl` and `verify` markers, so covered rose to 713.
+  # compiled `impl` and `verify` markers, so covered rose to 713. Extracting the protocol-session kernel gave
+  # `molten.runtime_spine.canonical_content_refs.migration` a compiled `verify` marker on the shared content-ref
+  # parser test in `crates/molten-protocol-session-core/src/tests/rules.rs`, beside its compiled `impl` markers,
+  # so it left the debt list (2,459) and covered rose to 714.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

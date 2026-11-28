@@ -1735,7 +1735,6 @@ molten.runtime_spine.cairn_receipts
 molten.runtime_spine.cairn_receipts.invalid
 molten.runtime_spine.canonical_content_refs.cleanup_tests
 molten.runtime_spine.canonical_content_refs.helper_construction
-molten.runtime_spine.canonical_content_refs.migration
 molten.runtime_spine.canonical_content_refs.no_ad_hoc_formatting
 molten.runtime_spine.canonical_preserves
 molten.runtime_spine.canonical_preserves.stable_hash

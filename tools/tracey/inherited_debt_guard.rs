@@ -53,6 +53,7 @@ const OPTION_BASELINE: &str = "--baseline";
 const OPTION_WRITE_BASELINE: &str = "--write-baseline";
 const ADJACENT_PAIR_WIDTH: usize = 2;
 const CARGO_MANIFEST: &str = "Cargo.toml";
+const MEMBER_GLOB_SUFFIX: &str = "/*";
 const TARGET_SECTIONS: &[&str] = &["[lib]", "[[bin]]", "[[test]]", "[[bench]]", "[[example]]"];
 const CONVENTIONAL_TARGETS: &[&str] = &["src/lib.rs", "src/main.rs", "build.rs"];
 const AUTO_TARGET_DIRECTORIES: &[(&str, &str)] = &[
@@ -428,7 +429,7 @@ fn quoted_strings(text: &str) -> Vec<String> {
 }
 
 /// Workspace member package directories named by the root manifest (the root package alone without
-/// one).
+/// one). A `<dir>/*` member expands to every directory under `<dir>`, as Cargo's member glob does.
 fn workspace_members(root: &Path) -> Result<Vec<PathBuf>, String> {
     let manifest_path = root.join(CARGO_MANIFEST);
     let manifest =
@@ -441,7 +442,28 @@ fn workspace_members(root: &Path) -> Result<Vec<PathBuf>, String> {
     if members.is_empty() {
         return Ok(vec![normalize(root)]);
     }
-    Ok(members.iter().map(|member| normalize(&root.join(member))).collect())
+    let mut packages = Vec::new();
+    for member in &members {
+        match member.strip_suffix(MEMBER_GLOB_SUFFIX) {
+            Some(parent) => packages.extend(member_directories(&root.join(parent))?),
+            None => packages.push(normalize(&root.join(member))),
+        }
+    }
+    Ok(packages)
+}
+
+/// The directories directly under one `<dir>/*` member glob, in path order.
+fn member_directories(parent: &Path) -> Result<Vec<PathBuf>, String> {
+    let entries = fs::read_dir(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
+    let mut directories = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(|error| format!("{}: {error}", parent.display()))?.path();
+        if path.is_dir() {
+            directories.push(normalize(&path));
+        }
+    }
+    directories.sort();
+    Ok(directories)
 }
 
 /// Every compiled target root of one package: explicit
@@ -1653,5 +1675,34 @@ r[appendix]
         ] {
             assert!(!is_active_delta_spec(root, Path::new(path)), "{path}");
         }
+    }
+
+    #[test]
+    fn member_globs_reach_every_crate_directory_and_explicit_lists_do_not() {
+        // r[verify molten.testing.traceability_code_backed_coverage]
+        let pair = |id: &str| format!("// @[impl {id}]\n// @[verify {id}]\npub fn item() {{}}\n");
+        let crate_manifest = |name: &str| format!("[package]\nname = \"{name}\"\n");
+        let tree = |name: &str, members: &str| {
+            let root_manifest = format!("[workspace]\nmembers = {members}\n[package]\nname = \"root\"\n");
+            let files = [
+                (".cairn/specs/fixture/spec.md", FIXTURE_SPEC.to_string()),
+                (CARGO_MANIFEST, root_manifest),
+                ("src/lib.rs", pair("code.covered")),
+                ("crates/alpha/Cargo.toml", crate_manifest("alpha")),
+                ("crates/alpha/src/lib.rs", pair("code.mounted")),
+                ("crates/beta/Cargo.toml", crate_manifest("beta")),
+                ("crates/beta/src/lib.rs", pair("code.included")),
+            ];
+            let borrowed: Vec<(&str, &str)> = files.iter().map(|(path, text)| (*path, text.as_str())).collect();
+            FixtureRoot::new(name, &borrowed)
+        };
+        let globbed = tree("member-glob", "[\".\", \"crates/*\"]");
+        let references = read_references(&globbed.0).expect("globbed references");
+        assert_eq!(references.covered(), set(&["code.covered", "code.included", "code.mounted"]));
+        assert!(references.uncompiled_marker_files.is_empty(), "{:?}", references.uncompiled_marker_files);
+        let explicit = tree("member-list", "[\".\", \"crates/alpha\"]");
+        let references = read_references(&explicit.0).expect("explicit references");
+        assert_eq!(references.covered(), set(&["code.covered", "code.mounted"]));
+        assert_eq!(references.uncompiled_marker_files, set(&["crates/beta/src/lib.rs"]));
     }
 }

@@ -8,7 +8,7 @@
     "molten-preserves-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "8591820d9cff77d7d691e60f280cb00d3c89fe5921aaa73d7dc84495efa89a34",
-  "inputsHash": "a35d5b3a7d60b4a0ae6f978ef9a82883c7f44e9377b21d04ce88a5a9de964264",
+  "inputsHash": "c25272a5ccfaa1ba908e3a34f6d694b6ee28a5b4e34567c824e3f3121bab336a",
   "crates": {
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",

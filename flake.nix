@@ -1502,10 +1502,24 @@
             };
         };
         # Package names of every workspace member, read from the manifests so a new member joins the
-        # workspace Octet run and its scope check without a second list to maintain.
+        # workspace Octet run and its scope check without a second list to maintain. A `<dir>/*` member
+        # expands to every directory under `<dir>`, as Cargo does.
+        workspaceMemberPaths = builtins.concatMap (
+          member:
+          if pkgs.lib.hasSuffix "/*" member then
+            let
+              parent = pkgs.lib.removeSuffix "/*" member;
+              entries = builtins.readDir (./. + "/${parent}");
+            in
+            map (name: "${parent}/${name}") (
+              builtins.attrNames (pkgs.lib.filterAttrs (_name: type: type == "directory") entries)
+            )
+          else
+            [ member ]
+        ) rootCargoManifest.workspace.members;
         workspacePackageNames = map (
           member: (builtins.fromTOML (builtins.readFile (./. + "/${member}/Cargo.toml"))).package.name
-        ) (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.members;
+        ) workspaceMemberPaths;
         # r[impl molten.evidence_gates.ci_octet_and_cairn_hermetic]
         # The startup gate's pinned Octet cohort, run over every workspace member. The strict startup gate
         # keeps `[workspace.metadata.octet] default_scope`; `checks.octet-workspace` compares this run with
@@ -3236,7 +3250,7 @@
                   # r[verify molten.testing.traceability_code_backed_coverage]
                   coverage_corrections=evidence/tracey/2026-11-26-code-backed-coverage-corrections.ncl
                   coverage_corrections_generated=evidence/tracey/2026-11-26-code-backed-coverage-corrections.json
-                  expected_withdrawn_repair_count=11
+                  expected_withdrawn_repair_count=10
 
                   # r[verify molten.project.inherited_tracey_debt.active_delta_validation]
                   rustc --edition=2024 --test "$guard_source" -o "$TMPDIR/guard-tests"
@@ -3470,8 +3484,8 @@
                       exit 1
                     fi
                   done
-                  grep -Fq 'r[impl molten.choreography.chorus_design_reference]' src/protocol/parts/session/p012/body.rs
-                  grep -Fq 'r[verify molten.choreography.chorus_design_reference]' src/protocol/parts/session/tests/m000/p002/body.rs
+                  grep -Fq 'r[impl molten.choreography.chorus_design_reference]' crates/molten-protocol-session-core/src/conversation/typed/guard.rs
+                  grep -Fq 'r[verify molten.choreography.chorus_design_reference]' src/protocol/tests/typed.rs
                   grep -Fq 'r[impl molten.evidence.valence_stack_adapter.docs]' crates/molten-core/src/stack.rs
                   grep -Fq 'r[verify molten.evidence.valence_stack_adapter.docs]' crates/molten-core/src/stack.rs
                   grep -Fq 'r[impl molten.testing.receipt_driven_traceability.coverage_derivation]' crates/molten-evidence-proof-core/src/traceability/tracking/runs.rs
@@ -5612,7 +5626,7 @@
                     mkdir -p "$planted/$member"
                     cp "$member/Cargo.toml" "$planted/$member/"
                   done
-                  sed 's/ | package(molten-core)//' .config/nextest.toml > "$planted/.config/nextest.toml"
+                  sed 's/all()/all() \& not package(molten-core)/' .config/nextest.toml > "$planted/.config/nextest.toml"
                   if python3 scripts/ci-coverage.py --root "$planted" nextest-scope 2> "$out/planted-scope.txt"; then
                     echo "nextest scope guard admitted a profile without molten-core" >&2
                     exit 1

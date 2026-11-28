@@ -165,12 +165,12 @@ A denial identifies the invariant that failed before side effects, such as missi
 
 ## CI workspace scope
 
-r[impl molten.testing.ci_workspace_member_coverage] The workspace members are `molten`, `molten-core`, `molten-node-host`, `molten-release-policy`, and the extracted no_std kernel crates (`molten-composition-core`, `molten-fastpath-core`, `molten-preserves-core`, `molten-raft-core`, `molten-reliability-model-core`, `molten-runtime-admission-core`, `molten-wasm-policy-core`). This is exactly what each CI rail covers:
+r[impl molten.testing.ci_workspace_member_coverage] The workspace members are the root `molten` crate and every directory under `crates/` (`members = [".", "crates/*"]` in `Cargo.toml`): `molten-core`, `molten-node-host`, `molten-release-policy`, and the extracted no_std kernel crates. The `ci` and `deterministic` nextest profiles select them with `all()`, so a new crate joins both without an edit. This is exactly what each CI rail covers:
 
 | Rail | What runs | Fails closed when |
 | --- | --- | --- |
 | `cargo nextest run --profile ci` / `--profile deterministic` | every test of every member (`deterministic` also excludes names matching `live`, `vm`, `dogfood`, `soak`, `exploratory`); `--profile no-std-kernels` selects only the kernel crates | not applicable: this is a local command |
-| `checks.nextest-config` | profile readback | the `ci` or `deterministic` filter omits a workspace member (a planted drop of `molten-core` must deny) |
+| `checks.nextest-config` | profile readback | `scripts/ci-coverage.py nextest-scope`, which evaluates the `ci` and `deterministic` filters per member (`all()`, `none()`, exact `package(...)` and `test(...)` under negation, union, intersection and difference), finds one that excludes a workspace member or uses a predicate it cannot evaluate (a planted `& not package(molten-core)` must deny) |
 | `checks.nextest` | `--profile ci` over the unit2nix test binaries of every member (kernels under their default feature set; `checks.<kernel>-no-std` gates their no_std builds), plus the canonical CI run receipt | any test fails or any member executed no test |
 | `checks.molten-core`, `checks.molten-node-host`, `checks.molten-release-policy` | the same runner over one member | any test of that member fails; for `molten-core`, also when a `#[hegel::test]` in the crate did not execute and pass, or none exist |
 | `checks.octet-workspace` | the pinned Octet cohort with `-p` for every member (read from the workspace manifests), compared finding by finding with the baseline | a finding identity is new (even when it replaces a repaired finding of the same lint in the same file), a recorded identity disappeared without a baseline update, the baseline has duplicate rows or a `total` that disagrees with its rows or the run, or a package in `[workspace.metadata.octet] default_scope` gains any finding |

@@ -23,17 +23,19 @@
   ],
   "rule": "coverage requires impl and verify markers in compiled src/, crates/, or tests/ Rust sources reachable from a workspace target",
   "schema": "molten.tracey-coverage-corrections.v1",
-  "superseded_verifications": [],
+  "superseded_verifications": [
+    {
+      "manifest": "evidence/tracey/runtime-spine-content-refs-direct-repairs.json",
+      "reason": "withdrawn here at first because only a flake.nix shell comment verified it; extracting the protocol-session kernel added a compiled verify marker on the shared content-ref parser test, which replaces the manifest's flake.nix verification path",
+      "requirement_id": "molten.runtime_spine.canonical_content_refs.migration",
+      "verification_path": "crates/molten-protocol-session-core/src/tests/rules.rs"
+    }
+  ],
   "withdrawn_repairs": [
     {
       "manifest": "evidence/tracey/runtime-spine-content-refs-direct-repairs.json",
       "reason": "implementation and verification markers exist only as flake.nix shell comments",
       "requirement_id": "molten.runtime_spine.canonical_content_refs.cleanup_tests"
-    },
-    {
-      "manifest": "evidence/tracey/runtime-spine-content-refs-direct-repairs.json",
-      "reason": "no compiled test carries a verify marker; the only verification marker is a flake.nix shell comment",
-      "requirement_id": "molten.runtime_spine.canonical_content_refs.migration"
     },
     {
       "manifest": "evidence/tracey/runtime-spine-preserves-boundary-direct-repairs.json",

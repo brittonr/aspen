@@ -242,6 +242,9 @@ pub(super) async fn replicate_request_observed(
     ])
 }
 
+/// One replica's apply of `request_ref`, indexed by its 1-based position in the commands the
+/// application applied: an elected leader's no-op takes a Raft log index but never reaches the
+/// application as a command.
 #[cfg(feature = "chaoscontrol-conformance")]
 fn observed(
     node: &Node,
@@ -250,11 +253,16 @@ fn observed(
     next: &ReplicaState,
     observations: &[ReplicaEffectObservation],
 ) -> crate::error::Result<ObservedApply> {
-    let entry = next
-        .log
+    if !next.log.iter().any(|entry| entry.request_ref == request_ref && !entry.is_leader_noop()) {
+        return Err(crate::error::Failure::invalid_harness("committed request entry is missing"));
+    }
+    let handler = node.service.ports().application.handler();
+    let command_index = handler
+        .applied_request_refs
         .iter()
-        .find(|entry| entry.request_ref == request_ref)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("committed request entry is missing"))?;
+        .position(|applied| applied == request_ref)
+        .and_then(|position| u64::try_from(position).ok()?.checked_add(1))
+        .ok_or_else(|| crate::error::Failure::invalid_harness("committed request was not applied"))?;
     let receipt_ref = observations
         .iter()
         .find(|observation| observation.kind == ReplicaEffectKind::ApplyCommitted)
@@ -263,9 +271,9 @@ fn observed(
     Ok(ObservedApply {
         node_id: node_id.to_string(),
         request_ref: request_ref.to_string(),
-        command_index: entry.index,
+        command_index,
         receipt_ref,
-        state_ref: node.service.ports().application.handler().state_ref(),
+        state_ref: handler.state_ref(),
     })
 }
 

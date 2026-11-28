@@ -92,6 +92,40 @@ class NextestScopeTests(Fixture):
             run("--root", str(self.root), "nextest-scope"), (1, ["nextest-profile-missing-member:ci:molten-core"])
         )
 
+    def test_all_filter_selects_every_member_including_globbed_ones(self):
+        write(self.root, "Cargo.toml", '[workspace]\nmembers = [".", "crates/*"]\n[package]\nname = "molten"\n')
+        write(self.root, "crates/molten-planted-core/Cargo.toml", '[package]\nname = "molten-planted-core"\n')
+        self.assertEqual(coverage.workspace_members(self.root), ["molten", "molten-core", "molten-planted-core"])
+        self.nextest("all()", "all()")
+        self.assertEqual(run("--root", str(self.root), "nextest-scope"), (0, []))
+
+    def test_planted_exclusion_from_all_is_reported(self):
+        self.nextest("all() & not package(molten-core)", "all() - package(=molten-core)")
+        self.assertEqual(
+            run("--root", str(self.root), "nextest-scope"),
+            (
+                1,
+                [
+                    "nextest-profile-missing-member:ci:molten-core",
+                    "nextest-profile-missing-member:deterministic:molten-core",
+                ],
+            ),
+        )
+
+    def test_empty_selection_reports_every_member(self):
+        self.nextest("none() | test(/x/) & none()", FULL_FILTER)
+        self.assertEqual(
+            run("--root", str(self.root), "nextest-scope"),
+            (1, ["nextest-profile-missing-member:ci:molten", "nextest-profile-missing-member:ci:molten-core"]),
+        )
+
+    def test_unsupported_or_malformed_filter_fails_closed(self):
+        self.nextest("all() & kind(lib)", "(all()")
+        self.assertEqual(
+            run("--root", str(self.root), "nextest-scope"),
+            (1, ["nextest-profile-unsupported-filter:ci", "nextest-profile-unsupported-filter:deterministic"]),
+        )
+
 
 class JunitMemberTests(Fixture):
     def junit(self, suites: dict[str, str]) -> Path:

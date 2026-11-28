@@ -11,7 +11,7 @@
     "molten-service-fsm-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-service-fsm-core#0.1.0"
   },
   "cargoLockHash": "8591820d9cff77d7d691e60f280cb00d3c89fe5921aaa73d7dc84495efa89a34",
-  "inputsHash": "aa6d97eaecb68ce4103bdf495e23867f4f4cebc420b20c6cbe2a4e4b4eb0332f",
+  "inputsHash": "525581792a805feb42da35d9030f7ef01d7ceb285dfe648b6b40f5ed2ee38de4",
   "crates": {
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-dataspace-core#0.1.0": {
       "crateName": "molten-dataspace-core",

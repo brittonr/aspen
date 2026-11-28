@@ -245,7 +245,7 @@ let MatrixContract = import "evidence-matrix-contract.ncl" in
       target = "src/capability_qualification/products/control_plane/mod.rs",
       command = "$SIGNED_OUTPUT/bin/molten evidence qualify --source-root $SOURCE_ROOT --scenario raft-failover-commit-survives --out $RUN/raft-failover-commit-survives.preserves",
       artifact_refs = ["blake3:7498527d5ed9f936891980e9da67641f2c8fc61f88baf32d53e27675ec0e750b"],
-      receipt_ref = "blake3:75a29d3033e86146965ff76d163869341bed4dbb2468176d65b3d5d28e9734e7",
+      receipt_ref = "blake3:1ec361d6aed8c9b8962763d27fd63867b2a00181f6629d3be869d10ef2399109",
       caveats = ["three replica processes on one host over Iroh with Redb logs; committed entry survives SIGKILL of every process and durable restart; campaigns are signal-driven, not timer-driven elections; not VM or cross-host evidence"],
     },
     {
@@ -265,7 +265,7 @@ let MatrixContract = import "evidence-matrix-contract.ncl" in
       target = "src/capability_qualification/products/control_plane/mod.rs",
       command = "$SIGNED_OUTPUT/bin/molten evidence qualify --source-root $SOURCE_ROOT --scenario raft-final-quorum-evidence --out $RUN/raft-final-quorum-evidence.preserves",
       artifact_refs = ["blake3:e7d1f17a492a5ca0a8ff722fa9b6895c70aed1fcc3b772824ee5deefd7c2d7c8"],
-      receipt_ref = "blake3:29bd766781e80c40bfe3da2c4e74361647700ead178936061fd8b33c5af72554",
+      receipt_ref = "blake3:438368cb857cc617a2805b289c77d8e9e8eea5a13b15b058343dae5bd1b7e026",
       caveats = ["the observed commit quorum validates through the production validate_replica_quorum; distinct processes on one host"],
     },
     {
