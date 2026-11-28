@@ -1,29 +1,6 @@
 use super::*;
-use crate::fabric::DeterminismClass;
-use crate::fabric::ExtensionTier;
-use crate::fabric::ExtensionTierAdmission;
-use crate::fabric::ExtensionTierRequest;
-use crate::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA;
-use crate::fabric::FabricAuthority;
-use crate::fabric::FabricPortClass;
-use crate::fabric::FabricPortDescriptor;
-use crate::fabric::FabricPortKey;
-use crate::fabric::FabricPortRequirement;
-use crate::fabric::FabricResource;
-use crate::fabric::REQUIRED_FABRIC_NON_CLAIMS;
-use crate::fabric::REQUIRED_SYSTEM_EXTENSION_EVIDENCE;
-use crate::fabric::ReplayClass;
-use crate::fabric::build_fabric_port_registry;
-use crate::fabric::validate_extension_tier;
-use crate::system_extension::AdmittedSystemExtensionManifest;
-use crate::system_extension::ExecutionProfile;
-use crate::system_extension::INITIAL_SYSTEM_EXTENSION_GENERATION;
-use crate::system_extension::Incarnation;
-use crate::system_extension::REQUIRED_SYSTEM_EXTENSION_NON_CLAIMS;
-use crate::system_extension::ResourceEnvelope;
-use crate::system_extension::SYSTEM_EXTENSION_MANIFEST_SCHEMA;
-use crate::system_extension::SystemExtensionManifestInput;
-use crate::system_extension::admit_system_extension_manifest;
+
+mod sequencing;
 
 const HASH_A: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const HASH_B: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -37,58 +14,65 @@ const OUTPUT_SCHEMA: &str = "molten.transport.output.v1";
 const PROFILE: &str = "fixture-transport-v1";
 const STATE_SCHEMA: &str = "molten.fixture.facade.state.v1";
 
-fn descriptor() -> FabricPortDescriptor {
-    FabricPortDescriptor {
-        schema: FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
+fn descriptor() -> crate::fabric::FabricPortDescriptor {
+    crate::fabric::FabricPortDescriptor {
+        schema: crate::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: PORT_ID.to_string(),
         version: PORT_VERSION.to_string(),
-        class: FabricPortClass::Transport,
+        class: crate::fabric::FabricPortClass::Transport,
         operation_classes: vec![OPERATION.to_string()],
         input_schema_refs: vec![INPUT_SCHEMA.to_string()],
         output_schema_refs: vec![OUTPUT_SCHEMA.to_string()],
-        authority_requirements: vec![FabricAuthority::Transport],
-        resource_requirements: vec![FabricResource::Concurrency, FabricResource::NetworkBytes],
-        determinism: DeterminismClass::ExternalEffect,
-        replay: ReplayClass::RecordedEffectRequired,
+        authority_requirements: vec![crate::fabric::FabricAuthority::Transport],
+        resource_requirements: vec![
+            crate::fabric::FabricResource::Concurrency,
+            crate::fabric::FabricResource::NetworkBytes,
+        ],
+        determinism: crate::fabric::DeterminismClass::ExternalEffect,
+        replay: crate::fabric::ReplayClass::RecordedEffectRequired,
         implementation_profile: PROFILE.to_string(),
         conformance_refs: vec![HASH_A.to_string()],
-        non_claims: REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        non_claims: crate::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
         enabled: true,
     }
 }
 
-fn requirement() -> FabricPortRequirement {
-    FabricPortRequirement {
+fn requirement() -> crate::fabric::FabricPortRequirement {
+    crate::fabric::FabricPortRequirement {
         port_id: PORT_ID.to_string(),
         version: PORT_VERSION.to_string(),
-        class: FabricPortClass::Transport,
+        class: crate::fabric::FabricPortClass::Transport,
         operation_classes: vec![OPERATION.to_string()],
         input_schema_refs: vec![INPUT_SCHEMA.to_string()],
         output_schema_refs: vec![OUTPUT_SCHEMA.to_string()],
-        allowed_authorities: vec![FabricAuthority::Transport],
-        available_resources: vec![FabricResource::Concurrency, FabricResource::NetworkBytes],
-        expected_determinism: DeterminismClass::ExternalEffect,
-        expected_replay: ReplayClass::RecordedEffectRequired,
+        allowed_authorities: vec![crate::fabric::FabricAuthority::Transport],
+        available_resources: vec![
+            crate::fabric::FabricResource::Concurrency,
+            crate::fabric::FabricResource::NetworkBytes,
+        ],
+        expected_determinism: crate::fabric::DeterminismClass::ExternalEffect,
+        expected_replay: crate::fabric::ReplayClass::RecordedEffectRequired,
         expected_profile: PROFILE.to_string(),
     }
 }
 
-fn extension_manifest() -> AdmittedSystemExtensionManifest {
-    let registry = build_fabric_port_registry(&[descriptor()]).expect("valid fixture registry");
-    let tier: ExtensionTierAdmission = validate_extension_tier(&ExtensionTierRequest {
-        tier: ExtensionTier::SystemExtension,
-        requested_authorities: vec![
-            FabricAuthority::Transport,
-            FabricAuthority::Resources,
-            FabricAuthority::Supervision,
-            FabricAuthority::Evidence,
-        ],
-        admission_evidence: REQUIRED_SYSTEM_EXTENSION_EVIDENCE.to_vec(),
-    })
-    .expect("valid tier admission");
-    admit_system_extension_manifest(
-        &SystemExtensionManifestInput {
-            schema: SYSTEM_EXTENSION_MANIFEST_SCHEMA.to_string(),
+fn extension_manifest() -> crate::system_extension::AdmittedSystemExtensionManifest {
+    let registry = crate::fabric::build_fabric_port_registry(&[descriptor()]).expect("valid fixture registry");
+    let tier: crate::fabric::ExtensionTierAdmission =
+        crate::fabric::validate_extension_tier(&crate::fabric::ExtensionTierRequest {
+            tier: crate::fabric::ExtensionTier::SystemExtension,
+            requested_authorities: vec![
+                crate::fabric::FabricAuthority::Transport,
+                crate::fabric::FabricAuthority::Resources,
+                crate::fabric::FabricAuthority::Supervision,
+                crate::fabric::FabricAuthority::Evidence,
+            ],
+            admission_evidence: crate::fabric::REQUIRED_SYSTEM_EXTENSION_EVIDENCE.to_vec(),
+        })
+        .expect("valid tier admission");
+    crate::system_extension::admit_system_extension_manifest(
+        &crate::system_extension::SystemExtensionManifestInput {
+            schema: crate::system_extension::SYSTEM_EXTENSION_MANIFEST_SCHEMA.to_string(),
             extension_id: "molten.fixture.facade".to_string(),
             service_id: "molten.fixture.facade.service".to_string(),
             implementation_ref: HASH_A.to_string(),
@@ -105,7 +89,7 @@ fn extension_manifest() -> AdmittedSystemExtensionManifest {
             capability_refs: vec![HASH_B.to_string()],
             policy_refs: vec![HASH_C.to_string()],
             provenance_refs: vec![HASH_D.to_string()],
-            resources: ResourceEnvelope {
+            resources: crate::system_extension::ResourceEnvelope {
                 max_concurrent_callbacks: 2,
                 max_queued_events: 2,
                 max_inflight_bytes: 4_096,
@@ -118,17 +102,17 @@ fn extension_manifest() -> AdmittedSystemExtensionManifest {
                 overload_policy: crate::system_extension::OverloadPolicy::Reject,
             },
             recovery_group: None,
-            execution_profile: ExecutionProfile::SandboxedComponent,
+            execution_profile: crate::system_extension::ExecutionProfile::SandboxedComponent,
             state_schema: STATE_SCHEMA.to_string(),
             compatible_state_schemas: vec![STATE_SCHEMA.to_string()],
             evidence_profile_ref: HASH_A.to_string(),
-            initial_generation: INITIAL_SYSTEM_EXTENSION_GENERATION,
-            non_claims: REQUIRED_SYSTEM_EXTENSION_NON_CLAIMS.to_vec(),
+            initial_generation: crate::system_extension::INITIAL_SYSTEM_EXTENSION_GENERATION,
+            non_claims: crate::system_extension::REQUIRED_SYSTEM_EXTENSION_NON_CLAIMS.to_vec(),
         },
         crate::system_extension::SystemExtensionAdmissionContext {
             registry: &registry,
             tier_admission: &tier,
-            admitted_execution_profiles: &[ExecutionProfile::SandboxedComponent],
+            admitted_execution_profiles: &[crate::system_extension::ExecutionProfile::SandboxedComponent],
         },
     )
     .expect("valid fixture manifest")
@@ -180,8 +164,8 @@ fn admitted_state_machine() -> AdmittedFacadeManifest {
 
 fn runtime_state(phase: &str) -> FacadeRuntimeState {
     FacadeRuntimeState {
-        generation: INITIAL_SYSTEM_EXTENSION_GENERATION,
-        incarnation: Incarnation::new(0),
+        generation: crate::system_extension::INITIAL_SYSTEM_EXTENSION_GENERATION,
+        incarnation: crate::system_extension::Incarnation::new(0),
         phase: phase.to_string(),
         state_ref: Some(HASH_C.to_string()),
         turn_sequence: 1,
@@ -278,13 +262,13 @@ fn stale_state_timer_cannot_transition_a_replacement() {
     }));
 
     let replacement = FacadeRuntimeState {
-        incarnation: Incarnation::new(1),
+        incarnation: crate::system_extension::Incarnation::new(1),
         ..state.clone()
     };
     let earlier_incarnation = FacadeTimerDelivery {
         timer_ref: "timer-early-incarnation".to_string(),
         phase: "idle".to_string(),
-        incarnation: Incarnation::new(0),
+        incarnation: crate::system_extension::Incarnation::new(0),
         logical_tick: 10,
     };
     let issues = admit_facade_timer(&facade, &replacement, &earlier_incarnation)
@@ -292,7 +276,7 @@ fn stale_state_timer_cannot_transition_a_replacement() {
     assert!(issues.contains(&FacadeTurnIssue::StaleTimer {
         timer_ref: "timer-early-incarnation".to_string(),
         phase: "idle".to_string(),
-        incarnation: Incarnation::new(0),
+        incarnation: crate::system_extension::Incarnation::new(0),
     }));
 
     let current = FacadeTimerDelivery {
@@ -302,225 +286,4 @@ fn stale_state_timer_cannot_transition_a_replacement() {
         logical_tick: 10,
     };
     admit_facade_timer(&facade, &state, &current).expect("a current timer is admitted");
-}
-
-#[test]
-fn postponed_event_and_stale_timer_are_rejected_together() {
-    let facade = admitted_state_machine();
-    let mut state = runtime_state("idle");
-    state.postponed = vec![FacadePostponedEvent {
-        kind: "configure".to_string(),
-        payload_ref: Some(HASH_B.to_string()),
-        logical_tick: 5,
-    }];
-    let admission = admit_facade_event(&facade, &state, &event("configure", state.turn_sequence))
-        .expect("a postponable event is admitted while the bound holds");
-    assert!(matches!(admission, FacadeEventAdmission::Postponed { .. }));
-
-    let stale_timer = FacadeTimerDelivery {
-        timer_ref: "timer-stale".to_string(),
-        phase: "running".to_string(),
-        incarnation: state.incarnation,
-        logical_tick: 10,
-    };
-    let issues = admit_facade_timer(&facade, &state, &stale_timer).expect_err("the stale timer still denies");
-    assert!(issues.contains(&FacadeTurnIssue::StaleTimer {
-        timer_ref: "timer-stale".to_string(),
-        phase: "running".to_string(),
-        incarnation: state.incarnation,
-    }));
-}
-
-#[test]
-fn postponement_stays_bounded_and_dead_letters() {
-    let facade = admitted_state_machine();
-    let mut state = runtime_state("idle");
-    state.postponed = vec![
-        FacadePostponedEvent {
-            kind: "configure".to_string(),
-            payload_ref: None,
-            logical_tick: 1,
-        },
-        FacadePostponedEvent {
-            kind: "configure".to_string(),
-            payload_ref: None,
-            logical_tick: 2,
-        },
-    ];
-    let admission = admit_facade_event(&facade, &state, &event("configure", state.turn_sequence))
-        .expect("postponement beyond the bound dead-letters instead of extending the queue");
-    assert_eq!(admission, FacadeEventAdmission::DeadLettered {
-        dead_lettered: vec![FacadePostponedEvent {
-            kind: "configure".to_string(),
-            payload_ref: Some(HASH_B.to_string()),
-            logical_tick: 10,
-        }],
-    });
-}
-
-#[test]
-fn parallel_events_to_one_service_cannot_interleave_inside_one_turn() {
-    let facade = admitted_facade(FacadeProfile::Service);
-    let state = runtime_state("idle");
-    let stale = event("command", state.turn_sequence - 1);
-    let issues = admit_facade_event(&facade, &state, &stale).expect_err("a parallel event must not interleave");
-    assert!(issues.contains(&FacadeTurnIssue::StaleTurn {
-        actual: state.turn_sequence - 1,
-        expected: state.turn_sequence,
-    }));
-}
-
-#[test]
-fn a_completed_task_stops_without_consuming_restart_budget() {
-    let facade = admitted_facade(FacadeProfile::Task);
-    let state = runtime_state("running");
-    let model_turn = FacadeModelTurn {
-        next_phase: "running".to_string(),
-        next_state_ref: Some(HASH_D.to_string()),
-        replies: vec![HASH_A.to_string()],
-        effect_intents: Vec::new(),
-        timer_requests: Vec::new(),
-        completed: true,
-    };
-    let turn = lower_facade_turn(&extension_manifest(), &facade, &state, &model_turn).expect("a completed task lowers");
-    assert!(turn.completed);
-    assert_eq!(turn.next_phase, TASK_COMPLETED_PHASE);
-    assert_eq!(task_completion_decision(&facade, true), Some(TASK_COMPLETED_PHASE));
-
-    let completed_state = FacadeRuntimeState {
-        completed: true,
-        ..state
-    };
-    let issues = admit_facade_event(&facade, &completed_state, &event("command", completed_state.turn_sequence))
-        .expect_err("a completed task admits no further event");
-    assert!(issues.contains(&FacadeTurnIssue::TaskAlreadyCompleted));
-}
-
-#[test]
-fn facade_lowered_turn_equals_a_hand_written_turn() {
-    let facade = admitted_facade(FacadeProfile::Service);
-    let state = runtime_state("idle");
-    let model_turn = FacadeModelTurn {
-        next_phase: "idle".to_string(),
-        next_state_ref: Some(HASH_D.to_string()),
-        replies: vec![HASH_A.to_string()],
-        effect_intents: vec![FacadeEffectIntent {
-            port_id: PORT_ID.to_string(),
-            port_version: PORT_VERSION.to_string(),
-            operation: OPERATION.to_string(),
-            input_schema_ref: INPUT_SCHEMA.to_string(),
-            output_schema_ref: OUTPUT_SCHEMA.to_string(),
-            request_ref: HASH_C.to_string(),
-            accounted_bytes: 32,
-        }],
-        timer_requests: Vec::new(),
-        completed: false,
-    };
-    let turn =
-        lower_facade_turn(&extension_manifest(), &facade, &state, &model_turn).expect("the facade lowers the turn");
-    let lowered = lower_facade_outcome(&turn);
-
-    let hand_written = crate::system_extension::CallbackOutcome {
-        output_refs: vec![HASH_A.to_string()],
-        effects: vec![crate::system_extension::TypedEffectRequest {
-            target: crate::system_extension::EffectTarget::FabricPort(FabricPortKey {
-                port_id: PORT_ID.to_string(),
-                version: PORT_VERSION.to_string(),
-            }),
-            operation: OPERATION.to_string(),
-            input_schema_ref: INPUT_SCHEMA.to_string(),
-            output_schema_ref: OUTPUT_SCHEMA.to_string(),
-            request_ref: HASH_C.to_string(),
-            generation: state.generation,
-            incarnation: state.incarnation,
-            accounted_bytes: 32,
-        }],
-        state_ref: Some(HASH_D.to_string()),
-        checkpoint_ref: None,
-        health: crate::system_extension::HealthState::Healthy,
-    };
-
-    assert_eq!(lowered, hand_written);
-}
-
-fn running_lifecycle_state() -> crate::system_extension::LifecycleState {
-    use crate::system_extension::LifecycleEventKind;
-    use crate::system_extension::LifecyclePhase;
-    let installed = crate::system_extension::plan_lifecycle_transition(
-        &crate::system_extension::LifecycleState::absent(),
-        &crate::system_extension::LifecycleEvent::simple(
-            LifecycleEventKind::Install,
-            INITIAL_SYSTEM_EXTENSION_GENERATION,
-            Incarnation::new(0),
-        ),
-        crate::system_extension::ResourceUsage::default(),
-        2,
-    )
-    .expect("install");
-    let mut state = installed;
-    for kind in [
-        LifecycleEventKind::Admit,
-        LifecycleEventKind::BeginInitialize,
-        LifecycleEventKind::InitializeSucceeded,
-        LifecycleEventKind::BeginStart,
-        LifecycleEventKind::StartSucceeded,
-    ] {
-        state = crate::system_extension::plan_lifecycle_transition(
-            &state,
-            &crate::system_extension::LifecycleEvent::simple(kind, state.generation, state.incarnation),
-            crate::system_extension::ResourceUsage::default(),
-            2,
-        )
-        .expect("lifecycle transition");
-    }
-    assert_eq!(state.phase, LifecyclePhase::Running);
-    state
-}
-
-#[test]
-fn a_completed_task_maps_to_the_existing_stopped_transition() {
-    let facade = admitted_facade(FacadeProfile::Task);
-    let state = runtime_state("running");
-    let mut lifecycle = running_lifecycle_state();
-    let restart_attempts = lifecycle.restart_attempts;
-    for event in task_completion_events(&state) {
-        lifecycle = crate::system_extension::plan_lifecycle_transition(
-            &lifecycle,
-            &event,
-            crate::system_extension::ResourceUsage::default(),
-            2,
-        )
-        .expect("the task stop transition");
-    }
-    assert_eq!(lifecycle.phase, crate::system_extension::LifecyclePhase::Stopped);
-    assert_eq!(lifecycle.restart_attempts, restart_attempts);
-    assert_eq!(facade.profile, FacadeProfile::Task);
-}
-
-#[test]
-fn the_state_timeout_is_fenced_by_phase_and_incarnation() {
-    let facade = admitted_state_machine();
-    let state = runtime_state("idle");
-    let entry = facade.phase_entry("idle").expect("the idle phase");
-    let intent = state_timeout_intent(entry, &state, 10).expect("a fenced state timeout");
-    assert_eq!(intent.phase, "idle");
-    assert_eq!(intent.incarnation, state.incarnation);
-    assert_eq!(intent.deadline_tick, 40);
-
-    let replacement = FacadeRuntimeState {
-        incarnation: Incarnation::new(1),
-        ..state.clone()
-    };
-    let issues = admit_facade_timer(&facade, &replacement, &FacadeTimerDelivery {
-        timer_ref: intent.timer_ref.clone(),
-        phase: intent.phase.clone(),
-        incarnation: intent.incarnation,
-        logical_tick: intent.logical_tick,
-    })
-    .expect_err("a state timeout from the previous incarnation must deny");
-    assert!(issues.contains(&FacadeTurnIssue::StaleTimer {
-        timer_ref: intent.timer_ref,
-        phase: "idle".to_string(),
-        incarnation: state.incarnation,
-    }));
 }

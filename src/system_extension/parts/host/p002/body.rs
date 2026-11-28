@@ -27,12 +27,11 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             return Err(validation_error("effect routing", &effect_issues));
         }
         self.ensure_evidence_capacity(callback_receipt.approved_effects.len())?;
-        self.usage = super::reserve_effect_requests(
-            &self.admitted.manifest().resources,
-            self.usage,
-            callback_receipt.approved_effects.len(),
-        )
-        .map_err(|issues| validation_error("effect routing resources", &issues))?;
+        self.usage = effect_request_count(callback_receipt.approved_effects.len())
+            .and_then(|effect_count| {
+                super::reserve_effect_requests(&self.admitted.manifest().resources, self.usage, effect_count)
+            })
+            .map_err(|issues| validation_error("effect routing resources", &issues))?;
 
         let routing_result = (|| {
             let mut completions = Vec::with_capacity(callback_receipt.approved_effects.len());
@@ -60,7 +59,8 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             }
             Ok(completions)
         })();
-        self.usage = super::release_effect_requests(self.usage, callback_receipt.approved_effects.len())
+        self.usage = effect_request_count(callback_receipt.approved_effects.len())
+            .and_then(|effect_count| super::release_effect_requests(self.usage, effect_count))
             .map_err(|issues| validation_error("effect routing resource release", &issues))?;
         routing_result
     }
@@ -219,4 +219,9 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             execution_binding_refs: self.execution_binding_refs.clone(),
         }
     }
+}
+
+/// Counts effect requests for the core reservation ledger, denying a count that `u64` cannot hold.
+fn effect_request_count(count: usize) -> Result<u64, Vec<super::ResourceIssue>> {
+    u64::try_from(count).map_err(|_| vec![super::ResourceIssue::CounterOverflow("effect-requests")])
 }

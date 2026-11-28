@@ -12,7 +12,7 @@ Manifest admission is a second boundary. `SystemExtensionAdmissionContext` suppl
 
 ## What becomes bound
 
-The [manifest implementation](../../../crates/molten-core/src/system_extension/manifest.rs) checks identity, callback groups, reference sets, state compatibility, resources, non-claims, and ports. Required callbacks are `initialize`, `start`, `drain`, and `shutdown`. Unknown callbacks and duplicate declarations are rejected, rather than interpreted as future functionality. Capability, policy, and provenance reference sets must be nonempty and syntactically valid. State compatibility explicitly includes the current schema itself.
+The [manifest implementation](../../../crates/molten-core/src/system_extension/manifest/) checks identity, callback groups, reference sets, state compatibility, resources, non-claims, and ports. Required callbacks are `initialize`, `start`, `drain`, and `shutdown`. Unknown callbacks and duplicate declarations are rejected, rather than interpreted as future functionality. Capability, policy, and provenance reference sets must be nonempty and syntactically valid. State compatibility explicitly includes the current schema itself.
 
 The admitted representation retains both port requirements and resolved bindings. This is important for subsequent effect validation: resolving a provider does not erase the narrower operation and schema requirements of this manifest. Every authority named by a port requirement must occur in the supplied tier admission. Required ports must resolve; the input cannot omit all required ports.
 
@@ -44,5 +44,5 @@ Admission neither activates code nor proves its semantics. Reference validation 
 - [Native system-extension host](../../native-system-extension-host.md)
 - [Plugin lifecycle FSM](../../plugin-lifecycle-fsm.md)
 - [Tier admission implementation](../../../crates/molten-core/src/fabric/tier.rs)
-- [Manifest admission implementation](../../../crates/molten-core/src/system_extension/manifest.rs)
+- [Manifest admission implementation](../../../crates/molten-core/src/system_extension/manifest/intake.rs)
 - [Core admission and lifecycle tests](../../../crates/molten-core/src/system_extension/tests.rs)

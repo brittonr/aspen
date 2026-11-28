@@ -205,11 +205,9 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                         failure_class: super::FailureClass::PolicyViolation,
                     });
                 }
-                let reserved = super::reserve_effect_requests(
-                    &self.admitted.manifest().resources,
-                    self.usage,
-                    outcome.effects.len(),
-                );
+                let reserved = effect_request_count(outcome.effects.len()).and_then(|effect_count| {
+                    super::reserve_effect_requests(&self.admitted.manifest().resources, self.usage, effect_count)
+                });
                 let reserved = match reserved {
                     Ok(usage) => usage,
                     Err(_resource_issues) => {
@@ -233,7 +231,10 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                         failure_class: self.executor.failure_class(),
                     });
                 }
-                self.usage = super::release_callback_resources(reserved, event.accounted_bytes, outcome.effects.len())
+                self.usage = effect_request_count(outcome.effects.len())
+                    .and_then(|effect_count| {
+                        super::release_callback_resources(reserved, event.accounted_bytes, effect_count)
+                    })
                     .map_err(|issues| validation_error("callback resource release", &issues))?;
                 if let Some(state_ref) = &outcome.state_ref {
                     self.semantic_state_ref = Some(state_ref.clone());

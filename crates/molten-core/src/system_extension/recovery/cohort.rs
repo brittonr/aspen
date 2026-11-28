@@ -1,7 +1,3 @@
-use super::MAX_SYSTEM_EXTENSION_ITEMS;
-use super::valid_ref;
-use super::valid_token;
-
 pub const MAX_RECOVERY_GROUP_MEMBERS: usize = 64;
 pub const MAX_RECOVERY_HISTORY: usize = 256;
 pub const MAX_RECOVERY_WINDOW_TICKS: u64 = 1_000_000_000;
@@ -62,11 +58,11 @@ pub enum RecoveryGroupIssue {
 
 // r[impl molten.system_extension.recovery_groups]
 pub fn validate_recovery_group(group: &RecoveryGroupDeclaration) -> Vec<RecoveryGroupIssue> {
-    let mut issues = Vec::new();
-    if !valid_token(&group.group_id) {
+    let mut issues = Vec::with_capacity(group.members.len());
+    if !super::valid_token(&group.group_id) {
         issues.push(RecoveryGroupIssue::MalformedGroupId(group.group_id.clone()));
     }
-    if !valid_ref(&group.elapsed_source_ref) {
+    if !super::valid_ref(&group.elapsed_source_ref) {
         issues.push(RecoveryGroupIssue::InvalidElapsedSource(group.elapsed_source_ref.clone()));
     }
     if group.window_ticks == 0 || group.window_ticks > MAX_RECOVERY_WINDOW_TICKS {
@@ -84,12 +80,12 @@ pub fn validate_recovery_group(group: &RecoveryGroupDeclaration) -> Vec<Recovery
     if group.members.is_empty() {
         issues.push(RecoveryGroupIssue::EmptyMembers);
     }
-    if group.members.len() > MAX_RECOVERY_GROUP_MEMBERS || group.members.len() > MAX_SYSTEM_EXTENSION_ITEMS {
+    if group.members.len() > MAX_RECOVERY_GROUP_MEMBERS || group.members.len() > super::MAX_SYSTEM_EXTENSION_ITEMS {
         issues.push(RecoveryGroupIssue::TooManyMembers(group.members.len()));
     }
     let mut member_ids = Vec::with_capacity(group.members.len());
     for member in &group.members {
-        if !valid_token(&member.member_id) {
+        if !super::valid_token(&member.member_id) {
             issues.push(RecoveryGroupIssue::MalformedMemberId(member.member_id.clone()));
         }
         if member_ids.contains(&member.member_id) {

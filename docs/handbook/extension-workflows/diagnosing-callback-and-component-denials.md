@@ -68,7 +68,7 @@ For invalid output, investigate the canonical payload producer. For fuel exhaust
 - [Callback validation and effect release](../../technical/extensions/callback-validation-and-effect-release.md)
 - [Native host contract](../../native-system-extension-host.md)
 - [Component runtime contract](../../wasm-component-runtime.md)
-- [Pure callback dispatch](../../../crates/molten-core/src/system_extension/dispatch.rs)
+- [Pure callback dispatch](../../../crates/molten-core/src/system_extension/callback/routing.rs)
 - [Native result admission](../../../src/system_extension/native_host/parts/executor/p002/body.rs)
 - [Independent callback producer](../../../src/bin/molten-native-extension-fixture.rs)
 - [Native wire and publication tests](../../../src/system_extension/native_host/tests/mod.rs)
