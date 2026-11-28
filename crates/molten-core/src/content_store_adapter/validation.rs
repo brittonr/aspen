@@ -1,5 +1,4 @@
 use super::*;
-use crate::fabric::valid_blake3_ref;
 
 // r[impl molten.content_store_adapter.port_contract]
 // r[impl molten.content_store_adapter.streaming_bounds]
@@ -14,6 +13,7 @@ pub fn validate_content_profile(profile: &ContentAdapterProfile) -> Vec<ContentI
     validate_sorted_unique_capabilities(&profile.capabilities, &mut issues);
     validate_sorted_unique_tokens("supported-transforms", &profile.supported_transforms, &mut issues);
     validate_ref_list("content-profile-evidence-ref", &profile.evidence_refs, &mut issues);
+    issues.reserve(REQUIRED_CONTENT_NON_CLAIMS.len());
     for required in REQUIRED_CONTENT_NON_CLAIMS {
         if !profile.non_claims.contains(&required) {
             issues.push(ContentIssue::MissingNonClaim(required.as_str()));
@@ -43,6 +43,7 @@ pub fn validate_manifest_descriptor(manifest: &ContentManifestDescriptor) -> Vec
     validate_ref_list("content-policy-ref", &manifest.policy_refs, &mut issues);
     validate_ref_list("content-evidence-ref", &manifest.evidence_refs, &mut issues);
     let mut total = 0_u64;
+    issues.reserve(manifest.chunks.len());
     for (expected_position, chunk) in manifest.chunks.iter().enumerate() {
         validate_ref("content-chunk-ref", &chunk.chunk_ref, &mut issues);
         validate_token("content-chunk-transform", &chunk.transform, &mut issues);
@@ -138,6 +139,7 @@ pub fn validate_content_event(profile: &ContentAdapterProfile, event: &ContentEv
         issues.push(ContentIssue::PartialStateMismatch);
     }
     validate_ref_list("content-event-evidence-ref", &event.evidence_refs, &mut issues);
+    issues.reserve(REQUIRED_CONTENT_NON_CLAIMS.len());
     for required in REQUIRED_CONTENT_NON_CLAIMS {
         if !event.non_claims.contains(&required) {
             issues.push(ContentIssue::MissingNonClaim(required.as_str()));
@@ -185,39 +187,10 @@ pub fn validate_adapter_status(profile: &ContentAdapterProfile, status: &Content
     issues
 }
 
-pub(crate) fn validate_command_shape(command: &ContentCommand, issues: &mut Vec<ContentIssue>) {
-    if command.schema != CONTENT_COMMAND_SCHEMA {
-        issues.push(ContentIssue::SchemaMismatch("content-command"));
-    }
-    for (field, reference) in [
-        ("content-operation-ref", command.operation_ref.as_str()),
-        ("content-adapter-ref", command.adapter_ref.as_str()),
-        ("content-command-manifest-ref", command.manifest_ref.as_str()),
-    ] {
-        validate_ref(field, reference, issues);
-    }
-    validate_ref_list("content-command-policy-ref", &command.policy_refs, issues);
-    if command.expected_bytes == 0 {
-        issues.push(ContentIssue::ZeroBound("content-command-expected-bytes"));
-    }
-    if command.expected_chunks == 0 {
-        issues.push(ContentIssue::ZeroBound("content-command-expected-chunks"));
-    }
-    if command.deadline_tick < command.submitted_tick {
-        issues.push(ContentIssue::DeadlineExceeded);
-    }
-    if command.operation == ContentOperation::RangeRead && command.range.is_none() {
-        issues.push(ContentIssue::RangeExceeded);
-    }
-    if command.operation != ContentOperation::RangeRead && command.range.is_some() {
-        issues.push(ContentIssue::RangeExceeded);
-    }
-}
-
 fn validate_partition(
     manifest: &ContentManifestDescriptor,
     state: &ContentPartialState,
-    issues: &mut Vec<ContentIssue>,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
 ) {
     let manifest_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.as_str()).collect::<Vec<_>>();
     let state_refs = state
@@ -227,11 +200,14 @@ fn validate_partition(
         .map(String::as_str)
         .collect::<Vec<_>>();
     if state_refs != manifest_refs {
-        issues.push(ContentIssue::PartialStateMismatch);
+        issues.push_item(ContentIssue::PartialStateMismatch);
     }
 }
 
-fn validate_positive_bounds(bounds: &ContentResourceBounds, issues: &mut Vec<ContentIssue>) {
+fn validate_positive_bounds(
+    bounds: &ContentResourceBounds,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
     for (name, value) in [
         ("max-total-bytes", bounds.max_total_bytes),
         ("max-chunk-bytes", bounds.max_chunk_bytes),
@@ -241,7 +217,7 @@ fn validate_positive_bounds(bounds: &ContentResourceBounds, issues: &mut Vec<Con
         ("max-deadline-ticks", bounds.max_deadline_ticks),
     ] {
         if value == 0 {
-            issues.push(ContentIssue::ZeroBound(name));
+            issues.push_item(ContentIssue::ZeroBound(name));
         }
     }
     for (name, value) in [
@@ -251,50 +227,65 @@ fn validate_positive_bounds(bounds: &ContentResourceBounds, issues: &mut Vec<Con
         ("max-status-entries", bounds.max_status_entries),
     ] {
         if value == 0 {
-            issues.push(ContentIssue::ZeroBound(name));
+            issues.push_item(ContentIssue::ZeroBound(name));
         }
     }
 }
 
-fn validate_sorted_unique_capabilities(values: &[ContentCapability], issues: &mut Vec<ContentIssue>) {
+fn validate_sorted_unique_capabilities(
+    values: &[ContentCapability],
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
     if values.is_empty() || values.windows(CONTENT_ADJACENT_PAIR_WIDTH).any(|pair| pair[0] >= pair[1]) {
-        issues.push(ContentIssue::DuplicateValue("content-capabilities"));
+        issues.push_item(ContentIssue::DuplicateValue("content-capabilities"));
     }
 }
 
-fn validate_sorted_unique_tokens(field: &'static str, values: &[String], issues: &mut Vec<ContentIssue>) {
+fn validate_sorted_unique_tokens(
+    field: &'static str,
+    values: &[String],
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
     if values.is_empty() || values.windows(CONTENT_ADJACENT_PAIR_WIDTH).any(|pair| pair[0] >= pair[1]) {
-        issues.push(ContentIssue::DuplicateValue(field));
+        issues.push_item(ContentIssue::DuplicateValue(field));
     }
     for value in values {
         validate_token(field, value, issues);
     }
 }
 
-pub(crate) fn validate_ref_list(field: &'static str, values: &[String], issues: &mut Vec<ContentIssue>) {
+pub(crate) fn validate_ref_list(
+    field: &'static str,
+    values: &[String],
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
     if values.windows(CONTENT_ADJACENT_PAIR_WIDTH).any(|pair| pair[0] >= pair[1]) {
-        issues.push(ContentIssue::DuplicateValue(field));
+        issues.push_item(ContentIssue::DuplicateValue(field));
     }
     for value in values {
         validate_ref(field, value, issues);
     }
 }
 
-fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<ContentIssue>) {
-    if !valid_blake3_ref(value) {
-        issues.push(ContentIssue::MalformedRef(field));
+pub(crate) fn validate_ref(
+    field: &'static str,
+    value: &str,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
+    if !crate::fabric::valid_blake3_ref(value) {
+        issues.push_item(ContentIssue::MalformedRef(field));
     }
 }
 
-fn validate_token(field: &'static str, value: &str, issues: &mut Vec<ContentIssue>) {
+fn validate_token(field: &'static str, value: &str, issues: &mut impl crate::accumulate::VecSink<ContentIssue>) {
     if value.is_empty() {
-        issues.push(ContentIssue::EmptyField(field));
+        issues.push_item(ContentIssue::EmptyField(field));
         return;
     }
     if !value
         .bytes()
         .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'/'))
     {
-        issues.push(ContentIssue::MalformedToken(field));
+        issues.push_item(ContentIssue::MalformedToken(field));
     }
 }

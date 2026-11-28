@@ -1,7 +1,3 @@
-use alloc::collections;
-
-use crate::world_head;
-
 pub const MAX_WITNESSES: usize = 16;
 pub const MAX_WITNESS_LABEL_BYTES: usize = 128;
 pub const MAX_WITNESS_CONTRACT_BYTES: usize = 512;
@@ -36,15 +32,15 @@ pub struct ProviderContract {
 pub struct WitnessPolicy {
     pub required_profile: AssuranceProfile,
     pub provider: ProviderContract,
-    pub allowed_witnesses: collections::BTreeSet<String>,
+    pub allowed_witnesses: alloc::collections::BTreeSet<String>,
     pub minimum_quorum: usize,
     pub maximum_age: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WitnessSubject {
-    pub branch_id: world_head::WorldBranchId,
-    pub claim_ref: world_head::WorldHeadClaimRef,
+    pub branch_id: crate::world_head::WorldBranchId,
+    pub claim_ref: crate::world_head::WorldHeadClaimRef,
     pub generation: u64,
 }
 
@@ -62,7 +58,7 @@ pub struct HighestWitnessState {
     pub subject: WitnessSubject,
     pub checkpoint: SignedCheckpoint,
     pub consistency_predecessor: Option<String>,
-    pub quorum: collections::BTreeSet<String>,
+    pub quorum: alloc::collections::BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,7 +93,7 @@ pub struct ConsistencyObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuorumObservation {
     pub checkpoint_id: String,
-    pub witnesses: collections::BTreeSet<String>,
+    pub witnesses: alloc::collections::BTreeSet<String>,
     pub verified: bool,
 }
 
@@ -135,7 +131,7 @@ pub enum WitnessObservation {
     },
     Fork {
         provider_id: String,
-        checkpoint_ids: collections::BTreeSet<String>,
+        checkpoint_ids: alloc::collections::BTreeSet<String>,
     },
 }
 

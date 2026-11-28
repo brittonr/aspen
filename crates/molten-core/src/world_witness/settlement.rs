@@ -1,12 +1,6 @@
-use transactional_reconciliation_core;
-
-use super::bounds;
-use super::domain;
-use super::planning;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReconciliationInput {
-    pub finalization: planning::FinalizationInput,
+    pub finalization: super::planning::FinalizationInput,
     pub publication_intent: transactional_reconciliation_core::PublicationIntent,
     pub publication_observation: transactional_reconciliation_core::PublicationObservation,
     pub reservation: transactional_reconciliation_core::AttemptReservation,
@@ -16,21 +10,21 @@ pub struct ReconciliationInput {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReconciliationDecision {
-    Finalize(Box<planning::FinalizationPlan>),
+    Finalize(Box<super::planning::FinalizationPlan>),
     AlreadyComplete,
     Superseded,
     Conflict,
     Retryable,
-    Denied(domain::WitnessIssue),
+    Denied(super::domain::WitnessIssue),
     ManualReview,
 }
 
 /// Uncertainty is not permission to dispatch a new append or local mutation.
 // r[impl molten.world_witness.reconciliation]
 pub fn reconcile(input: &ReconciliationInput) -> ReconciliationDecision {
-    if let Err(issue) = bounds::validate_stage(&input.finalization.staged)
-        .and_then(|()| input.finalization.durable_stage.as_ref().map_or(Ok(()), bounds::validate_stage))
-        .and_then(|()| bounds::validate(&input.finalization.currentness))
+    if let Err(issue) = super::bounds::validate_stage(&input.finalization.staged)
+        .and_then(|()| input.finalization.durable_stage.as_ref().map_or(Ok(()), super::bounds::validate_stage))
+        .and_then(|()| super::bounds::validate(&input.finalization.currentness))
     {
         return ReconciliationDecision::Denied(issue);
     }
@@ -65,9 +59,9 @@ pub fn reconcile(input: &ReconciliationInput) -> ReconciliationDecision {
             ) => ReconciliationDecision::Retryable,
             transactional_reconciliation_core::RecoveryDecision::Terminal(
                 transactional_reconciliation_core::EffectTerminal::Succeeded(_),
-            ) => match planning::plan_finalization(&input.finalization) {
+            ) => match super::planning::plan_finalization(&input.finalization) {
                 Ok(plan) => ReconciliationDecision::Finalize(Box::new(plan)),
-                Err(domain::WitnessIssue::LocalConflict) => ReconciliationDecision::Superseded,
+                Err(super::domain::WitnessIssue::LocalConflict) => ReconciliationDecision::Superseded,
                 Err(issue) => ReconciliationDecision::Denied(issue),
             },
         },
@@ -90,7 +84,7 @@ fn binding_is_invalid(input: &ReconciliationInput) -> bool {
             != transactional_reconciliation_core::Revision::observed(staged.transition.after.generation)
         || operation_identity(staged.transition.after.head.as_str())
             != Some(input.publication_intent.successor_content_identity())
-        || input.finalization.currentness.subject != planning::subject(staged)
+        || input.finalization.currentness.subject != super::planning::subject(staged)
         || input.finalization.currentness.operation_id != staged.operation_id
         || input.finalization.currentness.selected_profile != staged.selected_profile
         || input.finalization.currentness.retained != staged.retained

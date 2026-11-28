@@ -1,8 +1,4 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
 use super::*;
-use crate::prolly_map::NodeRef;
 
 // r[verify aspen.marble_store.art_index]
 #[test]
@@ -19,7 +15,10 @@ fn a_canonical_node_ref_round_trips_through_its_fixed_length_digest() {
         format!("blake3:{hex}0"),
         String::new(),
     ] {
-        assert_eq!(digest_of_node_ref(&NodeRef::new(invalid)), Err(MarbleStoreIssue::InvalidNodeRef));
+        assert_eq!(
+            digest_of_node_ref(&crate::prolly_map::NodeRef::new(invalid)),
+            Err(MarbleStoreIssue::InvalidNodeRef)
+        );
     }
 }
 
@@ -46,11 +45,11 @@ fn a_block_frame_round_trips_and_malformed_frames_are_refused() {
 
 fn catalog() -> MarbleCatalog {
     MarbleCatalog {
-        heads: BTreeMap::from([
+        heads: std::collections::BTreeMap::from([
             ("alpha".to_owned(), b"head-a".to_vec()),
             ("beta".to_owned(), b"head-b".to_vec()),
         ]),
-        pins: BTreeSet::from([digest("pin-1"), digest("pin-2")]),
+        pins: std::collections::BTreeSet::from([digest("pin-1"), digest("pin-2")]),
         retention_generation: 7,
     }
 }
@@ -78,4 +77,40 @@ fn a_catalog_round_trips_and_non_canonical_encodings_are_refused() {
     let mut oversized = catalog();
     oversized.heads.insert("x".repeat(97), Vec::new());
     assert_eq!(encode_catalog(&oversized), Err(MarbleStoreIssue::InvalidCatalog("map-id-length")));
+}
+
+#[test]
+fn the_catalog_encoding_is_pinned_byte_for_byte() {
+    let single = MarbleCatalog {
+        heads: std::collections::BTreeMap::from([("a".to_owned(), b"h".to_vec())]),
+        pins: std::collections::BTreeSet::from([[7_u8; 32]]),
+        retention_generation: 2,
+    };
+    let mut expected = vec![
+        1, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, b'a', 1, 0, b'h', 1, 0, 0, 0,
+    ];
+    expected.extend_from_slice(&[7_u8; 32]);
+    assert_eq!(encode_catalog(&single), Ok(expected.clone()));
+    assert_eq!(decode_catalog(&expected), Ok(single));
+
+    let mut long_head = catalog();
+    long_head.heads.insert("gamma".to_owned(), vec![0; 1_025]);
+    assert_eq!(encode_catalog(&long_head), Err(MarbleStoreIssue::InvalidCatalog("head-length")));
+}
+
+#[test]
+fn decoded_heads_must_be_strictly_ascending_and_within_the_head_bound() {
+    let header = [1, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut descending = header.to_vec();
+    descending.extend_from_slice(&[2, 0, 0, 0, 1, 0, b'b', 1, 0, b'x', 1, 0, b'a', 1, 0, b'y', 0, 0, 0, 0]);
+    assert_eq!(decode_catalog(&descending), Err(MarbleStoreIssue::InvalidCatalog("head-order")));
+    let mut repeated = header.to_vec();
+    repeated.extend_from_slice(&[2, 0, 0, 0, 1, 0, b'a', 1, 0, b'x', 1, 0, b'a', 1, 0, b'y', 0, 0, 0, 0]);
+    assert_eq!(decode_catalog(&repeated), Err(MarbleStoreIssue::InvalidCatalog("head-order")));
+    let mut too_many = header.to_vec();
+    too_many.extend_from_slice(&(MAX_CATALOG_HEADS + 1).to_le_bytes());
+    assert_eq!(decode_catalog(&too_many), Err(MarbleStoreIssue::InvalidCatalog("head-count")));
+    let mut short = header.to_vec();
+    short.extend_from_slice(&[2, 0, 0, 0, 1, 0, b'a', 1, 0, b'x']);
+    assert_eq!(decode_catalog(&short), Err(MarbleStoreIssue::InvalidCatalog("truncated")));
 }

@@ -43,17 +43,17 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
+#[path = "content_store_adapter/mod.rs"]
+mod blobgate;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
 pub mod codec;
-#[path = "collaborationscope/mod.rs"]
-pub mod collaboration_scope;
 pub mod committed_stream;
 pub mod compute_capacity;
 pub mod consensus_recovery;
 pub mod content_replication;
-pub mod content_store_adapter;
 pub mod coordination_delivery;
 pub mod dag_sync;
 #[cfg(feature = "executable-extents")]
@@ -70,17 +70,22 @@ pub mod fabric_transport;
 pub mod federation;
 #[cfg(feature = "std")]
 pub mod live_binding;
-pub mod marble_store;
 pub mod node_ingress;
 pub mod nominal;
 pub mod outside_in;
 pub mod planning;
 pub mod prolly_map;
 pub mod protocol_oracle;
+#[path = "marble_store/mod.rs"]
+mod quarry;
 pub mod release_dependency;
 pub mod stack;
 pub mod startup_binding;
 pub mod system_extension;
+#[path = "collaborationscope/mod.rs"]
+mod tenancy;
+#[path = "world_witness/mod.rs"]
+mod testimony;
 pub mod world_benchmark;
 #[cfg(feature = "std")]
 pub mod world_branch_authority;
@@ -96,7 +101,23 @@ pub mod world_promotion;
 pub mod world_replay;
 pub mod world_snapshot;
 pub mod world_state_oracle;
-pub mod world_witness;
+
+// Internal module: tenancy.
+pub mod collaboration_scope {
+    pub use super::tenancy::*;
+}
+// Internal module: blobgate.
+pub mod content_store_adapter {
+    pub use super::blobgate::*;
+}
+// Internal module: quarry.
+pub mod marble_store {
+    pub use super::quarry::*;
+}
+// Internal module: testimony.
+pub mod world_witness {
+    pub use super::testimony::*;
+}
 
 pub mod prelude {
     pub use crate::codec::CodecIssue;

@@ -1,25 +1,22 @@
-use super::bounds;
-use super::domain;
-
 // r[impl molten.world_witness.currentness]
 pub fn validate_currentness(
-    input: &domain::CurrentnessInput,
-) -> Result<domain::CurrentnessAdmission, domain::WitnessIssue> {
-    bounds::validate(input)?;
-    if matches!(input.retained, domain::RetainedWitnessState::Missing) {
-        return Err(domain::WitnessIssue::MissingHighestState);
+    input: &super::domain::CurrentnessInput,
+) -> Result<super::domain::CurrentnessAdmission, super::domain::WitnessIssue> {
+    super::bounds::validate(input)?;
+    if matches!(input.retained, super::domain::RetainedWitnessState::Missing) {
+        return Err(super::domain::WitnessIssue::MissingHighestState);
     }
     if input.selected_profile < input.policy.required_profile
-        || (input.selected_profile == domain::AssuranceProfile::LocalGenerationV1
-            && matches!(input.retained, domain::RetainedWitnessState::Present(_)))
+        || (input.selected_profile == super::domain::AssuranceProfile::LocalGenerationV1
+            && matches!(input.retained, super::domain::RetainedWitnessState::Present(_)))
     {
-        return Err(domain::WitnessIssue::ProfileDowngrade);
+        return Err(super::domain::WitnessIssue::ProfileDowngrade);
     }
     if input.subject.generation < input.local_generation {
-        return Err(domain::WitnessIssue::StaleGeneration);
+        return Err(super::domain::WitnessIssue::StaleGeneration);
     }
-    if input.selected_profile == domain::AssuranceProfile::LocalGenerationV1 {
-        return Ok(domain::CurrentnessAdmission {
+    if input.selected_profile == super::domain::AssuranceProfile::LocalGenerationV1 {
+        return Ok(super::domain::CurrentnessAdmission {
             profile: input.selected_profile,
             highest: None,
         });
@@ -28,9 +25,9 @@ pub fn validate_currentness(
     validate_binding(input, observation)?;
     validate_checkpoint(input, observation)?;
     validate_retained(input, observation)?;
-    Ok(domain::CurrentnessAdmission {
+    Ok(super::domain::CurrentnessAdmission {
         profile: input.selected_profile,
-        highest: Some(domain::HighestWitnessState {
+        highest: Some(super::domain::HighestWitnessState {
             subject: input.subject.clone(),
             checkpoint: observation.checkpoint.clone(),
             consistency_predecessor: observation.consistency.predecessor.clone(),
@@ -41,34 +38,36 @@ pub fn validate_currentness(
 
 /// Final receipts require committed external currentness, not a reservation.
 pub fn validate_committed_currentness(
-    input: &domain::CurrentnessInput,
-) -> Result<domain::CurrentnessAdmission, domain::WitnessIssue> {
+    input: &super::domain::CurrentnessInput,
+) -> Result<super::domain::CurrentnessAdmission, super::domain::WitnessIssue> {
     let admission = validate_currentness(input)?;
-    if input.selected_profile == domain::AssuranceProfile::IndependentWitnessV1
-        && available(input)?.current_head.phase != domain::CurrentHeadPhase::Committed
+    if input.selected_profile == super::domain::AssuranceProfile::IndependentWitnessV1
+        && available(input)?.current_head.phase != super::domain::CurrentHeadPhase::Committed
     {
-        return Err(domain::WitnessIssue::MissingCurrentness);
+        return Err(super::domain::WitnessIssue::MissingCurrentness);
     }
     Ok(admission)
 }
 
-fn available(input: &domain::CurrentnessInput) -> Result<&domain::AvailableWitnessObservation, domain::WitnessIssue> {
+fn available(
+    input: &super::domain::CurrentnessInput,
+) -> Result<&super::domain::AvailableWitnessObservation, super::domain::WitnessIssue> {
     match input.observation.as_ref() {
-        Some(domain::WitnessObservation::Available(value)) => Ok(value),
-        Some(domain::WitnessObservation::Fork { .. }) => Err(domain::WitnessIssue::Fork),
-        Some(domain::WitnessObservation::Unavailable {
+        Some(super::domain::WitnessObservation::Available(value)) => Ok(value),
+        Some(super::domain::WitnessObservation::Fork { .. }) => Err(super::domain::WitnessIssue::Fork),
+        Some(super::domain::WitnessObservation::Unavailable {
             append_may_have_occurred: true,
-        }) => Err(domain::WitnessIssue::UncertainAppend),
-        Some(domain::WitnessObservation::Unavailable { .. }) => Err(domain::WitnessIssue::Unavailable),
-        None => Err(domain::WitnessIssue::MissingCurrentness),
+        }) => Err(super::domain::WitnessIssue::UncertainAppend),
+        Some(super::domain::WitnessObservation::Unavailable { .. }) => Err(super::domain::WitnessIssue::Unavailable),
+        None => Err(super::domain::WitnessIssue::MissingCurrentness),
     }
 }
 
 // r[impl molten.world_witness.provider_boundary]
 fn validate_binding(
-    input: &domain::CurrentnessInput,
-    value: &domain::AvailableWitnessObservation,
-) -> Result<(), domain::WitnessIssue> {
+    input: &super::domain::CurrentnessInput,
+    value: &super::domain::AvailableWitnessObservation,
+) -> Result<(), super::domain::WitnessIssue> {
     let contract = &input.policy.provider;
     if [
         &contract.provider_id,
@@ -79,45 +78,45 @@ fn validate_binding(
     .iter()
     .any(|field| field.trim().is_empty())
     {
-        return Err(domain::WitnessIssue::InvalidContract);
+        return Err(super::domain::WitnessIssue::InvalidContract);
     }
     if &value.contract != contract || value.checkpoint.provider_id != contract.provider_id {
-        return Err(domain::WitnessIssue::ProviderSubstitution);
+        return Err(super::domain::WitnessIssue::ProviderSubstitution);
     }
     if value.append.subject != input.subject
         || value.inclusion.subject != input.subject
         || value.current_head.subject != input.subject
     {
-        return Err(domain::WitnessIssue::DomainSubstitution);
+        return Err(super::domain::WitnessIssue::DomainSubstitution);
     }
     if input.operation_id.is_empty() || value.append.operation_id != input.operation_id {
-        return Err(domain::WitnessIssue::OperationSubstitution);
+        return Err(super::domain::WitnessIssue::OperationSubstitution);
     }
     if !value.append.accepted
         || !value.inclusion.verified
         || value.inclusion.checkpoint_id != value.checkpoint.checkpoint_id
     {
-        return Err(domain::WitnessIssue::InvalidInclusion);
+        return Err(super::domain::WitnessIssue::InvalidInclusion);
     }
     if !value.current_head.verified || value.current_head.checkpoint_id != value.checkpoint.checkpoint_id {
-        return Err(domain::WitnessIssue::MissingCurrentness);
+        return Err(super::domain::WitnessIssue::MissingCurrentness);
     }
     Ok(())
 }
 
 fn validate_checkpoint(
-    input: &domain::CurrentnessInput,
-    value: &domain::AvailableWitnessObservation,
-) -> Result<(), domain::WitnessIssue> {
+    input: &super::domain::CurrentnessInput,
+    value: &super::domain::AvailableWitnessObservation,
+) -> Result<(), super::domain::WitnessIssue> {
     let checkpoint = &value.checkpoint;
     if !checkpoint.signature_verified || checkpoint.checkpoint_id.is_empty() {
-        return Err(domain::WitnessIssue::InvalidCheckpoint);
+        return Err(super::domain::WitnessIssue::InvalidCheckpoint);
     }
     if checkpoint.observed_at > input.now || input.now - checkpoint.observed_at > input.policy.maximum_age {
-        return Err(domain::WitnessIssue::StaleCheckpoint);
+        return Err(super::domain::WitnessIssue::StaleCheckpoint);
     }
     if !value.consistency.verified || value.consistency.checkpoint_id != checkpoint.checkpoint_id {
-        return Err(domain::WitnessIssue::FailedConsistency);
+        return Err(super::domain::WitnessIssue::FailedConsistency);
     }
     if !value.quorum.verified
         || value.quorum.checkpoint_id != checkpoint.checkpoint_id
@@ -125,45 +124,45 @@ fn validate_checkpoint(
         || value.quorum.witnesses.len() < input.policy.minimum_quorum
         || !value.quorum.witnesses.is_subset(&input.policy.allowed_witnesses)
     {
-        return Err(domain::WitnessIssue::InsufficientQuorum);
+        return Err(super::domain::WitnessIssue::InsufficientQuorum);
     }
     Ok(())
 }
 
 fn validate_retained(
-    input: &domain::CurrentnessInput,
-    value: &domain::AvailableWitnessObservation,
-) -> Result<(), domain::WitnessIssue> {
-    let domain::RetainedWitnessState::Present(highest) = &input.retained else {
+    input: &super::domain::CurrentnessInput,
+    value: &super::domain::AvailableWitnessObservation,
+) -> Result<(), super::domain::WitnessIssue> {
+    let super::domain::RetainedWitnessState::Present(highest) = &input.retained else {
         return if value.consistency.predecessor.is_none() {
             Ok(())
         } else {
-            Err(domain::WitnessIssue::FailedConsistency)
+            Err(super::domain::WitnessIssue::FailedConsistency)
         };
     };
     if highest.subject.branch_id != input.subject.branch_id {
-        return Err(domain::WitnessIssue::DomainSubstitution);
+        return Err(super::domain::WitnessIssue::DomainSubstitution);
     }
     if highest.checkpoint.provider_id != value.checkpoint.provider_id {
-        return Err(domain::WitnessIssue::ProviderSubstitution);
+        return Err(super::domain::WitnessIssue::ProviderSubstitution);
     }
     if input.subject.generation < highest.subject.generation || value.checkpoint.revision < highest.checkpoint.revision
     {
-        return Err(domain::WitnessIssue::StaleCheckpoint);
+        return Err(super::domain::WitnessIssue::StaleCheckpoint);
     }
     if input.subject.generation == highest.subject.generation && input.subject != highest.subject {
-        return Err(domain::WitnessIssue::Fork);
+        return Err(super::domain::WitnessIssue::Fork);
     }
     if value.checkpoint.revision == highest.checkpoint.revision
         && value.checkpoint.checkpoint_id != highest.checkpoint.checkpoint_id
     {
-        return Err(domain::WitnessIssue::Fork);
+        return Err(super::domain::WitnessIssue::Fork);
     }
     if !highest.quorum.is_subset(&value.quorum.witnesses) {
-        return Err(domain::WitnessIssue::InsufficientQuorum);
+        return Err(super::domain::WitnessIssue::InsufficientQuorum);
     }
     if value.consistency.predecessor.as_ref() != Some(&highest.checkpoint.checkpoint_id) {
-        return Err(domain::WitnessIssue::FailedConsistency);
+        return Err(super::domain::WitnessIssue::FailedConsistency);
     }
     Ok(())
 }

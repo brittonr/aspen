@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 /// The version byte of the catalog encoding.
@@ -20,8 +17,8 @@ const MAX_HEAD_BYTES: usize = 1_024;
 /// or the new catalog, never a mixture.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarbleCatalog {
-    pub heads: BTreeMap<String, Vec<u8>>,
-    pub pins: BTreeSet<Digest>,
+    pub heads: alloc::collections::BTreeMap<String, Vec<u8>>,
+    pub pins: alloc::collections::BTreeSet<Digest>,
     pub retention_generation: u64,
 }
 
@@ -55,8 +52,10 @@ pub fn decode_catalog(bytes: &[u8]) -> Result<MarbleCatalog, MarbleStoreIssue> {
     if head_count > MAX_CATALOG_HEADS {
         return Err(MarbleStoreIssue::InvalidCatalog("head-count"));
     }
-    let mut heads = BTreeMap::new();
-    for _ in 0..head_count {
+    let expected_heads = usize::try_from(head_count).map_err(|_| MarbleStoreIssue::InvalidCatalog("head-count"))?;
+    let mut heads = alloc::collections::BTreeMap::new();
+    // Every pass inserts one strictly greater key or returns, so this runs exactly `head_count` times.
+    while heads.len() < expected_heads {
         let map_id = core::str::from_utf8(reader.take_field(MAX_MAP_ID_BYTES)?)
             .map_err(|_| MarbleStoreIssue::InvalidCatalog("map-id-utf8"))?
             .to_owned();
@@ -70,7 +69,7 @@ pub fn decode_catalog(bytes: &[u8]) -> Result<MarbleCatalog, MarbleStoreIssue> {
     if pin_count > MAX_CATALOG_PINS {
         return Err(MarbleStoreIssue::InvalidCatalog("pin-count"));
     }
-    let mut pins = BTreeSet::new();
+    let mut pins = alloc::collections::BTreeSet::new();
     for _ in 0..pin_count {
         let pin = reader.take_array::<DIGEST_BYTES>()?;
         if pins.last().is_some_and(|last| *last >= pin) {
@@ -95,13 +94,18 @@ fn bounded_count(length: usize, maximum: u32, field: &'static str) -> Result<u32
         .ok_or(MarbleStoreIssue::InvalidCatalog(field))
 }
 
-fn push_field(bytes: &mut Vec<u8>, field: &[u8], maximum: usize, name: &'static str) -> Result<(), MarbleStoreIssue> {
+fn push_field(
+    bytes: &mut impl crate::accumulate::VecSink<u8>,
+    field: &[u8],
+    maximum: usize,
+    name: &'static str,
+) -> Result<(), MarbleStoreIssue> {
     let length = u16::try_from(field.len())
         .ok()
         .filter(|length| usize::from(*length) <= maximum)
         .ok_or(MarbleStoreIssue::InvalidCatalog(name))?;
-    bytes.extend_from_slice(&length.to_le_bytes());
-    bytes.extend_from_slice(field);
+    bytes.extend_cloned_items(&length.to_le_bytes());
+    bytes.extend_cloned_items(field);
     Ok(())
 }
 

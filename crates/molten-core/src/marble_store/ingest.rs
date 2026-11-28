@@ -1,5 +1,3 @@
-use alloc::collections::BTreeMap;
-
 use super::*;
 
 /// One block a caller asks the store to stage.
@@ -49,7 +47,7 @@ pub fn plan_block_batch<'a>(
     indexed: impl Fn(&Digest) -> Option<u64>,
     allocator: &ObjectIdAllocator,
 ) -> Result<BlockBatchPlan<'a>, MarbleStoreIssue> {
-    let mut unique = BTreeMap::<Digest, &'a [u8]>::new();
+    let mut unique = alloc::collections::BTreeMap::<Digest, &'a [u8]>::new();
     for request in requests {
         if let Some(previous) = unique.insert(request.digest, request.payload)
             && previous != request.payload
@@ -102,7 +100,7 @@ pub fn plan_block_batch<'a>(
 /// index only after a committed return.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InFlightBatch {
-    objects: BTreeMap<Digest, (u64, Vec<u8>)>,
+    objects: alloc::collections::BTreeMap<Digest, (u64, Vec<u8>)>,
 }
 
 impl InFlightBatch {

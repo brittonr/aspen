@@ -125,21 +125,32 @@ fn malformed_duplicate_overlap_missing_and_tampered_nodes_fail() {
     *final_byte ^= 1;
     let issues = validate_snapshot(&profile, &tampered.snapshot).expect_err("tamper");
     assert!(
-        issues.contains(&ProllyIssue::NodeIdentityMismatch)
-            || issues.iter().any(|issue| matches!(issue, ProllyIssue::NodeEncodingMalformed(_)))
+        issues
+            .iter()
+            .any(|issue| matches!(issue, ProllyIssue::NodeIdentityMismatch | ProllyIssue::NodeEncodingMalformed(_)))
     );
 }
 
+/// Every ordering of `items[start..]`, in the order a depth-first swap
+/// recursion emits them, driven by an explicit stack of `(depth, next index)` frames.
 fn collect_permutations(items: &mut [SemanticEntry], start: usize, output: &mut Vec<Vec<SemanticEntry>>) {
     assert!(items.len() <= PROPERTY_ENTRY_COUNT);
-    if start == items.len() {
-        output.push(items.to_vec());
-        return;
-    }
-    for index in start..items.len() {
-        items.swap(start, index);
-        collect_permutations(items, start + 1, output);
-        items.swap(start, index);
+    let length = items.len();
+    let mut frames = Vec::with_capacity(length + 1);
+    frames.push((start, start));
+    while let Some((depth, next)) = frames.pop() {
+        if depth == length {
+            output.push(items.to_vec());
+            continue;
+        }
+        if next > depth {
+            items.swap(depth, next - 1);
+        }
+        if next < length {
+            items.swap(depth, next);
+            frames.push((depth, next + 1));
+            frames.push((depth + 1, depth + 1));
+        }
     }
 }
 

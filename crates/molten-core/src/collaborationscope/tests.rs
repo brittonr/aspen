@@ -1,5 +1,3 @@
-use std::collections;
-
 use super::*;
 
 #[path = "tests/transitions.rs"]
@@ -21,9 +19,7 @@ fn state_ref() -> StateRef {
     StateRef::new(reference("state")).expect("state")
 }
 
-fn fixture(kind: ScopeKind) -> (State, AudienceRequest, Vec<AuthorityDecision>) {
-    let owner = subject("owner");
-    let scope_ref = ScopeRef::new(reference("scope")).expect("scope");
+fn owned_scope(kind: ScopeKind, owner: &SubjectRef, scope_ref: &ScopeRef) -> CollaborationScope {
     let member = Membership {
         reference: MembershipRef::new(reference("member")).expect("member"),
         subject: owner.clone(),
@@ -34,7 +30,7 @@ fn fixture(kind: ScopeKind) -> (State, AudienceRequest, Vec<AuthorityDecision>) 
         decision: DecisionRef::new(reference("member-decision")).expect("decision"),
         operation: operation("create"),
     };
-    let scope = CollaborationScope {
+    CollaborationScope {
         reference: scope_ref.clone(),
         kind,
         owner: owner.clone(),
@@ -43,7 +39,24 @@ fn fixture(kind: ScopeKind) -> (State, AudienceRequest, Vec<AuthorityDecision>) 
         policy: policy("scope-policy"),
         organization_floor: Some(policy("floor")),
         members: [(owner.clone(), member)].into_iter().collect(),
-    };
+    }
+}
+
+fn fresh_currentness() -> Currentness {
+    Currentness {
+        service_generation: 1,
+        consistency_epoch: 1,
+        committed_index: 1,
+        logical_now: 10,
+        revocation: crate::nominal::RevocationRef::new(reference("revocation")).expect("revocation"),
+        observation: crate::nominal::EvidenceRef::new(reference("observation")).expect("evidence"),
+    }
+}
+
+fn fixture(kind: ScopeKind) -> (State, AudienceRequest, Vec<AuthorityDecision>) {
+    let owner = subject("owner");
+    let scope_ref = ScopeRef::new(reference("scope")).expect("scope");
+    let scope = owned_scope(kind, &owner, &scope_ref);
     let resource = crate::nominal::ResourceRef::new(reference("resource")).expect("resource");
     let binding = ScopedResourceBinding {
         reference: BindingRef::new(reference("binding")).expect("binding"),
@@ -56,14 +69,7 @@ fn fixture(kind: ScopeKind) -> (State, AudienceRequest, Vec<AuthorityDecision>) 
         operation: operation("bind"),
         decision: DecisionRef::new(reference("bind-decision")).expect("decision"),
     };
-    let currentness = Currentness {
-        service_generation: 1,
-        consistency_epoch: 1,
-        committed_index: 1,
-        logical_now: 10,
-        revocation: crate::nominal::RevocationRef::new(reference("revocation")).expect("revocation"),
-        observation: crate::nominal::EvidenceRef::new(reference("observation")).expect("evidence"),
-    };
+    let currentness = fresh_currentness();
     let request = AudienceRequest {
         reference: RequestRef::new(reference("read-request")).expect("request"),
         scope: scope_ref.clone(),
@@ -85,7 +91,7 @@ fn fixture(kind: ScopeKind) -> (State, AudienceRequest, Vec<AuthorityDecision>) 
     let state = State {
         scopes: [(scope_ref, scope)].into_iter().collect(),
         bindings: [(resource, binding)].into_iter().collect(),
-        operations: collections::BTreeMap::new(),
+        operations: alloc::collections::BTreeMap::new(),
         currentness,
     };
     let decisions = required_policies(&state, &request)
