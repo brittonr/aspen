@@ -4,7 +4,7 @@ A failure detector produces a bounded observation, not a verdict about existence
 
 ## A view is an input with provenance
 
-`MembershipSourceProfile` distinguishes static, policy-managed, consistency-backed, and deterministic-simulation providers. Its `authority_scope`, `authority_strength`, and `max_view_age_ticks` delimit what a supplied snapshot represents. `MembershipView` adds source evidence, authority and eligibility-policy references, an epoch, observation time, expiration time, and the member set. The [core validator](../../../crates/molten-core/src/fabric_membership/mod.rs) checks these values without reading a clock or invoking an authority service.
+`MembershipSourceProfile` distinguishes static, policy-managed, consistency-backed, and deterministic-simulation providers. Its `authority_scope`, `authority_strength`, and `max_view_age_ticks` delimit what a supplied snapshot represents. `MembershipView` adds source evidence, authority and eligibility-policy references, an epoch, observation time, expiration time, and the member set. The [core validator](../../../crates/molten-core/src/fabric_membership/admission.rs) checks these values without reading a clock or invoking an authority service.
 
 Freshness has two independent bounds. A view is stale when caller-supplied `now_ticks` exceeds `valid_until_ticks`, or when its age exceeds the source profile's maximum. Future observation times and reversed validity intervals are separately rejected. Equality with either freshness limit is not rejected by those strict greater-than checks. Tick values are explicit inputs; this code does not infer a common real-world time base from their numeric equality.
 
@@ -22,7 +22,7 @@ The required observation non-claims exclude process-death proof, membership muta
 
 For each subject, `reduce_failure_observations` prefers a later `observed_at_ticks`. At equal timestamps it prefers the greater class precedence: `Unknown`, `Reachable`, `Recovered`, `Suspected`, then `Unavailable`. Confidence is validated but is not used as a ranking weight. The reduced value retains the subject, chosen class, observation time, and detector-profile reference.
 
-There is an important qualification to “deterministic.” With the same ordered inputs, the function returns the same reduction. If two observations have identical timestamps and classes but different detector-profile references, the current entry is retained: the first encountered profile reference survives. The implementation does not sort equal candidates by detector identity. Thus this article does not claim permutation-invariant provenance for all input multisets. The [existing test](../../../crates/molten-core/src/fabric_membership/tests.rs) establishes the equal-time `Reachable` versus `Suspected` case and unchanged membership, not every possible tie.
+There is an important qualification to “deterministic.” With the same ordered inputs, the function returns the same reduction. If two observations have identical timestamps and classes but different detector-profile references, the current entry is retained: the first encountered profile reference survives. The implementation does not sort equal candidates by detector identity. Thus this article does not claim permutation-invariant provenance for all input multisets. The [existing test](../../../crates/molten-core/src/fabric_membership/tests/intake.rs) establishes the equal-time `Reachable` versus `Suspected` case and unchanged membership, not every possible tie.
 
 ## Illustrative partition and recovery
 
@@ -40,12 +40,12 @@ The [provider adapters](../../../src/fabric_membership/adapters.rs) offer determ
 
 ## Limits and non-claims
 
-Deterministic reduction is not a failure-detector completeness or accuracy theorem. The equal-candidate provenance caveat narrows the [governing document's broad deterministic wording](../../fabric-membership-placement.md#functional-core) to the behavior observed in the [reducer](../../../crates/molten-core/src/fabric_membership/mod.rs); it is not resolved here by an invented tie rule. Cryptographic verification likewise does not supply the missing membership or authority decision, as the [identity boundary](../../fabric-cryptographic-identity.md) explains.
+Deterministic reduction is not a failure-detector completeness or accuracy theorem. The equal-candidate provenance caveat narrows the [governing document's broad deterministic wording](../../fabric-membership-placement.md#functional-core) to the behavior observed in the [reducer](../../../crates/molten-core/src/fabric_membership/health.rs); it is not resolved here by an invented tie rule. Cryptographic verification likewise does not supply the missing membership or authority decision, as the [identity boundary](../../fabric-cryptographic-identity.md) explains.
 
 ## Sources
 
 - [Fabric membership and placement runtime](../../fabric-membership-placement.md)
 - [Fabric cryptographic identity adapters](../../fabric-cryptographic-identity.md)
-- [View, detector, reduction, and placement implementation](../../../crates/molten-core/src/fabric_membership/mod.rs)
-- [Failure-observation regression cases](../../../crates/molten-core/src/fabric_membership/tests.rs)
+- [View, detector, reduction, and placement implementation](../../../crates/molten-core/src/fabric_membership/)
+- [Failure-observation regression cases](../../../crates/molten-core/src/fabric_membership/tests/intake.rs)
 - [Snapshot provider implementations](../../../src/fabric_membership/adapters.rs)

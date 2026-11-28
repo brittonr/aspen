@@ -43,6 +43,7 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
@@ -59,10 +60,20 @@ pub mod dag_sync;
 #[cfg(feature = "executable-extents")]
 pub mod executable_extent;
 pub mod fabric;
-pub mod fabric_crypto_identity;
+#[path = "fabric_crypto_identity/mod.rs"]
+mod notary;
+// Public facade over the internal `notary` module.
+pub mod fabric_crypto_identity {
+    pub use super::notary::*;
+}
 pub mod fabric_durability;
 pub mod fabric_execution;
-pub mod fabric_membership;
+#[path = "fabric_membership/mod.rs"]
+mod roster;
+// Public facade over the internal `roster` module.
+pub mod fabric_membership {
+    pub use super::roster::*;
+}
 pub mod fabric_observability;
 pub mod fabric_simulation;
 pub mod fabric_time;
