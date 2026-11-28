@@ -5,13 +5,13 @@
 //! there is no client-visible read-then-write window. A rejected command
 //! preserves state.
 
-use alloc::collections::BTreeMap;
+mod ledger;
+mod lifecycle;
+#[cfg(test)]
+mod tests;
 
-use crate::fabric_time::valid_time_id;
-
-mod batch;
-
-pub use batch::*;
+pub use ledger::*;
+pub use lifecycle::*;
 
 pub const MAX_RESERVATION_BATCH_ITEMS: usize = 1_024;
 pub const MAX_RESERVATION_REQUIREMENT_BYTES: u64 = 1_073_741_824;
@@ -145,7 +145,7 @@ pub fn new_reservation_state(
         return Err(ReservationIssue::ZeroGeneration);
     }
     for worker in &workers {
-        if !valid_time_id(&worker.worker_id) {
+        if !super::valid_time_id(&worker.worker_id) {
             return Err(ReservationIssue::MalformedIdentifier { field: "worker-id" });
         }
     }
@@ -196,7 +196,7 @@ pub fn apply_reservation(
             available_bytes,
         }));
     }
-    let Some(index) = select_worker(state, requirements) else {
+    let Some(index) = ledger::select_worker(state, requirements) else {
         return Ok(rejected(state.clone(), ReservationIssue::NoWorkerAvailable));
     };
     let mut next = state.clone();
@@ -231,7 +231,7 @@ pub fn apply_reservation(
         state: ReservationState::Committed,
     };
     next.reservations.push(reservation.clone());
-    if !capacity_invariant_holds(&next) {
+    if !ledger::capacity_invariant_holds(&next) {
         return Err(ReservationIssue::CapacityInvariantViolated);
     }
     Ok(ReservationTransition {
@@ -243,10 +243,10 @@ pub fn apply_reservation(
 }
 
 fn validate_request(request: &ReservationRequest) -> Result<(), ReservationIssue> {
-    if !valid_time_id(&request.job_id) {
+    if !super::valid_time_id(&request.job_id) {
         return Err(ReservationIssue::MalformedIdentifier { field: "job-id" });
     }
-    if !valid_time_id(&request.operation_ref) {
+    if !super::valid_time_id(&request.operation_ref) {
         return Err(ReservationIssue::MalformedIdentifier { field: "operation-ref" });
     }
     if request.expected_generation == 0 {
@@ -258,43 +258,6 @@ fn validate_request(request: &ReservationRequest) -> Result<(), ReservationIssue
     Ok(())
 }
 
-fn select_worker(state: &ReservationState_, requirements: ResourceRequirements) -> Option<usize> {
-    state
-        .workers
-        .iter()
-        .position(|worker| worker.units >= requirements.units && worker.bytes >= requirements.bytes)
-}
-
-/// Pool bounds hold and the pool's reserved and allocated quantities reconcile
-/// exactly with the reservations still holding capacity (`Committed` or `Stale`).
-pub(super) fn capacity_invariant_holds(state: &ReservationState_) -> bool {
-    let pool = state.pool;
-    let bounded = pool.reserved_units <= pool.total_units
-        && pool.reserved_bytes <= pool.total_bytes
-        && pool.allocated_units <= pool.reserved_units
-        && pool.allocated_bytes <= pool.reserved_bytes;
-    bounded
-        && held_capacity(state).is_some_and(|held| {
-            held.units == pool.reserved_units
-                && held.bytes == pool.reserved_bytes
-                && held.units == pool.allocated_units
-                && held.bytes == pool.allocated_bytes
-        })
-}
-
-/// Sum of the requirements behind reservations that still hold capacity.
-fn held_capacity(state: &ReservationState_) -> Option<ResourceRequirements> {
-    state.reservations.iter().filter(|record| record.state != ReservationState::Released).try_fold(
-        ResourceRequirements::new(0, 0),
-        |held, record| {
-            Some(ResourceRequirements::new(
-                held.units.checked_add(record.requirements.units)?,
-                held.bytes.checked_add(record.requirements.bytes)?,
-            ))
-        },
-    )
-}
-
 fn rejected(next: ReservationState_, issue: ReservationIssue) -> ReservationTransition {
     ReservationTransition {
         next,
@@ -302,9 +265,4 @@ fn rejected(next: ReservationState_, issue: ReservationIssue) -> ReservationTran
         reservation: None,
         issue: Some(issue),
     }
-}
-
-/// Reservations by job, for bounded operator readback.
-pub fn reservations_by_job(state: &ReservationState_) -> BTreeMap<&str, &ReservationRecord> {
-    state.reservations.iter().map(|record| (record.job_id.as_str(), record)).collect()
 }

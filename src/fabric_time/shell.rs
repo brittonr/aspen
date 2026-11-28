@@ -202,8 +202,13 @@ impl ExtensionTimeContext {
     ) -> std::result::Result<SchedulerChoiceDecision, SchedulerRuntimeError> {
         ensure_bound_profile(&self.scheduler_profile, profile, "scheduler")
             .map_err(SchedulerRuntimeError::Admission)?;
-        let decision = preview_runnable_choice(profile, policy, state, self.generation, recorded, ready)
-            .map_err(SchedulerRuntimeError::Core)?;
+        let decision = preview_runnable_choice(profile, state, ChoiceInput {
+            policy,
+            active_generation: self.generation,
+            recorded_choice: recorded,
+            ready_indices: ready,
+        })
+        .map_err(SchedulerRuntimeError::Core)?;
         let running =
             state.runnables.iter().flatten().filter(|runnable| runnable.phase == RunnablePhase::Running).count();
         if u64::try_from(running).map_err(|_| SchedulerRuntimeError::Core(SchedulerError::Overflow))?

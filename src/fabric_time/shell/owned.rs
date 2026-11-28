@@ -94,7 +94,8 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
         let action = decision.action;
         let (runnable_delta, queue_delta) = decision.usage_change(self.state());
         let staged = self.stage_capacity(runnable_delta, queue_delta)?;
-        let index = decision.occurrence_index(self.state());
+        let index = usize::try_from(decision.occurrence_index())
+            .map_err(|_| SchedulerRuntimeError::Core(SchedulerError::Overflow))?;
         let prepared = if matches!(action, SchedulerAction::Woken | SchedulerAction::Yielded) {
             Some(self.effects.prepare(key, index).map_err(SchedulerRuntimeError::Prepare)?)
         } else {

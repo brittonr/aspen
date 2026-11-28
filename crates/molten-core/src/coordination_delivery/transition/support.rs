@@ -103,14 +103,13 @@ pub(super) fn visibility_deadline(input: &DeliveryTransitionInput<'_>) -> Result
 pub(super) fn retry_deadline(input: &DeliveryTransitionInput<'_>, token: &DeliveryToken) -> Result<u64, DeliveryIssue> {
     let now = logical_time(input);
     let retry_index = token.attempt.saturating_sub(1);
-    let plan = plan_retry(
-        input.time_profile,
-        input.request.service_generation,
-        &token.item_ref,
-        input.request.service_generation,
-        &now,
-        retry_index,
-        RetryPolicy {
+    let plan = plan_retry(input.time_profile, crate::fabric_time::RetryInput {
+        active_generation: input.request.service_generation,
+        subject_id: &token.item_ref,
+        generation: input.request.service_generation,
+        now: &now,
+        attempt: retry_index,
+        policy: RetryPolicy {
             maximum_attempts: input.policy.maximum_attempts,
             base_delay_ticks: input.policy.retry_base_delay_ticks,
             maximum_delay_ticks: input.policy.retry_maximum_delay_ticks,
@@ -120,8 +119,8 @@ pub(super) fn retry_deadline(input: &DeliveryTransitionInput<'_>, token: &Delive
             },
             jitter: RetryJitter::None,
         },
-        None,
-    )
+        entropy_jitter_ticks: None,
+    })
     .map_err(|_| DeliveryIssue::ArithmeticOverflow)?;
     Ok(plan.deadline.target.ticks())
 }
