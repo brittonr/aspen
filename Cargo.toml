@@ -21,6 +21,7 @@ default_scope = [
   "-p", "molten-dataspace-core",
   "-p", "molten-evidence-proof-core",
   "-p", "molten-fastpath-core",
+  "-p", "molten-job-dag-core",
   "-p", "molten-raft-core",
   "-p", "molten-reliability-model-core",
   "-p", "molten-resources-core",
@@ -161,6 +162,7 @@ molten-coordination-core = { path = "crates/molten-coordination-core" }
 molten-dataspace-core = { path = "crates/molten-dataspace-core" }
 molten-evidence-proof-core = { path = "crates/molten-evidence-proof-core" }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
+molten-job-dag-core = { path = "crates/molten-job-dag-core" }
 molten-raft-core = { path = "crates/molten-raft-core" }
 molten-reliability-model-core = { path = "crates/molten-reliability-model-core" }
 molten-resources-core = { path = "crates/molten-resources-core" }
@@ -256,6 +258,7 @@ molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }
 molten-fastpath-core = { overflow-checks = true }
+molten-job-dag-core = { overflow-checks = true }
 molten-node-host = { overflow-checks = true }
 molten-preserves-core = { overflow-checks = true }
 molten-protocol-session-core = { overflow-checks = true }

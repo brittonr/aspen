@@ -4993,6 +4993,7 @@ dependencies = [
  "molten-dataspace-core",
  "molten-evidence-proof-core",
  "molten-fastpath-core",
+ "molten-job-dag-core",
  "molten-node-host",
  "molten-preserves-core",
  "molten-protocol-session-core",
@@ -5114,6 +5115,14 @@ name = "molten-fastpath-core"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
+]
+
+[[package]]
+name = "molten-job-dag-core"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-preserves-core",
 ]
 
 [[package]]

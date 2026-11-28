@@ -8,8 +8,8 @@
     "molten-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-core#0.1.0",
     "molten-release-policy": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-release-policy#0.1.0"
   },
-  "cargoLockHash": "adc7fd30d02a6abb2e6fcda429ef8a108b9100aab813d3710834cdb000e0d2fa",
-  "inputsHash": "d046e1e91af47a24d833f226bb76165d41ed97ba20d852a9aea77c83f1f63826",
+  "cargoLockHash": "fd01c7d8a02b035a15dcd17f11734f0513c3c325c83d50457e035611b7f6b826",
+  "inputsHash": "786e8603c53c9f57be011791bdeb5d5d468a7cb725f07199b82bd9c45bf69197",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",

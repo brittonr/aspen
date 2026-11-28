@@ -1,0 +1,185 @@
+//! Nodes, edges, graphs, output requests, and plan/profile/fusion/order analysis of the v1 graphs;
+//! sync, admission and execution requests, content refs, the blob-ref submission, builtin stage
+//! operations, and local refs.
+
+use super::*;
+
+#[test]
+// r[verify molten.job_dag.no_std_job_dag_kernel]
+pub(super) fn nodes_edges_and_dags_match_base() {
+    let nodes = nodes();
+    pin("node.source", &canonical_hash(&nodes.source));
+    pin("node.map_wrap", &canonical_hash(&nodes.map));
+    pin("node.filter_match_record", &canonical_hash(&nodes.filter));
+    pin("node.reduce_sum_u64", &canonical_hash(&nodes.reduce));
+    pin("node.materialize_inline", &canonical_hash(&nodes.materialize));
+    let identity_ref = builtin_stage_operation_ref("identity").expect("identity ref");
+    let annotated = job_node_value(
+        NodeValueInput {
+            id: "annotated",
+            kind: "map",
+            stage_artifact_ref: Some(&identity_ref),
+            input_ports: &ids(&["in"]),
+            output_ports: &ids(&["out"]),
+            config: op("identity"),
+            effect_manifest_refs: &[r("parity-node-effect")],
+            policy_refs: &[r("parity-node-policy")],
+            evidence_refs: &[r("parity-node-evidence")],
+        },
+        &CanonicalOrder,
+    )
+    .expect("annotated node");
+    pin("node.annotated_identity", &canonical_hash(&annotated));
+    pin("edge.stream", &canonical_hash(&stream("source", "map")));
+    let edge = |from_node, to_node, schema_ref, partitioning, materialization| {
+        job_edge_value(EdgeValueInput {
+            from_node,
+            from_port: "out",
+            to_node,
+            to_port: "in",
+            schema_ref,
+            partitioning,
+            materialization,
+        })
+        .expect("edge value")
+    };
+    let schema = r("parity-edge-schema");
+    let typed = edge("map", "filter", Some(schema.as_str()), "partitioned", "typed-ref");
+    pin("edge.typed_ref_partitioned", &canonical_hash(&typed));
+    pin("edge.content_ref_single", &canonical_hash(&edge("filter", "out", None, "single", "content-ref")));
+    let v1 = dag_v1_value(&nodes);
+    pin("dag.v1.value", &canonical_hash(&v1));
+    pin("dag.v1.job_ref", &parsed(&v1).job_ref);
+    let sum = dag_sum_value(&nodes);
+    pin("dag.sum.value", &canonical_hash(&sum));
+    pin("dag.sum.job_ref", &parsed(&sum).job_ref);
+}
+
+fn explicit_request_value(dag: &JobDag) -> Packed {
+    job_output_request_value(OutputRequestValueInput {
+        dag_ref: &dag.job_ref,
+        roots: &ids(&["out"]),
+        materialization: "inline",
+        policy_refs: &[r("parity-request-policy")],
+        handler_profile_ref: Some(&r("parity-handler-profile")),
+        seed_config_ref: Some(&r("parity-seed-config")),
+    })
+    .expect("explicit output request")
+}
+
+#[test]
+// r[verify molten.job_dag.no_std_job_dag_kernel]
+pub(super) fn output_requests_match_base() {
+    let nodes = nodes();
+    let dag = parsed(&dag_v1_value(&nodes));
+    let sum = parsed(&dag_sum_value(&nodes));
+    pin("output_request.v1.explicit", &canonical_hash(&explicit_request_value(&dag)));
+    let v1_default = default_output_request(&dag).expect("v1 default request");
+    pin("output_request.v1.default.request_ref", &v1_default.request_ref);
+    let sum_default = default_output_request(&sum).expect("sum default request");
+    pin("output_request.sum.default.request_ref", &sum_default.request_ref);
+}
+
+fn listed(values: &[String]) -> String {
+    format!("[{}]", values.join(","))
+}
+
+fn dependency_listing(plan: &ExecutionPlan) -> String {
+    let entries = plan
+        .dependency_indices
+        .iter()
+        .map(|(id, deps)| format!("{id}:{}", deps.iter().map(u64::to_string).collect::<Vec<_>>().join("/")))
+        .collect::<Vec<_>>();
+    listed(&entries)
+}
+
+fn pin_analysis(label: &str, dag: &JobDag, request: &JobOutputRequest) {
+    let input = AnalysisInput { dag, request };
+    let plan = plan_job_dag(input, &KahnOracle).expect("plan");
+    pin(&format!("plan.{label}.plan_ref"), &plan.plan_ref);
+    pin(&format!("plan.{label}.receipt"), &canonical_hash(&plan.receipt_value));
+    pin(&format!("plan.{label}.stage_order"), &listed(&plan.stage_order));
+    let profile = profile_job_dag(input, 0, &KahnOracle).expect("profile");
+    pin(&format!("profile.{label}.profile_ref"), &profile.profile_ref);
+    pin(&format!("profile.{label}.receipt"), &canonical_hash(&profile.receipt_value));
+    let fusion = fusion_preview_job_dag(input, &KahnOracle).expect("fusion preview");
+    pin(&format!("fusion.{label}.fusion_ref"), &fusion.fusion_ref);
+    pin(&format!("fusion.{label}.receipt"), &canonical_hash(&fusion.receipt_value));
+    let chains = fusion.chains.iter().map(|chain| chain.join(">")).collect::<Vec<_>>();
+    pin(&format!("fusion.{label}.chains"), &listed(&chains));
+    let order = execution_plan(&dag.nodes, &dag.edges, &KahnOracle).expect("execution plan");
+    pin(&format!("trellis.{label}.order_ids"), &listed(&order.order_ids));
+    pin(&format!("trellis.{label}.dependency_indices"), &dependency_listing(&order));
+}
+
+#[test]
+// r[verify molten.job_dag.no_std_job_dag_kernel]
+pub(super) fn plans_profiles_fusion_and_order_match_base() {
+    let nodes = nodes();
+    let dag = parsed(&dag_v1_value(&nodes));
+    let sum = parsed(&dag_sum_value(&nodes));
+    pin_analysis("v1", &dag, &default_output_request(&dag).expect("v1 default request"));
+    pin_analysis("sum", &sum, &default_output_request(&sum).expect("sum default request"));
+    let explicit = parse_job_output_request_value(&explicit_request_value(&dag), &dag.job_ref).expect("explicit");
+    let plan = plan_job_dag(
+        AnalysisInput {
+            dag: &dag,
+            request: &explicit,
+        },
+        &KahnOracle,
+    )
+    .expect("explicit plan");
+    pin("plan.v1.explicit_request.plan_ref", &plan.plan_ref);
+    pin("plan.v1.explicit_request.receipt", &canonical_hash(&plan.receipt_value));
+}
+
+const BUILTIN_OPERATIONS: [&str; 14] = [
+    "source",
+    "materialize",
+    "identity",
+    "wrap",
+    "tag-record",
+    "project-field",
+    "keep-all",
+    "drop-all",
+    "equals",
+    "match-record",
+    "count",
+    "sum-u64",
+    "sum-integers",
+    "concat-lists",
+];
+
+#[test]
+// r[verify molten.job_dag.no_std_job_dag_kernel]
+pub(super) fn requests_match_base() {
+    let flow = flow();
+    pin("sync_request.value", &canonical_hash(&flow.sync_value));
+    let sync = parse_job_sync_request_value(&flow.sync_value).expect("sync request");
+    pin("sync_request.request_ref", &sync.request_ref);
+    pin("admission_request.request_ref", &flow.admission_request.request_ref);
+    pin("execution_request.request_ref", &flow.execution.request_ref);
+    pin("execution_request.value", &canonical_hash(&flow.execution_value));
+}
+
+#[test]
+// r[verify molten.job_dag.no_std_job_dag_kernel]
+pub(super) fn content_refs_and_submission_match_base() {
+    let executable_value = job_content_ref_value(&executable()).expect("executable content ref");
+    pin("content_ref.executable", &canonical_hash(&executable_value));
+    let input_value = job_content_ref_value(&input_content()).expect("input content ref");
+    pin("content_ref.input_with_schema", &canonical_hash(&input_value));
+    let (value, parsed) = submission();
+    pin("ref_submission.value", &canonical_hash(&value));
+    pin("ref_submission.submission_ref", &parsed.submission_ref);
+}
+
+#[test]
+// r[verify molten.job_dag.no_std_job_dag_kernel]
+pub(super) fn builtin_operations_and_local_refs_match_base() {
+    for operation in BUILTIN_OPERATIONS {
+        let reference = builtin_stage_operation_ref(operation).expect("builtin operation ref");
+        pin(&format!("builtin_op.{operation}"), &reference);
+    }
+    pin("local_ref.parity", &local_ref("parity-kind", "parity-label"));
+}

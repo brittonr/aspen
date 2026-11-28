@@ -131,6 +131,43 @@
     }
 
     #[test]
+    fn node_state_surface_and_rules_cover_the_job_dag_shell_and_kernel() {
+        // r[verify molten.node.cap_std_regression_gate]
+        // r[verify molten.job_dag.no_std_job_dag_kernel]
+        const JOB_DAG_SCOPES: [&str; 8] = [
+            "src/job/dag/admission/gatekeeping.rs",
+            "src/job/dag/execution/launches.rs",
+            "src/job/dag/execution/targeting.rs",
+            "src/job/dag/runner/caching.rs",
+            "src/job/dag/runner/emit.rs",
+            "src/job/dag/runner/ingest.rs",
+            "src/job/dag/runner/operators.rs",
+            "crates/molten-job-dag-core/src/**/*.rs",
+        ];
+        let profile = profile();
+        let node_state = profile.surfaces.iter().find(|surface| surface.id == "node-state-adapters");
+        let surface = node_state.expect("node-state-adapters surface");
+        let scopes = surface.scan_scopes.iter().flat_map(|scope| expand_braces(scope)).collect::<Vec<_>>();
+        for scope in JOB_DAG_SCOPES {
+            assert!(scopes.iter().any(|listed| listed == scope), "surface misses {scope}");
+        }
+        for (_, bytes) in [rule_file!("node-state-ambient-filesystem-call"), rule_file!("node-state-root-reacquisition")] {
+            let rule = std::str::from_utf8(bytes).expect("rule yaml");
+            for scope in JOB_DAG_SCOPES {
+                assert!(rule.contains(&format!("\n  - {scope}\n")), "rule misses {scope}");
+            }
+        }
+    }
+
+    /// `scope` with its one `{a,b}` alternation expanded, as the surfaces write them.
+    fn expand_braces(scope: &str) -> Vec<String> {
+        match scope.split_once('{').and_then(|(head, rest)| Some((head, rest.split_once('}')?))) {
+            Some((head, (choices, tail))) => choices.split(',').map(|choice| format!("{head}{choice}{tail}")).collect(),
+            None => vec![scope.to_string()],
+        }
+    }
+
+    #[test]
     fn node_state_root_reacquisition_finding_is_blocking_and_fails_the_receipt() {
         // r[verify molten.evidence_gates.static_audit_content_bound_hashes]
         // r[verify molten.node.cap_std_regression_gate]

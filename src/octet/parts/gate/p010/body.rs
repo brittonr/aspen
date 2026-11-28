@@ -56,3 +56,61 @@ mod tests {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/gate/tests/m000/p001/body.rs"));
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/gate/tests/m000/p002/body.rs"));
 }
+
+/// Test-only workspace for one thread. The clean Octet gate fixture and source-gate validation
+/// hash the root `Cargo.toml` and `dylint.toml`, so a parity pin captured against an earlier
+/// manifest installs that manifest's bytes here instead of reading the working directory; every
+/// other test keeps observing the live files, and production builds never compile this.
+#[cfg(test)]
+pub(crate) mod manifest_override {
+    /// Root `Cargo.toml` and `dylint.toml` bytes that stand in for the working directory's.
+    #[derive(Debug, Clone, Copy)]
+    pub(crate) struct RootFiles {
+        pub(crate) cargo: &'static str,
+        pub(crate) dylint: &'static str,
+    }
+
+    thread_local! {
+        static PINNED: std::cell::Cell<Option<RootFiles>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// Restores the live working directory for this thread on drop.
+    #[must_use = "the pin lasts only while the guard is alive"]
+    pub(crate) struct PinGuard(());
+
+    impl Drop for PinGuard {
+        fn drop(&mut self) {
+            PINNED.with(|slot| slot.set(None));
+        }
+    }
+
+    /// Pins the root files this thread's gate fixture and validation observe until the guard drops.
+    pub(crate) fn pin(files: RootFiles) -> PinGuard {
+        PINNED.with(|slot| slot.set(Some(files)));
+        PinGuard(())
+    }
+
+    pub(super) fn current() -> Option<RootFiles> {
+        PINNED.with(std::cell::Cell::get)
+    }
+}
+
+/// The pinned root files, with the hash entries `capture_workspace` derives from the live files.
+#[cfg(test)]
+fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
+    let pinned = manifest_override::current()?;
+    let entry = |path: &str, bytes: &str| OctetFileHashEntry {
+        hash: b3_ref_from_bytes(bytes.as_bytes()).ok(),
+        path: path.to_string(),
+    };
+    Some(WorkspaceSnapshot {
+        manifest_path: PathBuf::from("Cargo.toml"),
+        manifest: pinned.cargo.to_string(),
+        files: vec![entry("Cargo.toml", pinned.cargo), entry("dylint.toml", pinned.dylint)],
+    })
+}
+
+#[cfg(not(test))]
+fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
+    None
+}

@@ -787,6 +787,7 @@
           "molten-dataspace-core"
           "molten-evidence-proof-core"
           "molten-fastpath-core"
+          "molten-job-dag-core"
           "molten-node-host"
           "molten-preserves-core"
           "molten-protocol-session-core"
@@ -1129,6 +1130,21 @@
             linkedAllowlist = [ ];
             compileProbeModule = "src/quorate.rs";
             sourceProbeModule = "src/succession.rs";
+          };
+          # r[impl molten.job_dag.no_std_job_dag_kernel]
+          "molten-job-dag-core" = {
+            # molten-preserves-core supplies the canonical packed value, builders, scans and content refs.
+            linkedAllowlist = [
+              "arrayref"
+              "arrayvec"
+              "blake3"
+              "cfg-if"
+              "constant_time_eq"
+              "cpufeatures"
+              "molten-preserves-core"
+            ];
+            compileProbeModule = "src/ordering/routing.rs";
+            sourceProbeModule = "src/graph/decode.rs";
           };
           # r[impl molten.project.molten_preserves_core_no_std_gate]
           "molten-preserves-core" = {
@@ -2198,20 +2214,28 @@
                     src/node/ingress \
                     src/node/parts/identity/p001/body.rs \
                     src/node/parts/identity/p004/body.rs \
-                    src/job/parts/dag/p009/body.rs \
-                    src/job/parts/dag/p030/body.rs \
-                    src/job/parts/dag/p017/body.rs \
-                    src/job/parts/dag/p033/body.rs \
+                    src/job/dag/admission/gatekeeping.rs \
+                    src/job/dag/execution/launches.rs \
+                    src/job/dag/execution/targeting.rs \
+                    src/job/dag/runner/caching.rs \
+                    src/job/dag/runner/emit.rs \
+                    src/job/dag/runner/ingest.rs \
+                    src/job/dag/runner/operators.rs \
+                    crates/molten-job-dag-core/src \
                     > "$TMPDIR/ambient-converted.json"
                   ast-grep scan --rule "$reacquisition_rule" --json=compact \
                     src/node/daemon \
                     src/node/ingress \
                     src/node/parts/identity/p001/body.rs \
                     src/node/parts/identity/p004/body.rs \
-                    src/job/parts/dag/p009/body.rs \
-                    src/job/parts/dag/p030/body.rs \
-                    src/job/parts/dag/p017/body.rs \
-                    src/job/parts/dag/p033/body.rs \
+                    src/job/dag/admission/gatekeeping.rs \
+                    src/job/dag/execution/launches.rs \
+                    src/job/dag/execution/targeting.rs \
+                    src/job/dag/runner/caching.rs \
+                    src/job/dag/runner/emit.rs \
+                    src/job/dag/runner/ingest.rs \
+                    src/job/dag/runner/operators.rs \
+                    crates/molten-job-dag-core/src \
                     > "$TMPDIR/reacquisition-converted.json"
                   touch "$out"
                 '';
@@ -3785,6 +3809,7 @@
             molten-dataspace-core-no-std = noStdKernelCheck "molten-dataspace-core";
             molten-evidence-proof-core-no-std = noStdKernelCheck "molten-evidence-proof-core";
             molten-fastpath-core-no-std = noStdKernelCheck "molten-fastpath-core";
+            molten-job-dag-core-no-std = noStdKernelCheck "molten-job-dag-core";
             molten-preserves-core-no-std = noStdKernelCheck "molten-preserves-core";
             molten-protocol-session-core-no-std = noStdKernelCheck "molten-protocol-session-core";
             molten-raft-core-no-std = noStdKernelCheck "molten-raft-core";

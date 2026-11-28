@@ -17,11 +17,11 @@ The [DAG module](../../../src/job/dag.rs) includes implementation parts; public 
 | `job-worker-request-v1` | Job, target, stages, sync, admission, execution request, authority/resources, bootstrap/identity/evidence refs | Worker boundary; binds transport-delivered work to prior inputs |
 | `job-ref-submission-v1` | Job ID, operation ID, executable/input content refs, handler, effects, authority, policy, provenance | Local ref worker; a separate submission family |
 
-The DAG node structure contains `id`, `kind`, optional `stage_artifact_ref`, input/output ports, configuration, and effect/policy/evidence refs. Edges name both endpoints and ports and include optional schema, partitioning, and materialization fields. See [DAG types](../../../src/job/parts/dag/p000/body.rs) and [canonical construction](../../../src/job/parts/dag/p002/body.rs). Do not flatten an edge into an ordering constraint and discard its port semantics when reviewing inputs.
+The DAG node structure contains `id`, `kind`, optional `stage_artifact_ref`, input/output ports, configuration, and effect/policy/evidence refs. Edges name both endpoints and ports and include optional schema, partitioning, and materialization fields. See [DAG types](../../../crates/molten-job-dag-core/src/graph/mod.rs) and [canonical construction](../../../crates/molten-job-dag-core/src/graph/build.rs). Do not flatten an edge into an ordering constraint and discard its port semantics when reviewing inputs.
 
 ## Result and receipt fields
 
-These are Rust field names from the [result structures](../../../src/job/parts/dag/p001/body.rs), intended for source navigation rather than a JSON schema. Canonical record labels are defined separately in [worker value construction](../../../src/job/parts/dag/p012/body.rs).
+These are Rust field names from the [result structures](../../../crates/molten-job-dag-core/src/delegation/mod.rs), intended for source navigation rather than a JSON schema. Canonical record labels are defined separately in [worker value construction](../../../crates/molten-job-dag-core/src/delegation/records.rs).
 
 | Structure | Fields to preserve | What they answer |
 | --- | --- | --- |
@@ -72,14 +72,14 @@ Writing is sequential, not an atomic directory commit. A partial directory does 
 
 The implementation declares 256 nodes, 4,096 edges, 4,096 references, 64 ports, 256 checks, and 4,096 stage values as relevant local bounds. These are representation limits, not throughput or durable queue-capacity promises. The echo handler's concatenated-byte bound is the product of the stage-value limit with itself.
 
-Consider an exchange with a passing execution receipt but `non-replayable` worker result. The [decision helper](../../../src/job/parts/dag/p015/body.rs) explicitly permits that combination when recorded delivery is absent. Preserve both observations: computation passed at the inspected execution boundary, while the recorded-worker evidence requirement did not. Neither an output file nor an execution receipt upgrades this to replayable transport evidence or current execution authority.
+Consider an exchange with a passing execution receipt but `non-replayable` worker result. The [decision helper](../../../src/job/dag/worker/inspection.rs) explicitly permits that combination when recorded delivery is absent. Preserve both observations: computation passed at the inspected execution boundary, while the recorded-worker evidence requirement did not. Neither an output file nor an execution receipt upgrades this to replayable transport evidence or current execution authority.
 
 ## Sources
 
 - [Handbook](../README.md)
 - [Canonical Preserves boundary](../../technical/envelopes/canonical-preserves-boundary.md)
 - [Reference-execution governing contract](../../unison-reference-execution.md)
-- [DAG fields and bounds](../../../src/job/parts/dag/p000/body.rs)
-- [Request and result types](../../../src/job/parts/dag/p001/body.rs)
-- [Worker result construction](../../../src/job/parts/dag/p012/body.rs)
+- [DAG fields](../../../crates/molten-job-dag-core/src/graph/mod.rs) and [bounds](../../../crates/molten-job-dag-core/src/limits.rs)
+- [Request and result types](../../../crates/molten-job-dag-core/src/delegation/mod.rs)
+- [Worker result construction](../../../crates/molten-job-dag-core/src/delegation/records.rs)
 - [Worker output filenames](../../../src/cli/workflow/job/worker.rs)

@@ -1,0 +1,244 @@
+//! The fixed inputs of the base capture, rebuilt with kernel builders only.
+
+use super::*;
+
+/// `canonical_hash(string(label))`: the capture's `r(label)`.
+pub(super) fn r(label: &str) -> String {
+    canonical_hash(&string(label))
+}
+
+/// The base test helper `test_ref(label)`: `canonical_hash(<job-dag-test-ref label>)`.
+pub(super) fn test_ref(label: &str) -> String {
+    canonical_hash(&record("job-dag-test-ref", vec![string(label)]))
+}
+
+pub(super) fn ids(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_string()).collect()
+}
+
+pub(super) fn u64s(items: &[u64]) -> Packed {
+    sequence(items.iter().copied().map(u64_value).collect())
+}
+
+pub(super) fn op(name: &str) -> Packed {
+    record("op", vec![string(name)])
+}
+
+pub(super) fn op_arg(name: &str, argument: &str) -> Packed {
+    record("op", vec![string(name), string(argument)])
+}
+
+fn plain_node(id: &str, kind: &str, input_ports: &[String], config: Packed) -> Packed {
+    job_node_value(
+        NodeValueInput {
+            id,
+            kind,
+            stage_artifact_ref: None,
+            input_ports,
+            output_ports: &ids(&["out"]),
+            config,
+            effect_manifest_refs: &[],
+            policy_refs: &[],
+            evidence_refs: &[],
+        },
+        &CanonicalOrder,
+    )
+    .expect("node value")
+}
+
+pub(super) fn stream(from_node: &str, to_node: &str) -> Packed {
+    job_edge_value(EdgeValueInput {
+        from_node,
+        from_port: "out",
+        to_node,
+        to_port: "in",
+        schema_ref: None,
+        partitioning: "single",
+        materialization: "stream",
+    })
+    .expect("stream edge value")
+}
+
+pub(super) struct Nodes {
+    pub(super) source: Packed,
+    pub(super) map: Packed,
+    pub(super) filter: Packed,
+    pub(super) reduce: Packed,
+    pub(super) materialize: Packed,
+}
+
+pub(super) fn nodes() -> Nodes {
+    let input = ids(&["in"]);
+    Nodes {
+        source: plain_node("source", "source", &[], record("source", vec![record("values", vec![u64s(&[1, 2, 3])])])),
+        map: plain_node("map", "map", &input, op_arg("wrap", "tagged")),
+        filter: plain_node("filter", "filter", &input, op_arg("match-record", "wrapped")),
+        reduce: plain_node("sum", "reduce", &input, op("sum-u64")),
+        materialize: plain_node("out", "materialize", &input, record("materialize", vec![string("inline")])),
+    }
+}
+
+/// `source -> map(wrap tagged) -> filter(match-record wrapped) -> out(materialize inline)` with
+/// graph-level schema, policy and evidence refs.
+pub(super) fn dag_v1_value(nodes: &Nodes) -> Packed {
+    job_dag_value(DagValueInput {
+        nodes: vec![
+            nodes.source.clone(),
+            nodes.map.clone(),
+            nodes.filter.clone(),
+            nodes.materialize.clone(),
+        ],
+        edges: vec![
+            stream("source", "map"),
+            stream("map", "filter"),
+            stream("filter", "out"),
+        ],
+        output_roots: &ids(&["out"]),
+        schema_refs: &[r("parity-dag-schema")],
+        effect_manifest_refs: &[],
+        policy_refs: &[r("parity-dag-policy")],
+        evidence_refs: &[r("parity-dag-evidence")],
+    })
+    .expect("v1 dag value")
+}
+
+/// `source -> sum(reduce sum-u64) -> out(materialize inline)`, no refs.
+pub(super) fn dag_sum_value(nodes: &Nodes) -> Packed {
+    job_dag_value(DagValueInput {
+        nodes: vec![nodes.source.clone(), nodes.reduce.clone(), nodes.materialize.clone()],
+        edges: vec![stream("source", "sum"), stream("sum", "out")],
+        output_roots: &ids(&["out"]),
+        schema_refs: &[],
+        effect_manifest_refs: &[],
+        policy_refs: &[],
+        evidence_refs: &[],
+    })
+    .expect("sum dag value")
+}
+
+pub(super) fn parsed(value: &Packed) -> JobDag {
+    parse_job_dag_value(value, &KahnOracle, &LegacyOnly, &CanonicalOrder).expect("parse job dag")
+}
+
+/// The capture's sync, admission and execution request chain over the v1 graph.
+pub(super) struct Flow {
+    pub(super) dag: JobDag,
+    pub(super) sync_value: Packed,
+    pub(super) admission_request: JobAdmissionRequest,
+    pub(super) admission: JobAdmissionReceipt,
+    pub(super) execution_value: Packed,
+    pub(super) execution: JobExecutionRequest,
+    pub(super) stage_order: Vec<String>,
+}
+
+fn admission_request(job_ref: &str) -> JobAdmissionRequest {
+    let value = job_admission_request_value(AdmissionRequestValueInput {
+        job_ref,
+        sync_ref: &r("parity-sync-receipt"),
+        stage_ids: &[],
+        target_peer: "peer:parity",
+        policy_refs: &[r("parity-admission-policy")],
+        capability_refs: &[r("parity-admission-capability")],
+        evidence_refs: &[r("parity-sync-receipt"), r("parity-source-gate")],
+        resource_refs: &[r("parity-resource-a"), r("parity-resource-b")],
+    })
+    .expect("admission request value");
+    parse_job_admission_request_value(&value).expect("admission request")
+}
+
+fn admission_receipt(request: &JobAdmissionRequest, stage_order: &[String]) -> JobAdmissionReceipt {
+    let value = job_admission_receipt_value(JobAdmissionReceiptValueInput {
+        operation: "admit-loopback",
+        decision: "pass",
+        request,
+        plan_ref: &r("parity-admission-plan"),
+        closure_refs: &[r("parity-closure-a"), r("parity-closure-b")],
+        stage_order,
+        authority_receipt_refs: &[r("parity-authority-receipt")],
+        source_gate_validation_refs: &[r("parity-source-gate-validation")],
+        resource_verdict: "pass",
+        diagnostics: &[],
+        checks: &[("loopback-admission", "pass"), ("no-execution", "pass")],
+    })
+    .expect("admission receipt value");
+    parse_job_admission_receipt_value(&value).expect("admission receipt")
+}
+
+pub(super) fn flow() -> Flow {
+    let dag = parsed(&dag_v1_value(&nodes()));
+    let sync_value = job_sync_request_value(SyncRequestValueInput {
+        job_ref: &dag.job_ref,
+        stage_ids: &ids(&["source", "map"]),
+        target_peer: "peer:parity",
+        policy_refs: &[r("parity-sync-policy")],
+        capability_refs: &[r("parity-sync-capability")],
+        evidence_refs: &[r("parity-sync-evidence")],
+    })
+    .expect("sync request value");
+    let admission_request = admission_request(&dag.job_ref);
+    let stage_order = ids(&["source", "map", "filter", "out"]);
+    let admission = admission_receipt(&admission_request, &stage_order);
+    let execution_value = job_execution_request_value(ExecutionRequestValueInput {
+        job_ref: &dag.job_ref,
+        admission_ref: &admission.receipt_ref,
+        stage_ids: &stage_order,
+        target_peer: "peer:parity",
+        storage_profile_ref: &r("parity-storage-profile"),
+        cache_profile_ref: &r("parity-cache-profile"),
+        chunk_profile_ref: &r("parity-chunk-profile"),
+        policy_refs: &[r("parity-admission-policy")],
+        capability_refs: &[r("parity-admission-capability")],
+        resource_refs: &[r("parity-resource-a"), r("parity-resource-b")],
+    })
+    .expect("execution request value");
+    let execution = parse_job_execution_request_value(&execution_value).expect("execution request");
+    Flow {
+        dag,
+        sync_value,
+        admission_request,
+        admission,
+        execution_value,
+        execution,
+        stage_order,
+    }
+}
+
+pub(super) fn executable() -> JobContentRef {
+    JobContentRef {
+        content_ref: r("parity-executable"),
+        size: 4,
+        format: "elf-executable".to_string(),
+        schema_ref: None,
+    }
+}
+
+pub(super) fn input_content() -> JobContentRef {
+    JobContentRef {
+        content_ref: r("parity-input"),
+        size: 5,
+        format: "bytes".to_string(),
+        schema_ref: Some(r("parity-input-schema")),
+    }
+}
+
+/// The capture's blob-ref job submission value and its parse.
+pub(super) fn submission() -> (Packed, BlobRefJobSubmission) {
+    let value = job_ref_submission_value(BlobRefJobSubmissionValueInput {
+        job_id: "parity-job",
+        operation_id: &r("parity-operation"),
+        executable: executable(),
+        inputs: vec![input_content()],
+        output_mode: "chunk-manifest",
+        input_schema_refs: &[r("parity-input-schema")],
+        output_schema_refs: &[r("parity-output-schema")],
+        effect_manifest_refs: &[r("parity-effect")],
+        handler_profile: "local-echo-v1",
+        context_ref: &r("parity-authority"),
+        policy_refs: &[r("parity-policy")],
+        provenance_refs: &[r("parity-provenance")],
+        evidence_refs: &[r("parity-evidence")],
+    })
+    .expect("submission value");
+    let parsed = parse_job_ref_submission_value(&value).expect("submission");
+    (value, parsed)
+}

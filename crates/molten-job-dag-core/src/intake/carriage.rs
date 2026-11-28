@@ -1,0 +1,43 @@
+//! Transport-neutral sync requests.
+
+use molten_preserves_core::build::*;
+
+use super::*;
+
+const SYNC_REQUEST_ARITY: u64 = 8;
+
+pub fn job_sync_request_value(input: SyncRequestValueInput<'_>) -> Result<PackedValue> {
+    validate_ref(input.job_ref, "job sync request job ref")?;
+    validate_node_ids(input.stage_ids)?;
+    validate_non_empty(input.target_peer, "job sync target peer")?;
+    validate_refs(input.policy_refs, "job sync policy ref")?;
+    validate_refs(input.capability_refs, "job sync capability ref")?;
+    validate_refs(input.evidence_refs, "job sync evidence ref")?;
+    Ok(record("job-sync-request-v1", vec![
+        string(molten_preserves_core::schema::JOB_SYNC_REQUEST_SCHEMA),
+        record("job", vec![string(input.job_ref)]),
+        record("stages", vec![strings_value(input.stage_ids)]),
+        record("target-peer", vec![string(input.target_peer)]),
+        record("policy", vec![sorted_refs_value(input.policy_refs)]),
+        record("capability", vec![sorted_refs_value(input.capability_refs)]),
+        record("evidence", vec![sorted_refs_value(input.evidence_refs)]),
+        passing_checks(&["transport-neutral", "no-execution", "full-ref-identity"]),
+    ]))
+}
+
+pub fn parse_job_sync_request_value(value: &PackedValue) -> Result<JobSyncRequest> {
+    let fields = top_record(value, "job-sync-request-v1", SYNC_REQUEST_ARITY)?;
+    require_schema(&fields[0], molten_preserves_core::schema::JOB_SYNC_REQUEST_SCHEMA, "job sync request")?;
+    let checks = parse_checks(&fields[7])?;
+    require_check(&checks, "no-execution", "job sync request")?;
+    Ok(JobSyncRequest {
+        request_ref: canonical_hash(value),
+        job_ref: record_ref(&fields[1], "job")?,
+        stage_ids: record_node_id_sequence(&fields[2], "stages")?,
+        target_peer: record_string(&fields[3], "target-peer")?,
+        policy_refs: record_ref_sequence(&fields[4], "policy")?,
+        capability_refs: record_ref_sequence(&fields[5], "capability")?,
+        evidence_refs: record_ref_sequence(&fields[6], "evidence")?,
+        value: value.clone(),
+    })
+}
