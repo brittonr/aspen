@@ -18,7 +18,7 @@ This is a conjunction over records the admission reads itself, not over flags th
 
 ## Worked scenario: a receipt is not an activation path
 
-Suppose an artifact includes a well-formed system-extension receipt. That still does not turn an application into a system extension. The [tier validator](../../../crates/molten-core/src/fabric/tier.rs) restricts requested authorities by tier and requires the declared system-extension evidence categories, including lifecycle admission. Artifact possession, operation names, and catalog presence are not alternate activation paths.
+Suppose an artifact includes a well-formed system-extension receipt. That still does not turn an application into a system extension. The [tier validator](../../../crates/molten-core/src/fabric/privilege.rs) restricts requested authorities by tier and requires the declared system-extension evidence categories, including lifecycle admission. Artifact possession, operation names, and catalog presence are not alternate activation paths.
 
 A deny decision does not always mean that nothing was written. A denied retention apply still writes its denied apply receipt so operators can see why deletion did not happen. Review must examine both the decision and the meaning of each recorded effect.
 
@@ -44,4 +44,4 @@ These admission decisions expose decision structure but do not verify every upst
 - [Fabric evidence granularity and non-claims](../../distributed-system-fabric.md)
 - [Modularity evidence-policy-runtime workflow](../../modularity-boundaries.md)
 - [Retention destructive admission](../../../src/retention/parts/mod/p035/body.rs)
-- [Extension-tier admission and tests](../../../crates/molten-core/src/fabric/tier.rs)
+- [Extension-tier admission and tests](../../../crates/molten-core/src/fabric/privilege.rs)

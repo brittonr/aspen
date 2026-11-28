@@ -3431,8 +3431,8 @@
                   done
                   grep -Fq 'r[impl molten.choreography.chorus_design_reference]' crates/molten-protocol-session-core/src/conversation/typed/guard.rs
                   grep -Fq 'r[verify molten.choreography.chorus_design_reference]' src/protocol/tests/typed.rs
-                  grep -Fq 'r[impl molten.evidence.valence_stack_adapter.docs]' crates/molten-core/src/stack.rs
-                  grep -Fq 'r[verify molten.evidence.valence_stack_adapter.docs]' crates/molten-core/src/stack.rs
+                  grep -Fq 'r[impl molten.evidence.valence_stack_adapter.docs]' crates/molten-core/src/stack/mod.rs
+                  grep -Fq 'r[verify molten.evidence.valence_stack_adapter.docs]' crates/molten-core/src/stack/tests.rs
                   grep -Fq 'r[impl molten.testing.receipt_driven_traceability.coverage_derivation]' crates/molten-evidence-proof-core/src/traceability/tracking/runs.rs
                   grep -Fq 'r[verify molten.testing.receipt_driven_traceability.coverage_derivation]' src/testing/traceability/parts/tests/p001/body.rs
                   touch "$out"

@@ -54,9 +54,9 @@
       "verification_path": "src/protocol/parts/session/tests/m000/p002/body.rs"
     },
     {
-      "implementation_path": "crates/molten-core/src/stack.rs",
+      "implementation_path": "crates/molten-core/src/stack/mod.rs",
       "requirement_id": "molten.evidence.valence_stack_adapter.docs",
-      "verification_path": "crates/molten-core/src/stack.rs"
+      "verification_path": "crates/molten-core/src/stack/tests.rs"
     },
     {
       "implementation_path": "src/testing/traceability/parts/p002/body.rs",

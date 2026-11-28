@@ -1,5 +1,3 @@
-use core::fmt;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DomainArtifactInput<'a> {
     pub domain: &'a str,
@@ -60,8 +58,8 @@ fn valid_blake3_ref(value: &str) -> bool {
         && hex.chars().all(|character| character.is_ascii_hexdigit() && !character.is_ascii_uppercase())
 }
 
-impl fmt::Display for CodecIssue {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl core::fmt::Display for CodecIssue {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::EmptyDomain => write!(formatter, "domain must not be empty"),
             Self::UnsupportedLabel(label) => write!(formatter, "unsupported domain artifact label {label}"),

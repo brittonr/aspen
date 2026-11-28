@@ -49,7 +49,10 @@ pub mod addressable_actor;
 mod clockwork;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
-pub mod codec;
+// `codec` republishes the internal `intake` module.
+pub mod codec {
+    pub use super::intake::*;
+}
 #[path = "collaborationscope/mod.rs"]
 mod tenancy;
 // Internal module: tenancy.
@@ -80,9 +83,16 @@ pub mod content_store_adapter {
 }
 pub mod coordination_delivery;
 pub mod dag_sync;
+#[path = "stack/mod.rs"]
+mod ensemble;
 #[cfg(feature = "executable-extents")]
 pub mod executable_extent;
-pub mod fabric;
+#[path = "fabric/mod.rs"]
+mod loom;
+// `fabric` republishes the internal `loom` module.
+pub mod fabric {
+    pub use super::loom::*;
+}
 #[path = "fabric_crypto_identity/mod.rs"]
 mod notary;
 // Public facade over the internal `notary` module.
@@ -126,6 +136,8 @@ pub mod federation;
 #[cfg(feature = "std")]
 #[path = "live_binding/mod.rs"]
 mod hotswap;
+#[path = "codec.rs"]
+mod intake;
 // Facade for the internal `hotswap` mount.
 #[cfg(feature = "std")]
 pub mod live_binding {
@@ -155,7 +167,10 @@ mod provenance;
 pub mod release_dependency {
     pub use super::provenance::*;
 }
-pub mod stack;
+// `stack` republishes the internal `ensemble` module.
+pub mod stack {
+    pub use super::ensemble::*;
+}
 // Facade for the internal `candidacy` mount.
 pub mod startup_binding {
     pub use super::candidacy::*;
