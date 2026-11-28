@@ -58,7 +58,7 @@ The [pure binding model](../../../crates/molten-core/src/live_binding/model.rs) 
 | `RootInventoryInput` | Snapshot, generation, roots, edges, class/edge/attribution completeness | Retirement needs supplied complete observations. |
 | `MoltenRetirementReport` | Decision and observation/retention/deletion flags | Retirement is not deletion authority. |
 
-[Semantic matching](../../../crates/molten-core/src/live_binding/semantic.rs) requires exact operation identity by default. Directional compatibility additionally needs the exact compatibility artifact/context and admitted Molten policy, capability, and provenance facts. Replay-only compatibility cannot be promoted into live-host permission.
+[Semantic matching](../../../crates/molten-core/src/live_binding/operation.rs) requires exact operation identity by default. Directional compatibility additionally needs the exact compatibility artifact/context and admitted Molten policy, capability, and provenance facts. Replay-only compatibility cannot be promoted into live-host permission.
 
 ## Worked interpretation
 

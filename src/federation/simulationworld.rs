@@ -214,7 +214,7 @@ fn identity(manifest_ref: &str) -> crate::error::Result<molten_core::fabric_simu
             "federation-state-machine-v1",
             concat!(
                 include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/molten-core/src/federation/planner.rs")),
-                include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/molten-core/src/federation/session.rs"))
+                include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/molten-core/src/federation/lifecycle.rs"))
             ),
         )?,
         schema_set_ref: source(

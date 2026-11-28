@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 /// The first way an observed history departs from the contract.
@@ -174,7 +171,7 @@ fn first_mismatch(
 }
 
 fn state_reset(observed: &ObservedHistory) -> Option<HistoryMismatch> {
-    let mut earlier = BTreeSet::new();
+    let mut earlier = alloc::collections::BTreeSet::new();
     for history in observed.checkpoints.iter().filter_map(|checkpoint| checkpoint.receiver.as_ref()) {
         let current = processed_set(history);
         if let Some(lost) = earlier.difference(&current).next() {
@@ -186,7 +183,7 @@ fn state_reset(observed: &ObservedHistory) -> Option<HistoryMismatch> {
 }
 
 fn duplicate_acceptance(history: &ReceiverHistory) -> Option<HistoryMismatch> {
-    let mut accepted = BTreeMap::<&str, BTreeSet<&str>>::new();
+    let mut accepted = alloc::collections::BTreeMap::<&str, alloc::collections::BTreeSet<&str>>::new();
     for delivery in history.deliveries.iter().filter(|delivery| delivery.is_accepted) {
         accepted.entry(delivery.request_ref.as_str()).or_default().insert(delivery.envelope_ref.as_str());
     }
@@ -201,8 +198,12 @@ fn expected_mismatch(declaration: &ScenarioDeclaration, history: &ReceiverHistor
         .processed
         .iter()
         .map(|processed| (processed.request_ref.as_str(), processed.is_passed))
-        .collect::<BTreeMap<_, _>>();
-    let expected = declaration.expected_processed.iter().map(String::as_str).collect::<BTreeSet<_>>();
+        .collect::<alloc::collections::BTreeMap<_, _>>();
+    let expected = declaration
+        .expected_processed
+        .iter()
+        .map(String::as_str)
+        .collect::<alloc::collections::BTreeSet<_>>();
     for request in &expected {
         match processed.get(request) {
             None => return Some(HistoryMismatch::ExpectedNotProcessed((*request).to_string())),
@@ -222,11 +223,11 @@ fn expected_mismatch(declaration: &ScenarioDeclaration, history: &ReceiverHistor
 
 fn divergence_reasons(observed: &ObservedHistory, history: &ReceiverHistory) -> Vec<DivergenceReason> {
     let processed = processed_set(history);
-    let mut attempts_by_request = BTreeMap::<&str, Vec<&ClientAttempt>>::new();
+    let mut attempts_by_request = alloc::collections::BTreeMap::<&str, Vec<&ClientAttempt>>::new();
     for attempt in &observed.attempts {
         attempts_by_request.entry(attempt.request_ref.as_str()).or_default().push(attempt);
     }
-    let mut reasons = BTreeSet::new();
+    let mut reasons = alloc::collections::BTreeSet::new();
     for (request, attempts) in attempts_by_request {
         if !processed.contains(request) {
             continue;
@@ -245,6 +246,6 @@ fn divergence_reasons(observed: &ObservedHistory, history: &ReceiverHistory) -> 
     reasons.into_iter().collect()
 }
 
-fn processed_set(history: &ReceiverHistory) -> BTreeSet<&str> {
+fn processed_set(history: &ReceiverHistory) -> alloc::collections::BTreeSet<&str> {
     history.processed.iter().map(|processed| processed.request_ref.as_str()).collect()
 }

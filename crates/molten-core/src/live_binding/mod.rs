@@ -1,6 +1,6 @@
 mod binding;
 mod model;
-mod semantic;
+mod operation;
 
 pub use binding::classify_generation;
 pub use binding::diagnose_retirement;
@@ -11,11 +11,11 @@ pub use binding::resolve_unit_once;
 pub use binding::retirement_is_complete;
 pub use binding::validate_source_pins;
 pub use model::*;
-pub use semantic::admit_directional_compatibility;
-pub use semantic::derive_semantic_subject_identity;
-pub use semantic::diagnose_semantic_mismatch;
-pub use semantic::validate_exact_handler;
-pub use semantic::validate_semantic_surfaces;
+pub use operation::admit_directional_compatibility;
+pub use operation::derive_semantic_subject_identity;
+pub use operation::diagnose_semantic_mismatch;
+pub use operation::validate_exact_handler;
+pub use operation::validate_semantic_surfaces;
 
 #[cfg(test)]
 mod tests;

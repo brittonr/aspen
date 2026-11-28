@@ -1,7 +1,4 @@
 //! Complete measured build cohorts, including the distinct Octet compiler.
-use alloc::collections;
-use alloc::string;
-use alloc::vec;
 
 pub const SCHEMA: &str = "molten-measured-build-closure-v1";
 /// Measured union of all six graphs; real candidate plus vendored gate closures exceed 16k roots.
@@ -24,24 +21,24 @@ pub const ROLES: [&str; 6] = [
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Graph {
-    pub role: string::String,
-    pub graph_ref: string::String,
-    pub paths: vec::Vec<string::String>,
+    pub role: alloc::string::String,
+    pub graph_ref: alloc::string::String,
+    pub paths: alloc::vec::Vec<alloc::string::String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MeasuredPath {
-    pub path: string::String,
-    pub nar_ref: string::String,
+    pub path: alloc::string::String,
+    pub nar_ref: alloc::string::String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Closure {
-    pub schema: string::String,
-    pub graphs: vec::Vec<Graph>,
-    pub paths: vec::Vec<MeasuredPath>,
+    pub schema: alloc::string::String,
+    pub graphs: alloc::vec::Vec<Graph>,
+    pub paths: alloc::vec::Vec<MeasuredPath>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -63,7 +60,7 @@ pub fn validate(closure: &Closure, observed: &[Graph]) -> Result<(), Issue> {
     if closure.graphs.len() != ROLES.len() || observed.len() != ROLES.len() {
         return Err(Issue::MissingGraph);
     }
-    let mut union = collections::BTreeSet::new();
+    let mut union = alloc::collections::BTreeSet::new();
     for (index, role) in ROLES.iter().enumerate() {
         let graph = &closure.graphs[index];
         if graph.role != *role || observed[index].role != *role {

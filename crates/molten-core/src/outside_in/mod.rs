@@ -17,15 +17,15 @@
     reason = "the pure core constructs bounded scenario decisions and local collections, never infrastructure adapters"
 )]
 
-mod judge;
 mod model;
 mod observation;
-mod validate;
+mod screening;
+mod verdict;
 
-pub use judge::*;
 pub use model::*;
 pub use observation::*;
-pub use validate::*;
+pub use screening::*;
+pub use verdict::*;
 
 #[cfg(test)]
 mod tests;

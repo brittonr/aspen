@@ -116,21 +116,7 @@ fn apply_event(state: &mut Session, event: &SessionEvent, bounds: &PullBounds) -
             if !state.verified.contains(head_ref) {
                 return Err(SessionIssue::Unverified);
             }
-            let refs = [
-                &prerequisites.schema_ref,
-                &prerequisites.policy_ref,
-                &prerequisites.capability_ref,
-                &prerequisites.provenance_ref,
-                &prerequisites.resource_ref,
-                &prerequisites.retention_ref,
-                &prerequisites.import_ref,
-            ];
-            if state.evidence_refs.len().saturating_add(refs.len()) > bounds.retained_status {
-                return Err(SessionIssue::Bounds);
-            }
-            for reference in refs {
-                retain_evidence(state, reference)?;
-            }
+            retain_prerequisites(state, prerequisites, bounds)?;
             if !state.admitted.contains(head_ref) {
                 state.admitted.push(head_ref.clone());
             }
@@ -175,6 +161,29 @@ fn retain_evidence(state: &mut Session, reference: &str) -> Result<(), SessionIs
     }
     if !state.evidence_refs.iter().any(|existing| existing == reference) {
         state.evidence_refs.push(reference.to_string());
+    }
+    Ok(())
+}
+
+fn retain_prerequisites(
+    state: &mut Session,
+    prerequisites: &ImportPrerequisites,
+    bounds: &PullBounds,
+) -> Result<(), SessionIssue> {
+    let refs = [
+        &prerequisites.schema_ref,
+        &prerequisites.policy_ref,
+        &prerequisites.capability_ref,
+        &prerequisites.provenance_ref,
+        &prerequisites.resource_ref,
+        &prerequisites.retention_ref,
+        &prerequisites.import_ref,
+    ];
+    if state.evidence_refs.len().saturating_add(refs.len()) > bounds.retained_status {
+        return Err(SessionIssue::Bounds);
+    }
+    for reference in refs {
+        retain_evidence(state, reference)?;
     }
     Ok(())
 }

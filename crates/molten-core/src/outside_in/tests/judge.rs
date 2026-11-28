@@ -18,7 +18,7 @@ fn a_matching_history_agrees_and_carries_the_non_claims() {
 
 // r[verify molten.outside_in.observation]
 #[test]
-fn the_first_mismatch_is_named_in_a_fixed_order() {
+fn the_first_mismatch_is_named_by_a_fixed_order() {
     let declared = declaration(FaultProfile::NoFault, &[FIRST_REQUEST]);
     let mut missing = agreeing_history(FIRST_REQUEST, FIRST_ENVELOPE);
     missing.checkpoints = vec![final_read(history(Vec::new(), Vec::new()))];

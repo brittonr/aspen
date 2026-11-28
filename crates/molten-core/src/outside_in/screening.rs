@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 /// Why a scenario declaration is rejected before any process starts.
@@ -91,7 +89,8 @@ fn expected_issues(declaration: &ScenarioDeclaration) -> Vec<ScenarioIssue> {
         issues.push(ScenarioIssue::ExpectedHistoryOverBudget);
         return issues;
     }
-    let mut seen = BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
+    issues.reserve(expected.len());
     for request in expected {
         if !seen.insert(request.as_str()) {
             issues.push(ScenarioIssue::DuplicateExpectedRequest(request.clone()));

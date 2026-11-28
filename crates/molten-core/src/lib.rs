@@ -69,7 +69,15 @@ pub mod fabric_time;
 pub mod fabric_transport;
 pub mod federation;
 #[cfg(feature = "std")]
-pub mod live_binding;
+#[path = "live_binding/mod.rs"]
+mod hotswap;
+// Facade for the internal `hotswap` mount.
+#[cfg(feature = "std")]
+pub mod live_binding {
+    pub use super::hotswap::*;
+}
+#[path = "startup_binding/mod.rs"]
+mod candidacy;
 pub mod marble_store;
 pub mod node_ingress;
 pub mod nominal;
@@ -79,7 +87,10 @@ pub mod prolly_map;
 pub mod protocol_oracle;
 pub mod release_dependency;
 pub mod stack;
-pub mod startup_binding;
+// Facade for the internal `candidacy` mount.
+pub mod startup_binding {
+    pub use super::candidacy::*;
+}
 pub mod system_extension;
 pub mod world_benchmark;
 #[cfg(feature = "std")]
