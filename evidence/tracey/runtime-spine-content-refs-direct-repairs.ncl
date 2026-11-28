@@ -94,8 +94,8 @@ let manifest | Manifest = {
     {
       requirement_id = "molten.runtime_spine.canonical_content_refs.runtime_values",
       source_area = "runtime_spine",
-      implementation_path = "src/runtime/turn/mod.rs",
-      verification_path = "src/runtime/predicates/parts/mod/tests/m000/p002/body.rs",
+      implementation_path = "crates/molten-dataspace-core/src/turn/events.rs",
+      verification_path = "crates/molten-dataspace-core/src/predicates/tests/p002.rs",
       evidence_scope = "runtime values, messages, assertions, observations, events, turns, and snapshots derive canonical Preserves identities stable under replay",
     },
     {
