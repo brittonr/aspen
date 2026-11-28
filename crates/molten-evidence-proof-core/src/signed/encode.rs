@@ -44,10 +44,10 @@ pub fn sign_receipt(input: &SignReceiptInput<'_>) -> Result<molten_preserves_cor
 pub fn signed_receipt_key_value(
     input: &SignedReceiptKeyInput<'_>,
 ) -> Result<molten_preserves_core::model::PackedValue> {
-    super::fields::require_non_empty(input.key_id, "signed receipt key id")?;
-    super::fields::require_non_empty(input.signer, "signed receipt key signer")?;
-    super::fields::require_non_empty(input.trust_root, "signed receipt key trust root")?;
-    super::fields::require_non_empty(input.key, "signed receipt verification key")?;
+    crate::refs::require_non_empty(input.key_id, "signed receipt key id")?;
+    crate::refs::require_non_empty(input.signer, "signed receipt key signer")?;
+    crate::refs::require_non_empty(input.trust_root, "signed receipt key trust root")?;
+    crate::refs::require_non_empty(input.key, "signed receipt verification key")?;
     Ok(molten_preserves_core::build::record("signed-receipt-key-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_SCHEMA),
         molten_preserves_core::build::record("identity", vec![
@@ -77,7 +77,7 @@ pub fn signed_receipt_key_value(
 pub fn signed_receipt_key_revocation_value(
     input: &SignedReceiptKeyRevocationInput<'_>,
 ) -> Result<molten_preserves_core::model::PackedValue> {
-    super::fields::require_non_empty(input.reason, "signed receipt key revocation reason")?;
+    crate::refs::require_non_empty(input.reason, "signed receipt key revocation reason")?;
     Ok(molten_preserves_core::build::record("signed-receipt-key-revocation-v1", vec![
         molten_preserves_core::build::string(
             molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_REVOCATION_SCHEMA,

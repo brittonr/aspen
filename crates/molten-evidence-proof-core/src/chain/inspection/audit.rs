@@ -3,22 +3,27 @@
 use super::traversal::*;
 use super::*;
 
-/// Indexes every chain artifact in `store`.
+/// Indexes every chain artifact in `store`. Every other listed artifact is probed rather than read:
+/// a failure still refuses the index, but the artifact's value is never built.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn build_chain_index<S: ChainArtifactStore>(store: &S) -> ChainResult<ChainIndex, S> {
     let mut index = ChainIndex::default();
     for entry in store.list().map_err(ChainError::Store)? {
-        let value = read(store, &entry.artifact_ref)?;
         let entry_ref = entry.artifact_ref.as_str();
         match entry.artifact_kind.as_str() {
-            "chain-link" => index.insert_link(entry_ref, parse_chain_link(&value)?)?,
+            "chain-link" => index.insert_link(entry_ref, parse_chain_link(&read(store, entry_ref)?)?)?,
             "chain-predicate-receipt" => {
-                index.insert_predicate_receipt(entry_ref, parse_chain_predicate_receipt(&value)?)?;
+                let receipt = parse_chain_predicate_receipt(&read(store, entry_ref)?)?;
+                index.insert_predicate_receipt(entry_ref, receipt)?;
             }
-            "chain-fork-evidence" => index.insert_fork_evidence(entry_ref, parse_chain_fork_evidence(&value)?)?,
-            "chain-anchor" => index.insert_anchor(entry_ref, parse_chain_anchor(&value)?)?,
-            "chain-checkpoint" => index.insert_checkpoint(entry_ref, parse_chain_checkpoint(&value)?)?,
-            _ => {}
+            "chain-fork-evidence" => {
+                index.insert_fork_evidence(entry_ref, parse_chain_fork_evidence(&read(store, entry_ref)?)?)?;
+            }
+            "chain-anchor" => index.insert_anchor(entry_ref, parse_chain_anchor(&read(store, entry_ref)?)?)?,
+            "chain-checkpoint" => {
+                index.insert_checkpoint(entry_ref, parse_chain_checkpoint(&read(store, entry_ref)?)?)?;
+            }
+            _ => probe(store, entry_ref)?,
         }
     }
     index.finish_heads()?;

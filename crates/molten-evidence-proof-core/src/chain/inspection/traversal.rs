@@ -114,11 +114,11 @@ fn walk_next<S: ChainArtifactStore>(
     Ok(None)
 }
 
-/// A payload read failure is a `missing-payload` diagnostic, not a store failure: the ledger read
+/// A payload probe failure is a `missing-payload` diagnostic, not a store failure: the ledger read
 /// API does not distinguish not-found from I/O, and verification fails closed on either.
 fn note_payload<S: ChainArtifactStore>(store: &S, link: &ChainLink, state: &mut WalkState) {
-    match store.read(&link.payload.artifact_ref) {
-        Ok(_) => {
+    match store.probe(&link.payload.artifact_ref) {
+        Ok(()) => {
             state.payload_refs.insert(link.payload.artifact_ref.clone());
         }
         Err(error) => state.diagnostics.push(ChainDiagnostic::new(

@@ -9,7 +9,7 @@
 //! type in [`store::ChainError::Store`].
 
 mod admission;
-mod codec;
+pub(crate) mod codec;
 mod inspection;
 mod model;
 mod port;

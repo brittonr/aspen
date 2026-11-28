@@ -65,6 +65,11 @@ impl ChainArtifactStore for LedgerChainStore<'_> {
         crate::evidence::packed(&crate::ledger::read_artifact(self.root, artifact_ref)?)
     }
 
+    /// The ledger read verifies the content ref, so a probe is that read without the conversion.
+    fn probe(&self, artifact_ref: &str) -> Result<()> {
+        crate::ledger::read_artifact(self.root, artifact_ref).map(drop)
+    }
+
     fn import(&mut self, value: &PackedValue) -> Result<String> {
         Ok(crate::ledger::import_artifact(self.root, &crate::evidence::unpacked(value)?)?.artifact_ref)
     }

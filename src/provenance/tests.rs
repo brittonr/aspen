@@ -65,3 +65,5 @@ fn provenance_record_bytes_match_the_rail_encoding() {
 include!("parts/mod/tests/m000/p000/body.rs");
 include!("parts/mod/tests/m000/p002/body.rs");
 include!("parts/mod/tests/m000/p001/body.rs");
+
+mod parity;

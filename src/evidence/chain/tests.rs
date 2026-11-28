@@ -138,3 +138,10 @@ include!("../parts/chain/tests/m000/p005/body.rs");
 include!("../parts/chain/tests/m000/p003/body.rs");
 include!("../parts/chain/tests/m000/p004/body.rs");
 include!("../parts/chain/tests/m000/p006/body.rs");
+
+#[path = "tests/parity.rs"]
+mod parity;
+#[path = "tests/storage.rs"]
+mod storage;
+#[path = "tests/verdicts.rs"]
+mod verdicts;

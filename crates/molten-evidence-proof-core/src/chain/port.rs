@@ -17,6 +17,10 @@ pub trait ChainArtifactStore {
     /// Reads the artifact stored under `artifact_ref`, verified against its content ref.
     fn read(&self, artifact_ref: &str) -> Result<molten_preserves_core::model::PackedValue, Self::Error>;
 
+    /// Confirms the artifact under `artifact_ref` is stored and verified against its content ref,
+    /// failing wherever [`read`](Self::read) would fail, without building its value.
+    fn probe(&self, artifact_ref: &str) -> Result<(), Self::Error>;
+
     /// Stores `value` idempotently and returns the content ref it is stored under.
     fn import(&mut self, value: &molten_preserves_core::model::PackedValue) -> Result<String, Self::Error>;
 
@@ -57,6 +61,11 @@ pub(super) fn read<S: ChainArtifactStore>(
     artifact_ref: &str,
 ) -> ChainResult<molten_preserves_core::model::PackedValue, S> {
     store.read(artifact_ref).map_err(ChainError::Store)
+}
+
+/// Probes `artifact_ref`, keeping a store failure as [`ChainError::Store`].
+pub(super) fn probe<S: ChainArtifactStore>(store: &S, artifact_ref: &str) -> ChainResult<(), S> {
+    store.probe(artifact_ref).map_err(ChainError::Store)
 }
 
 /// Imports `value` and refuses when the store files it under any ref but `expected_ref`.
