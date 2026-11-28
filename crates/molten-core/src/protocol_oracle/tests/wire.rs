@@ -17,6 +17,17 @@ fn canonical_values_encode_to_known_preserves_bytes() {
         (CanonicalValue::record("r", vec![CanonicalValue::Integer(1)]), vec![
             0xb4, 0xb3, 0x01, b'r', 0xb0, 0x01, 0x01, 0x84,
         ]),
+        // Nested records and sequences close in depth-first order.
+        (
+            CanonicalValue::record("r", vec![
+                CanonicalValue::Sequence(vec![CanonicalValue::Integer(1), CanonicalValue::record("s", Vec::new())]),
+                CanonicalValue::symbol("t"),
+            ]),
+            vec![
+                0xb4, 0xb3, 0x01, b'r', 0xb5, 0xb0, 0x01, 0x01, 0xb4, 0xb3, 0x01, b's', 0x84, 0x84, 0xb3, 0x01, b't',
+                0x84,
+            ],
+        ),
     ] {
         assert_eq!(encode_canonical(&value), expected, "{value:?}");
     }
@@ -37,7 +48,8 @@ fn the_projection_record_has_exactly_the_published_fields() {
 #[test]
 fn identical_projections_repeat_their_canonical_ref_and_any_field_changes_it() {
     let first = projection("node-a", 0, 0, &["a"]);
-    assert_eq!(projection_ref(&first), projection_ref(&first.clone()));
+    let copy = first.clone();
+    assert_eq!(projection_ref(&first), projection_ref(&copy));
     let mut moved = first.clone();
     moved.logical_position += 1;
     assert_ne!(projection_ref(&first), projection_ref(&moved));

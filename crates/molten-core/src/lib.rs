@@ -43,6 +43,7 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
@@ -51,7 +52,12 @@ pub mod codec;
 pub mod collaboration_scope;
 pub mod committed_stream;
 pub mod compute_capacity;
-pub mod consensus_recovery;
+// `consensus_recovery` republishes the internal `salvage` mount.
+#[path = "consensus_recovery/mod.rs"]
+mod salvage;
+pub mod consensus_recovery {
+    pub use super::salvage::*;
+}
 pub mod content_replication;
 pub mod content_store_adapter;
 pub mod coordination_delivery;
@@ -60,7 +66,12 @@ pub mod dag_sync;
 pub mod executable_extent;
 pub mod fabric;
 pub mod fabric_crypto_identity;
-pub mod fabric_durability;
+// `fabric_durability` republishes the internal `permanence` mount.
+#[path = "fabric_durability/mod.rs"]
+mod permanence;
+pub mod fabric_durability {
+    pub use super::permanence::*;
+}
 pub mod fabric_execution;
 pub mod fabric_membership;
 pub mod fabric_observability;
@@ -76,7 +87,12 @@ pub mod nominal;
 pub mod outside_in;
 pub mod planning;
 pub mod prolly_map;
-pub mod protocol_oracle;
+// `protocol_oracle` republishes the internal `arbiter` mount.
+#[path = "protocol_oracle/mod.rs"]
+mod arbiter;
+pub mod protocol_oracle {
+    pub use super::arbiter::*;
+}
 pub mod release_dependency;
 pub mod stack;
 pub mod startup_binding;

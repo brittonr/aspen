@@ -1,6 +1,3 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 /// One admitted projection with its canonical ref.
@@ -70,12 +67,12 @@ pub fn assemble_cohort(
     if !is_bounded {
         return Err(vec![CohortIssue::TooManyRecords]);
     }
-    let mut issues = BTreeSet::new();
-    let mut gaps = BTreeSet::new();
+    let mut issues = alloc::collections::BTreeSet::new();
+    let mut gaps = alloc::collections::BTreeSet::new();
     let mut admitted = Vec::with_capacity(projections.len());
     let mut total_bytes = 0_u64;
-    let mut run_sequences = BTreeSet::new();
-    let mut last_by_participant = BTreeMap::<String, (u64, u64)>::new();
+    let mut run_sequences = alloc::collections::BTreeSet::new();
+    let mut last_by_participant = alloc::collections::BTreeMap::<String, (u64, u64)>::new();
     let mut ordered = projections;
     ordered.sort_by_key(|projection| projection.run_sequence);
     for projection in ordered {
@@ -126,9 +123,9 @@ pub fn assemble_cohort(
 fn check_order(
     profile: &ProtocolOracleProfile,
     projection: &ProtocolProjection,
-    last_by_participant: &mut BTreeMap<String, (u64, u64)>,
-    issues: &mut BTreeSet<CohortIssue>,
-    gaps: &mut BTreeSet<CompletenessGap>,
+    last_by_participant: &mut alloc::collections::BTreeMap<String, (u64, u64)>,
+    issues: &mut alloc::collections::BTreeSet<CohortIssue>,
+    gaps: &mut alloc::collections::BTreeSet<CompletenessGap>,
 ) {
     let expected = match last_by_participant.get(&projection.participant) {
         None => 0,

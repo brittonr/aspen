@@ -142,10 +142,12 @@ impl SimulatedDurableStateAdapter {
         let transition = truncate_snapshot_covered(
             &self.profile.profile,
             &self.state,
-            generation,
-            snapshot_ref,
-            retain_from_sequence,
-            authority_ref,
+            &molten_core::fabric_durability::CoveredTruncationInput {
+                generation,
+                snapshot_ref,
+                retain_from_sequence,
+                authority_ref,
+            },
         )
         .map_err(|issues| adapter_validation_error("simulated covered truncation", &issues))?;
         let canonical = durable_transition(&self.profile, &transition)?;
