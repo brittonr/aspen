@@ -64,13 +64,13 @@ snapshot with a known missing observation still yields its explanation.
 ## Comparison with a relational pilot
 
 The comparison subject is a minimal Datalog-style evaluator compiled for tests
-only (`explanation/relational_pilot.rs`). It projects the snapshot into
+only (`provenance/rationale/trials/relational/`). It projects the snapshot into
 set-valued relations whose first column is the row occurrence, derives
 superseded and effective observations with stratified negation, and evaluates
 the five drift rules and two archive rules by naive bottom-up nested-loop joins
 to a fixpoint. Its derived heads become the same `Explanation` shape.
 
-Both paths run over one fixture corpus (`explanation/corpus.rs`): valid input,
+Both paths run over one fixture corpus (`provenance/rationale/trials/fixtures.rs`): valid input,
 lock source drift, lock revision drift plus a missing lock field, an absent
 dependency observation, an absent archive observation, an archive reported
 absent, duplicate observations with the clean or the drifted occurrence last,

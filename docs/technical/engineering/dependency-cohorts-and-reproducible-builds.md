@@ -4,7 +4,7 @@ This article explains how Molten relates reviewed dependency identities, resolve
 
 ## A cohort is a consistency obligation
 
-Here, *cohort* means the related representations that must move together during a dependency update, not a new repository object or API. A dependency has a manifest key, package name and version, reviewed source coordinate, immutable revision, corresponding Nix input, transport policy, and release disposition. The inspected `DependencyExpectation` represents these separately in the [pure validator](../../../crates/molten-core/src/release_dependency.rs). Separating them matters: two manifest keys can refer to the same package, while the same package name and version can resolve from distinct source identities.
+Here, *cohort* means the related representations that must move together during a dependency update, not a new repository object or API. A dependency has a manifest key, package name and version, reviewed source coordinate, immutable revision, corresponding Nix input, transport policy, and release disposition. The inspected `DependencyExpectation` represents these separately in the [pure validator](../../../crates/molten-core/src/provenance/model.rs). Separating them matters: two manifest keys can refer to the same package, while the same package name and version can resolve from distinct source identities.
 
 `DependencyObservation` records manifest, lock, and Nix observations rather than treating any one as authoritative by itself. `ResolvedPackageIdentity` adds graph-level package/source/revision information. The validator checks both profile rows and resolved package identities, so reviewing a direct declaration is not a substitute for inspecting what the graph actually selected.
 
@@ -46,6 +46,6 @@ Local `--override-input` paths remain development conveniences; they do not repl
 
 - [Reproducible release dependencies](../../reproducible-dependencies.md)
 - [Modularity boundary inventory](../../modularity-boundaries.md)
-- [Release dependency validator and embedded tests](../../../crates/molten-core/src/release_dependency.rs)
+- [Release dependency validator and embedded tests](../../../crates/molten-core/src/provenance/mod.rs)
 - [Release-policy shell](../../../crates/molten-release-policy/src/main.rs)
 - [Technical companion](../README.md)

@@ -4,14 +4,7 @@
 //! order, so row order and multiplicity are part of the snapshot identity.
 //! Enumerations are encoded by stable labels, never by Rust layout or `Debug`.
 
-use super::CollectionState;
-use super::ExplanationBinding;
-use crate::release_dependency::DependencyPlane;
-use crate::release_dependency::ManifestTable;
-use crate::release_dependency::ReleaseDependencyInput;
-use crate::release_dependency::ReleaseDisposition;
-use crate::release_dependency::SourceKind;
-use crate::release_dependency::TransportPolicy;
+use super::*;
 
 const SNAPSHOT_IDENTITY_CONTEXT: &str = "onixresearch.molten.release-dependency.snapshot.identity.v1";
 const BINDING_IDENTITY_CONTEXT: &str = "onixresearch.molten.release-dependency.explanation-binding.identity.v1";
@@ -25,8 +18,10 @@ impl FramedHasher {
         Self(blake3::Hasher::new_derive_key(context))
     }
 
+    /// Lengths are framed as big-endian `u64`; `usize` is at most 64 bits on every supported
+    /// target, so the widening cast is lossless.
     fn length(&mut self, length: usize) {
-        let encoded = u64::try_from(length).unwrap_or(u64::MAX).to_be_bytes();
+        let encoded = (length as u64).to_be_bytes();
         self.0.update(&encoded);
     }
 

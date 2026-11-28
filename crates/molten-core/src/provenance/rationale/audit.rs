@@ -1,19 +1,6 @@
 //! Independent check that displayed explanations use facts from the named snapshot.
 
-use super::CollectionDeclaration;
-use super::CollectionState;
-use super::DriftRule;
-use super::EXPLANATION_RULE_REVISION;
-use super::ExplainedField;
-use super::Explanation;
-use super::ExplanationBinding;
-use super::ExplanationRule;
-use super::FactRelation;
-use super::REPORTED_ABSENT_VALUE;
-use super::RuleShape;
-use super::SupportRef;
-use super::identity::snapshot_identity;
-use crate::release_dependency::ReleaseDependencyInput;
+use super::*;
 
 const TRUE_VALUE: &str = "true";
 
@@ -74,7 +61,7 @@ pub fn verify_explanation_references(
     binding: &ExplanationBinding,
     explanations: &[Explanation],
 ) -> Result<(), ReferenceIssue> {
-    let actual = snapshot_identity(snapshot);
+    let actual = fingerprint::snapshot_identity(snapshot);
     if binding.snapshot_ref != actual {
         return Err(ReferenceIssue::StaleSnapshot {
             bound: binding.snapshot_ref.clone(),
@@ -107,12 +94,12 @@ fn verify_explanation(
         return Err(ReferenceIssue::SupportShape { rule });
     };
     match rule.shape() {
-        RuleShape::Drift(drift) => verify_drift(snapshot, explanation, drift, expected, evidence),
-        RuleShape::ArchiveObservationAbsent => {
+        grammar::RuleShape::Drift(drift) => verify_drift(snapshot, explanation, drift, expected, evidence),
+        grammar::RuleShape::ArchiveObservationAbsent => {
             verify_field(snapshot, explanation, ARCHIVE_PATH, expected)?;
             verify_absence(snapshot, collections, explanation, evidence)
         }
-        RuleShape::ArchiveReportedAbsent => {
+        grammar::RuleShape::ArchiveReportedAbsent => {
             verify_field(snapshot, explanation, ARCHIVE_PATH, expected)?;
             let reported = verify_field(snapshot, explanation, ARCHIVE_PRESENT, evidence)?;
             if reported != Some(REPORTED_ABSENT_VALUE) {
@@ -130,7 +117,7 @@ const ARCHIVE_PRESENT: (FactRelation, ExplainedField) =
 fn verify_drift(
     snapshot: &ReleaseDependencyInput,
     explanation: &Explanation,
-    drift: DriftRule,
+    drift: grammar::DriftRule,
     expected: &SupportRef,
     observed: &SupportRef,
 ) -> Result<(), ReferenceIssue> {

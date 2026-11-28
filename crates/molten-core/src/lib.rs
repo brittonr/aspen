@@ -83,7 +83,11 @@ pub mod outside_in;
 pub mod planning;
 pub mod prolly_map;
 pub mod protocol_oracle;
-pub mod release_dependency;
+// `release_dependency` republishes the internal `provenance` module.
+mod provenance;
+pub mod release_dependency {
+    pub use super::provenance::*;
+}
 pub mod stack;
 pub mod startup_binding;
 pub mod system_extension;

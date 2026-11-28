@@ -8,27 +8,7 @@
 //! the same number of times and include snapshot identity, validation and
 //! explanation rendering on both paths.
 
-use alloc::collections::BTreeSet;
-use core::hint::black_box;
-
-use super::CollectionDeclaration;
-use super::CollectionState;
-use super::ExplanationLimits;
-use super::ExplanationOutcome;
-use super::ExplanationReport;
-use super::ExplanationRequest;
-use super::corpus::CorpusCase;
-use super::corpus::OCTET_ARCHIVE;
-use super::corpus::absent_archive_observation;
-use super::corpus::corpus;
-use super::corpus::selected_validator_rows;
-use super::explain_release_dependencies;
-use super::identity::snapshot_identity;
-use super::relational_pilot::PilotProgram;
-use super::verify_explanation_references;
-use crate::release_dependency::DiagnosticCode;
-use crate::release_dependency::ReleaseDependencyInput;
-use crate::release_dependency::validate_release_dependencies;
+use super::*;
 
 const COST_ITERATIONS: usize = 2_000;
 const COMPARISON_COLUMNS: [&str; 11] = [
@@ -59,7 +39,7 @@ fn completed_report(snapshot: &ReleaseDependencyInput) -> ExplanationReport {
 
 /// Selected rows today's textual diagnostics cannot pin to one row: the subject keys several rows.
 fn textual_ambiguous_rows(snapshot: &ReleaseDependencyInput) -> usize {
-    selected_validator_rows(snapshot)
+    fixtures::selected_validator_rows(snapshot)
         .iter()
         .filter(|(code, subject)| {
             let many = |count: usize| count > 1;
@@ -91,7 +71,7 @@ fn textual_ambiguous_rows(snapshot: &ReleaseDependencyInput) -> usize {
         .count()
 }
 
-fn assert_rule_subjects(case: &CorpusCase, report: &ExplanationReport) {
+fn assert_rule_subjects(case: &fixtures::CorpusCase, report: &ExplanationReport) {
     let mut actual: Vec<_> = report
         .explanations
         .iter()
@@ -106,14 +86,15 @@ fn assert_rule_subjects(case: &CorpusCase, report: &ExplanationReport) {
 // r[verify molten.project.reproducible_dependencies.explanation_comparison]
 #[test]
 fn relational_pilot_agrees_with_structured_explanations_over_corpus() {
-    let program = PilotProgram::new();
+    let program = relational::PilotProgram::new();
     let mut table = vec![COMPARISON_COLUMNS.join("\t")];
     let mut totals = [0_usize; 10];
-    for case in corpus() {
+    for case in fixtures::corpus() {
         let report = completed_report(&case.snapshot);
         assert_rule_subjects(&case, &report);
-        let explained: BTreeSet<_> = report.explanations.iter().map(|row| (row.code(), row.subject.clone())).collect();
-        let selected = selected_validator_rows(&case.snapshot);
+        let explained: alloc::collections::BTreeSet<_> =
+            report.explanations.iter().map(|row| (row.code(), row.subject.clone())).collect();
+        let selected = fixtures::selected_validator_rows(&case.snapshot);
         assert_eq!(selected, explained, "{}: validator rows", case.name);
         let pilot = program.explain(&case.snapshot, CollectionDeclaration::COMPLETED);
         assert_eq!(pilot.explanations, report.explanations, "{}: pilot explanations", case.name);
@@ -144,7 +125,7 @@ fn relational_pilot_agrees_with_structured_explanations_over_corpus() {
 // r[verify molten.project.reproducible_dependencies.explanation_comparison]
 #[test]
 fn pilot_absence_rule_silently_underderives_without_a_completed_relation() {
-    let snapshot = absent_archive_observation();
+    let snapshot = fixtures::absent_archive_observation();
     let collections = CollectionDeclaration {
         archive_observations: CollectionState::Incomplete,
         ..CollectionDeclaration::COMPLETED
@@ -157,16 +138,16 @@ fn pilot_absence_rule_silently_underderives_without_a_completed_relation() {
     assert!(matches!(outcome, ExplanationOutcome::Incomplete { .. }));
     assert!(!outcome.admits_release());
 
-    let pilot = PilotProgram::new().explain(&snapshot, collections);
+    let pilot = relational::PilotProgram::new().explain(&snapshot, collections);
     assert!(
-        pilot.explanations.iter().all(|row| row.subject != OCTET_ARCHIVE),
+        pilot.explanations.iter().all(|row| row.subject != fixtures::OCTET_ARCHIVE),
         "the guarded absence rule derives nothing and reports no refusal on its own"
     );
 }
 
 #[test]
 fn explanation_cost_structured_rust_path() {
-    let cases = corpus();
+    let cases = fixtures::corpus();
     let expected: usize = cases.iter().map(|case| case.expected.len()).sum();
     let mut explained = 0;
     for _ in 0..COST_ITERATIONS {
@@ -184,17 +165,17 @@ fn explanation_cost_structured_rust_path() {
 
 #[test]
 fn explanation_cost_relational_pilot() {
-    let cases = corpus();
+    let cases = fixtures::corpus();
     let expected: usize = cases.iter().map(|case| case.expected.len()).sum();
-    let program = PilotProgram::new();
+    let program = relational::PilotProgram::new();
     let mut explained = 0;
     for _ in 0..COST_ITERATIONS {
         for case in &cases {
             // Same surrounding work as the Rust path: identity, validation, rendering.
-            black_box(snapshot_identity(&case.snapshot));
-            black_box(validate_release_dependencies(&case.snapshot).is_valid());
+            core::hint::black_box(fingerprint::snapshot_identity(&case.snapshot));
+            core::hint::black_box(validate_release_dependencies(&case.snapshot).is_valid());
             let result = program.explain(&case.snapshot, CollectionDeclaration::COMPLETED);
-            black_box(result.explanations.iter().map(|row| row.render().len()).sum::<usize>());
+            core::hint::black_box(result.explanations.iter().map(|row| row.render().len()).sum::<usize>());
             explained += result.explanations.len();
         }
     }
