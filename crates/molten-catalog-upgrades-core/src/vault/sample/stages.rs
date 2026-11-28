@@ -58,9 +58,11 @@ pub(super) fn fixture_encrypted(refs: &FixtureRefs) -> Result<EncryptedRef> {
 }
 
 pub(super) fn fixture_redaction() -> Result<(RedactionMarker, RedactionTransformReceipt)> {
+    let label = "credential";
     let sensitive_value =
-        molten_preserves_core::build::record("credential", vec![molten_preserves_core::build::string("do-not-render")]);
-    let redacted = redacted_view(&sensitive_value, None)?;
+        molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string("do-not-render")]);
+    // The value's own label is its first sensitive marker in any child order.
+    let redacted = redacted_view(&sensitive_value, None, || Ok::<_, KernelError>(Some(label.to_string())))?;
     let marker = redacted
         .marker
         .ok_or_else(|| KernelError::invalid_harness("secrets fixture expected redaction marker"))?;

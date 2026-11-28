@@ -7,6 +7,11 @@
 //! the label follows directly and renders bare only when it matches the writer's bare-symbol
 //! alphabet, or inside a string or quoted symbol, whose escapes never produce `<` or a label
 //! character. Byte strings render as base64 and never contain `<`.
+//!
+//! The marker's reason names the first structural sensitive marker met walking sets and
+//! dictionaries in Preserves value order. A `PackedValue` keeps them in canonical byte order, where
+//! a shorter label or key sorts first, and this crate has no value-order comparator, so the caller
+//! supplies that marker from its own value model.
 
 use molten_preserves_core::build::*;
 use molten_preserves_core::inspect::*;
@@ -74,12 +79,11 @@ pub fn contains_secret_marker(value: &PackedValue) -> Result<bool> {
 
 /// The marker reason: the first structural sensitive marker, folded onto the reasons a marker
 /// admits. Strings that only look like markers are not structural.
-fn first_redaction_reason(value: &PackedValue) -> Result<String> {
-    let found = molten_preserves_core::inspect::catalog::find_sensitive(value).map_err(scan_failure)?;
-    Ok(match found {
-        Some(marker) if matches!(marker.token.as_str(), "credential" | "private" | "encrypted-ref") => marker.token,
+fn redaction_reason(first_sensitive_marker: Option<String>) -> String {
+    match first_sensitive_marker {
+        Some(marker) if matches!(marker.as_str(), "credential" | "private" | "encrypted-ref") => marker,
         _ => "secret".to_string(),
-    })
+    }
 }
 
 fn redaction_seed_ref(source_ref: &str, profile_ref: &str, policy_refs: &[String]) -> String {
@@ -90,14 +94,27 @@ fn redaction_seed_ref(source_ref: &str, profile_ref: &str, policy_refs: &[String
     ]))
 }
 
-pub fn redacted_value(value: &PackedValue, redaction_profile_ref: Option<&str>) -> Result<PackedValue> {
-    Ok(redacted_view(value, redaction_profile_ref)?.value)
+pub fn redacted_value<E: From<KernelError>>(
+    value: &PackedValue,
+    redaction_profile_ref: Option<&str>,
+    first_sensitive_marker: impl FnOnce() -> Result<Option<String>, E>,
+) -> Result<PackedValue, E> {
+    Ok(redacted_view(value, redaction_profile_ref, first_sensitive_marker)?.value)
 }
 
 /// `value` itself when it carries no secret marker; otherwise its redaction marker, with the
 /// marker and the gate-preserving transform receipt that produced it.
+///
+/// `first_sensitive_marker` yields the token of the first record label or symbol of `value` that
+/// names a structural sensitive marker, walking sets and dictionaries in Preserves value order. It
+/// runs only when the value is redacted, after the profile ref is admitted, and its error is
+/// returned unchanged.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
-pub fn redacted_view(value: &PackedValue, redaction_profile_ref: Option<&str>) -> Result<RedactedValue> {
+pub fn redacted_view<E: From<KernelError>>(
+    value: &PackedValue,
+    redaction_profile_ref: Option<&str>,
+    first_sensitive_marker: impl FnOnce() -> Result<Option<String>, E>,
+) -> Result<RedactedValue, E> {
     if !contains_secret_marker(value)? {
         return Ok(RedactedValue {
             value: value.clone(),
@@ -110,7 +127,7 @@ pub fn redacted_view(value: &PackedValue, redaction_profile_ref: Option<&str>) -
     let profile_ref = redaction_profile_ref.unwrap_or(DEFAULT_REDACTION_PROFILE).to_string();
     validate_ref(&profile_ref, "redaction profile ref")?;
     let marker_value = redaction_marker_value(&RedactionMarkerInput {
-        reason: first_redaction_reason(value)?,
+        reason: redaction_reason(first_sensitive_marker()?),
         commitment_ref: source_ref.clone(),
         schema_ref: fixture_ref("redacted-source-schema"),
         path_ref: fixture_ref(&format!("redaction-path:{source_ref}")),

@@ -1,7 +1,9 @@
 //! Root shell tests: the `IOValue` facade against refs captured from the pre-extraction root crate
-//! (commit `493563368`), the structural marker scan against the text form it replaced, and the
+//! (commit `493563368`), the structural redaction rule against the rules it replaced, and the
 //! fixture through the retention store.
 
+mod precedence;
+mod scan;
 mod surfaces;
 
 use molten_preserves_core::model::*;
@@ -95,48 +97,6 @@ fn facade_passes_unmarked_values_through_with_their_annotations() {
         assert_eq!(redacted, value, "{source}");
         assert!(!contains_secret_marker(&value).expect("scan"), "{source}");
     }
-}
-
-/// The text rule the structural scan replaced: the text form contains `<label`.
-fn text_marker(value: &IoValue) -> bool {
-    let rendered = crate::preserves_rail::to_text(value).expect("text");
-    molten_catalog_upgrades_core::secrets::SENSITIVE_RECORD_LABELS
-        .iter()
-        .any(|label| rendered.contains(&format!("<{label}")))
-}
-
-const FRAGMENTS: [&str; 16] = [
-    "",
-    "<",
-    "secret",
-    "credential",
-    "conf",
-    "idential",
-    " ",
-    "x",
-    "-ref",
-    "encrypted",
-    "private",
-    "'",
-    "\\",
-    "\"",
-    "é",
-    "1",
-];
-
-#[hegel::test(test_cases = 96)]
-fn structural_marker_scan_agrees_with_the_text_form(tc: hegel::TestCase) {
-    let token = (0..3).map(|_| tc.draw(hegel::generators::sampled_from(FRAGMENTS.as_slice()))).collect::<String>();
-    let field = || molten_preserves_core::build::u64_value(1);
-    let packed = match tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(4)) {
-        0 => PackedValue::record(PackedValue::symbol(&token), vec![field()]),
-        1 => molten_preserves_core::build::record("wrapper", vec![PackedValue::string(&token)]),
-        2 => molten_preserves_core::build::record("wrapper", vec![PackedValue::symbol(&token)]),
-        3 => molten_preserves_core::build::record("wrapper", vec![PackedValue::ByteString(token.clone().into_bytes())]),
-        _ => PackedValue::embedded(PackedValue::record(PackedValue::string(&token), vec![field()])),
-    };
-    let value = shell(&packed);
-    assert_eq!(contains_secret_marker(&value).expect("scan"), text_marker(&value), "{token:?}");
 }
 
 #[test]

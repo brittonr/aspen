@@ -6,6 +6,7 @@ mod decisions;
 mod denials;
 mod kinds;
 mod masking;
+mod ordering;
 mod rehearsal;
 
 use molten_preserves_core::model::*;
@@ -19,6 +20,20 @@ fn r(label: &str) -> String {
 
 fn hash(value: &PackedValue) -> String {
     molten_preserves_core::build::canonical_hash(value)
+}
+
+/// The first sensitive marker of a value whose sets and dictionaries hold at most one marker each,
+/// where the packed byte order the kernel walk uses and the Preserves value order agree.
+fn sole_marker(value: &PackedValue) -> impl FnOnce() -> crate::failure::Result<Option<String>> + '_ {
+    move || {
+        let found = molten_preserves_core::inspect::catalog::find_sensitive(value).expect("marker walk");
+        Ok(found.map(|marker| marker.token))
+    }
+}
+
+/// A marker port that must not be consulted: it fails every call.
+fn unconsulted() -> crate::failure::Result<Option<String>> {
+    Err(crate::failure::KernelError::invalid_harness("marker port consulted"))
 }
 
 fn label_input() -> ConfidentialLabelInput {

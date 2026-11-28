@@ -94,6 +94,35 @@ fn upgrade_plan_requires_valid_source_gate_receipt_content() {
     assert!(denied.to_string().contains("source gate validation failed"), "{denied}");
 }
 
+/// The plan's evidence holds the source-gate port's validation ref for the plan's own subject, so
+/// the shell neither validates another subject nor reports the requirement ref in its place.
+#[test]
+fn plan_evidence_binds_the_source_gate_validation_for_its_subject() {
+    let input = transcript_plan_input("session-gate-binding", "source gate", "bind the gate validation");
+    let gate = source_gate_values().remove(0);
+    let validate = |subject_ref: String| {
+        crate::octet_gate::validate_octet_source_gate(&crate::octet_gate::OctetSourceGateValidationInput {
+            consumer: "upgrade-plan".to_string(),
+            subject_ref,
+            receipt_value: Some(gate.clone()),
+            source_scope: Vec::new(),
+        })
+        .expect("source gate validation")
+    };
+    let subject_ref = |session_id: &str| {
+        molten_catalog_upgrades_core::upgrades::source_gate_subject_ref(session_id, &input.affected_refs)
+    };
+    let expected = validate(subject_ref(&input.session_id));
+    let other = validate(subject_ref("session-other-subject"));
+    assert_eq!((expected.decision.as_str(), other.decision.as_str()), ("pass", "pass"));
+    let plan = parse_upgrade_plan(&upgrade_plan_value(&input).expect("plan")).expect("parse plan");
+    let holds = |reference: &str| plan.evidence_refs.iter().any(|evidence| evidence == reference);
+    assert_eq!(
+        (holds(&expected.validation_ref), holds(&other.validation_ref), holds(&expected.requirement_ref)),
+        (true, false, false)
+    );
+}
+
 /// A plan that claims to replace source control or human review is denied.
 #[test]
 fn source_control_replacement_claims_are_denied() {

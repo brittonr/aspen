@@ -1,9 +1,9 @@
 //! `IOValue` shell over the secret policy kernel (`molten_catalog_upgrades_core::secrets`).
 //!
 //! The kernel owns the secret records, their validation, the decision cores, redaction, and the
-//! summaries. This shell converts `IOValue` arguments and results, renders redacted text, looks up
-//! the ledger artifact kind a summary dispatches on, and runs the confidentiality fixture against
-//! an admitted retention store.
+//! summaries. This shell converts `IOValue` arguments and results, finds the value-order sensitive
+//! marker a redaction reason names, renders redacted text, looks up the ledger artifact kind a
+//! summary dispatches on, and runs the confidentiality fixture against an admitted retention store.
 
 pub use molten_catalog_upgrades_core::secrets::CommitmentReplayInput;
 pub use molten_catalog_upgrades_core::secrets::CommitmentReplayReceipt;
@@ -135,10 +135,16 @@ pub fn contains_secret_marker(value: &IoValue) -> Result<bool> {
     Ok(secrets::contains_secret_marker(&packed(value)?)?)
 }
 
+/// The token of `value`'s first structural sensitive marker. The `IOValue` walk visits sets and
+/// dictionaries in Preserves value order, as the redaction reason requires.
+fn first_sensitive_marker(value: &IoValue) -> Result<Option<String>> {
+    Ok(crate::preserves_rail::find_sensitive_structural_marker(value)?.map(|marker| marker.token))
+}
+
 /// `value` itself, annotations included, when it carries no secret marker; otherwise its
 /// redaction marker.
 pub fn redacted_value(value: &IoValue, redaction_profile_ref: Option<&str>) -> Result<IoValue> {
-    let view = secrets::redacted_view(&packed(value)?, redaction_profile_ref)?;
+    let view = redacted_view(value, redaction_profile_ref)?;
     match view.marker {
         Some(_) => crate::preserves_rail::iovalue_from_packed(&view.value),
         None => Ok(value.clone()),
@@ -146,7 +152,7 @@ pub fn redacted_value(value: &IoValue, redaction_profile_ref: Option<&str>) -> R
 }
 
 pub fn redacted_view(value: &IoValue, redaction_profile_ref: Option<&str>) -> Result<RedactedValue> {
-    Ok(secrets::redacted_view(&packed(value)?, redaction_profile_ref)?)
+    secrets::redacted_view(&packed(value)?, redaction_profile_ref, || first_sensitive_marker(value))
 }
 
 pub fn redacted_text(value: &IoValue, redaction_profile_ref: Option<&str>) -> Result<String> {

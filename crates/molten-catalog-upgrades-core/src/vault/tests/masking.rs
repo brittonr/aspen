@@ -185,7 +185,7 @@ fn redaction_output_matches_the_pre_extraction_bytes() {
         for (profile_ref, (output_ref, transform_ref)) in
             [(None, case.default_refs), (Some(profile.as_str()), case.profile_refs)]
         {
-            let view = redacted_view(&value, profile_ref).expect("redaction");
+            let view = redacted_view(&value, profile_ref, sole_marker(&value)).expect("redaction");
             let marker = view.marker.expect("marker");
             let transform = view.transform_receipt.expect("transform");
             assert_eq!(
@@ -196,7 +196,7 @@ fn redaction_output_matches_the_pre_extraction_bytes() {
             );
             assert_eq!(transform.receipt_ref, transform_ref, "{}", case.name);
             assert_eq!((transform.output_ref.as_str(), transform.source_ref), (output_ref, hash(&value)));
-            assert_eq!(redacted_value(&value, profile_ref).expect("value"), view.value);
+            assert_eq!(redacted_value(&value, profile_ref, sole_marker(&value)).expect("value"), view.value);
         }
     }
 }
@@ -208,7 +208,7 @@ fn values_without_text_markers_pass_through_unchanged() {
         let value = input(name);
         assert_eq!(hex(&molten_preserves_core::writer::encode_canonical(&value)), *bytes, "{name}");
         assert!(!contains_secret_marker(&value).expect("scan"), "{name} carries no marker");
-        let view = redacted_view(&value, Some(&r("parity-redaction-profile"))).expect("redaction");
+        let view = redacted_view(&value, Some(&r("parity-redaction-profile")), unconsulted).expect("redaction");
         assert_eq!((view.value, view.marker, view.transform_receipt), (value, None, None));
     }
 }
@@ -217,21 +217,25 @@ fn values_without_text_markers_pass_through_unchanged() {
 #[test]
 fn redaction_reason_uses_structural_markers_not_rendered_strings() {
     let structural = record("wrapper", vec![record("credential", vec![string("token")])]);
-    let structural_marker = redacted_view(&structural, None).expect("structural").marker.expect("marker");
+    let structural_marker = redacted_view(&structural, None, sole_marker(&structural))
+        .expect("structural")
+        .marker
+        .expect("marker");
     assert_eq!(structural_marker.reason, "credential");
     let inert = record("wrapper", vec![string("<credential \"diagnostic-looking\">")]);
-    let inert_marker = redacted_view(&inert, None).expect("inert").marker.expect("marker");
+    let inert_marker = redacted_view(&inert, None, sole_marker(&inert)).expect("inert").marker.expect("marker");
     assert_eq!(inert_marker.reason, "secret");
 }
 
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 #[test]
 fn a_malformed_profile_ref_is_denied_only_when_redaction_applies() {
-    let error = redacted_value(&input("credential"), Some("bad-profile")).expect_err("bad profile");
+    let error = redacted_value(&input("credential"), Some("bad-profile"), unconsulted).expect_err("bad profile");
     let expected = "redaction profile ref must be a canonical content ref: invalid harness artifact: \
                     content ref must start with blake3:, got bad-profile";
     assert_eq!(error.to_string(), expected);
-    assert_eq!(redacted_value(&input("plain"), Some("bad-profile")).expect("pass-through"), input("plain"));
+    let passed = redacted_value(&input("plain"), Some("bad-profile"), unconsulted).expect("pass-through");
+    assert_eq!(passed, input("plain"));
 }
 
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
@@ -240,8 +244,8 @@ fn redaction_is_stable_and_omits_plaintext(tc: hegel::TestCase) {
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(1_000_000));
     let plaintext = format!("payload-{salt}");
     let payload = record("secret", vec![string(&plaintext)]);
-    let first = redacted_view(&payload, None).expect("first redaction");
-    let second = redacted_view(&payload, None).expect("second redaction");
+    let first = redacted_view(&payload, None, sole_marker(&payload)).expect("first redaction");
+    let second = redacted_view(&payload, None, sole_marker(&payload)).expect("second redaction");
     assert_eq!(first, second);
     let walk = molten_preserves_core::inspect::find_match(
         &first.value,
