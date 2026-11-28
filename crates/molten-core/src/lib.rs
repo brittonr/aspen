@@ -59,6 +59,8 @@ mod provisioning;
 pub mod compute_capacity {
     pub use super::provisioning::*;
 }
+#[path = "fabric_transport/mod.rs"]
+mod conduit;
 // `consensus_recovery` republishes the internal `salvage` mount.
 #[path = "consensus_recovery/mod.rs"]
 mod salvage;
@@ -107,7 +109,10 @@ pub mod fabric_simulation {
 pub mod fabric_time {
     pub use super::clockwork::*;
 }
-pub mod fabric_transport;
+// Public facade for the internal `conduit` module.
+pub mod fabric_transport {
+    pub use super::conduit::*;
+}
 pub mod federation;
 #[cfg(feature = "std")]
 #[path = "live_binding/mod.rs"]

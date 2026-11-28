@@ -5,16 +5,17 @@
 //! operations.
 
 use super::*;
+use crate::accumulate::VecSink;
 
-mod endpoint;
-mod evidence;
-mod listener;
-mod session;
+mod acceptor;
+mod addressing;
+mod attestation;
+mod dialogue;
 
-pub use endpoint::*;
-pub use evidence::*;
-pub use listener::*;
-pub use session::*;
+pub use acceptor::*;
+pub use addressing::*;
+pub use attestation::*;
+pub use dialogue::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CrossProcessTransportIssue {
@@ -149,27 +150,27 @@ impl CrossProcessTransportIssue {
     }
 }
 
-fn validate_token(field: &'static str, value: &str, issues: &mut Vec<CrossProcessTransportIssue>) {
+fn validate_token(field: &'static str, value: &str, issues: &mut impl VecSink<CrossProcessTransportIssue>) {
     if value.is_empty() {
-        issues.push(CrossProcessTransportIssue::EmptyField(field));
+        issues.push_item(CrossProcessTransportIssue::EmptyField(field));
     } else if value.len() > MAX_TRANSPORT_TEXT_BYTES || !crate::fabric::valid_fabric_token(value) {
-        issues.push(CrossProcessTransportIssue::MalformedField(field));
+        issues.push_item(CrossProcessTransportIssue::MalformedField(field));
     }
 }
 
-fn validate_alpn(value: &str, issues: &mut Vec<CrossProcessTransportIssue>) {
+fn validate_alpn(value: &str, issues: &mut impl VecSink<CrossProcessTransportIssue>) {
     if value.is_empty() {
-        issues.push(CrossProcessTransportIssue::EmptyField("alpn"));
+        issues.push_item(CrossProcessTransportIssue::EmptyField("alpn"));
     } else if value.len() > MAX_TRANSPORT_TEXT_BYTES
         || !value.bytes().all(|byte| byte.is_ascii_graphic() && byte != b' ')
     {
-        issues.push(CrossProcessTransportIssue::MalformedField("alpn"));
+        issues.push_item(CrossProcessTransportIssue::MalformedField("alpn"));
     }
 }
 
-fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<CrossProcessTransportIssue>) {
+fn validate_ref(field: &'static str, value: &str, issues: &mut impl VecSink<CrossProcessTransportIssue>) {
     if !crate::fabric::valid_blake3_ref(value) {
-        issues.push(CrossProcessTransportIssue::MalformedContentRef(field));
+        issues.push_item(CrossProcessTransportIssue::MalformedContentRef(field));
     }
 }
 

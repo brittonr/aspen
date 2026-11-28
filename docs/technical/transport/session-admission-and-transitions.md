@@ -4,7 +4,7 @@ Transport establishment and peer admission answer different questions. This arti
 
 ## Two records, two meanings of progress
 
-The fabric transport core operates on a `TransportState`, with protocol registrations and generation-scoped session and stream handles. `ScopedTransportId` contains an opaque reference, a service identity, and a generation. A handle is therefore not just a lookup key: its service and generation participate in admission. `open_session` checks the registered ALPN, registration scope, active registration phase, duplicate handles, session capacity, peer evidence, and deadline before returning a new active session. See the [transport transition implementation](../../../crates/molten-core/src/fabric_transport/transition.rs).
+The fabric transport core operates on a `TransportState`, with protocol registrations and generation-scoped session and stream handles. `ScopedTransportId` contains an opaque reference, a service identity, and a generation. A handle is therefore not just a lookup key: its service and generation participate in admission. `open_session` checks the registered ALPN, registration scope, active registration phase, duplicate handles, session capacity, peer evidence, and deadline before returning a new active session. See the [transport transition implementation](../../../crates/molten-core/src/fabric_transport/transition/opening.rs).
 
 The peer relation instead models discovery and bootstrap progress. Its reviewed path is `Discovered → Invited → Handshaking → Negotiated → Admitted → Connected`, with explicit events between states. The relation also admits expiry, revocation, quarantine, and selected recovery transitions. These states are not aliases for fabric session phases. In particular, obtaining a transport `SessionEstablished` event does not mechanically justify moving a peer record to `Connected`.
 
@@ -12,7 +12,7 @@ That separation is visible in the [peer guards](../../../src/fsm/parts/p002/body
 
 ## Evidence presence is not authority creation
 
-`PeerIdentityRefs` separates transport identity from membership, application principal, trust decision, capability authority, and bootstrap policy. Its `has_service_authority` predicate accepts the normal four-reference combination or an explicit bootstrap policy reference. This is an admission predicate over supplied evidence, not a membership service or a capability minting operation. The [contract types](../../../crates/molten-core/src/fabric_transport/mod.rs) deliberately keep these references distinct.
+`PeerIdentityRefs` separates transport identity from membership, application principal, trust decision, capability authority, and bootstrap policy. Its `has_service_authority` predicate accepts the normal four-reference combination or an explicit bootstrap policy reference. This is an admission predicate over supplied evidence, not a membership service or a capability minting operation. The [contract types](../../../crates/molten-core/src/fabric_transport/model/ledger.rs) deliberately keep these references distinct.
 
 Likewise, the peer relation checks relationships among supplied fields. It does not independently fetch a revocation registry or consult an ambient clock. Expiry checks in the inspected guard function require a nonzero `at_tick`; this article does not interpret that as a complete freshness protocol. Recovery is also constrained by the transition table: recovery to `Invited` exists for `Expired` and `Quarantined`, not `Revoked`. Supplying recovery evidence alone does not add a missing transition.
 
@@ -41,7 +41,7 @@ Neither state machine proves application success, durable messaging, consensus, 
 - [Technical companion](../README.md)
 - [Fabric transport session runtime](../../fabric-transport-session-runtime.md)
 - [Peer session transition relation](../../peer-session-transition-relation.md)
-- [Transport contract types](../../../crates/molten-core/src/fabric_transport/mod.rs)
+- [Transport contract types](../../../crates/molten-core/src/fabric_transport/model/)
 - [Transport transition laws](../../../crates/molten-core/src/fabric_transport/transition.rs)
 - [Peer decision construction](../../../src/fsm/parts/p001/body.rs)
 - [Peer transition guards and receipt encoding](../../../src/fsm/parts/p002/body.rs)

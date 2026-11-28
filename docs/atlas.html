@@ -63,7 +63,7 @@ summary{cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%
 <li><code>admission</code> — Admission: Peer, membership, principal, trust, capability, resource, and policy observations. (<code>crates/molten-core/src/fabric_transport/</code>)</li>
 </ul>
 <h3>Messages</h3><ul>
-<li class="edge" tabindex="0"><code>transport</code> → <code>admission</code>: authenticated session and bounded frame observation<button type="button" class="pin" aria-pressed="false">pin</button><div class="payload" role="note"><strong>Payload</strong> <code>ReceiveObservation</code>: <code>peer_identity</code>, <code>peer_context_ref</code>, <code>service_id</code>, <code>alpn</code>, <code>generation</code>, <code>role</code> — <code>crates/molten-core/src/fabric_transport/receive.rs</code></div></li>
+<li class="edge" tabindex="0"><code>transport</code> → <code>admission</code>: authenticated session and bounded frame observation<button type="button" class="pin" aria-pressed="false">pin</button><div class="payload" role="note"><strong>Payload</strong> <code>ReceiveObservation</code>: <code>peer_identity</code>, <code>peer_context_ref</code>, <code>service_id</code>, <code>alpn</code>, <code>generation</code>, <code>role</code> — <code>crates/molten-core/src/fabric_transport/intake/mod.rs</code></div></li>
 <li class="edge" tabindex="0"><code>admission</code> → <code>effects</code>: admitted operation scope, never ambient authority<button type="button" class="pin" aria-pressed="false">pin</button><div class="payload" role="note"><strong>Payload</strong> <code>AdmittedOperation</code>: <code>request</code>, <code>peer</code>, <code>authority_ref</code> — <code>src/fabric_transport/cross_process/iroh/direct.rs</code></div></li>
 </ul>
 <h3>Questions</h3><ul>
