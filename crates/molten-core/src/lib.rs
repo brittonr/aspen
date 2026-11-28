@@ -51,7 +51,12 @@ pub mod codec;
 #[path = "collaborationscope/mod.rs"]
 pub mod collaboration_scope;
 pub mod committed_stream;
-pub mod compute_capacity;
+#[path = "compute_capacity/mod.rs"]
+mod provisioning;
+// Internal module: `provisioning`.
+pub mod compute_capacity {
+    pub use super::provisioning::*;
+}
 // `consensus_recovery` republishes the internal `salvage` mount.
 #[path = "consensus_recovery/mod.rs"]
 mod salvage;
@@ -74,7 +79,12 @@ pub mod fabric_durability {
 }
 pub mod fabric_execution;
 pub mod fabric_membership;
-pub mod fabric_observability;
+#[path = "fabric_observability/mod.rs"]
+mod monitoring;
+// Internal module: `monitoring`.
+pub mod fabric_observability {
+    pub use super::monitoring::*;
+}
 #[path = "fabric_simulation/mod.rs"]
 mod sandbox;
 // `fabric_simulation` republishes the internal `sandbox` module.

@@ -1,8 +1,5 @@
-use alloc::collections::BTreeMap;
-
 use super::*;
-use crate::fabric::valid_blake3_ref;
-use crate::fabric::valid_fabric_token;
+use crate::accumulate::VecSink;
 
 // r[impl molten.fabric_observability.pure_core]
 // r[impl molten.fabric_observability.health_scope]
@@ -16,7 +13,7 @@ pub fn evaluate_health_readiness(
     let mut issues = validate_observation_profile(profile);
     validate_readiness_policy(profile, policy, &mut issues);
     let index = index_health_inputs(profile, inputs, &mut issues);
-    let mut supporting_refs = Vec::new();
+    let mut supporting_refs = Vec::with_capacity(policy.required_source_ids.len());
     let mut state = HealthState::Healthy;
     let mut strongest_scope = ClaimScope::LocalComponent;
     for source_id in &policy.required_source_ids {
@@ -65,41 +62,41 @@ pub const fn observation_authority_decision() -> AuthorityDecision {
 pub fn validate_readiness_policy(
     profile: &ObservationProfile,
     policy: &ReadinessPolicy,
-    issues: &mut Vec<ObservabilityIssue>,
+    issues: &mut impl VecSink<ObservabilityIssue>,
 ) {
     if policy.schema != READINESS_POLICY_SCHEMA {
-        issues.push(ObservabilityIssue::SchemaMismatch("readiness-policy-schema"));
+        issues.push_item(ObservabilityIssue::SchemaMismatch("readiness-policy-schema"));
     }
-    if !valid_blake3_ref(&policy.policy_ref) {
-        issues.push(ObservabilityIssue::MalformedRef("readiness-policy-ref"));
+    if !crate::fabric::valid_blake3_ref(&policy.policy_ref) {
+        issues.push_item(ObservabilityIssue::MalformedRef("readiness-policy-ref"));
     }
     if policy.required_source_ids.is_empty() {
-        issues.push(ObservabilityIssue::EmptyField("readiness-required-sources"));
+        issues.push_item(ObservabilityIssue::EmptyField("readiness-required-sources"));
     }
     if policy.required_source_ids.len() > profile.bounds.max_descriptors {
-        issues.push(ObservabilityIssue::CollectionLimitExceeded("readiness-required-sources"));
+        issues.push_item(ObservabilityIssue::CollectionLimitExceeded("readiness-required-sources"));
     }
     if policy.required_source_ids.windows(ADJACENT_PAIR_WIDTH).any(|pair| pair[0] >= pair[1]) {
-        issues.push(ObservabilityIssue::DuplicateValue("readiness-required-source"));
+        issues.push_item(ObservabilityIssue::DuplicateValue("readiness-required-source"));
     }
     for source_id in &policy.required_source_ids {
-        if !valid_fabric_token(source_id) {
-            issues.push(ObservabilityIssue::MalformedToken("readiness-required-source"));
+        if !crate::fabric::valid_fabric_token(source_id) {
+            issues.push_item(ObservabilityIssue::MalformedToken("readiness-required-source"));
         }
     }
     validate_scope_evidence(policy, issues);
 }
 
-fn validate_scope_evidence(policy: &ReadinessPolicy, issues: &mut Vec<ObservabilityIssue>) {
+fn validate_scope_evidence(policy: &ReadinessPolicy, issues: &mut impl VecSink<ObservabilityIssue>) {
     if policy.scope_evidence_refs.len() > MAX_OBSERVATION_REFS {
-        issues.push(ObservabilityIssue::CollectionLimitExceeded("readiness-scope-evidence"));
+        issues.push_item(ObservabilityIssue::CollectionLimitExceeded("readiness-scope-evidence"));
     }
     if policy.scope_evidence_refs.windows(ADJACENT_PAIR_WIDTH).any(|pair| pair[0] >= pair[1]) {
-        issues.push(ObservabilityIssue::DuplicateValue("readiness-scope-evidence"));
+        issues.push_item(ObservabilityIssue::DuplicateValue("readiness-scope-evidence"));
     }
     for evidence_ref in &policy.scope_evidence_refs {
-        if !valid_blake3_ref(evidence_ref) {
-            issues.push(ObservabilityIssue::MalformedRef("readiness-scope-evidence"));
+        if !crate::fabric::valid_blake3_ref(evidence_ref) {
+            issues.push_item(ObservabilityIssue::MalformedRef("readiness-scope-evidence"));
         }
     }
 }
@@ -107,38 +104,42 @@ fn validate_scope_evidence(policy: &ReadinessPolicy, issues: &mut Vec<Observabil
 fn index_health_inputs<'a>(
     profile: &ObservationProfile,
     inputs: &'a [HealthInput],
-    issues: &mut Vec<ObservabilityIssue>,
-) -> BTreeMap<String, &'a HealthInput> {
-    let mut index = BTreeMap::new();
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) -> alloc::collections::BTreeMap<String, &'a HealthInput> {
+    let mut index = alloc::collections::BTreeMap::new();
     if inputs.len() > profile.bounds.max_descriptors {
-        issues.push(ObservabilityIssue::CollectionLimitExceeded("health-inputs"));
+        issues.push_item(ObservabilityIssue::CollectionLimitExceeded("health-inputs"));
     }
     for input in inputs {
         validate_health_input(profile, input, issues);
         if index.insert(input.context.source_id.clone(), input).is_some() {
-            issues.push(ObservabilityIssue::DuplicateValue("health-input-source"));
+            issues.push_item(ObservabilityIssue::DuplicateValue("health-input-source"));
         }
     }
     index
 }
 
-pub fn validate_health_input(profile: &ObservationProfile, input: &HealthInput, issues: &mut Vec<ObservabilityIssue>) {
+pub fn validate_health_input(
+    profile: &ObservationProfile,
+    input: &HealthInput,
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) {
     if input.schema != HEALTH_INPUT_SCHEMA {
-        issues.push(ObservabilityIssue::SchemaMismatch("health-input-schema"));
+        issues.push_item(ObservabilityIssue::SchemaMismatch("health-input-schema"));
     }
-    if !valid_blake3_ref(&input.health_ref) {
-        issues.push(ObservabilityIssue::MalformedRef("health-input-ref"));
+    if !crate::fabric::valid_blake3_ref(&input.health_ref) {
+        issues.push_item(ObservabilityIssue::MalformedRef("health-input-ref"));
     }
-    issues.extend(validate_context(profile, &input.context));
+    issues.extend_items(validate_context(profile, &input.context));
     if input.diagnostic_refs.len() > profile.bounds.max_diagnostics {
-        issues.push(ObservabilityIssue::CollectionLimitExceeded("health-diagnostics"));
+        issues.push_item(ObservabilityIssue::CollectionLimitExceeded("health-diagnostics"));
     }
     if input.diagnostic_refs.windows(ADJACENT_PAIR_WIDTH).any(|pair| pair[0] >= pair[1]) {
-        issues.push(ObservabilityIssue::DuplicateValue("health-diagnostic-ref"));
+        issues.push_item(ObservabilityIssue::DuplicateValue("health-diagnostic-ref"));
     }
     for diagnostic_ref in &input.diagnostic_refs {
-        if !valid_blake3_ref(diagnostic_ref) {
-            issues.push(ObservabilityIssue::MalformedRef("health-diagnostic-ref"));
+        if !crate::fabric::valid_blake3_ref(diagnostic_ref) {
+            issues.push_item(ObservabilityIssue::MalformedRef("health-diagnostic-ref"));
         }
     }
 }

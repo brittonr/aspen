@@ -1,7 +1,5 @@
-use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
-
 use super::*;
+use crate::accumulate::VecSink;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SeriesAccumulator {
@@ -28,8 +26,8 @@ pub fn aggregate_metric_samples(
         issues.push(ObservabilityIssue::CollectionLimitExceeded("metric-descriptors"));
     }
     let descriptor_index = index_descriptors(profile, descriptors, &mut issues);
-    let mut series = BTreeMap::<SeriesIdentity, SeriesAccumulator>::new();
-    let mut sample_refs = BTreeSet::new();
+    let mut series = alloc::collections::BTreeMap::<SeriesIdentity, SeriesAccumulator>::new();
+    let mut sample_refs = alloc::collections::BTreeSet::new();
     for sample in samples {
         if !sample_refs.insert(sample.sample_ref.clone()) {
             issues.push(ObservabilityIssue::DuplicateValue("metric-sample-ref"));
@@ -66,17 +64,17 @@ pub fn aggregate_metric_samples(
 fn index_descriptors<'a>(
     profile: &ObservationProfile,
     descriptors: &'a [MetricDescriptor],
-    issues: &mut Vec<ObservabilityIssue>,
-) -> BTreeMap<String, &'a MetricDescriptor> {
-    let mut index = BTreeMap::new();
-    let mut ids = BTreeSet::new();
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) -> alloc::collections::BTreeMap<String, &'a MetricDescriptor> {
+    let mut index = alloc::collections::BTreeMap::new();
+    let mut ids = alloc::collections::BTreeSet::new();
     for descriptor in descriptors {
-        issues.extend(validate_metric_descriptor(profile, descriptor));
+        issues.extend_items(validate_metric_descriptor(profile, descriptor));
         if index.insert(descriptor.descriptor_ref.clone(), descriptor).is_some() {
-            issues.push(ObservabilityIssue::DuplicateValue("metric-descriptor-ref"));
+            issues.push_item(ObservabilityIssue::DuplicateValue("metric-descriptor-ref"));
         }
         if !ids.insert(descriptor.descriptor_id.clone()) {
-            issues.push(ObservabilityIssue::DuplicateValue("metric-descriptor-id"));
+            issues.push_item(ObservabilityIssue::DuplicateValue("metric-descriptor-id"));
         }
     }
     index
@@ -86,15 +84,15 @@ fn accumulate_sample(
     profile: &ObservationProfile,
     descriptor: &MetricDescriptor,
     sample: &MetricSample,
-    series: &mut BTreeMap<SeriesIdentity, SeriesAccumulator>,
-    issues: &mut Vec<ObservabilityIssue>,
+    series: &mut alloc::collections::BTreeMap<SeriesIdentity, SeriesAccumulator>,
+    issues: &mut impl VecSink<ObservabilityIssue>,
 ) {
     let identity = SeriesIdentity {
         descriptor_ref: descriptor.descriptor_ref.clone(),
         labels: sample.labels.clone(),
     };
     if !series.contains_key(&identity) && series.len() >= profile.bounds.max_series {
-        issues.push(ObservabilityIssue::CollectionLimitExceeded("metric-series"));
+        issues.push_item(ObservabilityIssue::CollectionLimitExceeded("metric-series"));
         return;
     }
     match series.get_mut(&identity) {
@@ -118,12 +116,12 @@ fn accumulate_sample(
 fn update_accumulator(
     accumulator: &mut SeriesAccumulator,
     sample: &MetricSample,
-    issues: &mut Vec<ObservabilityIssue>,
+    issues: &mut impl VecSink<ObservabilityIssue>,
 ) {
     match accumulator.aggregation {
         MetricAggregation::Sum => match accumulator.value.checked_add(sample.value) {
             Some(value) => accumulator.value = value,
-            None => issues.push(ObservabilityIssue::ArithmeticOverflow),
+            None => issues.push_item(ObservabilityIssue::ArithmeticOverflow),
         },
         MetricAggregation::Last => {
             let sample_order = (sample.context.observed_tick, sample.sample_ref.as_str());

@@ -1,5 +1,5 @@
 use super::*;
-use crate::fabric::valid_blake3_ref;
+use crate::accumulate::VecSink;
 
 // r[impl molten.fabric_observability.failure_semantics]
 pub fn evaluate_adapter_delivery(
@@ -11,7 +11,8 @@ pub fn evaluate_adapter_delivery(
 ) -> AdapterOutcome {
     let mut issues = validate_adapter_profile(observation_profile, adapter);
     validate_delivery_request(observation_profile, adapter, request, last_export_tick, &mut issues);
-    let kind = adapter_outcome_kind(adapter, request, runtime, &mut issues);
+    let (kind, outcome_issues) = adapter_outcome_kind(adapter, request, runtime, &issues);
+    issues.extend(outcome_issues);
     AdapterOutcome {
         operation_ref: request.operation_ref.clone(),
         adapter_ref: adapter.adapter_ref.clone(),
@@ -34,7 +35,7 @@ pub fn validate_adapter_outcome(
         ("adapter-outcome-adapter-ref", outcome.adapter_ref.as_str()),
         ("adapter-outcome-payload-ref", outcome.payload_ref.as_str()),
     ] {
-        if !valid_blake3_ref(reference) {
+        if !crate::fabric::valid_blake3_ref(reference) {
             issues.push(ObservabilityIssue::MalformedRef(field));
         }
     }
@@ -59,13 +60,13 @@ pub fn validate_adapter_status(
     if status.adapter_ref != adapter.adapter_ref || status.class != adapter.class {
         issues.push(ObservabilityIssue::AdapterMismatch);
     }
-    if !valid_blake3_ref(&status.adapter_ref) {
+    if !crate::fabric::valid_blake3_ref(&status.adapter_ref) {
         issues.push(ObservabilityIssue::MalformedRef("adapter-status-ref"));
     }
     if status.queued_bytes > adapter.max_queued_bytes {
         issues.push(ObservabilityIssue::QueueBoundExceeded);
     }
-    if status.evidence_refs.iter().any(|reference| !valid_blake3_ref(reference)) {
+    if status.evidence_refs.iter().any(|reference| !crate::fabric::valid_blake3_ref(reference)) {
         issues.push(ObservabilityIssue::MalformedRef("adapter-status-evidence-ref"));
     }
     if status.issues.len() > profile.bounds.max_diagnostics {
@@ -97,67 +98,68 @@ fn validate_delivery_request(
     adapter: &ObservationAdapterProfile,
     request: &AdapterDeliveryRequest,
     last_export_tick: Option<u64>,
-    issues: &mut Vec<ObservabilityIssue>,
+    issues: &mut impl VecSink<ObservabilityIssue>,
 ) {
     for (field, reference) in [
         ("adapter-operation-ref", request.operation_ref.as_str()),
         ("adapter-request-adapter-ref", request.adapter_ref.as_str()),
         ("adapter-payload-ref", request.payload_ref.as_str()),
     ] {
-        if !valid_blake3_ref(reference) {
-            issues.push(ObservabilityIssue::MalformedRef(field));
+        if !crate::fabric::valid_blake3_ref(reference) {
+            issues.push_item(ObservabilityIssue::MalformedRef(field));
         }
     }
     if request.adapter_ref != adapter.adapter_ref {
-        issues.push(ObservabilityIssue::AdapterMismatch);
+        issues.push_item(ObservabilityIssue::AdapterMismatch);
     }
     if request.payload_bytes == 0 {
-        issues.push(ObservabilityIssue::ZeroBound("adapter-payload-bytes"));
+        issues.push_item(ObservabilityIssue::ZeroBound("adapter-payload-bytes"));
     }
     if request.payload_bytes > adapter.max_queued_bytes
         || request.payload_bytes > observation_profile.bounds.max_queued_bytes
     {
-        issues.push(ObservabilityIssue::QueueBoundExceeded);
+        issues.push_item(ObservabilityIssue::QueueBoundExceeded);
     }
     if request.deadline_tick < request.submitted_tick {
-        issues.push(ObservabilityIssue::DeadlineExceeded);
+        issues.push_item(ObservabilityIssue::DeadlineExceeded);
     }
     match request.submitted_tick.checked_add(adapter.timeout_ticks) {
         Some(maximum_deadline) if request.deadline_tick > maximum_deadline => {
-            issues.push(ObservabilityIssue::DeadlineExceeded);
+            issues.push_item(ObservabilityIssue::DeadlineExceeded);
         }
         Some(_) => {}
-        None => issues.push(ObservabilityIssue::ArithmeticOverflow),
+        None => issues.push_item(ObservabilityIssue::ArithmeticOverflow),
     }
     if let Some(last_tick) = last_export_tick {
         match last_tick.checked_add(observation_profile.bounds.min_export_interval_ticks) {
             Some(next_tick) if request.submitted_tick < next_tick => {
-                issues.push(ObservabilityIssue::ExportFrequencyExceeded);
+                issues.push_item(ObservabilityIssue::ExportFrequencyExceeded);
             }
             Some(_) => {}
-            None => issues.push(ObservabilityIssue::ArithmeticOverflow),
+            None => issues.push_item(ObservabilityIssue::ArithmeticOverflow),
         }
     }
 }
 
+/// Classifies the delivery against the issues found so far and returns the issues the
+/// classification adds, in the order the caller appends them.
 fn adapter_outcome_kind(
     adapter: &ObservationAdapterProfile,
     request: &AdapterDeliveryRequest,
     runtime: &AdapterRuntimeObservation,
-    issues: &mut Vec<ObservabilityIssue>,
-) -> AdapterOutcomeKind {
+    prior_issues: &[ObservabilityIssue],
+) -> (AdapterOutcomeKind, Vec<ObservabilityIssue>) {
     if let Some(failure) = runtime.failure {
-        return failure_outcome(failure, issues);
+        let (kind, issue) = failure_outcome(failure);
+        return (kind, vec![issue]);
     }
     if runtime.cancelled {
-        issues.push(ObservabilityIssue::Cancelled);
-        return AdapterOutcomeKind::Cancelled;
+        return (AdapterOutcomeKind::Cancelled, vec![ObservabilityIssue::Cancelled]);
     }
     if !runtime.available {
-        issues.push(ObservabilityIssue::ExporterUnavailable);
-        return AdapterOutcomeKind::Unavailable;
+        return (AdapterOutcomeKind::Unavailable, vec![ObservabilityIssue::ExporterUnavailable]);
     }
-    if issues.iter().any(|issue| {
+    if prior_issues.iter().any(|issue| {
         matches!(
             issue,
             ObservabilityIssue::AdapterMismatch
@@ -166,60 +168,47 @@ fn adapter_outcome_kind(
                 | ObservabilityIssue::ArithmeticOverflow
         )
     }) {
-        return AdapterOutcomeKind::Failed;
+        return (AdapterOutcomeKind::Failed, Vec::new());
     }
-    if issues.contains(&ObservabilityIssue::ExportFrequencyExceeded) {
-        return AdapterOutcomeKind::Stale;
+    if prior_issues.contains(&ObservabilityIssue::ExportFrequencyExceeded) {
+        return (AdapterOutcomeKind::Stale, Vec::new());
     }
     if runtime.completed_tick > request.deadline_tick {
-        issues.push(ObservabilityIssue::DeadlineExceeded);
-        return AdapterOutcomeKind::Timeout;
+        return (AdapterOutcomeKind::Timeout, vec![ObservabilityIssue::DeadlineExceeded]);
     }
-    let queued_with_payload = runtime.queued_bytes.checked_add(request.payload_bytes);
-    match queued_with_payload {
+    match runtime.queued_bytes.checked_add(request.payload_bytes) {
         Some(total) if total > adapter.max_queued_bytes => {
-            issues.push(ObservabilityIssue::QueueBoundExceeded);
             if adapter.drop_on_backpressure {
-                issues.push(ObservabilityIssue::ObservationDropped);
-                return AdapterOutcomeKind::Dropped;
+                return (AdapterOutcomeKind::Dropped, vec![
+                    ObservabilityIssue::QueueBoundExceeded,
+                    ObservabilityIssue::ObservationDropped,
+                ]);
             }
-            return AdapterOutcomeKind::Backpressure;
+            return (AdapterOutcomeKind::Backpressure, vec![ObservabilityIssue::QueueBoundExceeded]);
         }
         Some(_) => {}
-        None => {
-            issues.push(ObservabilityIssue::ArithmeticOverflow);
-            return AdapterOutcomeKind::Failed;
-        }
+        None => return (AdapterOutcomeKind::Failed, vec![ObservabilityIssue::ArithmeticOverflow]),
     }
     if runtime.dropped_observations > 0 {
-        issues.push(ObservabilityIssue::ObservationDropped);
-        AdapterOutcomeKind::Dropped
-    } else if issues.contains(&ObservabilityIssue::QueueBoundExceeded)
-        || issues.contains(&ObservabilityIssue::DeadlineExceeded)
+        (AdapterOutcomeKind::Dropped, vec![ObservabilityIssue::ObservationDropped])
+    } else if prior_issues.contains(&ObservabilityIssue::QueueBoundExceeded)
+        || prior_issues.contains(&ObservabilityIssue::DeadlineExceeded)
     {
-        AdapterOutcomeKind::Failed
+        (AdapterOutcomeKind::Failed, Vec::new())
     } else {
-        AdapterOutcomeKind::Exported
+        (AdapterOutcomeKind::Exported, Vec::new())
     }
 }
 
-fn failure_outcome(failure: AdapterFailureClass, issues: &mut Vec<ObservabilityIssue>) -> AdapterOutcomeKind {
+fn failure_outcome(failure: AdapterFailureClass) -> (AdapterOutcomeKind, ObservabilityIssue) {
     match failure {
         AdapterFailureClass::PermissionDenied => {
-            issues.push(ObservabilityIssue::PermissionDenied);
-            AdapterOutcomeKind::PermissionDenied
+            (AdapterOutcomeKind::PermissionDenied, ObservabilityIssue::PermissionDenied)
         }
         AdapterFailureClass::UnsupportedCapability => {
-            issues.push(ObservabilityIssue::UnsupportedCapability);
-            AdapterOutcomeKind::Unsupported
+            (AdapterOutcomeKind::Unsupported, ObservabilityIssue::UnsupportedCapability)
         }
-        AdapterFailureClass::CorruptInput => {
-            issues.push(ObservabilityIssue::CorruptInput);
-            AdapterOutcomeKind::Corrupt
-        }
-        AdapterFailureClass::AdapterFailure => {
-            issues.push(ObservabilityIssue::AdapterFailure);
-            AdapterOutcomeKind::Failed
-        }
+        AdapterFailureClass::CorruptInput => (AdapterOutcomeKind::Corrupt, ObservabilityIssue::CorruptInput),
+        AdapterFailureClass::AdapterFailure => (AdapterOutcomeKind::Failed, ObservabilityIssue::AdapterFailure),
     }
 }
