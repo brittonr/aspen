@@ -215,8 +215,10 @@ fn run_reference_choices(
             continue;
         }
         eligible.sort();
-        let seeded_index = seeded_selection_index(seed, scheduler.next_choice_position, eligible.len());
-        let recorded_choice_id = eligible[seeded_index].choice_id.clone();
+        let eligible_count = crate::bounded::u64_from_usize(eligible.len(), "seeded eligible count")?;
+        let seeded_index = seeded_selection_index(seed, scheduler.next_choice_position, eligible_count);
+        let recorded_choice_id =
+            eligible[crate::bounded::usize_from_u64(seeded_index, "seeded choice index")?].choice_id.clone();
         let mut transition =
             select_simulation_choice(&prepared.world.admitted, &scheduler, &eligible, Some(&recorded_choice_id))
                 .map_err(|error| {

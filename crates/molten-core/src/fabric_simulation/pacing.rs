@@ -1,5 +1,3 @@
-use alloc::collections::BTreeSet;
-
 use super::*;
 
 const SCHEDULER_EVENT_INCREMENT: u64 = 1;
@@ -72,20 +70,7 @@ pub fn select_simulation_choice(
     }
     validate_eligible(world, eligible)?;
 
-    let mut ordered = eligible.to_vec();
-    ordered.sort();
-    let selected = match recorded_choice_id {
-        None => ordered[0].clone(),
-        Some(recorded) => ordered.iter().find(|choice| choice.choice_id == recorded).cloned().ok_or_else(|| {
-            let eligible_choice_ids = ordered.iter().map(|choice| choice.choice_id.clone()).collect();
-            SimulationSchedulerIssue::RecordedChoiceNotEligible(ReplayDivergence {
-                position: state.next_choice_position,
-                expected_choice_id: recorded.to_string(),
-                eligible_choice_ids,
-                diagnostic: "recorded scheduler choice is not eligible".to_string(),
-            })
-        })?,
-    };
+    let (ordered, selected) = order_and_select(state, eligible, recorded_choice_id)?;
 
     let next_choice_position = state
         .next_choice_position
@@ -131,6 +116,28 @@ pub fn select_simulation_choice(
     })
 }
 
+fn order_and_select(
+    state: &SimulationSchedulerState,
+    eligible: &[EligibleChoice],
+    recorded_choice_id: Option<&str>,
+) -> Result<(Vec<EligibleChoice>, EligibleChoice), SimulationSchedulerIssue> {
+    let mut ordered = eligible.to_vec();
+    ordered.sort();
+    let selected = match recorded_choice_id {
+        None => ordered[0].clone(),
+        Some(recorded) => ordered.iter().find(|choice| choice.choice_id == recorded).cloned().ok_or_else(|| {
+            let eligible_choice_ids = ordered.iter().map(|choice| choice.choice_id.clone()).collect();
+            SimulationSchedulerIssue::RecordedChoiceNotEligible(ReplayDivergence {
+                position: state.next_choice_position,
+                expected_choice_id: recorded.to_string(),
+                eligible_choice_ids,
+                diagnostic: "recorded scheduler choice is not eligible".to_string(),
+            })
+        })?,
+    };
+    Ok((ordered, selected))
+}
+
 pub fn finish_simulation_scheduler(
     world: &AdmittedSimulatedWorld,
     state: &SimulationSchedulerState,
@@ -147,10 +154,12 @@ pub fn finish_simulation_scheduler(
 }
 
 // r[impl molten.fabric_simulation.causal_exploration]
-pub fn seeded_selection_index(seed: u64, position: u64, eligible_count: usize) -> usize {
-    let bound = u64::try_from(eligible_count).unwrap_or(u64::MAX).max(1);
-    let mixed = mix_seed_value(seed ^ mix_seed_value(position));
-    usize::try_from(mixed % bound).unwrap_or_default()
+/// Select an index below `eligible_count` from the seed and choice position.
+///
+/// An empty eligible set selects index zero, the same index a single choice selects.
+pub fn seeded_selection_index(seed: u64, position: u64, eligible_count: u64) -> u64 {
+    let bound = core::num::NonZeroU64::new(eligible_count).unwrap_or(core::num::NonZeroU64::MIN);
+    mix_seed_value(seed ^ mix_seed_value(position)) % bound
 }
 
 fn mix_seed_value(mut value: u64) -> u64 {
@@ -187,7 +196,7 @@ fn validate_eligible(
     world: &AdmittedSimulatedWorld,
     eligible: &[EligibleChoice],
 ) -> Result<(), SimulationSchedulerIssue> {
-    let mut choice_ids = BTreeSet::new();
+    let mut choice_ids = alloc::collections::BTreeSet::new();
     for choice in eligible {
         if !choice_ids.insert(choice.choice_id.clone()) {
             return Err(SimulationSchedulerIssue::DuplicateChoiceId(choice.choice_id.clone()));

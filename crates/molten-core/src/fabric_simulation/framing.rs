@@ -19,7 +19,7 @@ impl FramedDigest {
     }
 
     pub(crate) fn bytes(&mut self, value: &[u8]) {
-        let length = u64::try_from(value.len()).unwrap_or(u64::MAX);
+        let length = value.len() as u64;
         self.hasher.update(&length.to_be_bytes());
         self.hasher.update(value);
     }
@@ -33,7 +33,7 @@ impl FramedDigest {
     }
 
     pub(crate) fn count(&mut self, value: usize) {
-        self.number(u64::try_from(value).unwrap_or(u64::MAX));
+        self.number(value as u64);
     }
 
     pub(crate) fn optional_text(&mut self, value: Option<&str>) {

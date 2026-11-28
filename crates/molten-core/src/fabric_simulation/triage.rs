@@ -1,5 +1,4 @@
 use super::*;
-use crate::fabric_simulation::framing::FramedDigest;
 
 const SHRINK_ATTEMPT_INCREMENT: u64 = 1;
 const SHRINK_REMOVAL_INCREMENT: u64 = 1;
@@ -53,39 +52,52 @@ pub fn compare_replay(expected: &[SchedulerChoiceRecord], actual: &[SchedulerCho
 
 // r[impl molten.fabric_simulation.collision_free_workload_and_complete_comparison]
 fn record_divergence(expected: &SchedulerChoiceRecord, actual: &SchedulerChoiceRecord) -> Option<ReplayDivergence> {
-    let mut mismatched_field = None;
-    if expected.position != actual.position {
-        mismatched_field = Some("position");
-    } else if expected.virtual_tick != actual.virtual_tick {
-        mismatched_field = Some("virtual-tick");
-    } else if expected.selected.generation != actual.selected.generation {
-        mismatched_field = Some("generation");
-    } else if expected.selected.choice_id != actual.selected.choice_id {
-        mismatched_field = Some("choice-id");
-    } else if expected.selected.kind != actual.selected.kind {
-        mismatched_field = Some("choice-kind");
-    } else if expected.selected.node_id != actual.selected.node_id {
-        mismatched_field = Some("node-id");
-    } else if expected.selected.ready_at_tick != actual.selected.ready_at_tick {
-        mismatched_field = Some("ready-at-tick");
-    } else if expected.semantic_output_ref != actual.semantic_output_ref {
-        mismatched_field = Some("semantic-output-ref");
-    } else if !expected
-        .eligible
-        .iter()
-        .map(|choice| &choice.choice_id)
-        .eq(actual.eligible.iter().map(|choice| &choice.choice_id))
-    {
-        mismatched_field = Some("eligible-set");
-    } else if expected.eligible != actual.eligible {
-        mismatched_field = Some("eligible-metadata");
-    }
-    mismatched_field.map(|field| ReplayDivergence {
+    mismatched_field(expected, actual).map(|field| ReplayDivergence {
         position: expected.position.min(actual.position),
         expected_choice_id: expected.selected.choice_id.clone(),
         eligible_choice_ids: choice_ids(&actual.eligible),
         diagnostic: format!("scheduler record diverged at {field}"),
     })
+}
+
+/// The first record field that differs, checked in the canonical comparison order.
+fn mismatched_field(expected: &SchedulerChoiceRecord, actual: &SchedulerChoiceRecord) -> Option<&'static str> {
+    if expected.position != actual.position {
+        return Some("position");
+    }
+    if expected.virtual_tick != actual.virtual_tick {
+        return Some("virtual-tick");
+    }
+    if expected.selected.generation != actual.selected.generation {
+        return Some("generation");
+    }
+    if expected.selected.choice_id != actual.selected.choice_id {
+        return Some("choice-id");
+    }
+    if expected.selected.kind != actual.selected.kind {
+        return Some("choice-kind");
+    }
+    if expected.selected.node_id != actual.selected.node_id {
+        return Some("node-id");
+    }
+    if expected.selected.ready_at_tick != actual.selected.ready_at_tick {
+        return Some("ready-at-tick");
+    }
+    if expected.semantic_output_ref != actual.semantic_output_ref {
+        return Some("semantic-output-ref");
+    }
+    if !expected
+        .eligible
+        .iter()
+        .map(|choice| &choice.choice_id)
+        .eq(actual.eligible.iter().map(|choice| &choice.choice_id))
+    {
+        return Some("eligible-set");
+    }
+    if expected.eligible != actual.eligible {
+        return Some("eligible-metadata");
+    }
+    None
 }
 
 // r[impl molten.fabric_simulation.causal_exploration]
@@ -108,7 +120,7 @@ pub fn failure_fingerprint(summary: &SimulationRunSummary) -> Option<FailureFing
         .filter_map(|result| result.first_failure_sequence)
         .min();
     // r[impl molten.fabric_simulation.collision_free_workload_and_complete_comparison]
-    let mut framed = FramedDigest::new(FINGERPRINT_DOMAIN);
+    let mut framed = super::framing::FramedDigest::new(FINGERPRINT_DOMAIN);
     framed.text(summary.decision.as_str());
     framed.count(failed_invariants.len());
     for invariant in &failed_invariants {
@@ -145,7 +157,7 @@ pub fn shrink_simulation_failure(
     let mut removed_workload_steps = 0_u64;
 
     loop {
-        let mut changed = false;
+        let mut has_changed = false;
         if current.workload.len() > 1 {
             let mut candidate = current.clone();
             candidate.workload.pop();
@@ -154,7 +166,7 @@ pub fn shrink_simulation_failure(
                 removed_workload_steps = removed_workload_steps
                     .checked_add(SHRINK_REMOVAL_INCREMENT)
                     .ok_or(ShrinkIssue::Overflow("removed-workload-steps"))?;
-                changed = true;
+                has_changed = true;
             }
         }
         if !current.faults.is_empty() {
@@ -162,7 +174,7 @@ pub fn shrink_simulation_failure(
             candidate.faults.pop();
             if try_candidate(&candidate, &original_fingerprint, &mut rerun_candidate, &mut attempts, maximum)? {
                 current = candidate;
-                changed = true;
+                has_changed = true;
             }
         }
         if current.nodes.len() > 1 {
@@ -174,7 +186,7 @@ pub fn shrink_simulation_failure(
                 candidate.nodes.retain(|node| node.node_id != candidate_node);
                 if try_candidate(&candidate, &original_fingerprint, &mut rerun_candidate, &mut attempts, maximum)? {
                     current = candidate;
-                    changed = true;
+                    has_changed = true;
                 }
             }
         }
@@ -186,21 +198,21 @@ pub fn shrink_simulation_failure(
             candidate.bounds.max_trace_bytes = reduced_trace;
             if try_candidate(&candidate, &original_fingerprint, &mut rerun_candidate, &mut attempts, maximum)? {
                 current = candidate;
-                changed = true;
+                has_changed = true;
             }
         }
-        if !changed {
+        if !has_changed {
             break;
         }
     }
 
     let admitted = admit_simulated_world(&current).map_err(ShrinkIssue::InvalidOriginalWorld)?;
-    let failure_preserved = rerun_candidate(&admitted) == Some(original_fingerprint);
+    let is_failure_preserved = rerun_candidate(&admitted) == Some(original_fingerprint);
     Ok(ShrinkResult {
         world: current,
         attempts,
         removed_workload_steps,
-        failure_preserved,
+        failure_preserved: is_failure_preserved,
     })
 }
 
