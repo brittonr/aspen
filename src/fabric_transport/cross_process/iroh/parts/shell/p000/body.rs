@@ -219,6 +219,13 @@ pub struct Listener {
     endpoint_status: EndpointStatus,
     state: CrossProcessListenerState,
     admitted_peers: std::collections::BTreeMap<String, AdmittedPeer>,
+    /// Set once a poll counts its session and cleared when that poll completes, so it stays set
+    /// only while a poll is mid-session or after one was dropped there. It scopes
+    /// `retire_abandoned_sessions` to that one session.
+    in_flight_session: bool,
+    /// Test support: `accepted_sessions`, readable while a poll holds the listener.
+    #[cfg(test)]
+    accepted_sessions_probe: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl std::fmt::Debug for Listener {

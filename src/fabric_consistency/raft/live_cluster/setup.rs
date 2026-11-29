@@ -272,7 +272,15 @@ fn control_for(
     Ok((port, receiver))
 }
 
+/// Close a node for the in-process suites, where any cleanup failure is a test failure.
 pub(in crate::fabric_consistency::raft) async fn close_node(node: Node) {
+    try_close_node(node).await.expect("live listener cleanup");
+}
+
+/// Close a node and return its listener cleanup; a missing listener or failed drain is an error.
+pub(in crate::fabric_consistency::raft) async fn try_close_node(
+    node: Node,
+) -> crate::error::Result<crate::fabric_transport::ListenerCleanup> {
     let Node {
         service,
         listener,
@@ -283,8 +291,7 @@ pub(in crate::fabric_consistency::raft) async fn close_node(node: Node) {
     } = node;
     drop(service);
     listener
-        .expect("live node listener")
+        .ok_or_else(|| crate::error::Failure::invalid_harness("live node listener is absent"))?
         .drain_and_close(crate::fabric_transport::ListenerDrainReason::OperatorRequest)
         .await
-        .expect("live listener cleanup");
 }

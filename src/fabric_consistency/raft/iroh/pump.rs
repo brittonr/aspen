@@ -5,7 +5,8 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
     /// budget of `delivery_limit` per `delivery_window`; a spent budget stops polling until the
     /// window ends and then refills. A rejected connection (failed or stalled handshake, session
     /// failure, undecodable payload, or unauthenticated sender) is dropped, counted and logged; it
-    /// never ends ingress, so one stalled or hostile peer cannot stop delivery from the others.
+    /// never ends ingress, so one stalled or hostile peer cannot stop delivery from the others. A
+    /// shutdown that cancels a poll mid-session retires that one session, and counts and logs it.
     // r[impl molten.consensus.long_running_service_bounds]
     // r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
     pub fn spawn_source(source: S, config: ReplicaIngressConfig) -> crate::error::Result<Self> {
@@ -16,6 +17,8 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
         let dropped = std::sync::Arc::clone(&dropped_frames);
         let authentication_failures = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let unauthenticated = std::sync::Arc::clone(&authentication_failures);
+        let abandoned_sessions = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let abandoned = std::sync::Arc::clone(&abandoned_sessions);
         let task = tokio::spawn(async move {
             let mut source = source;
             let mut budget = config.delivery_limit;
@@ -34,7 +37,10 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
                     }
                 }
                 let polled = tokio::select! {
-                    _ = &mut cancellation => return Ok(source),
+                    _ = &mut cancellation => {
+                        retire_abandoned(&mut source, &abandoned, &config.session_ref)?;
+                        return Ok(source);
+                    }
                     polled = source.poll_frame(&config.session_ref, config.accept_timeout) => polled?,
                 };
                 match polled {
@@ -75,6 +81,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
             task: Some(task),
             dropped_frames,
             authentication_failures,
+            abandoned_sessions,
         })
     }
 
@@ -96,7 +103,25 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
         self.authentication_failures.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    pub async fn shutdown(mut self) -> crate::error::Result<S> {
+    /// Sessions retired because shutdown cancelled their poll mid-exchange. Ingress delivered no
+    /// event from them, though a peer cut off in its close wait may already hold an
+    /// acknowledgement.
+    pub fn abandoned_sessions(&self) -> u64 {
+        self.abandoned_sessions.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub async fn shutdown(self) -> crate::error::Result<S> {
+        self.shutdown_counting_abandoned().await.0
+    }
+
+    /// Stop ingress and return the source with `abandoned_sessions`, read once the task has ended
+    /// so the count is exact even when the shutdown itself failed.
+    pub async fn shutdown_counting_abandoned(mut self) -> (crate::error::Result<S>, u64) {
+        let source = self.stop().await;
+        (source, self.abandoned_sessions())
+    }
+
+    async fn stop(&mut self) -> crate::error::Result<S> {
         let cancel = self
             .cancel
             .take()
@@ -110,6 +135,27 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
             crate::error::Failure::invalid_harness(format!("live Raft ingress task failed: {error}"))
         })?
     }
+}
+
+/// A poll dropped mid-exchange leaves its one session counted; retire it so the returned listener
+/// can drain, and count and log it so the cancelled exchange is never mistaken for a completed one.
+fn retire_abandoned<S: ReplicaFrameSource>(
+    source: &mut S,
+    abandoned: &std::sync::atomic::AtomicU64,
+    session_ref: &str,
+) -> crate::error::Result<()> {
+    let retired = source.retire_abandoned_sessions()?;
+    if retired == 0 {
+        return Ok(());
+    }
+    let count = abandoned.fetch_add(retired, std::sync::atomic::Ordering::Relaxed).saturating_add(retired);
+    tracing::warn!(
+        target: "molten_fabric_consistency",
+        session_ref = %session_ref,
+        abandoned_sessions = count,
+        "retired a live Raft ingress session that shutdown cancelled mid-exchange"
+    );
+    Ok(())
 }
 
 impl<S: ReplicaFrameSource> Drop for ReplicaIngressPump<S> {

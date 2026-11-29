@@ -69,6 +69,9 @@ impl Listener {
             endpoint_status,
             state,
             admitted_peers: input.admitted_peers,
+            in_flight_session: false,
+            #[cfg(test)]
+            accepted_sessions_probe: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
         })
     }
 
@@ -157,7 +160,25 @@ impl Listener {
     /// derivation receives the admitted peer id of the authenticated remote endpoint and runs
     /// before acknowledgement, so a payload it denies never obtains delivered-frame evidence.
     // r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
+    // r[impl molten.fabric_transport.cross_process_listener]
     pub async fn poll_one_derived_frame<F>(
+        &mut self,
+        session_ref: &str,
+        timeout: std::time::Duration,
+        derive_request_ref: F,
+    ) -> crate::error::Result<ListenerPoll>
+    where
+        F: FnOnce(&str, &[u8]) -> crate::error::Result<String>,
+    {
+        // A session marked by an earlier poll that nobody retired stays counted: drain refuses it.
+        self.in_flight_session = false;
+        let polled = self.poll_counted_frame(session_ref, timeout, derive_request_ref).await;
+        // Reached only when the poll completes; a dropped poll leaves its counted session marked.
+        self.in_flight_session = false;
+        polled
+    }
+
+    async fn poll_counted_frame<F>(
         &mut self,
         session_ref: &str,
         timeout: std::time::Duration,
@@ -204,6 +225,7 @@ impl Listener {
         })
         .map_err(|issues| validation_error("cross-process listener accept", &issues))?
         .next;
+        self.mark_session_in_flight();
 
         let dial_plan = dial_plan_from_descriptor(&self.endpoint_artifact.descriptor);
         let mut session = plan_cross_process_session(&dial_plan, session_ref, EndpointParticipantRole::Listener)

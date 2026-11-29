@@ -70,11 +70,21 @@ impl RejectedReplicaFrame {
 /// ingress; an inner `Err` is one rejected connection that the pump drops and counts.
 pub trait ReplicaFrameSource: Send + 'static {
     fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a>;
+
+    /// Retire the one session a poll cancelled mid-session left counted (0 or 1), before the
+    /// source is returned for drain. Any other counted session must stay counted.
+    fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+        Ok(0)
+    }
 }
 
 impl ReplicaFrameSource for crate::fabric_transport::Listener {
     fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a> {
         Box::pin(poll_listener_frame(self, session_ref, timeout))
+    }
+
+    fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+        crate::fabric_transport::Listener::retire_abandoned_sessions(self)
     }
 }
 
@@ -101,6 +111,7 @@ pub struct ReplicaIngressPump<S: ReplicaFrameSource = crate::fabric_transport::L
     task: Option<tokio::task::JoinHandle<crate::error::Result<S>>>,
     dropped_frames: std::sync::Arc<std::sync::atomic::AtomicU64>,
     authentication_failures: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    abandoned_sessions: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl ReplicaTransportPort {

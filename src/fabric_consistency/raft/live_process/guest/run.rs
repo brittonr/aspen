@@ -70,8 +70,8 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
             }
             while self.node._control_receiver.try_recv().is_ok() {}
         }
-        self.node.listener = Some(ingress.shutdown().await?);
-        self.finish().await
+        let (listener, abandoned_sessions) = ingress.shutdown_counting_abandoned().await;
+        self.finish(listener, abandoned_sessions).await
     }
 
     async fn turn(&mut self, event: ReplicaEvent) -> crate::error::Result<()> {
@@ -128,21 +128,40 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
         Ok(())
     }
 
-    async fn finish(self) -> crate::error::Result<bool> {
+    /// Tear down without panicking: a failed ingress shutdown or listener drain is recorded in the
+    /// terminal record (`listener_cleanup: failed`) and returned as a runtime failure (exit 4).
+    /// Sessions that shutdown cancelled mid-exchange are reported as `abandoned_sessions`.
+    async fn finish(
+        mut self,
+        listener: crate::error::Result<crate::fabric_transport::Listener>,
+        abandoned_sessions: u64,
+    ) -> crate::error::Result<bool> {
         let state = self.node.service.state();
+        let (term, commit_index, last_applied) = (state.current_term, state.commit_index, state.last_applied);
+        let role = state.role.as_str().to_string();
         let applied = &self.node.service.ports().application.handler().applied_request_refs;
         let is_complete = self.workload.is_complete(applied) && self.reopen_term.is_none();
+        let teardown = match listener {
+            Ok(listener) => {
+                self.node.listener = Some(listener);
+                crate::fabric_consistency::raft::live_cluster::setup::try_close_node(self.node)
+                    .await
+                    .map(|_cleanup| ())
+            }
+            Err(error) => Err(error),
+        };
         self.emitter.emit(&GuestRecord::Terminal {
             status: if is_complete { "complete" } else { "incomplete" }.to_string(),
             exported: self.exporter.exported(),
             dropped: 0,
             denied: self.denied,
-            term: state.current_term,
-            commit_index: state.commit_index,
-            last_applied: state.last_applied,
-            role: state.role.as_str().to_string(),
+            term,
+            commit_index,
+            last_applied,
+            role,
+            listener_cleanup: if teardown.is_ok() { "clean" } else { "failed" }.to_string(),
+            abandoned_sessions,
         })?;
-        crate::fabric_consistency::raft::live_cluster::setup::close_node(self.node).await;
-        Ok(is_complete)
+        teardown.map(|()| is_complete)
     }
 }
