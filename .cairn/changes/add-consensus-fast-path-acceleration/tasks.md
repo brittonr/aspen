@@ -13,7 +13,7 @@
 ## Phase 3: Live acceleration shell and recovery
 
 - [ ] [serial] [depends:fabric-consistency-service-runtime] Implement the supervised fast-path shell over admitted transport, durable state, time, membership, placement, fencing, resource, and base-engine ports without changing extension state semantics. r[molten.consensus.fast_path_acceleration.dual_path]
-- [ ] [depends:fast-path-acceleration-shell] Implement same-view superquorums, all-active-proposer promises, original-path fallback, independent acceleration views, recovery-set agreement, recovery/no-op markers, accepted-set carry-forward, and recovery-before-new-view admission. r[molten.consensus.fast_path_acceleration.recovery]
+- [x] [depends:fast-path-acceleration-shell] Implement same-view superquorums, all-active-proposer promises, original-path fallback, independent acceleration views, recovery-set agreement, recovery/no-op markers, accepted-set carry-forward, and recovery-before-new-view admission. r[molten.consensus.fast_path_acceleration.recovery]
 - [ ] [parallel] Add static-membership three-replica and five-replica service profiles and explicit denial for dynamic membership, leadership transfer, Byzantine faults, interactive transactions, cross-group atomicity, and unsupported read/command classes. r[molten.consensus.fast_path_acceleration.compatibility] r[molten.consensus.fast_path_acceleration.nonclaims]
 
 ## Phase 4: Adaptive routing and evidence
@@ -24,7 +24,7 @@
 
 ## Phase 5: Simulation, live failure, and performance admission
 
-- [ ] [serial] [depends:fabric-whole-system-simulation] Run the same acceleration core through deterministic simulation for conflict, fallback, mixed-view, leader-failure-after-reply, stale-conflict, partition, quorum loss, crash/restart, interrupted recovery, cascading recovery, resource exhaustion, cancellation, and drain schedules. r[molten.consensus.fast_path_acceleration.production_admission]
+- [x] [serial] [depends:fabric-whole-system-simulation] Run the same acceleration core through deterministic simulation for conflict, fallback, mixed-view, leader-failure-after-reply, stale-conflict, partition, quorum loss, crash/restart, interrupted recovery, cascading recovery, resource exhaustion, cancellation, and drain schedules. r[molten.consensus.fast_path_acceleration.production_admission]
 - [ ] [depends:fast-path-acceleration-recovery] Add distinct-process live tests for fast/original convergence, original-only equivalence, partitions, proposer crash, durable restart, recovery markers, stale-epoch fencing, and three-node/five-node availability. r[molten.consensus.fast_path_acceleration.production_admission] r[molten.consensus.fast_path_acceleration.validation]
 - [ ] [depends:fast-path-acceleration-live-tests] Add environment-scoped benchmarks comparing base, acceleration-disabled, fixed-attempt diagnostic, and adaptive profiles across latency, throughput, tail latency, CPU, memory, network, contention, locality, and failure recovery; record accepted thresholds in typed policy rather than code. r[molten.consensus.fast_path_acceleration.production_admission]
 - [ ] [depends:fast-path-acceleration-benchmarks] Add fail-closed production admission requiring the exact live base profile, model/simulation/live evidence, conflict-domain coverage, original-path non-regression, bounded recovery/resource impact, measured workload benefit, operator approval, and rollback posture. r[molten.consensus.fast_path_acceleration.production_admission]
@@ -53,7 +53,7 @@ fabricated quorum evidence, or external results for that cohort.
 - Still blocked on human inputs:
   - H1: the operator declares the environment and approves `live-raft-static-v1` for production;
   - H3: the operator accepts the benchmark thresholds and the rollout;
-  - the RTT-bound environment needed for task 14's benefit claim.
+  - the RTT-bound environment needed for task 15's benefit claim.
 
 ## Verification (2026-11-29, tasks 1–6: descriptors, compatibility, conflict contract, dual-path identity)
 
@@ -108,3 +108,70 @@ Commands:
 - `cargo fmt --all -- --check` (via `aremote`): exit 0.
 - `cargo octet check --artifact-dir target/octet` (via `aremote`): `Status: clean`, 0 findings.
 - `anix build .#checks.x86_64-linux.consensus-fastpath-model-profile .#checks.x86_64-linux.molten-fastpath-core-no-std`: both built.
+
+## Verification (2026-11-29, slices E and G1: live shell and deterministic simulation)
+
+**Commits.** Both slices are merged onto code-freeze commit R `d10094c73`:
+
+- merge `c61611d4e` brings slice E: `205a54de1` (test-fixture wiring and the release guard), `6c77f355c` (the shell, the fast-acceptance table, and the ALPN), and `b30ee4daa` (risk tests);
+- merge `9754ba837` brings slice G1: `b3c653fe8`.
+
+The merge regenerated `molten-core-no-std-build-plan.json` with the pinned unit2nix command. unit2nix reported every other plan already current for the merged manifests.
+
+**Task 8 (checked).** This uses the mapping of the fast-path plan:
+
+- the acceleration view is the Raft term, and the term's leader is the one active proposer;
+- the leader's promise is that it feeds `Propose` in its acceptance order;
+- fast positions count commands only, so election no-ops and markers take no position.
+
+The pure parts are the `accept`, `muster` and `recover` kernels, `RecoveryGate` and `succession`. The shell parts are `shell/node/**`, which hold client work until the ordered recovery and its marker commit. Tests:
+
+- `fastpath/tests/shell/risks/`:
+  - `order`: a reversing or unordered buffer falls back, with a Hegel order property;
+  - `views`: a wrong term or fencing epoch is dropped, and mixed-view acknowledgements fall back;
+  - `recovery`: new work before the marker is rejected, and recovered commands dedupe or are proposed once;
+  - `durable`: persist-before-acknowledge, with a Redb restart.
+- The simulation's interrupted and cascading recovery schedules.
+
+**Task 13 (checked).** `molten::fabric_simulation::fastpath` steps `molten-raft-core` through the shell's kernel binding, beside the same fast-path kernels, as a static three- or five-voter group.
+
+- **Schedules.** There are scripted schedules for every listed class. Stale-conflict is the corpus scenario `stale-conflicting-predecessor`. Every `default_fault_corpus` scenario runs as a schedule.
+- **Oracles.** After every choice the world checks `CommittedOrderAgreement`, `Recoverability`, at-most-once application, and no new-view command before the marker.
+- **Planted defects.** Missing proposer acknowledgement, view-straddled acknowledgement, resume-before-marker, and acknowledge-before-persist are each caught by their scripted schedule.
+- **Seeded runs.** 192 runs (66,360 choices) are all safe. Replay and shrinking are tested.
+
+**Task 7 (left unchecked).** Implemented so far:
+
+- `FastPathService` runs beside a real `ScopedLiveReplica`. It is a no-op for every decision except an admitted composite under the experimental loopback harness selection, which is compiled only under `test-fixtures` (operator decision D1).
+- The shell has its own Iroh ALPN (`raft/iroh/fastpath.rs`), which reuses the authentication and budget machinery.
+- The Redb fast-acceptance table (`raft/durability/acceptance.rs`) persists a record before it is acknowledged.
+- On start, the shell checks membership, fencing and config epoch against the replica, and it enforces the resource envelope.
+
+Still missing:
+
+- **Supervision.** Nothing supervises or restarts the service; its caller drives `step`.
+- **Time.** There is no time port. The shell reads no clock, and its aggregate windows take caller ticks.
+
+**Task 11 (left unchecked).** The shell's bounded `FastPathLedger` holds at most 256 records, canonical Preserves hashed with BLAKE3. It emits admission, fast-commit range, fallback, recovery set and marker, view transition, and aggregate health. The offline verifier (`shell/reporting/verify.rs`) accepts a good run and rejects a tampered one. Still missing:
+
+- No benchmark decision is emitted; that needs task 15.
+- No shell path emits a rollback record.
+- The aggregate windows carry zero latency samples.
+
+**Non-claims.**
+
+- No latency is measured, by the shell or by the simulation.
+- No production admission. `checks.fastpath-loopback-release-guard` proves that `packages.molten` links a `molten-fastpath-core` without the harness selection.
+- The simulation models the shell contract, not the live shell, transport, disk or clock.
+- Random seeds catch only resume-before-marker: in 15 of 16 seeds on three replicas and 16 of 16 on five. The other three defects are caught only by their scripted schedules.
+
+**Commands.** All run on the merged tree, on leviathan except where marked local:
+
+- `cargo test -p molten --lib` with the filters `fabric_consistency::fastpath`, `fabric_consistency::raft::iroh` and `fabric_simulation::fastpath`: 106 passed (50, 21 and 35), 0 failed, 0 ignored.
+- `cargo test -p molten-fastpath-core`: 142 passed. With `--features test-fixtures`: 144 passed.
+- `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo clippy -p molten-fastpath-core --all-targets --features test-fixtures -- -D warnings`: both exit 0.
+- `cargo fmt --all --check`: exit 0.
+- `cargo octet check` with `-p` for all 21 workspace members and `--artifact-dir target/octet`: `Status: clean`, 0 findings.
+- `scripts/no-std-kernel-plans.sh --check` and `scripts/git-source-hashes.sh --check`: both pass.
+- `anix build` of `checks.x86_64-linux.{fastpath-loopback-release-guard,molten-core-no-std,inherited-tracey-debt}`: all three built.
+- Local: `python3 scripts/ci-coverage.py ignored-tests` exits 0, and strict `cairn validate` reports `valid: true`.
