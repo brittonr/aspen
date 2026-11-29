@@ -83,6 +83,13 @@ disposition = "environment-blocked"
 prerequisite = "guarded OnixOS kernel capture output retained outside the repository"
 
 [[test]]
+path = "src/fabric_transport/cross_process/parts/tests/p005/body.rs"
+test = "admitted_unicast_bind_binds_serves_and_records_its_admission"
+category = "routed-host-address"
+disposition = "environment-blocked"
+prerequisite = "a host with a routed non-loopback IPv4 address; the Nix build sandbox has only loopback, so it runs explicitly on an operator host"
+
+[[test]]
 path = "src/federation/liveproof/tests.rs"
 test = "actual_malicious_responses_cannot_materialize_receiver_registry_artifacts"
 category = "owner-approved-evidence"
