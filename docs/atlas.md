@@ -63,8 +63,8 @@ Messages:
   - Payload: `AdmittedOperation` {request, peer, authority_ref} in `src/fabric_transport/cross_process/iroh/direct.rs`
 
 Questions:
-- **answered** Is a per-source rate limit applied before inbound admission? ([ref](inbound-admission-rate-limit-review.md); tracked by [issue #7](https://github.com/brittonr/aspen/issues/7), [Cairn change admit-direct-lan-streams](../.cairn/changes/admit-direct-lan-streams/proposal.md))
-- **blocked** Which cross-host transport profile has actual two-host evidence? ([ref](fabric-transport-session-runtime.md))
+- **answered** Is a per-source rate limit applied before inbound admission? ([ref](inbound-admission-rate-limit-review.md); tracked by [issue #7](https://github.com/brittonr/aspen/issues/7), [Cairn change admit-direct-lan-streams](../.cairn/archive/2026-11-29-admit-direct-lan-streams/proposal.md))
+- **answered** Which cross-host transport profile has actual two-host evidence? ([ref](direct-lan-streaming.md); tracked by [Cairn change admit-direct-lan-streams](../.cairn/archive/2026-11-29-admit-direct-lan-streams/tasks.md))
 
 ### Evidence and qualification
 
@@ -117,6 +117,6 @@ Questions:
 | open | How does the selected adapter classify an effect that may have happened? | [`fabric-port-ownership.md`](fabric-port-ownership.md) | — |
 | open | What work does an incremental Prolly edit bound actually avoid? | [`prolly-semantic-state-map.md`](prolly-semantic-state-map.md) | — |
 | blocked | Which logical restore profile has exact current-admission and restart qualification? | [`world-execution-snapshots.md`](world-execution-snapshots.md) | — |
-| answered | Is a per-source rate limit applied before inbound admission? | [`inbound-admission-rate-limit-review.md`](inbound-admission-rate-limit-review.md) | [issue #7](https://github.com/brittonr/aspen/issues/7), [Cairn change admit-direct-lan-streams](../.cairn/changes/admit-direct-lan-streams/proposal.md) |
-| blocked | Which cross-host transport profile has actual two-host evidence? | [`fabric-transport-session-runtime.md`](fabric-transport-session-runtime.md) | — |
+| answered | Is a per-source rate limit applied before inbound admission? | [`inbound-admission-rate-limit-review.md`](inbound-admission-rate-limit-review.md) | [issue #7](https://github.com/brittonr/aspen/issues/7), [Cairn change admit-direct-lan-streams](../.cairn/archive/2026-11-29-admit-direct-lan-streams/proposal.md) |
+| answered | Which cross-host transport profile has actual two-host evidence? | [`direct-lan-streaming.md`](direct-lan-streaming.md) | [Cairn change admit-direct-lan-streams](../.cairn/archive/2026-11-29-admit-direct-lan-streams/tasks.md) |
 | open | Which capabilities have actual validated execution evidence for this exact build/profile? Use the diagnostic report, not handwritten status badges. | [`capability-qualification-report.md`](capability-qualification-report.md) | — |

@@ -32,7 +32,7 @@ pub struct Settings {
     /// Operator-declared build/closure identity, recorded next to the measured binary BLAKE3.
     pub build_ref: String,
     /// Fresh evidence directory, for example
-    /// `.cairn/changes/admit-direct-lan-streams/evidence/two-host-<date>`.
+    /// `.cairn/changes/<change>/evidence/two-host-<date>` under the change that requests the run.
     pub evidence_dir: std::path::PathBuf,
 }
 
