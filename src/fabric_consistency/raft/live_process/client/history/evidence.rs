@@ -155,7 +155,7 @@ pub(super) fn validate_owner_cohort(
             return Err(crate::error::Failure::invalid_harness("participant process or group identity mismatch"));
         }
     }
-    if records.len() == STATIC_VOTER_COUNT {
+    if records.len() == HARNESS_VOTERS {
         let leader = &records[0].1;
         for (_participant, owner) in &records[1..] {
             if owner.membership_ref != leader.membership_ref

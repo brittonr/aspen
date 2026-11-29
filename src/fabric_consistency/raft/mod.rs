@@ -18,6 +18,8 @@ mod ports;
 mod recovery;
 mod service;
 mod time;
+#[path = "kernel/voters.rs"]
+mod voters;
 
 pub use admission::*;
 pub use application::*;
@@ -44,6 +46,7 @@ pub use ports::*;
 pub use recovery::*;
 pub use service::*;
 pub use time::*;
+pub use voters::*;
 
 #[cfg(test)]
 #[path = "canonical/tests.rs"]

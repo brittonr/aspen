@@ -1,4 +1,4 @@
-//! Deterministic three-node configuration materialization. Output remains unsigned and
+//! Deterministic three- or five-node configuration materialization. Output remains unsigned and
 //! unprovisioned.
 pub mod cohort;
 #[cfg(test)]
@@ -18,7 +18,8 @@ pub struct Input {
     pub registry: super::registry::RegistryAdmission,
     pub operator: OperatorInput,
     pub mechanisms: MechanismInput,
-    pub nodes: [NodeInput; 3],
+    /// Exactly the static voter count the group's engine implementation profile binds.
+    pub nodes: Vec<NodeInput>,
     pub handler_ref: String,
     pub tick_ms: u64,
 }

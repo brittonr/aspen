@@ -22,14 +22,15 @@ impl HostAdmission {
         {
             return Err(crate::error::Failure::invalid_harness("invalid bounded public registry host admission"));
         }
-        if self.peers.len() != 3
+        let distinct_peers = self.peers.values().collect::<std::collections::BTreeSet<_>>().len();
+        if crate::fabric_consistency::raft::admitted_voter_count(self.peers.len()).is_none()
             || self.peers.values().any(|endpoint| endpoint.port() == 0)
-            || self.peers.values().collect::<std::collections::BTreeSet<_>>().len() != 3
+            || distinct_peers != self.peers.len()
             || self.profile.endpoints.iter().cloned().collect::<std::collections::BTreeSet<_>>()
                 != self.peers.values().map(ToString::to_string).collect()
         {
             return Err(crate::error::Failure::invalid_harness(
-                "registry public endpoints do not match exact three-voter profile",
+                "registry public endpoints do not match an exact three- or five-voter profile",
             ));
         }
         Ok(())

@@ -166,7 +166,7 @@ pub(super) fn handle_vote_response(
     if input.is_granted {
         transition.next.votes_received.insert(input.voter_id);
     }
-    if transition.next.votes_received.len() >= STATIC_QUORUM_COUNT {
+    if transition.next.votes_received.len() >= transition.next.membership.quorum_count() {
         become_leader(transition)?;
     }
     Ok(())

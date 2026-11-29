@@ -244,3 +244,27 @@ fn quarantine_answers_uncertainty_and_latches_fail_stop_while_a_denial_does_not(
     assert!(fail_stop.settle(failed_outcome("snapshot persistence failed")).is_err());
     assert!(fail_stop.latched().is_some());
 }
+
+// r[verify molten.consensus.live_raft_static_voter_counts]
+#[test]
+fn host_admission_binds_exactly_three_or_five_registry_peers() {
+    let endpoints = [
+        "127.0.0.1:7101",
+        "127.0.0.1:7102",
+        "127.0.0.1:7103",
+        "127.0.0.1:7104",
+        "127.0.0.1:7105",
+        "127.0.0.1:7106",
+    ];
+    for count in 2..=endpoints.len() {
+        let mut admission = host_admission(NODE_A_ENDPOINT);
+        admission.peers = endpoints[..count]
+            .iter()
+            .zip(0..)
+            .map(|(endpoint, index)| (format!("node-{index}"), endpoint.parse().expect("peer endpoint")))
+            .collect();
+        admission.profile.endpoints = endpoints[..count].iter().map(|endpoint| (*endpoint).to_owned()).collect();
+        let is_admitted = crate::fabric_consistency::raft::admitted_voter_count(count).is_some();
+        assert_eq!(admission.validate().is_ok(), is_admitted, "{count} registry peers");
+    }
+}

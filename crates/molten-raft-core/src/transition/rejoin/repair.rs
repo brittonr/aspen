@@ -34,7 +34,7 @@ fn input(
     let ReplicaRejoin::Recovering(round) = &state.rejoin else {
         return Err(crate::denial::ReplicaError::Denied("reconciliation requires a recovery round"));
     };
-    let mut peers = Vec::with_capacity(STATIC_VOTER_COUNT - 1);
+    let mut peers = Vec::with_capacity(state.membership.voters.len().saturating_sub(1));
     for (peer_id, observation) in round.peers.iter().filter(|(_, observation)| observation.is_complete) {
         peers.push(molten_core::consensus_recovery::PeerRecovery {
             peer_id: peer_id.clone(),
@@ -75,7 +75,7 @@ pub(super) fn reconcile(transition: &mut MessagePlan<'_>) -> crate::denial::Resu
         return Err(crate::denial::ReplicaError::Denied("repair admission requires an active round"));
     };
     let reporters = round.peers.values().filter(|peer| peer.is_complete).count();
-    if reporters + STATIC_QUORUM_COUNT <= transition.next.membership.voters.len() {
+    if reporters + transition.next.membership.quorum_count() <= transition.next.membership.voters.len() {
         return apply_available(transition, &outcome);
     }
     if round.fence_term.is_none() {

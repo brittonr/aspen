@@ -10,7 +10,7 @@ pub(super) fn check_fresh(
     let reported = fresh.replicas.iter().map(|replica| replica.process_id).collect::<std::collections::BTreeSet<_>>();
     evidence.check(
         "three-distinct-replica-processes",
-        fresh.process_ids.len() == crate::fabric_consistency::raft::STATIC_VOTER_COUNT
+        fresh.process_ids.len() == crate::fabric_consistency::raft::THREE_STATIC_VOTERS
             && reported == fresh.process_ids
             && !fresh.process_ids.contains(&u64::from(std::process::id())),
     );
@@ -22,12 +22,12 @@ pub(super) fn check_fresh(
             .map(|replica| replica.endpoint_identity.as_str())
             .collect::<std::collections::BTreeSet<_>>()
             .len()
-            == crate::fabric_consistency::raft::STATIC_VOTER_COUNT,
+            == crate::fabric_consistency::raft::THREE_STATIC_VOTERS,
     );
     evidence.check(
         "replicas-bind-one-static-membership",
         fresh.replicas.iter().all(|replica| {
-            replica.voters.len() == crate::fabric_consistency::raft::STATIC_VOTER_COUNT
+            replica.voters.len() == crate::fabric_consistency::raft::THREE_STATIC_VOTERS
                 && replica.voters.iter().all(|voter| super::fixture::NODES.contains(&voter.as_str()))
                 && replica.membership_ref == fresh.replicas[0].membership_ref
                 && replica.group_binding_ref == fresh.replicas[0].group_binding_ref
@@ -42,7 +42,8 @@ pub(super) fn check_fresh(
     evidence.check(
         "entry-committed-with-quorum",
         quorum.index == super::replica::REQUEST_INDEX
-            && quorum.members.len() >= crate::fabric_consistency::raft::STATIC_QUORUM_COUNT,
+            && quorum.members.len()
+                >= crate::fabric_consistency::raft::majority_of(crate::fabric_consistency::raft::THREE_STATIC_VOTERS),
     );
     evidence.check(
         "durable-log-written-by-every-process",
@@ -63,7 +64,7 @@ pub(super) fn check_recovered_processes(
         .collect::<std::collections::BTreeSet<_>>();
     evidence.check(
         "three-distinct-recovered-processes",
-        recovered.process_ids.len() == crate::fabric_consistency::raft::STATIC_VOTER_COUNT
+        recovered.process_ids.len() == crate::fabric_consistency::raft::THREE_STATIC_VOTERS
             && reported == recovered.process_ids
             && recovered.started.iter().all(|replica| recovered.process_ids.contains(&replica.process_id)),
     );

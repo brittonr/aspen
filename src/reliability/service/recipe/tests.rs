@@ -55,7 +55,7 @@ fn node(index: u8) -> super::NodeInput {
 }
 
 fn input() -> super::Input {
-    let nodes = [node(1), node(2), node(3)];
+    let nodes = vec![node(1), node(2), node(3)];
     let workload = workload(&nodes);
     super::Input {
         run_id: "recipe-test".into(),
@@ -117,7 +117,7 @@ fn group() -> super::super::consensus::Group {
     }
 }
 
-fn workload(nodes: &[super::NodeInput; 3]) -> super::super::super::profile::Register {
+fn workload(nodes: &[super::NodeInput]) -> super::super::super::profile::Register {
     super::super::super::profile::Register {
         schema: "molten.live-register-profile.v1".into(),
         group: "registry-group".into(),
@@ -196,6 +196,32 @@ fn rejects_key_reuse_and_duplicate_node_or_socket() {
     let mut placeholder = input();
     placeholder.nodes[0].bind_addr.set_port(0);
     assert!(super::materialize(placeholder).is_err());
+}
+
+/// The recipe over nodes 1 through `count`, bound to the engine profile of `profile_voters`.
+fn input_of(count: u8, profile_voters: crate::fabric_consistency::raft::StaticVoterCount) -> super::Input {
+    let mut input = input();
+    input.nodes = (1..=count).map(node).collect();
+    input.workload = workload(&input.nodes);
+    input.group.engine_implementation_profile =
+        crate::fabric_consistency::raft::voter_count_implementation_profile(profile_voters).into();
+    input
+}
+
+// r[verify molten.consensus.live_raft_static_voter_counts]
+#[test]
+fn binds_five_nodes_under_the_five_voter_profile_and_denies_other_counts() {
+    let [three, five] = crate::fabric_consistency::raft::StaticVoterCount::ALL;
+    let output = super::materialize(input_of(5, five)).unwrap();
+    assert_eq!(output.configurations.len(), 5);
+    for config in output.configurations.values() {
+        assert_eq!(config.membership.voters.len(), 5);
+        assert_eq!(config.transport.peers.len(), 4);
+    }
+    for (count, voters) in [(4, three), (4, five), (6, five), (5, three), (3, five)] {
+        let error = super::materialize(input_of(count, voters)).expect_err("a node count outside the profile");
+        assert!(error.to_string().contains("static voter count"), "{count} nodes under {voters:?}: {error}");
+    }
 }
 
 #[test]

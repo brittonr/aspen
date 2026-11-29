@@ -59,6 +59,7 @@ pub(super) fn handle_acknowledgement(
             "Raft read acknowledgement follower does not match its sender",
         ));
     }
+    let quorum = transition.next.membership.quorum_count();
     let Some(pending) = transition.next.pending_reads.get_mut(&input.request_ref) else {
         return Ok(());
     };
@@ -66,7 +67,7 @@ pub(super) fn handle_acknowledgement(
         return Ok(());
     }
     pending.acknowledgements.insert(input.follower_id);
-    if pending.acknowledgements.len() < STATIC_QUORUM_COUNT {
+    if pending.acknowledgements.len() < quorum {
         return Ok(());
     }
     let completed = transition

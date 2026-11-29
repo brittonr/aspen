@@ -1,7 +1,9 @@
 //! Live protocol steps: replication, commit, snapshots, catch-up, timers, and stale epochs.
 
 mod acks;
+mod quintet;
 mod quorum;
+mod voters;
 
 use super::*;
 

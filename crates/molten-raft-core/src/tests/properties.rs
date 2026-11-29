@@ -1,11 +1,11 @@
-//! Bounded Hegel properties over drawn schedules of a three-voter group: timeouts, heartbeats,
-//! proposals, reads, and peer messages delivered, reordered, duplicated, or dropped.
+//! Bounded Hegel properties over drawn schedules of a three- or five-voter group: timeouts,
+//! heartbeats, proposals, reads, and peer messages delivered, reordered, duplicated, or dropped.
 
 use super::*;
 
 const MAX_STEPS: u64 = 48;
 const MAX_IN_FLIGHT: usize = 32;
-const NODES: [&str; 3] = [NODE_A, NODE_B, NODE_C];
+const NODES: [&str; MAX_STATIC_VOTER_COUNT] = [NODE_A, NODE_B, NODE_C, NODE_D, NODE_E];
 
 /// One drawn scheduler decision.
 #[derive(Debug, Clone, Copy)]
@@ -22,6 +22,7 @@ enum Step {
 fn draw_step(tc: &hegel::TestCase) -> Step {
     let kind = tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(6));
     let target = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(MAX_IN_FLIGHT - 1));
+    // Drawn over the largest group; `Group::step` reduces it into the group it runs on.
     let node = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(NODES.len() - 1));
     match kind {
         0 => Step::ElectionTimeout(node),
@@ -41,6 +42,7 @@ fn draw_schedule(tc: &hegel::TestCase) -> Vec<Step> {
 
 /// The group, the envelopes in flight, and every step's outcome as the kernel returned it.
 struct Group {
+    voters: StaticVoterCount,
     nodes: Vec<ReplicaState>,
     in_flight: Vec<ReplicaMessageEnvelope>,
     trace: Vec<crate::denial::Result<ReplicaTransition>>,
@@ -48,31 +50,37 @@ struct Group {
 }
 
 impl Group {
-    fn started() -> Self {
+    fn started(voters: StaticVoterCount) -> Self {
         Self {
-            nodes: NODES.iter().map(|node| started_state(node)).collect(),
+            voters,
+            nodes: NODES[..voters.voter_total()].iter().map(|node| voter_in(node, voters)).collect(),
             in_flight: Vec::new(),
             trace: Vec::new(),
             proposals: 0,
         }
     }
 
-    fn run(schedule: &[Step]) -> Self {
-        let mut group = Self::started();
+    fn run(voters: StaticVoterCount, schedule: &[Step]) -> Self {
+        let mut group = Self::started(voters);
         for step in schedule {
             group.step(*step);
         }
         group
     }
 
+    /// The group member a drawn node index selects; draws range over the largest group.
+    fn member(&self, node: usize) -> usize {
+        node.checked_rem(self.voters.voter_total()).unwrap_or_default()
+    }
+
     fn step(&mut self, step: Step) {
         let (node, event) = match step {
-            Step::ElectionTimeout(node) => (node, ReplicaEvent::ElectionTimeout {
-                timer_ref: self.nodes[node].active_election_timer_ref.clone(),
+            Step::ElectionTimeout(node) => (self.member(node), ReplicaEvent::ElectionTimeout {
+                timer_ref: self.nodes[self.member(node)].active_election_timer_ref.clone(),
             }),
-            Step::Heartbeat(node) => (node, ReplicaEvent::HeartbeatTimeout),
-            Step::Propose(node) => (node, self.proposal()),
-            Step::Read(node) => (node, ReplicaEvent::Read {
+            Step::Heartbeat(node) => (self.member(node), ReplicaEvent::HeartbeatTimeout),
+            Step::Propose(node) => (self.member(node), self.proposal()),
+            Step::Read(node) => (self.member(node), ReplicaEvent::Read {
                 request_ref: test_ref(&format!("property-read-{}", self.trace.len())),
                 mode: ReadMode::Linearizable,
             }),
@@ -130,22 +138,33 @@ impl Group {
 #[hegel::test(test_cases = 64)]
 fn hegel_identical_schedules_yield_identical_states_and_effect_plans(tc: hegel::TestCase) {
     let schedule = draw_schedule(&tc);
-    let first = Group::run(&schedule);
-    let second = Group::run(&schedule);
-    assert_eq!(first.trace, second.trace, "the kernel is a function of its inputs");
-    assert_eq!(first.nodes, second.nodes);
-    assert_eq!(first.in_flight, second.in_flight);
+    for voters in StaticVoterCount::ALL {
+        let first = Group::run(voters, &schedule);
+        let second = Group::run(voters, &schedule);
+        assert_eq!(first.trace, second.trace, "the kernel is a function of its inputs");
+        assert_eq!(first.nodes, second.nodes);
+        assert_eq!(first.in_flight, second.in_flight);
+    }
 }
 
 // r[verify molten.consensus.no_std_raft_and_reliability_kernels]
 // r[verify molten.fabric_consistency.live_raft]
 #[hegel::test(test_cases = 64)]
 fn hegel_schedules_keep_one_leader_per_term_and_agree_on_committed_entries(tc: hegel::TestCase) {
-    let schedule = draw_schedule(&tc);
-    let mut group = Group::started();
+    assert_one_leader_per_term_and_agreement(StaticVoterCount::Three, &draw_schedule(&tc));
+}
+
+// r[verify molten.consensus.live_raft_static_voter_counts]
+#[hegel::test(test_cases = 64)]
+fn hegel_five_voter_schedules_keep_one_leader_per_term_and_agree_on_committed_entries(tc: hegel::TestCase) {
+    assert_one_leader_per_term_and_agreement(StaticVoterCount::Five, &draw_schedule(&tc));
+}
+
+fn assert_one_leader_per_term_and_agreement(voters: StaticVoterCount, schedule: &[Step]) {
+    let mut group = Group::started(voters);
     let mut leaders = std::collections::BTreeMap::<u64, String>::new();
     for step in schedule {
-        group.step(step);
+        group.step(*step);
         for node in group.nodes.iter().filter(|node| node.role == ReplicaRole::Leader) {
             let leader = leaders.entry(node.current_term).or_insert_with(|| node.node_id.clone());
             assert_eq!(leader, &node.node_id, "two leaders in term {}", node.current_term);

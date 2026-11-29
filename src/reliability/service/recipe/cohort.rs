@@ -1,4 +1,4 @@
-//! A disposable live cohort description lowered onto the three-node recipe.
+//! A disposable live cohort description lowered onto the three- or five-node recipe.
 //!
 //! An operator supplies one `molten.live-cohort.v1` document (sockets, the signed source binding
 //! and the register workload) and the public keys a campaign published ([`published`]). Every other
@@ -42,7 +42,9 @@ pub struct Description {
     pub workload: crate::live_reliability::profile::Register,
     pub tick_ms: u64,
     pub grant_lifetime_ms: u64,
-    pub members: [Member; 3],
+    /// Three members select `live-raft-static-v1`, five select `live-raft-static-5-v1`; any other
+    /// count is denied.
+    pub members: Vec<Member>,
 }
 
 /// One cohort member. `name` labels its key files and its controller authority root.
@@ -72,9 +74,7 @@ pub fn lower(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) ->
         .members
         .iter()
         .map(|member| node_input(cohort, member, keys))
-        .collect::<crate::error::Result<Vec<_>>>()?
-        .try_into()
-        .map_err(|_| super::invalid("a live cohort has exactly three members"))?;
+        .collect::<crate::error::Result<Vec<_>>>()?;
     let mut output = super::materialize(super::Input {
         run_id: cohort.run_id.clone(),
         group: group(cohort)?,
@@ -107,6 +107,7 @@ fn admit(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) -> cra
     let names = cohort.members.iter().map(|member| member.name.as_str()).collect::<std::collections::BTreeSet<_>>();
     let endpoints = cohort.members.iter().map(|member| member.endpoint.to_string()).collect::<Vec<_>>();
     if cohort.schema != SCHEMA
+        || crate::fabric_consistency::raft::admitted_voter_count(cohort.members.len()).is_none()
         || names.len() != cohort.members.len()
         || !names.iter().all(|name| is_label(name))
         || keys.members.keys().map(String::as_str).ne(names.iter().copied())
@@ -195,7 +196,7 @@ fn group(cohort: &Description) -> crate::error::Result<super::super::consensus::
         service_generation: 1,
         application_manifest_ref: label("application-manifest")?,
         engine_algorithm_profile: crate::fabric_consistency::raft::LIVE_RAFT_ALGORITHM_PROFILE.into(),
-        engine_implementation_profile: crate::fabric_consistency::raft::LIVE_RAFT_IMPLEMENTATION_PROFILE.into(),
+        engine_implementation_profile: implementation_profile(cohort)?.into(),
         membership_ref: label("membership")?,
         config_epoch: 1,
         placement_ref: label("placement")?,
@@ -207,6 +208,13 @@ fn group(cohort: &Description) -> crate::error::Result<super::super::consensus::
         max_command_bytes: 65_536,
         max_in_flight_operations: 32,
     })
+}
+
+/// The live Raft implementation profile the cohort's member count binds.
+fn implementation_profile(cohort: &Description) -> crate::error::Result<&'static str> {
+    crate::fabric_consistency::raft::admitted_voter_count(cohort.members.len())
+        .map(crate::fabric_consistency::raft::voter_count_implementation_profile)
+        .ok_or_else(|| super::invalid("a live cohort has exactly three or five members"))
 }
 
 fn registry(cohort: &Description) -> crate::error::Result<super::super::registry::RegistryAdmission> {

@@ -166,7 +166,8 @@ pub(super) fn final_quorum_evidence(
     evidence.check("validated-ref-matches-leader-ledger", validated.evidence_ref == recorded.evidence_ref);
     evidence.check(
         "acknowledgements-are-distinct-admitted-majority",
-        validated.acknowledgement_members.len() >= crate::fabric_consistency::raft::STATIC_QUORUM_COUNT
+        validated.acknowledgement_members.len()
+            >= crate::fabric_consistency::raft::majority_of(crate::fabric_consistency::raft::THREE_STATIC_VOTERS)
             && validated
                 .acknowledgement_members
                 .iter()

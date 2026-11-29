@@ -93,7 +93,7 @@ pub fn validate_replica_quorum(
 fn validated_quorum_member_sets(
     evidence: &ReplicaQuorum,
 ) -> crate::error::Result<(std::collections::BTreeSet<String>, Vec<String>)> {
-    if evidence.admitted_voters.len() != STATIC_VOTER_COUNT {
+    if super::admitted_voter_count(evidence.admitted_voters.len()).is_none() {
         return Err(crate::error::Failure::invalid_harness(
             "Raft quorum evidence does not bind the exact static voter count",
         ));
@@ -140,7 +140,7 @@ fn require_admitted_majority(
             "Raft quorum evidence contains an acknowledgement outside admitted membership",
         ));
     }
-    if acknowledgements.len() < STATIC_QUORUM_COUNT {
+    if acknowledgements.len() < super::majority_of(admitted.len()) {
         return Err(crate::error::Failure::invalid_harness(
             "Raft quorum evidence lacks the required distinct admitted acknowledgements",
         ));

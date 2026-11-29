@@ -83,9 +83,7 @@ pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::error::Result<Material
         .zip(&sockets)
         .zip(0u8..)
         .map(|((node_id, sockets), index)| node_input(node_id, index, sockets, source.binding_ref()))
-        .collect::<Vec<_>>()
-        .try_into()
-        .map_err(|_| invalid("the recipe takes exactly three nodes"))?;
+        .collect::<Vec<_>>();
     let workload = super::register::workload(&sockets);
     let mut output = super::super::recipe::materialize(recipe_input(nodes, workload.clone())?)?;
     let nodes = NODES
@@ -126,7 +124,7 @@ fn node_material(
 }
 
 fn recipe_input(
-    nodes: [super::super::recipe::NodeInput; 3],
+    nodes: Vec<super::super::recipe::NodeInput>,
     workload: crate::live_reliability::profile::Register,
 ) -> crate::error::Result<super::super::recipe::Input> {
     let now = now_ms()?;

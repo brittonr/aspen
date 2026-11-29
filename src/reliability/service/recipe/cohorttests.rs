@@ -1,4 +1,6 @@
-const NAMES: [&str; 3] = ["node-a", "node-b", "node-c"];
+const MEMBER_NAMES: [&str; 5] = ["node-a", "node-b", "node-c", "node-d", "node-e"];
+/// The three-member cohort's names.
+const NAMES: [&str; 3] = [MEMBER_NAMES[0], MEMBER_NAMES[1], MEMBER_NAMES[2]];
 
 fn workload(endpoints: Vec<String>) -> crate::live_reliability::profile::Register {
     let reference = |label: &str| super::identity(&serde_json::json!({ "cohort-test": label })).unwrap();
@@ -43,8 +45,8 @@ fn workload(endpoints: Vec<String>) -> crate::live_reliability::profile::Registe
 fn member(index: u8) -> super::cohort::Member {
     let host = format!("192.168.1.{}", index + 1);
     super::cohort::Member {
-        name: NAMES[usize::from(index)].into(),
-        node_id: format!("node:{}", NAMES[usize::from(index)]),
+        name: MEMBER_NAMES[usize::from(index)].into(),
+        node_id: format!("node:{}", MEMBER_NAMES[usize::from(index)]),
         endpoint: format!("{host}:7500").parse().unwrap(),
         peer_addr: format!("{host}:7400").parse().unwrap(),
         client_bind_addr: format!("{host}:7600").parse().unwrap(),
@@ -52,7 +54,12 @@ fn member(index: u8) -> super::cohort::Member {
 }
 
 pub(super) fn cohort() -> super::cohort::Description {
-    let members = [member(0), member(1), member(2)];
+    cohort_of(NAMES.len())
+}
+
+/// A cohort of the first `count` members.
+fn cohort_of(count: usize) -> super::cohort::Description {
+    let members = (0u8..).take(count).map(member).collect::<Vec<_>>();
     super::cohort::Description {
         schema: super::cohort::SCHEMA.into(),
         run_id: "cohort-test-run".into(),
@@ -79,7 +86,12 @@ pub(super) fn transport(name: &str) -> [u8; 32] {
 }
 
 fn index(name: &str) -> u8 {
-    NAMES.iter().zip(0u8..).find(|(candidate, _)| **candidate == name).map(|(_, index)| index).unwrap()
+    MEMBER_NAMES
+        .iter()
+        .zip(0u8..)
+        .find(|(candidate, _)| **candidate == name)
+        .map(|(_, index)| index)
+        .unwrap()
 }
 
 pub(super) fn public(secret: &[u8; 32]) -> String {
@@ -88,10 +100,15 @@ pub(super) fn public(secret: &[u8; 32]) -> String {
 
 /// The published public keys of the test campaign.
 pub(super) fn keys() -> super::cohort::published::PublicKeys {
+    keys_for(&NAMES)
+}
+
+/// The published public keys of a campaign of the members `names`.
+fn keys_for(names: &[&str]) -> super::cohort::published::PublicKeys {
     super::cohort::published::PublicKeys {
         operator: public(&OPERATOR),
         client: public(&CLIENT),
-        members: NAMES
+        members: names
             .iter()
             .map(|name| {
                 ((*name).into(), super::cohort::published::MemberKeys {
@@ -191,5 +208,25 @@ fn malformed_cohorts_and_keys_are_denied() {
     reused.members.get_mut("node-b").unwrap().probe = public(&probe("node-a"));
     for denied in [missing, shared, reused] {
         assert!(super::cohort::lower(&cohort(), &denied, now).is_err());
+    }
+}
+
+// r[verify molten.consensus.live_raft_static_voter_counts]
+#[test]
+fn five_member_cohort_lowers_onto_the_five_voter_profile_and_other_counts_are_denied() {
+    let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
+    let lowered = super::cohort::lower(&cohort_of(MEMBER_NAMES.len()), &keys_for(&MEMBER_NAMES), now).unwrap();
+    assert_eq!(lowered.grants.keys().map(String::as_str).collect::<Vec<_>>(), MEMBER_NAMES);
+    let three = super::cohort::lower(&cohort(), &keys(), now).unwrap();
+    assert_ne!(lowered.grants["node-a"].group_ref, three.grants["node-a"].group_ref, "the profile binds the group");
+    for name in MEMBER_NAMES {
+        let readiness = &lowered.readiness[name];
+        let grant_ref = crate::live_reliability::authority::grant_identity(&lowered.grants[name]).unwrap();
+        assert_eq!(readiness.state.grant_ref, grant_ref);
+    }
+    for count in [2, 4] {
+        let names = &MEMBER_NAMES[..count];
+        let error = super::cohort::lower(&cohort_of(count), &keys_for(names), now).expect_err("unadmitted count");
+        assert!(error.to_string().contains("not admitted"), "{count} members: {error}");
     }
 }

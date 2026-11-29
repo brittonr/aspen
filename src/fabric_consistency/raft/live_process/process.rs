@@ -14,11 +14,22 @@ impl ChildGuard {
         node_id: &str,
         mode: ChildMode,
     ) -> crate::error::Result<Self> {
+        Self::spawn_entry(executable, run_directory, node_id, mode, CHILD_TEST_FILTER)
+    }
+
+    /// Spawn this test executable running only the child entry test `filter`.
+    pub(super) fn spawn_entry(
+        executable: &std::path::Path,
+        run_directory: &std::path::Path,
+        node_id: &str,
+        mode: ChildMode,
+        filter: &str,
+    ) -> crate::error::Result<Self> {
         let log_path = run_directory.join(format!("{node_id}-child.log"));
         let stdout = std::fs::File::create(log_path).map_err(crate::error::Failure::from)?;
         let stderr = stdout.try_clone().map_err(crate::error::Failure::from)?;
         let child = std::process::Command::new(executable)
-            .args(["--exact", CHILD_TEST_FILTER, "--nocapture"])
+            .args(["--exact", filter, "--nocapture"])
             .env(CHILD_NODE_ENV, node_id)
             .env(CHILD_RUN_DIRECTORY_ENV, run_directory)
             .env(CHILD_MODE_ENV, mode.as_str())

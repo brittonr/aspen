@@ -23,7 +23,7 @@ pub(super) fn fresh_phase(
     launcher: &super::super::peer::Launcher,
     directory: &std::path::Path,
 ) -> crate::error::Result<Fresh> {
-    let mut peers = Vec::with_capacity(crate::fabric_consistency::raft::STATIC_VOTER_COUNT);
+    let mut peers = Vec::with_capacity(crate::fabric_consistency::raft::THREE_STATIC_VOTERS);
     for node_id in super::fixture::NODES {
         peers.push(launcher.spawn(&format!("{}{}{node_id}", super::ROLE_PREFIX, super::FRESH_ROLE), directory)?);
     }
@@ -59,7 +59,7 @@ pub(super) fn crash_and_recover(
         &directory.join(super::receipt::STALE_LEADER_FILE),
         &super::receipt::term_value(stale_term),
     )?;
-    let mut peers = Vec::with_capacity(crate::fabric_consistency::raft::STATIC_VOTER_COUNT);
+    let mut peers = Vec::with_capacity(crate::fabric_consistency::raft::THREE_STATIC_VOTERS);
     for node_id in super::fixture::NODES {
         peers.push(launcher.spawn(&format!("{}{}{node_id}", super::ROLE_PREFIX, super::RECOVER_ROLE), directory)?);
     }

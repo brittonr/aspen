@@ -40,7 +40,9 @@ pub fn is_production_denial(admitted: bool, decision_ref: &str) -> crate::error:
     Ok(!admitted && !decision.is_admitted() && decision.receipt_ref == decision_ref)
 }
 
-/// [`is_production_denial`] for a start plan's production fields.
+/// [`is_production_denial`] for a start plan's production fields, against the decision of the
+/// plan's own static voter count ([`super::production_admission_decision_for`]).
 pub fn is_plan_production_denial(plan: &super::ReplicaStartPlan) -> crate::error::Result<bool> {
-    is_production_denial(plan.production_admitted, &plan.production_admission_ref)
+    let decision = super::production_admission_decision_for(super::plan_voter_count(plan)?)?;
+    Ok(!plan.production_admitted && !decision.is_admitted() && decision.receipt_ref == plan.production_admission_ref)
 }

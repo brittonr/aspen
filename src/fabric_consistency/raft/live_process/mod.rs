@@ -12,8 +12,11 @@ mod process;
 mod receipt;
 mod recovered;
 
+mod quintet;
 use receipt::*;
 
+/// The voter count of the three-voter (`live-raft-static-v1`) distinct-process harness.
+const HARNESS_VOTERS: usize = THREE_STATIC_VOTERS;
 const CHILD_NODE_ENV: &str = "MOLTEN_LIVE_RAFT_CHILD_NODE";
 const CHILD_RUN_DIRECTORY_ENV: &str = "MOLTEN_LIVE_RAFT_RUN_DIRECTORY";
 const CHILD_MODE_ENV: &str = "MOLTEN_LIVE_RAFT_CHILD_MODE";
@@ -83,7 +86,7 @@ fn three_elects_commits_reads_and_catches_up() {
             .expect("node C child"),
     ];
     let child_process_ids = children.iter().map(process::ChildGuard::id).collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(child_process_ids.len(), STATIC_VOTER_COUNT);
+    assert_eq!(child_process_ids.len(), HARNESS_VOTERS);
     wait_for_nodes(&run_directory, "ready").expect("child readiness");
     write_signal(&run_directory.join(START_FILE), "start").expect("start signal");
     if let Err(error) = wait_for_file(&run_directory.join(LEADER_DONE_FILE)) {
@@ -113,7 +116,7 @@ fn three_elects_commits_reads_and_catches_up() {
     ];
     let recovered_process_ids =
         recovered.iter().map(process::ChildGuard::id).collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(recovered_process_ids.len(), STATIC_VOTER_COUNT);
+    assert_eq!(recovered_process_ids.len(), HARNESS_VOTERS);
     assert!(child_process_ids.is_disjoint(&recovered_process_ids));
     wait_for_nodes(&run_directory, "ready").expect("recovered child readiness");
     write_signal(&run_directory.join(RESTART_START_FILE), "restart-start").expect("restart election signal");

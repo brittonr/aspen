@@ -24,6 +24,13 @@ global-timeout = "30m"
 filter = 'package(molten) & test(/capability_qualification::products::(world|control_plane)::tests::/)'
 slow-timeout = { period = "60s", terminate-after = 4, grace-period = "10s" }
 
+# Reviewed budget for the five-voter loopback suite: five replica processes over real Iroh and
+# Redb, where each send to a SIGKILLed voter waits out one 10 s transport timeout (three such
+# steps) before a SIGKILL-and-restart phase. One scenario, no retry.
+[[profile.default.overrides]]
+filter = 'package(molten) & test(/fabric_consistency::raft::live_process::quintet::/)'
+slow-timeout = { period = "60s", terminate-after = 3, grace-period = "10s" }
+
 # The CI and deterministic aggregates select every workspace member through `all()`, so a new
 # kernel joins them without an edit; `scripts/ci-coverage.py nextest-scope` (run by the
 # `nextest-config` and `ci-coverage-audit` flake checks) evaluates each filter per member and

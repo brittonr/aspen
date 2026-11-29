@@ -14,6 +14,8 @@ const EXPECTED_INITIAL_EFFECT_COUNT: usize = 2;
 pub(super) const NODE_A: &str = "node-a";
 pub(super) const NODE_B: &str = "node-b";
 pub(super) const NODE_C: &str = "node-c";
+pub(super) const NODE_D: &str = "node-d";
+pub(super) const NODE_E: &str = "node-e";
 
 pub(super) fn test_ref(label: &str) -> String {
     crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fabric-consistency-live-test-ref", vec![
@@ -27,6 +29,15 @@ pub(crate) fn active_group() -> crate::fabric_consistency::Group {
 }
 
 pub(super) fn active_group_for(extension_id: &str, manifest_ref: &str) -> crate::fabric_consistency::Group {
+    active_group_bound(extension_id, manifest_ref, LIVE_RAFT_IMPLEMENTATION_PROFILE)
+}
+
+/// An active group whose engine is the live Raft `implementation_profile`.
+pub(super) fn active_group_bound(
+    extension_id: &str,
+    manifest_ref: &str,
+    implementation_profile: &str,
+) -> crate::fabric_consistency::Group {
     let declared = crate::fabric_consistency::canonical_group(
         crate::fabric_consistency::GroupInput {
             group_id: "group:live-raft".to_string(),
@@ -35,7 +46,7 @@ pub(super) fn active_group_for(extension_id: &str, manifest_ref: &str) -> crate:
             service_generation: SERVICE_GENERATION,
             application_manifest_ref: manifest_ref.to_string(),
             engine_algorithm_profile: LIVE_RAFT_ALGORITHM_PROFILE.to_string(),
-            engine_implementation_profile: LIVE_RAFT_IMPLEMENTATION_PROFILE.to_string(),
+            engine_implementation_profile: implementation_profile.to_string(),
             membership_ref: test_ref("membership"),
             config_epoch: CONFIG_EPOCH,
             placement_ref: test_ref("placement"),
@@ -122,11 +133,16 @@ fn profile(group: &crate::fabric_consistency::Group) -> ReplicaProfile {
     }
 }
 
+/// The group's static membership, unsorted: three voters, or five under the five-voter engine.
 fn membership(group: &crate::fabric_consistency::Group) -> StaticMembership {
+    let voters = match implementation_voter_count(&group.engine_implementation_profile) {
+        Some(StaticVoterCount::Five) => vec![NODE_C, NODE_A, NODE_E, NODE_B, NODE_D],
+        _ => vec![NODE_C, NODE_A, NODE_B],
+    };
     StaticMembership {
         membership_ref: group.membership_ref.clone(),
         config_epoch: group.config_epoch,
-        voters: vec![NODE_C.to_string(), NODE_A.to_string(), NODE_B.to_string()],
+        voters: voters.into_iter().map(str::to_string).collect(),
     }
 }
 

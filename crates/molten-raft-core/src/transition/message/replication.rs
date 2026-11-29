@@ -246,7 +246,7 @@ fn highest_quorum_index(state: &ReplicaState) -> u64 {
             .iter()
             .filter(|voter| support::match_index_for(state, voter) >= candidate)
             .count();
-        if replicated >= STATIC_QUORUM_COUNT {
+        if replicated >= state.membership.quorum_count() {
             return candidate;
         }
     }

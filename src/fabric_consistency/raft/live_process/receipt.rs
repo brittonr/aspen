@@ -39,7 +39,7 @@ pub(super) fn checkpoint_path(run_directory: &std::path::Path, node_id: &str) ->
     run_directory.join(format!("{node_id}-checkpoint.preserves"))
 }
 
-pub(super) fn read_checkpoint_receipts(run_directory: &std::path::Path) -> [Observation; STATIC_VOTER_COUNT] {
+pub(super) fn read_checkpoint_receipts(run_directory: &std::path::Path) -> [Observation; HARNESS_VOTERS] {
     [
         read(&checkpoint_path(run_directory, super::super::tests::NODE_A)).expect("node A checkpoint"),
         read(&checkpoint_path(run_directory, super::super::tests::NODE_B)).expect("node B checkpoint"),
@@ -47,7 +47,7 @@ pub(super) fn read_checkpoint_receipts(run_directory: &std::path::Path) -> [Obse
     ]
 }
 
-pub(super) fn read_terminal_receipts(run_directory: &std::path::Path) -> [Observation; STATIC_VOTER_COUNT] {
+pub(super) fn read_terminal_receipts(run_directory: &std::path::Path) -> [Observation; HARNESS_VOTERS] {
     [
         read(&path(run_directory, super::super::tests::NODE_A)).expect("node A terminal receipt"),
         read(&path(run_directory, super::super::tests::NODE_B)).expect("node B terminal receipt"),
@@ -98,7 +98,7 @@ fn parse_member_sequence(
     let members = value
         .collect_sequence()
         .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected sequence for {label}")))?;
-    if members.len() > STATIC_VOTER_COUNT {
+    if members.len() > HARNESS_VOTERS {
         return Err(crate::error::Failure::invalid_harness(format!("{label} exceeds the static voter bound")));
     }
     members.iter().map(|member| canonical::required_string(&member, label)).collect()
@@ -204,7 +204,7 @@ fn member_sequence_value(members: &[std::string::String]) -> preserves::IOValue 
     crate::preserves_rail::sequence(values)
 }
 
-pub(super) fn assert_active_receipts(receipts: &[Observation; STATIC_VOTER_COUNT]) {
+pub(super) fn assert_active_receipts(receipts: &[Observation; HARNESS_VOTERS]) {
     assert_distinct_identity(receipts);
     assert!(receipts.iter().all(|receipt| !receipt.clean_shutdown));
     assert!(receipts.iter().all(|receipt| receipt.recovery_ref.is_empty()));
@@ -227,7 +227,7 @@ pub(super) fn assert_active_receipts(receipts: &[Observation; STATIC_VOTER_COUNT
     assert_eq!(receipts[2].durable_snapshot_count, 1);
 }
 
-pub(super) fn assert_recovery_receipts(receipts: &[Observation; STATIC_VOTER_COUNT]) {
+pub(super) fn assert_recovery_receipts(receipts: &[Observation; HARNESS_VOTERS]) {
     assert_distinct_identity(receipts);
     for receipt in receipts {
         assert!(receipt.clean_shutdown);
@@ -270,10 +270,10 @@ pub(super) fn validate_commit_quorum(receipt: &Observation) -> crate::error::Res
     Ok(validated.evidence_ref)
 }
 
-fn assert_distinct_identity(receipts: &[Observation; STATIC_VOTER_COUNT]) {
+fn assert_distinct_identity(receipts: &[Observation; HARNESS_VOTERS]) {
     let process_ids = receipts.iter().map(|receipt| receipt.process_id).collect::<std::collections::BTreeSet<_>>();
     let endpoint_ids =
         receipts.iter().map(|receipt| &receipt.endpoint_identity).collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(process_ids.len(), STATIC_VOTER_COUNT);
-    assert_eq!(endpoint_ids.len(), STATIC_VOTER_COUNT);
+    assert_eq!(process_ids.len(), HARNESS_VOTERS);
+    assert_eq!(endpoint_ids.len(), HARNESS_VOTERS);
 }

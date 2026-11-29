@@ -8,7 +8,8 @@ use crate::model::*;
 /// The fabric ports a replica binds: transport, durable log, snapshot store, timer, entropy,
 /// membership, and placement.
 pub const REQUIRED_REPLICA_PORT_COUNT: usize = 7;
-/// The fewest effects that hold one complete static-replica step.
+/// The fewest effects that hold one complete three-voter step; larger groups add one per peer
+/// ([`StaticVoterCount::minimum_step_effects`]).
 pub const MINIMUM_LIVE_REPLICA_STEP_EFFECTS: usize = 6;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,11 +25,13 @@ pub struct ReplicaStartPlan {
     pub production_admission_ref: String,
 }
 
-/// The membership binding the consistency group admitted.
+/// The membership binding the consistency group admitted, with the static voter count its
+/// engine profile binds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MembershipBinding<'a> {
     pub membership_ref: &'a str,
     pub config_epoch: u64,
+    pub voter_count: StaticVoterCount,
 }
 
 const PROFILE_REFS: usize = 11;
@@ -49,7 +52,8 @@ fn profile_refs(profile: &ReplicaProfile) -> [(&str, &'static str); PROFILE_REFS
     ]
 }
 
-pub fn validate_profile(profile: &ReplicaProfile) -> crate::denial::Result<()> {
+/// Admit a replica profile for a group of `voter_count` static voters.
+pub fn validate_profile(profile: &ReplicaProfile, voter_count: StaticVoterCount) -> crate::denial::Result<()> {
     for (reference, label) in profile_refs(profile) {
         crate::denial::refs::validate_labelled_content_ref(reference, label)?;
     }
@@ -71,7 +75,7 @@ pub fn validate_profile(profile: &ReplicaProfile) -> crate::denial::Result<()> {
     if profile.max_message_entries == 0 || profile.max_message_entries > MAX_REPLICA_MESSAGE_ENTRIES {
         return Err(crate::denial::ReplicaError::Denied("live Raft message-entry bound is outside the admitted range"));
     }
-    if profile.max_effects_per_step < MINIMUM_LIVE_REPLICA_STEP_EFFECTS
+    if profile.max_effects_per_step < voter_count.minimum_step_effects()
         || profile.max_effects_per_step > MAX_REPLICA_EFFECTS
     {
         return Err(crate::denial::ReplicaError::Denied(
@@ -113,9 +117,10 @@ pub fn validate_membership(
     if membership.membership_ref != binding.membership_ref || membership.config_epoch != binding.config_epoch {
         return Err(crate::denial::ReplicaError::Denied("live Raft membership ref or configuration epoch is stale"));
     }
-    if membership.voters.len() != STATIC_VOTER_COUNT {
+    // r[impl molten.consensus.live_raft_static_voter_counts]
+    if membership.voters.len() != binding.voter_count.voter_total() {
         return Err(crate::denial::ReplicaError::VoterCount {
-            required: STATIC_VOTER_COUNT,
+            required: binding.voter_count.voter_total(),
         });
     }
     let mut unique = alloc::collections::BTreeSet::new();
