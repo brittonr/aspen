@@ -13,7 +13,9 @@ fn canonical_output(path: &std::path::Path, evidence: &molten::fabric_transport:
     Ok(())
 }
 
-fn retain_evidence(root: &std::path::Path, case: &str, output: Option<&std::path::Path>) -> TestResult {
+/// `claim` names what the retained child output is: same-host fixture output, or one case of a
+/// two-host run whose run manifest binds both hosts.
+fn retain_evidence(root: &std::path::Path, case: &str, output: Option<&std::path::Path>, claim: &str) -> TestResult {
     let Some(output) = output else {
         return Ok(());
     };
@@ -51,7 +53,7 @@ fn retain_evidence(root: &std::path::Path, case: &str, output: Option<&std::path
     let index = molten::preserves_rail::record("fabric-direct-stream-retained-index-v1", vec![
         molten::preserves_rail::string(case),
         molten::preserves_rail::sequence(artifacts),
-        molten::preserves_rail::string("native-child-output-not-two-host-or-kiln-qualification"),
+        molten::preserves_rail::string(claim),
     ]);
     std::fs::write(target.join("artifact-index.preserves"), molten::preserves_rail::canonical_bytes(&index)?)?;
     Ok(())

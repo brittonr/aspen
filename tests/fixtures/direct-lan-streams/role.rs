@@ -21,7 +21,7 @@ pub async fn run(config: config::RoleConfig) -> TestResult {
     let mut service = service::SocketService {
         path: socket_path,
         expected: config::request(config.generation)?,
-        peer: config::peer(is_client, config.generation)?,
+        peer: config::peer_for(&config, is_client, config.generation)?,
         revoked: revoked.clone(),
         opens: 0,
     };
@@ -95,7 +95,7 @@ async fn proxy(
         return Ok(molten::fabric_transport::direct::proxy(
             molten::fabric_transport::direct::Outbound {
                 input: config::client_input(config, endpoint)?,
-                peer: config::peer(true, config.client_generation)?,
+                peer: config::peer_for(config, true, config.client_generation)?,
                 bounds: config::bounds_for(&config.case),
                 request: config::request(config.client_generation)?,
                 clock: std::time::Instant::now,
@@ -105,7 +105,7 @@ async fn proxy(
         )
         .await?);
     }
-    let mut peer = config::peer(false, config.generation)?;
+    let mut peer = config::peer_for(config, false, config.generation)?;
     if config.case == "wrong-peer" {
         peer.endpoint_id = iroh::SecretKey::from_bytes(&[0x65; 32]).public().to_string();
     }

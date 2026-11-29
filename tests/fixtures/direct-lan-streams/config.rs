@@ -17,6 +17,22 @@ pub struct RoleConfig {
     pub client_generation: u64,
     pub bind_ip: std::net::IpAddr,
     pub bind_port: u16,
+    /// Two-host mode only: path, on the host running this role, of its own provisioned secret key.
+    pub secret_path: Option<std::path::PathBuf>,
+    /// Two-host mode only: both public EndpointIds, exchanged without either secret.
+    pub identities: Option<Identities>,
+}
+
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct Identities {
+    pub listener: String,
+    pub client: String,
+}
+
+impl Identities {
+    fn of(&self, is_client: bool) -> &str {
+        if is_client { &self.client } else { &self.listener }
+    }
 }
 
 pub fn bounds() -> molten::fabric_transport::DirectStreamBounds {
@@ -105,9 +121,46 @@ pub fn secret(is_client: bool) -> [u8; 32] {
     [if is_client { 0x29 } else { 0x47 }; 32]
 }
 
-pub fn capability(is_client: bool) -> TestResult<molten::fabric_transport::EndpointCapability> {
+/// Reads an independently provisioned 32-byte secret that only its owning user can read.
+pub fn read_secret(path: &std::path::Path) -> TestResult<[u8; 32]> {
+    let metadata = std::fs::symlink_metadata(path)?;
+    if !metadata.is_file() || metadata.len() != 32 {
+        return Err("provisioned secret must be a regular 32-byte file".into());
+    }
+    if metadata.permissions().mode() & 0o077 != 0 {
+        return Err("provisioned secret must not be group or world accessible".into());
+    }
+    Ok(<[u8; 32]>::try_from(std::fs::read(path)?.as_slice())?)
+}
+
+/// Same-host roles use the fixed fixture keys. Two-host roles read only their own host's secret and
+/// fail closed unless it derives the public identity the other host was given.
+pub fn secret_for(config: &RoleConfig, is_client: bool) -> TestResult<[u8; 32]> {
+    let (path, identities) = match (&config.secret_path, &config.identities) {
+        (None, None) => return Ok(secret(is_client)),
+        (Some(path), Some(identities)) => (path, identities),
+        _ => return Err("two-host role needs both its own secret and both public identities".into()),
+    };
+    let secret = read_secret(path)?;
+    if iroh::SecretKey::from_bytes(&secret).public().to_string() != identities.of(is_client) {
+        return Err("provisioned secret does not derive this role's exchanged public identity".into());
+    }
+    Ok(secret)
+}
+
+pub fn identity_for(config: &RoleConfig, is_client: bool) -> String {
+    match &config.identities {
+        Some(identities) => identities.of(is_client).to_owned(),
+        None => identity(is_client),
+    }
+}
+
+pub fn capability_for(
+    config: &RoleConfig,
+    is_client: bool,
+) -> TestResult<molten::fabric_transport::EndpointCapability> {
     Ok(molten::fabric_transport::EndpointCapability::from_secret_bytes(
-        secret(is_client),
+        secret_for(config, is_client)?,
         reference(if is_client {
             "direct-stream-client-capability"
         } else {
@@ -126,8 +179,24 @@ pub fn request(generation: u64) -> molten::fabric::FabricPortResult<molten::fabr
 }
 
 pub fn peer(is_client: bool, generation: u64) -> TestResult<molten::fabric_transport::DirectPeerBinding> {
+    peer_with(identity(!is_client), is_client, generation)
+}
+
+pub fn peer_for(
+    config: &RoleConfig,
+    is_client: bool,
+    generation: u64,
+) -> TestResult<molten::fabric_transport::DirectPeerBinding> {
+    peer_with(identity_for(config, !is_client), is_client, generation)
+}
+
+fn peer_with(
+    endpoint_id: String,
+    is_client: bool,
+    generation: u64,
+) -> TestResult<molten::fabric_transport::DirectPeerBinding> {
     Ok(molten::fabric_transport::DirectPeerBinding {
-        endpoint_id: identity(!is_client),
+        endpoint_id,
         peer_context_ref: reference("direct-stream-peer-context")?,
         service_id: SERVICE_ID.to_owned(),
         alpn: ALPN.to_owned(),
@@ -144,7 +213,7 @@ pub fn listener_input(config: &RoleConfig) -> TestResult<molten::fabric_transpor
     Ok(molten::fabric_transport::ListenerInput {
         profile: profile(&config.case)?,
         protocol: protocol(config.generation, &config.case)?,
-        capability: capability(false)?,
+        capability: capability_for(config, false)?,
         bind_addr: std::net::SocketAddr::new(config.bind_ip, config.bind_port),
         listener_identity_ref: reference("direct-stream-listener")?,
         expected_peer_context_ref: reference("direct-stream-peer-context")?,
@@ -163,7 +232,7 @@ pub fn listener_input(config: &RoleConfig) -> TestResult<molten::fabric_transpor
         admitted_peers: std::collections::BTreeMap::from([(
             "direct-stream-client".to_owned(),
             molten::fabric_transport::AdmittedPeer {
-                public_endpoint_identity: format!("iroh:{}", identity(true)),
+                public_endpoint_identity: format!("iroh:{}", identity_for(config, true)),
                 peer_context_ref: reference("direct-stream-peer-context")?,
             },
         )]),
@@ -178,7 +247,7 @@ pub fn client_input(
     Ok(molten::fabric_transport::ClientInput {
         profile: profile(&config.case)?,
         protocol: protocol(config.client_generation, &config.case)?,
-        capability: capability(true)?,
+        capability: capability_for(config, true)?,
         bind_addr: std::net::SocketAddr::new(config.bind_ip, 0),
         expected: molten::fabric_transport::ExpectedEndpointBinding {
             profile_id: d.profile_id.clone(),

@@ -189,6 +189,15 @@ class IgnoredTestAuditTests(Fixture):
         self.inventory(category="nvme-device", disposition="environment-blocked", prerequisite="physical NVMe")
         self.assertEqual(self.audit(), (0, []))
 
+    def test_two_host_lan_test_is_environment_blocked_never_a_same_host_rail(self):
+        self.source('#[ignore = "needs two hosts"]')
+        self.inventory(category="two-host-lan", disposition="environment-blocked", prerequisite="two LAN hosts")
+        self.assertEqual(self.audit(), (0, []))
+        self.inventory(category="two-host-lan", disposition="rail", rail="nix:some-rail", selector="selected_case", prerequisite="x")
+        self.assertEqual(
+            self.audit(), (1, ["ignored-test-disposition-not-allowed:src/lib.rs::selected_case:two-host-lan:rail"])
+        )
+
     def test_unlisted_and_unjustified_ignored_test_denies(self):
         self.source("#[ignore]")
         write(self.root, "config/testing/ignored-tests.toml", "")
