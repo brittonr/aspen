@@ -92,6 +92,24 @@ The TLA+ instance and the Rust fault corpus have different finite bounds and are
 
 `verification/tla/ConsensusFastPath.qnt` and `tests/fastpathquint.rs` separately replay the real pure recovery, admission and ledger functions, including rejected transitions and a patch-mutated Rust mixed-view guard in an isolated source build. This bounded API-conformance lane does not replace TLC/TLA-ts, establish TLA+/Quint equivalence or implement a second consensus engine. Optional Veil remains unselected; no Lean result is synthesized.
 
+## Acceleration descriptor boundary
+
+The open change `add-consensus-fast-path-acceleration` adds pure kernels for a future acceleration profile under `molten_fastpath_core::acceleration`. They are default-off and production-denied, and they contain no live shell.
+
+- **Descriptor.** [`config/consensus-fastpath/acceleration-contracts.ncl`](../config/consensus-fastpath/acceleration-contracts.ncl) types a descriptor that binds the acceleration identity and generation to the exact base engine `raft`/`live-raft-static-v1` and its implementation ref. It also binds the compatibility cohort, conflict-classifier contract, quorum and recovery obligations, static crash-fault capabilities, replicas and placement, environment, resource bounds, routing profile, evidence refs, enablement, fallback, rollback posture, and the required non-claims. Every field is required and none has a default. The checked descriptors in [`acceleration-profile.ncl`](../config/consensus-fastpath/acceleration-profile.ncl) are disabled and scoped to model or simulation. [`negative-acceleration.ncl`](../config/consensus-fastpath/negative-acceleration.ncl) holds fixtures that must fail.
+- **Composite admission.** `compose::admit_acceleration` returns `BaseOnly` when nothing is selected, and only `Admitted` emits fast-path traffic. It denies, or falls back when typed policy permits, for any of these:
+  - a silently defaulted selection, or an unknown, stale, or disabled descriptor;
+  - incomplete evidence;
+  - a wrong base, membership, command domain, or environment;
+  - a base without a live engine;
+  - base receive/propose/execute reordering;
+  - unsupported capabilities, fallback substitution, or claim overreach.
+
+  Only unavailability (disabled, stale, or evidence-incomplete) may fall back.
+- **Production boundary.** Live and production selections always deny. Production reads the base decision through `warrant::BaseProductionAdmissionPort`. That port is reserved for the decision receipt of `admit-live-raft-production-cohort`, and its only implementation, `UnreceiptedBaseProduction`, denies every request. Even a matching receipt leaves production denied, because the acceleration's own production admission does not exist.
+- **Conflict contract.** `charter` binds a closed, pure classifier (`point-key-v1`) to exact application and command schemas. Schema drift, unresolved shapes, an invalid contract, and an over-bound in-flight set all fall back. Independence only permits a fast attempt; it never grants a commit. The fixture verifier reports false non-conflicts.
+- **Dual paths.** `tether` binds the fast and original paths to one canonical operation, which includes the fencing epoch, and names any field that differs. It delivers one normalized outcome per session operation and keeps the winning path, proposer, and views engine-private.
+
 ## Evidence and non-claims
 
 Canonical readback records the profile, source revision, finite coverage, first divergence, invariant results, and unexplored alternatives.

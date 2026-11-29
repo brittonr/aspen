@@ -1,0 +1,245 @@
+//! Pure composite compatibility and admission of an acceleration descriptor against the running
+//! group's exact base engine.
+//!
+//! Admission is opt-in and fail-closed. No selection leaves the base engine unwrapped; a group
+//! manifest must select the descriptor explicitly; a silently defaulted, unknown, stale,
+//! disabled, evidence-incomplete, wrong-base, wrong-membership, wrong-command-domain,
+//! live-incompatible, or over-claiming descriptor never activates. Live and production selections
+//! always deny while the live shell and production admission are unestablished.
+
+mod checks;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EvidenceKind {
+    Model,
+    ConflictFixtures,
+    BaseOrdering,
+    BaseLiveEngine,
+    Simulation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Capability {
+    DynamicMembership,
+    LeadershipTransfer,
+    ByzantineFaults,
+    InteractiveTransactions,
+    CrossGroupAtomicity,
+    CommandClass,
+    ReadMode,
+    ReplicaCount,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CompatibilityIssue {
+    /// The acceleration's own production admission (task 16) is unimplemented.
+    AccelerationProductionUnadmitted,
+    BaseNotProductionAdmitted,
+    BaseOrdering(crate::envelope::ProfileIssue),
+    BaseProductionReceiptMismatch,
+    ClaimOverreach,
+    ConflictContract(super::charter::ClassifierContractIssue),
+    Disabled,
+    EmptyField(&'static str),
+    EvidenceIncomplete(EvidenceKind),
+    FallbackSubstitution,
+    LiveIncompatible,
+    LiveSelectionDenied,
+    RecoveryPolicyIncomplete,
+    ResourceEnvelopeUnbounded,
+    SilentlyDefaulted,
+    Stale,
+    Unknown,
+    UnsupportedCapability(Capability),
+    UnsupportedSchema,
+    WrongBase,
+    WrongCommandDomain,
+    WrongEnvironment,
+    WrongMembership,
+}
+
+impl CompatibilityIssue {
+    /// Issues that mean "acceleration unavailable here" rather than "descriptor misbound"; only
+    /// these may fall back to the base path, and only when the descriptor's policy permits it.
+    pub fn permits_fallback(self) -> bool {
+        matches!(self, Self::Disabled | Self::Stale | Self::EvidenceIncomplete(_))
+    }
+}
+
+impl core::fmt::Display for CompatibilityIssue {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let code = match self {
+            Self::BaseOrdering(issue) => return write!(formatter, "base-ordering:{issue}"),
+            Self::ConflictContract(issue) => return write!(formatter, "conflict-contract:{issue}"),
+            Self::EmptyField(field) => return write!(formatter, "empty-field:{field}"),
+            Self::EvidenceIncomplete(kind) => return write!(formatter, "evidence-incomplete:{kind:?}"),
+            Self::UnsupportedCapability(capability) => {
+                return write!(formatter, "unsupported-capability:{capability:?}");
+            }
+            Self::AccelerationProductionUnadmitted => "acceleration-production-unadmitted",
+            Self::BaseNotProductionAdmitted => "base-not-production-admitted",
+            Self::BaseProductionReceiptMismatch => "base-production-receipt-mismatch",
+            Self::ClaimOverreach => "claim-overreach",
+            Self::Disabled => "disabled",
+            Self::FallbackSubstitution => "fallback-substitution",
+            Self::LiveIncompatible => "live-incompatible",
+            Self::LiveSelectionDenied => "live-selection-denied",
+            Self::RecoveryPolicyIncomplete => "recovery-policy-incomplete",
+            Self::ResourceEnvelopeUnbounded => "resource-envelope-unbounded",
+            Self::SilentlyDefaulted => "silently-defaulted",
+            Self::Stale => "stale",
+            Self::Unknown => "unknown",
+            Self::UnsupportedSchema => "unsupported-schema",
+            Self::WrongBase => "wrong-base",
+            Self::WrongCommandDomain => "wrong-command-domain",
+            Self::WrongEnvironment => "wrong-environment",
+            Self::WrongMembership => "wrong-membership",
+        };
+        formatter.write_str(code)
+    }
+}
+
+impl core::error::Error for CompatibilityIssue {}
+
+/// The running base engine, as observed from its admitted start plan and evidence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BaseEngineObservation {
+    pub identity: super::blueprint::BaseEngineIdentity,
+    pub live_engine: bool,
+    pub ordering: crate::envelope::BaseOrderingPrerequisites,
+    pub ordering_evidence_ref: alloc::string::String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupObservation {
+    pub base: BaseEngineObservation,
+    pub membership: alloc::collections::BTreeSet<alloc::string::String>,
+    pub application_schema_ref: alloc::string::String,
+    pub command_schema_ref: alloc::string::String,
+    pub environment_ref: alloc::string::String,
+}
+
+/// A registered acceleration and its current generation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogEntry {
+    pub identity: super::blueprint::ProfileIdentity,
+    pub current_generation: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupSelection<'a> {
+    Absent,
+    /// The group manifest names this descriptor.
+    Explicit(&'a super::blueprint::AccelerationDescriptor),
+    /// A registry or inherited default supplied the descriptor; acceleration is opt-in only.
+    Defaulted(&'a super::blueprint::AccelerationDescriptor),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct AdmissionInput<'a> {
+    pub selection: GroupSelection<'a>,
+    pub group: &'a GroupObservation,
+    pub catalog: &'a [CatalogEntry],
+}
+
+/// The exact composite: the base engine stays the original and recovery path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdmittedComposite {
+    pub acceleration: super::blueprint::ProfileIdentity,
+    pub base: super::blueprint::BaseEngineIdentity,
+    pub selection: crate::envelope::SelectionMode,
+    pub membership: alloc::collections::BTreeSet<alloc::string::String>,
+    pub quorums: crate::envelope::DerivedQuorums,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AccelerationDecision {
+    /// No acceleration selected: the base engine runs unwrapped.
+    BaseOnly,
+    Admitted(AdmittedComposite),
+    /// Acceleration unavailable and typed policy permits the base path; no fast-path traffic.
+    FallbackToBase(alloc::vec::Vec<CompatibilityIssue>),
+    Denied(alloc::vec::Vec<CompatibilityIssue>),
+}
+
+impl AccelerationDecision {
+    pub fn emits_fast_path_traffic(&self) -> bool {
+        matches!(self, Self::Admitted(_))
+    }
+
+    pub fn issues(&self) -> &[CompatibilityIssue] {
+        match self {
+            Self::FallbackToBase(issues) | Self::Denied(issues) => issues,
+            Self::BaseOnly | Self::Admitted(_) => &[],
+        }
+    }
+}
+
+// r[impl molten.consensus.fast_path_acceleration.profile]
+// r[impl molten.consensus.fast_path_acceleration.compatibility]
+// r[impl molten.consensus.fast_path_acceleration.base_prerequisites]
+// r[impl molten.consensus.fast_path_acceleration.production_admission]
+pub fn admit_acceleration<P: super::warrant::BaseProductionAdmissionPort>(
+    input: &AdmissionInput<'_>,
+    production: &P,
+) -> AccelerationDecision {
+    let (descriptor, is_explicit) = match input.selection {
+        GroupSelection::Absent => return AccelerationDecision::BaseOnly,
+        GroupSelection::Explicit(descriptor) => (descriptor, true),
+        GroupSelection::Defaulted(descriptor) => (descriptor, false),
+    };
+    let mut issues = checks::descriptor_issues(descriptor);
+    issues.extend(checks::catalog_issue(descriptor, input.catalog));
+    issues.extend(checks::group_issues(descriptor, input.group));
+    issues.extend(checks::selection_issues(descriptor, production));
+    if !is_explicit {
+        issues.push(CompatibilityIssue::SilentlyDefaulted);
+    }
+    issues.sort();
+    issues.dedup();
+    decide(descriptor, input.group, issues)
+}
+
+fn decide(
+    descriptor: &super::blueprint::AccelerationDescriptor,
+    group: &GroupObservation,
+    issues: alloc::vec::Vec<CompatibilityIssue>,
+) -> AccelerationDecision {
+    let quorums = u32::try_from(group.membership.len()).ok().and_then(crate::envelope::derive_quorums);
+    if let (true, Some(quorums)) = (issues.is_empty(), quorums) {
+        return AccelerationDecision::Admitted(AdmittedComposite {
+            acceleration: descriptor.identity.clone(),
+            base: descriptor.base.clone(),
+            selection: descriptor.environment.selection,
+            membership: group.membership.clone(),
+            quorums,
+        });
+    }
+    let is_fallback_policy = matches!(descriptor.fallback, super::blueprint::FallbackPolicy::OriginalPath { .. });
+    let is_unavailable_only = !issues.is_empty() && issues.iter().all(|issue| issue.permits_fallback());
+    if is_fallback_policy && is_unavailable_only {
+        AccelerationDecision::FallbackToBase(issues)
+    } else {
+        AccelerationDecision::Denied(issues)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PathAvailability {
+    pub base_available: bool,
+    pub fast_available: bool,
+}
+
+/// Base and fast-path availability are reported separately: a three-replica composite loses its
+/// fast path with one replica while the base majority remains available.
+// r[impl molten.consensus.fast_path_acceleration.compatibility]
+pub fn path_availability(
+    composite: &AdmittedComposite,
+    reachable: &alloc::collections::BTreeSet<alloc::string::String>,
+) -> PathAvailability {
+    let live = composite.membership.intersection(reachable).count();
+    PathAvailability {
+        base_available: live >= composite.quorums.majority,
+        fast_available: live >= composite.quorums.superquorum,
+    }
+}

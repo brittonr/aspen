@@ -1,19 +1,26 @@
 #![cfg_attr(not(test), no_std)]
 
-//! Pure bounded design model of Aspen's blocked consensus fast-path acceleration.
+//! Pure bounded design model of Aspen's blocked consensus fast-path acceleration, and the pure
+//! descriptor, compatibility, conflict-contract, and dual-path identity kernels of its
+//! default-off, production-denied acceleration profile.
 //!
 //! The crate owns the model profile admission and derived quorums, the conflict contract,
 //! stable-view fast admission with its proposer-promise and proposer-acknowledgement guards,
 //! the view-change recovery transitions, the session-keyed application ledger, the bounded
-//! fault corpus, and the model-only evidence vocabulary. It has no filesystem, process,
-//! network, clock, Tokio, Iroh, Redb, Wasmtime, or Preserves dependency. The `molten` shell
-//! (`src/fabric_consistency/fastpath/`) re-exports it at the historical facade path and maps
-//! each typed [`Rejection`] into a classified `Failure`.
+//! fault corpus, and the model-only evidence vocabulary. Its `acceleration` module owns typed
+//! acceleration descriptors (`blueprint`), composite admission against the running base engine
+//! (`compose`), the extension-owned conflict-classifier contract (`charter`), dual-path identity
+//! binding and normalized outcomes (`tether`), and the base production-admission input port
+//! (`warrant`). It
+//! has no filesystem, process, network, clock, Tokio, Iroh, Redb, Wasmtime, or Preserves
+//! dependency. The `molten` shell (`src/fabric_consistency/fastpath/`) re-exports the model at
+//! the historical facade path and maps each typed [`Rejection`] into a classified `Failure`.
 // r[impl molten.consensus.no_std_raft_and_reliability_kernels]
 // r[impl molten.project.tier1_no_std_kernel_crates]
 
 extern crate alloc;
 
+pub mod acceleration;
 pub mod commute;
 pub mod envelope;
 pub mod hazard;
@@ -30,7 +37,10 @@ mod tests;
 /// typed reason survives until that outer boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rejection {
+    Acceleration(crate::acceleration::compose::CompatibilityIssue),
+    Classifier(crate::acceleration::charter::ClassifierContractIssue),
     Conflict(crate::commute::ConflictContractIssue),
+    DualPath(crate::acceleration::tether::DualPathIssue),
     Fault(crate::hazard::FaultScenarioIssue),
     Ledger(crate::quorate::LedgerIssue),
     Profile(crate::envelope::ProfileIssue),
@@ -40,7 +50,10 @@ pub enum Rejection {
 impl core::fmt::Display for Rejection {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
+            Self::Acceleration(issue) => write!(formatter, "acceleration-compatibility:{issue}"),
+            Self::Classifier(issue) => write!(formatter, "conflict-classifier:{issue}"),
             Self::Conflict(issue) => write!(formatter, "conflict-contract:{issue}"),
+            Self::DualPath(issue) => write!(formatter, "dual-path:{issue}"),
             Self::Fault(issue) => write!(formatter, "fault-scenario:{issue}"),
             Self::Ledger(issue) => write!(formatter, "application-ledger:{issue}"),
             Self::Profile(issue) => write!(formatter, "model-profile:{issue}"),
@@ -52,12 +65,33 @@ impl core::fmt::Display for Rejection {
 impl core::error::Error for Rejection {
     fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
         match self {
+            Self::Acceleration(issue) => Some(issue),
+            Self::Classifier(issue) => Some(issue),
             Self::Conflict(issue) => Some(issue),
+            Self::DualPath(issue) => Some(issue),
             Self::Fault(issue) => Some(issue),
             Self::Ledger(issue) => Some(issue),
             Self::Profile(issue) => Some(issue),
             Self::Recovery(issue) => Some(issue),
         }
+    }
+}
+
+impl From<crate::acceleration::compose::CompatibilityIssue> for Rejection {
+    fn from(issue: crate::acceleration::compose::CompatibilityIssue) -> Self {
+        Self::Acceleration(issue)
+    }
+}
+
+impl From<crate::acceleration::charter::ClassifierContractIssue> for Rejection {
+    fn from(issue: crate::acceleration::charter::ClassifierContractIssue) -> Self {
+        Self::Classifier(issue)
+    }
+}
+
+impl From<crate::acceleration::tether::DualPathIssue> for Rejection {
+    fn from(issue: crate::acceleration::tether::DualPathIssue) -> Self {
+        Self::DualPath(issue)
     }
 }
 
