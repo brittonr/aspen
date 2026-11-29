@@ -1,7 +1,7 @@
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 //! One row per audit deny condition: each row stores an execution gate whose links break exactly
 //! the condition it names, and the audit must report exactly that row's diagnostics. The texts are
-//! the pre-extraction shell's (`src/retention/parts/mod/p016/body.rs` at 054b09732).
+//! the pre-extraction shell's (shard `parts/mod/p016` of `src/retention/` at 054b09732).
 
 use super::forge::*;
 use super::*;

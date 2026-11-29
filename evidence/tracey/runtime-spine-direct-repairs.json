@@ -87,7 +87,7 @@
       "implementation_path": "src/preserves/parts/rail/p008/body.rs",
       "requirement_id": "molten.preserves_value_inspection.ambient_token_denial",
       "source_area": "preserves_value_inspection",
-      "verification_path": "src/job/parts/dag/tests/m000/p009/body.rs"
+      "verification_path": "src/job/dag/tests/graphs.rs"
     },
     {
       "evidence_scope": "nested sensitive record and symbol detection",

@@ -1,7 +1,7 @@
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 //! One row per lifecycle deny condition: each row edits one field of one step of a passing flow
 //! (or drops steps), and the verdict must carry exactly that row's diagnostics. The texts are the
-//! pre-extraction shell's (`src/retention/parts/mod/p017/body.rs` at 054b09732).
+//! pre-extraction shell's (shard `parts/mod/p017` of `src/retention/` at 054b09732).
 
 use super::*;
 

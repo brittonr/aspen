@@ -21,66 +21,66 @@
   "repairs": [
     {
       "evidence_scope": "manifest read and verification before handler execution with missing-content denial",
-      "implementation_path": "src/job/parts/dag/p014/body.rs",
+      "implementation_path": "src/job/dag/blobs/handlers.rs",
       "requirement_id": "molten.blob_ref_jobs.content_verification",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p000/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     },
     {
       "evidence_scope": "positive local submit-fetch-verify-run-complete test and negative pre-run denial tests",
-      "implementation_path": "src/job/parts/dag/p003/body.rs",
+      "implementation_path": "src/job/dag/blobs/handlers.rs",
       "requirement_id": "molten.blob_ref_jobs.local_tests",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p000/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     },
     {
       "evidence_scope": "deterministic local fetch-verify-handler-output worker path",
-      "implementation_path": "src/job/parts/dag/p003/body.rs",
+      "implementation_path": "src/job/dag/blobs/handlers.rs",
       "requirement_id": "molten.blob_ref_jobs.local_worker",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p000/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     },
     {
       "evidence_scope": "inline executable, input, and dataset token denial before execution",
-      "implementation_path": "src/job/parts/dag/p021/body.rs",
+      "implementation_path": "src/job/dag/facade/intake.rs",
       "requirement_id": "molten.blob_ref_jobs.no_inline_large_bytes",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p000/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     },
     {
       "evidence_scope": "canonical content-ref-only job submission artifact",
-      "implementation_path": "src/job/parts/dag/p003/body.rs",
+      "implementation_path": "src/job/dag/facade/intake.rs",
       "requirement_id": "molten.blob_ref_jobs.payload_model",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p000/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     },
     {
       "evidence_scope": "bounded Hegel inline-token denial, verification-before-run, pin, and cleanup coverage",
-      "implementation_path": "src/job/parts/dag/p003/body.rs",
+      "implementation_path": "src/job/dag/blobs/handlers.rs",
       "requirement_id": "molten.blob_ref_jobs.property_tests",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p004/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     },
     {
       "evidence_scope": "explicit policy, provenance, and effect refs required for passing execution evidence",
-      "implementation_path": "src/job/parts/dag/p013/body.rs",
+      "implementation_path": "crates/molten-job-dag-core/src/outcomes/payloads.rs",
       "requirement_id": "molten.blob_ref_jobs.provenance_policy",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p000/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     },
     {
       "evidence_scope": "canonical pass and deny receipts bind submission, fetch, verification, pins, cleanup, and outputs",
-      "implementation_path": "src/job/parts/dag/p014/body.rs",
+      "implementation_path": "crates/molten-job-dag-core/src/outcomes/payloads.rs",
       "requirement_id": "molten.blob_ref_jobs.receipts",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p000/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     },
     {
       "evidence_scope": "active content pinning and cleanup receipt orchestration",
-      "implementation_path": "src/job/parts/dag/p003/body.rs",
+      "implementation_path": "src/job/dag/blobs/handlers.rs",
       "requirement_id": "molten.blob_ref_jobs.retention_pins",
       "source_area": "blob_ref_jobs",
-      "verification_path": "src/job/parts/dag/tests/m000/p000/body.rs"
+      "verification_path": "src/job/dag/tests/chunks.rs"
     }
   ],
   "runtime_spine_after": 419,

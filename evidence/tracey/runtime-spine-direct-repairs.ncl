@@ -107,7 +107,7 @@ let manifest | Manifest = {
       requirement_id = "molten.preserves_value_inspection.ambient_token_denial",
       source_area = "preserves_value_inspection",
       implementation_path = "src/preserves/parts/rail/p008/body.rs",
-      verification_path = "src/job/parts/dag/tests/m000/p009/body.rs",
+      verification_path = "src/job/dag/tests/graphs.rs",
       evidence_scope = "structural ambient job-token denial before job admission",
     },
     {

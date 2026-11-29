@@ -1,7 +1,7 @@
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 //! One row per execution-gate deny condition: each row forges exactly the link it names from a
 //! passing chain, and the gate must report exactly that row's diagnostics. The texts are the
-//! pre-extraction shell's (`src/retention/parts/mod/p015/body.rs` at 054b09732).
+//! pre-extraction shell's (shard `parts/mod/p015` of `src/retention/` at 054b09732).
 
 use super::forge::*;
 use super::*;
