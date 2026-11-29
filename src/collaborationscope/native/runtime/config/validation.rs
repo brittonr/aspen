@@ -14,7 +14,7 @@ fn identities(
     installation: &super::super::super::Installation,
     time: &crate::fabric_time::AdmittedTimeProfile,
 ) -> crate::error::Result<()> {
-    if plan.production_admitted
+    if !crate::fabric_consistency::raft::is_plan_production_denial(plan)?
         || input.installation_ref != crate::preserves_rail::canonical_hash(&installation.status_value())?
         || !input.group.policy_refs.contains(&input.policy_ref)
         || input.resource_ref != input.group.resource_profile_ref

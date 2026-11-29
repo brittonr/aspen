@@ -33,11 +33,14 @@ pub struct Verified {
     pub signed_probe: super::authority::SignedProbe,
     pub experimental_ready: bool,
     pub production_admitted: bool,
+    /// The live Raft production-admission decision receipt `production_admitted` was read from.
+    pub production_admission_ref: String,
 }
 
 pub fn verify(input: Input<'_>) -> crate::error::Result<Verified> {
     let grant = super::authority::load(input.root)?;
     validate_descriptor(&grant, &input)?;
+    let production = crate::fabric_consistency::raft::production_admission_decision()?;
     let before = current::read(input.root, input.health_path)?;
     if before.source_binding_ref != input.source_binding_ref {
         return Err(denied("readiness source binding differs from independently expected source"));
@@ -81,7 +84,8 @@ pub fn verify(input: Input<'_>) -> crate::error::Result<Verified> {
         probe_ref: super::profile::canonical_ref(&signed).map_err(|_| denied("probe encoding"))?,
         signed_probe: signed,
         experimental_ready: true,
-        production_admitted: false,
+        production_admitted: production.is_admitted(),
+        production_admission_ref: production.receipt_ref,
     })
 }
 

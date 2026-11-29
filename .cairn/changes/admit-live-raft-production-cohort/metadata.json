@@ -1,0 +1,13 @@
+{
+  "depends_on": [
+    "fabric-consistency-service-runtime",
+    "repair-live-raft-liveness-safety-and-transport-auth"
+  ],
+  "groups": ["current"],
+  "status": "blocked",
+  "workflow_profile": {
+    "id": "spec-driven",
+    "source": "change_create",
+    "version": 1
+  }
+}

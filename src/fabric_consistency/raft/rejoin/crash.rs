@@ -222,6 +222,9 @@ fn replay_after_crash(scenario: &CommittedTail, repaired: &ReplicaTransition) ->
             initial_effects: Vec::new(),
             port_binding_refs: Vec::new(),
             production_admitted: false,
+            production_admission_ref: crate::fabric_consistency::raft::production_admission_decision()
+                .expect("production decision")
+                .receipt_ref,
         })
         .expect("restart after the crash");
     assert!(matches!(recovered.start_plan.state.rejoin, ReplicaRejoin::Recovering(_)));

@@ -173,7 +173,10 @@ async fn checkpoint(
                 .await,
         )?;
     }
-    if node.service.production_admitted() {
+    if !crate::fabric_consistency::raft::is_production_denial(
+        node.service.production_admitted(),
+        node.service.production_admission_ref(),
+    )? {
         return Err(invalid("experimental service was production promoted"));
     }
     write(&file(root, phase, node_id, "state"), &state)?;
