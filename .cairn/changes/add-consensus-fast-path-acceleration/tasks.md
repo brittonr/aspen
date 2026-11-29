@@ -87,3 +87,24 @@ Commands, all on leviathan except the local fmt and Cairn runs:
 - `anix build .#checks.x86_64-linux.consensus-fastpath-model-profile .#checks.x86_64-linux.molten-fastpath-core-no-std`: both built.
 - `cargo fmt --all`, run locally: clean.
 - `cairn validate --root . --policy …/cairn-policy.json --strict`, run locally: `valid: true`. The `cairn gate proposal|design|tasks add-consensus-fast-path-acceleration` gates are also valid.
+
+## Verification (2026-11-29, slice B: routing policy, task 10 pure part)
+
+Task 10 stays unchecked: its thin telemetry shell belongs to slice E (live shell). This slice adds the typed profiles and the pure decision core.
+
+- **Nickel.** `config/consensus-fastpath/routing-{contracts,profile,negative}.ncl`. `original_only` (`original-only-routing-v1`, the only routing default, and the `routing_profile_ref` of both descriptors) and a disabled `adaptive_loopback` profile whose thresholds are unreviewed explicit inputs. `checks.consensus-fastpath-model-profile` requires both controls to pass and each of the 38 negative cases to fail, one per field.
+- **Pure core.** `molten_fastpath_core::acceleration::helm` (Octet's path-segment rule rules out a module named `route`):
+  - `course` holds `RoutingProfile` and `validate`;
+  - `gauge` holds the bounded `TelemetryWindow`, which is fed caller ticks;
+  - `helm::route(profile, window, PathAvailability) -> RouteDecision { choice, reason }`.
+- **Tests.** `tests::acceleration::helm::{validation,verdicts,gates,ring,properties}`: 22 unit tests plus 2 bounded Hegel properties.
+  - Each field has a negative case and a passing boundary.
+  - The Hegel properties are `hegel_disabled_or_unavailable_never_routes_fast` and `hegel_missing_health_never_routes_fast`.
+
+Commands:
+
+- `cargo test -p molten-fastpath-core --lib` (via `aremote`): 88 passed, 0 failed (24 of them new).
+- `cargo clippy -p molten-fastpath-core --all-targets -- -D warnings` (via `aremote`): exit 0.
+- `cargo fmt --all -- --check` (via `aremote`): exit 0.
+- `cargo octet check --artifact-dir target/octet` (via `aremote`): `Status: clean`, 0 findings.
+- `anix build .#checks.x86_64-linux.consensus-fastpath-model-profile .#checks.x86_64-linux.molten-fastpath-core-no-std`: both built.
