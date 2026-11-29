@@ -251,6 +251,10 @@ impl Engine {
         self.fuel = observation.post_spent();
         self.record_event(receipt::EventKind::Segment(observation));
         match result {
+            // The grant was the turn's remaining budget, so no resumable continuation exists.
+            ::spacewasm::InterpreterResult::OutOfFuel if self.fuel == self.plan.profile.limits.total_fuel => {
+                Err(continuation::Failure::TotalFuel)
+            }
             ::spacewasm::InterpreterResult::OutOfFuel | ::spacewasm::InterpreterResult::Pause => {
                 let host_pause = result == ::spacewasm::InterpreterResult::Pause;
                 self.event("yield", if host_pause { "host-pause" } else { "out-of-fuel" });
@@ -274,6 +278,7 @@ impl Engine {
         }
     }
 
+    // r[impl molten.spacewasm_core.abi]
     fn advance(
         &mut self,
         value: Option<::spacewasm::RawValue>,

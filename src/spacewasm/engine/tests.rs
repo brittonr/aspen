@@ -19,7 +19,6 @@ const RETENTION_TURNS: u64 = 2;
 const LAST_RETAINED_TURN: u64 = CREATED_TURN + RETENTION_TURNS;
 
 fn at_retention_limit() -> (Engine, ResumeContext) {
-    // Run the actual engine under explicitly local admission; no provider evidence or live effects.
     let wasm = wat::parse_str(
         r#"(module
         (memory (export "memory") 1 1)
@@ -28,14 +27,22 @@ fn at_retention_limit() -> (Engine, ResumeContext) {
         (func (export "molten_dealloc") (param i32 i32)))"#,
     )
     .unwrap();
-    let value = crate::codec::record("retention-probe", Vec::new());
-    let input = crate::codec::canonical_bytes(&value).unwrap();
     let mut profile = profile::Profile::default();
     profile.limits.retention_turns = RETENTION_TURNS;
+    let (mut engine, context) = start_local(&wasm, profile);
+    assert!(matches!(engine.resume(&context), Progress::Yield { .. }), "allocator phase");
+    assert!(matches!(engine.resume(&context), Progress::Yield { .. }), "run phase at the same turn");
+    (engine, context)
+}
+
+fn start_local(wasm: &[u8], profile: profile::Profile) -> (Engine, ResumeContext) {
+    // Run the actual engine under explicitly local admission; no provider evidence or live effects.
+    let value = crate::codec::record("retention-probe", Vec::new());
+    let input = crate::codec::canonical_bytes(&value).unwrap();
     let binding = Binding {
         actor: "fixture".into(),
         generation: 1,
-        artifact: crate::codec::content_ref_from_bytes(&wasm),
+        artifact: crate::codec::content_ref_from_bytes(wasm),
         profile: profile.content_ref().unwrap(),
         input: crate::codec::canonical_hash(&value).unwrap(),
         authority: String::new(),
@@ -59,7 +66,7 @@ fn at_retention_limit() -> (Engine, ResumeContext) {
         memory_pages: 1,
         table_elements: 0,
     };
-    let mut engine = Engine::start(&wasm, Start {
+    let engine = Engine::start(wasm, Start {
         plan,
         binding,
         current: current.clone(),
@@ -72,8 +79,6 @@ fn at_retention_limit() -> (Engine, ResumeContext) {
         current,
         logical_turn: LAST_RETAINED_TURN,
     };
-    assert!(matches!(engine.resume(&context), Progress::Yield { .. }), "allocator phase");
-    assert!(matches!(engine.resume(&context), Progress::Yield { .. }), "run phase at the same turn");
     (engine, context)
 }
 
@@ -104,4 +109,36 @@ fn retained_turn_rejects_clock_regression_and_expiry() {
         panic!("another segment at the retention limit must finish");
     };
     assert_eq!(observation.terminal, Terminal::Finished);
+}
+
+// r[verify molten.spacewasm_core.resources]
+#[test]
+fn exhausting_the_turn_budget_terminates_without_a_resumable_fuel_yield() {
+    let wasm = wat::parse_str(
+        r#"(module
+        (memory (export "memory") 1 1)
+        (func (export "molten_alloc") (param i32) (result i32) i32.const 0)
+        (func (export "molten_run") (param i32 i32) (result i64) (loop $spin (br $spin)) i64.const 0)
+        (func (export "molten_dealloc") (param i32 i32)))"#,
+    )
+    .unwrap();
+    // One whole-turn grant must not yield; a segmented turn yields before the same terminal bound.
+    for (segment_fuel, expect_fuel_yield) in [(100, false), (10, true)] {
+        let mut profile = profile::Profile::default();
+        profile.limits.total_fuel = 100;
+        profile.limits.segment_fuel = segment_fuel;
+        let (mut engine, context) = start_local(&wasm, profile);
+        let terminal = loop {
+            match engine.resume(&context) {
+                Progress::Yield { .. } => {}
+                Progress::Terminal(observation) => break observation.terminal,
+                Progress::ProofFailed(error) => panic!("unexpected proof failure: {error:?}"),
+            }
+        };
+        assert_eq!(terminal, Terminal::Failed(Failure::TotalFuel));
+        assert_eq!(engine.instructions(), 100);
+        let events = engine.cleanup();
+        let fuel_yield = events.iter().any(|event| event.phase() == "yield" && event.detail() == "out-of-fuel");
+        assert_eq!(fuel_yield, expect_fuel_yield, "segment fuel {segment_fuel}");
+    }
 }
