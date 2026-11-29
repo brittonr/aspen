@@ -34,6 +34,35 @@ pub mod witness;
 #[cfg(test)]
 mod tests;
 
+/// Expands its items only where the experimental loopback harness selection of operator decision
+/// D1 exists, under this crate's `test-fixtures` feature, so a dependent can name
+/// `SelectionMode::ExperimentalLoopbackHarness` without assuming how its own features unify.
+#[cfg(feature = "test-fixtures")]
+#[macro_export]
+macro_rules! with_loopback_harness {
+    ($($item:item)*) => { $($item)* };
+}
+
+/// Without `test-fixtures` the harness selection does not exist, and neither do these items.
+#[cfg(not(feature = "test-fixtures"))]
+#[macro_export]
+macro_rules! with_loopback_harness {
+    ($($item:item)*) => {};
+}
+
+/// Whether `mode` is the experimental loopback harness selection of operator decision D1, the one
+/// selection a live fast-path shell may run under.
+#[cfg(feature = "test-fixtures")]
+pub fn is_loopback_harness(mode: envelope::SelectionMode) -> bool {
+    mode == envelope::SelectionMode::ExperimentalLoopbackHarness
+}
+
+/// Without `test-fixtures` the harness selection does not exist, so no selection is it.
+#[cfg(not(feature = "test-fixtures"))]
+pub fn is_loopback_harness(_mode: envelope::SelectionMode) -> bool {
+    false
+}
+
 /// The typed rejection of a fast-path model input, one variant per validator family.
 ///
 /// The core never names a `molten` failure class; the shell maps every rejection to one, so the

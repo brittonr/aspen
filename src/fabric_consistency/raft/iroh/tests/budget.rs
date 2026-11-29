@@ -6,6 +6,8 @@ struct DelayedSource {
 }
 
 impl ReplicaFrameSource for DelayedSource {
+    type Frame = ReceivedReplicaEvent;
+
     fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a> {
         let release = self.release.take();
         let frame = self.source.poll_frame(session_ref, timeout);
