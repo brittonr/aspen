@@ -4,5 +4,5 @@
     "admit-live-service-unicast-binds"
   ],
   "groups": ["current"],
-  "status": "blocked"
+  "status": "current"
 }

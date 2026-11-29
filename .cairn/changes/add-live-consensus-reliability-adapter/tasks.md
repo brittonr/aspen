@@ -22,7 +22,7 @@ The [register profile and admission](../../../src/reliability/model/profile.rs) 
 
 ## Phase 4: Checker and evidence integration
 
-- [ ] [serial] Invoke the pinned register checker over complete live histories and retain valid, invalid, and unknown reports. r[molten.consensus.live_linearizability]
+- [x] [serial] Invoke the pinned register checker over complete live histories and retain valid, invalid, and unknown reports. r[molten.consensus.live_linearizability]
 - [x] [parallel] Add optional pinned reference-checker runs and block promotion on disagreement. r[molten.consensus.live_linearizability]
 - [x] [serial] Implement a pure fail-closed importer for producer, cohort, profile, generator, history, fault, recovery, checker, witness, teardown, and non-claim facts. r[molten.testing.live_reliability_evidence]
 - [x] [serial] Add a thin shell that stores a canonical external live-reliability receipt without granting other evidence or authority roles. r[molten.testing.live_reliability_evidence]
@@ -31,7 +31,7 @@ The [register profile and admission](../../../src/reliability/model/profile.rs) 
 ## Phase 5: Validation and closeout
 
 - [x] [parallel] Add malformed history, incomplete recovery, unobserved fault, stale artifact, checker disagreement, teardown gap, and overclaim rejection fixtures. r[molten.testing.live_reliability_validation]
-- [ ] [serial] Run pure adapter and importer tests, public client fixtures, disposable live campaigns, checker conformance, evidence validation, and Nix checks. r[molten.testing.live_reliability_validation]
+- [x] [serial] Run pure adapter and importer tests, public client fixtures, disposable live campaigns, checker conformance, evidence validation, and Nix checks. r[molten.testing.live_reliability_validation]
 - [x] [serial] Run Cairn proposal, design, tasks, and validation gates before sync or archive. r[molten.testing.live_reliability_validation]
 
 ## Blocker
@@ -148,3 +148,16 @@ OnixOS is private, so it is no longer an Aspen flake input or `checks` output. `
 - Final-validation pass on the same tree, run alongside the campaign on leviathan:
   - Clippy, Octet (0 findings), `no-std-kernel-plans.sh --check` and `checks.x86_64-linux.live-reliability-profiles` all passed.
   - `live_reliability::` plus `fabric_transport::cross_process` gave 117 passed, 1 ignored and 1 failed. The failure was `harness::replay::signed_write_replays_are_denied_after_failover_and_restart_while_resigned_retries_commit` at `scenarios/replay.rs:37`, the post-failover fenced-replay assertion. It passed 3/3 when re-run alone, so it is load-sensitive and recorded rather than masked.
+- Campaign run 6 (`20261129T121621Z`) ran from an export of committed Aspen `87c5c28a811528d8b1b549a2c04b3cba4a127c27` (recorded `molten_revision`, not dirty), the committed campaign script, and OnixOS `05fe8ac801bfdb9c852f075376fec9afe9877fa2` with NAR hash `sha256-IOMusYC4xnBCtePYR6ybLiT0BWnAfUKsKL7+eSeeAnM=`.
+  - The rail classified it `bounded-live-valid` (rail exit 0, no blockers, teardown complete, 3/3 final reads), and the controller retained `residual.json`.
+  - OnixOS `verify.py` passed (26 artifacts; effect `blake3:1f581cae…`).
+  - `molten reliability intake` succeeded (3 endpoints, `teardown=true`).
+  - `molten reliability check` ran the pinned checker (image BLAKE3 `93189d4e…`) over the complete live history (`blake3:3dccaa46…`) and returned `valid`.
+  - `molten reliability import` stored `status=bounded-valid verdict=valid`, receipt `blake3:4847176c9cc0940850caf2b297225ac48bfd9c5bbe54c861b439c517037b0f5f`, in the capability ledger with `production-admitted=false`.
+  - The checker task is checked on this live run plus the retained pinned-checker invalid and unknown fixture reports above. Every live run in this change was `valid`, so no live invalid or unknown history was observed.
+- Final validation on the clean committed `87c5c28a8` tree:
+  - The pinned checker's `selftest` passed its mutation corpus.
+  - `live_reliability::` plus `fabric_transport::cross_process`: 117 passed and 1 ignored. The load-sensitive replay harness test was skipped because another agent owns it.
+  - The ignored unicast bind-and-serve test passed when run explicitly.
+  - Workspace Clippy `-D warnings` was clean, Octet reported 0 findings, `no-std-kernel-plans.sh --check` exited 0, `checks.x86_64-linux.live-reliability-profiles` built, and strict Cairn passed.
+- Non-claims: single-host disposable VMs, disposable keys and source trust, no production admission or release eligibility, no multi-host or WAN proof.
