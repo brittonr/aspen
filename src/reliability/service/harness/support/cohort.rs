@@ -1,4 +1,4 @@
-//! The three-node recipe cohort: OS-assigned loopback ports, a test operator, a shared client key,
+//! The three-node recipe cohort: claimed loopback ports, a test operator, a shared client key,
 //! and the node daemon's explicit fixture source binding. The recipe materializes every node's
 //! configuration and unsigned grant; the harness only varies documented per-node operator choices.
 
@@ -13,7 +13,10 @@ pub(super) const VALUES: [i64; 2] = [1, 2];
 /// The node daemon status shell's current health receipt.
 const HEALTH_PATH: &str = "health-receipt.preserves";
 const OPERATOR_SECRET: [u8; 32] = [41; 32];
-const TRANSPORT_SECRET_BASE: u8 = 50;
+/// Derives each node's transport key from its claimed endpoint. Every cluster otherwise shares the
+/// node ids and group binding, so a peer reached at another cluster's address must fail transport
+/// authentication rather than join that cluster's Raft rounds.
+const TRANSPORT_KEY_CONTEXT: &str = "molten reliability harness 2026-11-29 node transport key";
 const PROBE_SECRET_BASE: u8 = 60;
 /// Grants stay current for the whole run, backdated for clock skew between issue and admission.
 const GRANT_LIFETIME_MS: u64 = 3_600_000;
@@ -68,11 +71,13 @@ pub(super) struct Material {
     pub policy: crate::live_reliability::authority::Policy,
     pub workload: crate::live_reliability::profile::Register,
     pub nodes: Vec<NodeMaterial>,
+    /// The claims on every node's ports; whoever runs the hosts holds them until the hosts stop.
+    pub ports: super::ports::Claims,
 }
 
 pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::error::Result<Material> {
     let source = crate::node_daemon::fixture_source_gate_for_tests()?;
-    let sockets = super::ports::reserve_sockets()?;
+    let (sockets, ports) = super::ports::reserve_sockets()?;
     let nodes = NODES
         .iter()
         .zip(&sockets)
@@ -94,6 +99,7 @@ pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::error::Result<Material
         policy: output.unsigned_policy,
         workload,
         nodes,
+        ports,
     })
 }
 
@@ -114,7 +120,7 @@ fn node_material(
         node_id: node_id.into(),
         endpoint: configuration.admission.endpoint,
         grant,
-        transport_secret: [TRANSPORT_SECRET_BASE + index; 32],
+        transport_secret: transport_secret(configuration.admission.endpoint),
         probe_secret: [PROBE_SECRET_BASE + index; 32],
     })
 }
@@ -166,7 +172,7 @@ fn node_input(
         grant_id: format!("grant-{node_id}"),
         source_binding_ref: source_binding_ref.into(),
         endpoint: sockets.endpoint,
-        transport_public_key: public([TRANSPORT_SECRET_BASE + index; 32]),
+        transport_public_key: public(transport_secret(sockets.endpoint)),
         transport_key_file: TRANSPORT_KEY_FILE.into(),
         bind_addr: sockets.bind,
         client_bind_addr: sockets.client,
@@ -214,6 +220,12 @@ pub(super) fn reference(label: &str) -> String {
     .expect("canonical harness reference")
 }
 
+/// The transport secret of the node whose public endpoint is `endpoint`. Live clusters claim
+/// disjoint ports, so no two live nodes of different clusters share a transport identity.
+fn transport_secret(endpoint: std::net::SocketAddr) -> [u8; 32] {
+    blake3::derive_key(TRANSPORT_KEY_CONTEXT, endpoint.to_string().as_bytes())
+}
+
 fn public(secret: [u8; 32]) -> String {
     iroh::SecretKey::from_bytes(&secret).public().to_string()
 }
@@ -227,4 +239,20 @@ fn now_ms() -> crate::error::Result<u64> {
 
 pub(super) fn invalid(message: impl Into<String>) -> crate::error::Failure {
     crate::error::Failure::invalid_harness(message)
+}
+
+/// Two live cohorts never share an address or a transport identity, so neither can reach or
+/// authenticate as a node of the other. Before claims, a port one cohort released could be handed
+/// to another while the first still dialled it, and the second answered with the same node keys.
+#[test]
+fn two_running_clusters_claim_disjoint_endpoints_and_distinct_transport_identities() {
+    let first = materialize(Default::default()).expect("first cohort");
+    let second = materialize(Default::default()).expect("second cohort");
+    let endpoints = |material: &Material| material.nodes.iter().map(|node| node.endpoint).collect::<Vec<_>>();
+    let secrets = |material: &Material| material.nodes.iter().map(|node| node.transport_secret).collect::<Vec<_>>();
+    assert!(endpoints(&first).iter().all(|endpoint| !endpoints(&second).contains(endpoint)));
+    assert!(secrets(&first).iter().all(|secret| !secrets(&second).contains(secret)));
+    let keys = secrets(&first).into_iter().collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(keys.len(), NODES.len(), "one transport identity per node");
+    assert_eq!(transport_secret(first.nodes[0].endpoint), first.nodes[0].transport_secret, "derived, not drawn");
 }

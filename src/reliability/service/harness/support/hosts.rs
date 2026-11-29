@@ -12,10 +12,13 @@ struct Node {
     starts: usize,
 }
 
+/// Fields drop in order: the host processes are killed and reaped before the port claims drop.
 pub(super) struct Cluster {
     run: crate::test_support::ProcessWorkspace,
     nodes: std::collections::BTreeMap<String, Node>,
     pub client: super::client::Session,
+    /// Every node's ports stay claimed across its restarts, so no other socket takes one meanwhile.
+    _ports: super::ports::Claims,
 }
 
 impl Cluster {
@@ -51,7 +54,12 @@ impl Cluster {
             &crate::node_state::DirectoryRoot::open_existing(&first.root)?,
             material.workload,
         )?;
-        Ok(Self { run, nodes, client })
+        Ok(Self {
+            run,
+            nodes,
+            client,
+            _ports: material.ports,
+        })
     }
 
     pub(super) fn endpoint(&self, node_id: &str) -> std::net::SocketAddr {

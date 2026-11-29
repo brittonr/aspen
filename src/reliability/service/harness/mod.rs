@@ -5,8 +5,9 @@
 //! Operator material is real: a test operator signs the policy and each grant, every node runs the
 //! node daemon lifecycle (startup, current run, health) and the coordination bootstrap, and the
 //! client signs every invocation. The one test-only input is the node daemon's explicit fixture
-//! source, installed per host thread by `readiness::current::fixture_source`. Ports come from the
-//! OS; every wait is bounded by a deadline.
+//! source, installed per host thread by `readiness::current::fixture_source`. Each cluster claims
+//! its ports outside the kernel's ephemeral range for its whole life; every wait is bounded by a
+//! deadline.
 
 #[path = "support/client.rs"]
 mod client;
