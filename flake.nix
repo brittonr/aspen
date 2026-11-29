@@ -5196,21 +5196,31 @@
                     fi
                   done
 
-                  # Acceleration descriptors stay default-off and model/simulation-scoped; every
-                  # negative case must fail while the unmodified control descriptor passes.
+                  # Acceleration descriptors stay default-off and model/simulation-scoped, each over
+                  # the live base its voter count runs; service profiles select them from a group
+                  # manifest and bind the same replica. Every negative case must fail while the
+                  # unmodified control descriptors and service profiles pass.
                   # r[verify molten.consensus.fast_path_acceleration.profile]
+                  # r[verify molten.consensus.fast_path_acceleration.compatibility]
                   acceleration=config/consensus-fastpath/acceleration-profile.ncl
                   negative_acceleration=config/consensus-fastpath/negative-acceleration.ncl
-                  expected_negative_acceleration_cases=15
+                  expected_negative_acceleration_cases=29
                   nickel typecheck "$acceleration"
                   nickel export --format json "$acceleration" > "$TMPDIR/acceleration.json"
                   jq -e '[.three_replica, .five_replica] | all(
                     .enablement == "disabled"
                     and .claim_profile == "experimental-default-off"
-                    and .base.implementation_profile == "live-raft-static-v1"
                     and (.environment.selection == "pure-model" or .environment.selection == "deterministic-simulation")
                   )' "$TMPDIR/acceleration.json"
+                  jq -e '.three_replica.base.implementation_profile == "live-raft-static-v1"
+                    and .five_replica.base.implementation_profile == "live-raft-static-5-v1"' "$TMPDIR/acceleration.json"
                   jq -e '.selection.selection_source == "group-manifest"' "$TMPDIR/acceleration.json"
+                  jq -e '[.three_replica_service, .five_replica_service] | all(
+                    .selection.selection_source == "group-manifest"
+                    and .replica.membership == "static"
+                    and .replica.implementation_profile == .descriptor.base.implementation_profile
+                    and .descriptor.enablement == "disabled"
+                  )' "$TMPDIR/acceleration.json"
                   nickel export --format json "$negative_acceleration" --field control > "$TMPDIR/control.json"
                   printf 'std.record.fields (import "%s/%s")\n' "$PWD" "$negative_acceleration" > "$TMPDIR/cases.ncl"
                   nickel export --format json "$TMPDIR/cases.ncl" | jq -r '.[] | select(. != "control")' > "$TMPDIR/cases.txt"

@@ -10,6 +10,19 @@ let FiveReplicaCount = 5 in
 let ClassifierVersion = 1 in
 let ThreeReplicaModel = "three-replica-fastpath-hazards-v1" in
 let FiveReplicaModel = "five-replica-fastpath-hazards-v1" in
+# Three static voters run the live Raft base `live-raft-static-v1`; five run `live-raft-static-5-v1`.
+let ThreeVoterBase = "live-raft-static-v1" in
+let FiveVoterBase = "live-raft-static-5-v1" in
+# Capabilities every service profile declares denied.
+let DeniedCapabilities = [
+  "dynamic-membership",
+  "leadership-transfer",
+  "byzantine-faults",
+  "interactive-transactions",
+  "cross-group-atomicity",
+  "unsupported-command-classes",
+  "unsupported-read-modes",
+] in
 let RequiredNonClaims = [
   "no-production-admission",
   "no-dynamic-membership",
@@ -77,7 +90,7 @@ let DescriptorFields = {
   generation | PositiveCount,
   base | {
     algorithm_profile | Exact "raft",
-    implementation_profile | Exact "live-raft-static-v1",
+    implementation_profile | Prelude.contract (Prelude.is_one_of [ThreeVoterBase, FiveVoterBase]),
     implementation_ref | Prelude.contracts.StableId,
   },
   compatibility_cohort_ref | Prelude.contracts.StableId,
@@ -115,12 +128,15 @@ let DescriptorFields = {
 } in
 let expected_model = fun count =>
   if count == ThreeReplicaCount then ThreeReplicaModel else FiveReplicaModel in
+let expected_base = fun count =>
+  if count == ThreeReplicaCount then ThreeVoterBase else FiveVoterBase in
 let DescriptorContract = std.contract.Sequence [
   DescriptorFields,
   Prelude.contract (fun descriptor =>
     let count = std.array.length descriptor.topology.replicas in
     (count == ThreeReplicaCount || count == FiveReplicaCount)
     && descriptor.evidence.model_profile == expected_model count
+    && descriptor.base.implementation_profile == expected_base count
     && descriptor.resources.max_fanout_per_attempt <= count
     && Prelude.has_all descriptor.non_claims RequiredNonClaims
     && (
@@ -139,8 +155,52 @@ let SelectionContract = {
   generation | PositiveCount,
   selection_source | Exact "group-manifest",
 } in
+let same_members = fun left right =>
+  std.array.length left == std.array.length right
+  && std.array.all (fun member => std.array.elem member right) left in
+# A service profile: one group manifest's explicit selection of one descriptor, bound to the live
+# Raft replica profile, static membership, fencing, and placement it runs on. Rust mirror:
+# crates/molten-fastpath-core/src/acceleration/compose/berth.rs.
+# r[impl molten.consensus.fast_path_acceleration.compatibility]
+let ServiceFields = {
+  schema | Exact "molten.consensus.fastpath-acceleration-service-profile.v1",
+  profile_id | Prelude.contracts.StableId,
+  group_ref | Prelude.contracts.StableId,
+  selection | SelectionContract,
+  descriptor | DescriptorContract,
+  replica | {
+    implementation_profile | Prelude.contract (Prelude.is_one_of [ThreeVoterBase, FiveVoterBase]),
+    replica_profile_ref | Prelude.contracts.StableId,
+    group_binding_ref | Prelude.contracts.StableId,
+    placement_ref | Prelude.contracts.StableId,
+    fencing_ref | Prelude.contracts.StableId,
+    membership | Exact "static",
+    membership_ref | Prelude.contracts.StableId,
+    config_epoch | PositiveCount,
+    voters | Prelude.contracts.NonEmptyUniqueStringArray,
+  },
+  denied_capabilities | Subset DeniedCapabilities,
+} in
+let ServiceContract = std.contract.Sequence [
+  ServiceFields,
+  Prelude.contract (fun service =>
+    let descriptor = service.descriptor in
+    let replica = service.replica in
+    service.selection.group_ref == service.group_ref
+    && service.selection.acceleration_id == descriptor.identity.acceleration_id
+    && service.selection.version == descriptor.identity.version
+    && service.selection.generation == descriptor.generation
+    && replica.implementation_profile == descriptor.base.implementation_profile
+    && replica.implementation_profile == expected_base (std.array.length replica.voters)
+    && replica.placement_ref == descriptor.topology.placement_ref
+    && same_members replica.voters descriptor.topology.replicas
+    && Prelude.has_all service.denied_capabilities DeniedCapabilities
+  ),
+] in
 {
   Descriptor = DescriptorContract,
   Selection = SelectionContract,
+  Service = ServiceContract,
   required_non_claims = RequiredNonClaims,
+  denied_capabilities = DeniedCapabilities,
 }

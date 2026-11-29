@@ -9,6 +9,7 @@ pub(super) fn descriptor_issues(
 ) -> alloc::vec::Vec<super::CompatibilityIssue> {
     let mut issues: alloc::vec::Vec<super::CompatibilityIssue> = empty_fields(descriptor).collect();
     issues.extend(policy_issues(descriptor).into_iter().flatten());
+    issues.extend(base_voter_issue(descriptor));
     issues.extend(capability_issues(&descriptor.capabilities));
     issues.extend(evidence_issues(descriptor));
     issues.extend(
@@ -17,6 +18,16 @@ pub(super) fn descriptor_issues(
             .map(super::CompatibilityIssue::ConflictContract),
     );
     issues
+}
+
+/// A descriptor composes only with the live base built for its static voter count: a five-replica
+/// descriptor over the three-voter base, or the reverse, is a wrong base.
+// r[impl molten.consensus.fast_path_acceleration.compatibility]
+fn base_voter_issue(
+    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+) -> Option<super::CompatibilityIssue> {
+    let expected = crate::acceleration::blueprint::live_raft_implementation_profile(&descriptor.topology.replicas)?;
+    (descriptor.base.implementation_profile != expected).then_some(super::CompatibilityIssue::WrongBase)
 }
 
 fn empty_fields(
