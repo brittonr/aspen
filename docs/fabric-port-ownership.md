@@ -186,11 +186,19 @@ that heal-to-recovery stays within the recovery deadline.
 
 For authoring, [`profile.ncl`](../config/live-reliability/profile.ncl) takes the measured product identities and the
 cohort's public endpoints.
-Pass the resulting `endpoints` and explicit millisecond bounds to `no_fault`, `process_restart`, or
-`temporary_partition` in [`faults.ncl`](../config/live-reliability/faults.ncl). A restart also takes `{ endpoint, down_ms }`;
-a partition takes `{ left, right, duration_ms }`. Export the chosen value into `fault.profile`.
-The contract rejects a disruption longer than the heal deadline. It supplies neither an effect reference nor
-provider permission. The [authoring fixtures](../config/live-reliability/fixtures/fault-authoring.ncl) are synthetic;
+Pass the resulting `endpoints` and explicit millisecond bounds to `no_fault`, `process_restart`, `temporary_partition`,
+`majority_stop`, `vm_reboot`, or `vm_power_loss` in [`faults.ncl`](../config/live-reliability/faults.ncl).
+A restart, VM reboot or VM power loss also takes `{ endpoint, down_ms }`; a partition takes
+`{ left, right, duration_ms }`; a majority stop takes `{ endpoints, down_ms }`, a strict majority of distinct cohort
+endpoints that leaves at least one survivor. Cohort members are Cloud Hypervisor guest VMs: a VM reboot is a guest
+`systemctl reboot`, and a VM power loss SIGKILLs the host's `cloud-hypervisor-<vm>` unit and holds it stopped for
+`down_ms` before starting it again. Either heals only when the guest returns under a new boot id.
+Export the chosen value into `fault.profile`.
+The contract rejects a disruption longer than the heal deadline. Every bound stays within 120 000 ms, except that
+a VM reboot's or power loss's heal deadline may reach 600 000 ms. A majority-stop import also requires some write
+invoked after the stop to complete before heal, with none of those writes acknowledged. The contract supplies neither
+an effect reference nor provider permission. The
+[authoring fixtures](../config/live-reliability/fixtures/fault-authoring.ncl) are synthetic;
 `nix build .#checks.x86_64-linux.live-reliability-profiles` checks their accepted exports and expected denials.
 
 The terminal history event must be a `teardown` lifecycle observation as well as a completed teardown fact.
@@ -242,6 +250,50 @@ are `molten-build` (the binding ref), `deployment` (the cohort document), `onixo
 `modules/molten-node.ncl`), `service-profile` (the coordination settings) and `artifact` (the product executable the
 rail measured). The campaign is single-host, disposable and experimental: its keys and source trust are not
 production trust, and it proves no production admission, release eligibility or multi-host behavior.
+
+### Guest cohort campaigns
+
+`molten reliability campaign --config CONFIG.json --out DIR [--dry-run]` replaces the VM rail for the production
+cohort. That cohort runs as Cloud Hypervisor guests, one or more per physical host, on per-host routed subnets that the
+controller reaches over static routes. The selection is `molten.live-cohort-campaign.v1`, authored with
+[`cohort-campaign.ncl`](../config/live-reliability/cohort-campaign.ncl). Every address, ssh target and VM unit name in
+it is deployment configuration.
+
+The driver admits the selection before any effect:
+
+- denial mode only;
+- 3 or 5 guests;
+- endpoints bound to their guest addresses;
+- closed character sets for every token it renders into root ssh.
+
+It then refuses to start while any guest holds a residual fault table or an inactive unit. Next it generates the plan
+and signs every operation as `molten reliability adapter` does, recording semantic history v2. It injects one fault,
+then takes the readiness observations and the final reads. It retains `live-reliability/` in the shapes `intake`
+reads, and runs `intake` and `import` on it. Every ssh action goes into `effects.jsonl` (host, guest or VM-host target,
+command, exit, stdout BLAKE3).
+
+The fault mechanisms leave the physical hosts' own services alone:
+
+- **`process-restart` and `majority-stop`:** in-guest `systemctl kill -s SIGKILL`, then a stop for the hold.
+- **`temporary-partition`:** an `inet molten-fault` table inside each guest that drops member-to-member UDP only. The
+  hosts' FORWARD path is untouched, so the controller keeps reaching every public endpoint.
+- **`vm-reboot`:** `systemctl reboot` in the guest, healed when it returns with a new boot id.
+- **`vm-power-loss`:** `systemctl kill -s SIGKILL` of the guest's `cloud-hypervisor-<vm>` unit on its physical host,
+  then a start, healed when the guest returns with a new boot id.
+
+Other scenarios retain transcripts that the driver admits only when every check holds:
+
+- `stale-epoch-replay`: a captured signed write replayed after failover and restart;
+- `membership-probes`: a non-member grant, a substituted membership and a foreign teardown;
+- `operator-recovery`: cold restart, grant renewal, rollback and roll-forward;
+- `resource-soak`: 1 Hz `systemctl show` samples judged against finite unit limits.
+
+The `snapshot_catch_up` workload in [`campaign.ncl`](../config/live-reliability/campaign.ncl) carries more fault-phase
+writes than the 2048-entry snapshot threshold. `--dry-run` drives an in-memory guest cohort and contacts no host; its
+summary says `mode = "dry-run"` and classifies the run `dry-run-complete` or `dry-run-incomplete`, never a
+`bounded-live-*` class. `molten reliability evidence-bundle` assembles a
+`molten.production-evidence-bundle.v1`, whose `evidence.<class>` ref is the BLAKE3 of the canonical bundle. It refuses
+dry-run summaries. No campaign or bundle grants production admission.
 
 ## Non-claims
 

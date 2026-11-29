@@ -103,3 +103,122 @@ fn unsupported_faults_do_not_deserialize_into_supported_profile() {
         assert!(serde_json::from_value::<crate::fault::Mechanism>(serde_json::json!({"kind":kind})).is_err());
     }
 }
+
+fn cohort(names: &[&str]) -> alloc::collections::BTreeSet<alloc::string::String> {
+    names.iter().map(|name| alloc::string::String::from(*name)).collect()
+}
+
+fn majority(stopped: &[&str], down_ms: u64) -> crate::fault::Profile {
+    crate::fault::Profile {
+        fault: crate::fault::Mechanism::MajorityStop {
+            endpoints: stopped.iter().map(|name| alloc::string::String::from(*name)).collect(),
+            down_ms,
+        },
+        heal_deadline_ms: 100,
+        recovery_deadline_ms: 100,
+        stable_membership_ms: 10,
+        final_read_deadline_ms: 10,
+    }
+}
+
+// r[verify molten.consensus.live_fault_profile]
+#[test]
+fn majority_stop_requires_a_strict_majority_that_leaves_a_survivor() {
+    let three = endpoints();
+    assert_eq!(crate::fault::admit(&majority(&["a", "b"], 100), &three), Ok(()));
+    let invalid = Err(crate::fault::Issue::InvalidMajoritySet);
+    let invalid_sets: [&[&str]; 4] = [&["a", "b", "c"], &["a"], &[], &["a", "a"]];
+    for stopped in invalid_sets {
+        assert_eq!(crate::fault::admit(&majority(stopped, 10), &three), invalid, "{stopped:?}");
+    }
+    let unknown = Err(crate::fault::Issue::UnknownFaultEndpoint);
+    assert_eq!(crate::fault::admit(&majority(&["a", "z"], 10), &three), unknown);
+    let five = cohort(&["a", "b", "c", "d", "e"]);
+    assert_eq!(crate::fault::admit(&majority(&["a", "b", "c"], 10), &five), Ok(()));
+    assert_eq!(crate::fault::admit(&majority(&["a", "b"], 10), &five), invalid);
+    assert_eq!(crate::fault::admit(&majority(&["a", "b", "c", "d", "e"], 10), &five), invalid);
+    assert_eq!(crate::fault::Issue::InvalidMajoritySet.as_str(), "invalid-majority-set");
+}
+
+// r[verify molten.consensus.live_fault_profile]
+#[test]
+fn majority_stop_duration_fits_the_generic_heal_bound() {
+    let three = endpoints();
+    let over = Err(crate::fault::Issue::FaultDurationExceedsHealDeadline);
+    assert_eq!(crate::fault::admit(&majority(&["a", "b"], 101), &three), over);
+    let unbounded = Err(crate::fault::Issue::InvalidFaultBound);
+    assert_eq!(crate::fault::admit(&majority(&["a", "b"], 0), &three), unbounded);
+    let mut long = majority(&["a", "b"], 10);
+    long.heal_deadline_ms = crate::fault::MAX_FAULT_BOUND_MS;
+    assert_eq!(crate::fault::admit(&long, &three), Ok(()));
+    long.heal_deadline_ms = crate::fault::MAX_FAULT_BOUND_MS + 1;
+    assert_eq!(crate::fault::admit(&long, &three), unbounded);
+}
+
+fn vm_reboot(endpoint: alloc::string::String, down_ms: u64) -> crate::fault::Mechanism {
+    crate::fault::Mechanism::VmReboot { endpoint, down_ms }
+}
+
+fn vm_power_loss(endpoint: alloc::string::String, down_ms: u64) -> crate::fault::Mechanism {
+    crate::fault::Mechanism::VmPowerLoss { endpoint, down_ms }
+}
+
+// r[verify molten.consensus.live_fault_profile]
+#[test]
+fn only_vm_outage_heal_deadline_may_exceed_the_generic_bound() {
+    let three = endpoints();
+    let outages: [fn(alloc::string::String, u64) -> crate::fault::Mechanism; 2] = [vm_reboot, vm_power_loss];
+    for outage in outages {
+        let mut profile = crate::fault::Profile {
+            fault: outage("b".into(), 300_000),
+            heal_deadline_ms: crate::fault::MAX_REBOOT_HEAL_DEADLINE_MS,
+            recovery_deadline_ms: 100,
+            stable_membership_ms: 10,
+            final_read_deadline_ms: 10,
+        };
+        assert_eq!(crate::fault::admit(&profile, &three), Ok(()), "{:?}", profile.fault);
+        let unbounded = Err(crate::fault::Issue::InvalidFaultBound);
+        profile.heal_deadline_ms = crate::fault::MAX_REBOOT_HEAL_DEADLINE_MS + 1;
+        assert_eq!(crate::fault::admit(&profile, &three), unbounded);
+        profile.heal_deadline_ms = 200_000;
+        let over = Err(crate::fault::Issue::FaultDurationExceedsHealDeadline);
+        assert_eq!(crate::fault::admit(&profile, &three), over);
+        profile.heal_deadline_ms = 300_000;
+        profile.recovery_deadline_ms = crate::fault::MAX_FAULT_BOUND_MS + 1;
+        assert_eq!(crate::fault::admit(&profile, &three), unbounded);
+        profile.recovery_deadline_ms = 100;
+        let mut restart = profile.clone();
+        restart.fault = crate::fault::Mechanism::ProcessRestart {
+            endpoint: "b".into(),
+            down_ms: 10,
+        };
+        assert_eq!(crate::fault::admit(&restart, &three), unbounded);
+        profile.fault = outage("z".into(), 10);
+        assert_eq!(crate::fault::admit(&profile, &three), Err(crate::fault::Issue::UnknownFaultEndpoint));
+    }
+}
+
+#[test]
+fn new_mechanisms_use_kebab_case_kind_names() {
+    let stop = serde_json::json!({"kind":"majority-stop","endpoints":["a","b"],"down_ms":5});
+    let stop: crate::fault::Mechanism = serde_json::from_value(stop).expect("majority-stop");
+    assert!(matches!(stop, crate::fault::Mechanism::MajorityStop { down_ms: 5, .. }));
+    let reboot = serde_json::json!({"kind":"vm-reboot","endpoint":"a","down_ms":5});
+    let reboot: crate::fault::Mechanism = serde_json::from_value(reboot).expect("vm-reboot");
+    assert!(matches!(reboot, crate::fault::Mechanism::VmReboot { down_ms: 5, .. }));
+    let power = serde_json::json!({"kind":"vm-power-loss","endpoint":"a","down_ms":5});
+    let power: crate::fault::Mechanism = serde_json::from_value(power).expect("vm-power-loss");
+    assert!(matches!(power, crate::fault::Mechanism::VmPowerLoss { down_ms: 5, .. }));
+    let rendered = serde_json::to_value(crate::fault::Mechanism::VmPowerLoss {
+        endpoint: "a".into(),
+        down_ms: 5,
+    })
+    .expect("rendered");
+    assert_eq!(rendered["kind"], "vm-power-loss");
+    for kind in ["host-reboot", "vm_reboot", "vm_power_loss"] {
+        let legacy = serde_json::json!({"kind":kind,"endpoint":"a","down_ms":5});
+        assert!(serde_json::from_value::<crate::fault::Mechanism>(legacy).is_err(), "{kind}");
+    }
+    let extra = serde_json::json!({"kind":"vm-reboot","endpoint":"a","down_ms":5,"side":"left"});
+    assert!(serde_json::from_value::<crate::fault::Mechanism>(extra).is_err());
+}

@@ -2,7 +2,7 @@
 //! through `evidence::import` with an in-memory checked report; no checker executable is mocked.
 
 /// Re-reads both documents through JSON exactly as `molten reliability import` would.
-fn import(
+pub(super) fn import(
     intake: &super::Conversion,
     operator: &super::Operator,
 ) -> Result<crate::live_reliability::evidence::ExternalReceipt, crate::live_reliability::evidence::Issue> {
@@ -51,7 +51,7 @@ fn field<T: serde::de::DeserializeOwned>(document: &serde_json::Value, name: &st
     serde_json::from_value(document[name].clone()).expect(name)
 }
 
-fn convert(scenario: &super::fixture::Scenario) -> Result<super::Conversion, super::Issue> {
+pub(super) fn convert(scenario: &super::fixture::Scenario) -> Result<super::Conversion, super::Issue> {
     super::convert(&scenario.campaign(), &scenario.operator)
 }
 

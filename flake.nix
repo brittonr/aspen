@@ -2605,8 +2605,13 @@
                   fixture="$src/config/live-reliability/fixtures/fault-authoring.ncl"
                   mkdir -p "$out"
                   nickel export "$fixture" --field accepted --color never > "$out/profiles.json"
+                  # Real-host campaign selections (molten reliability campaign --config) over guests.
+                  nickel export "$src/config/live-reliability/fixtures/cohort-campaign.ncl" --color never \
+                    > "$out/cohort-campaigns.json"
                   for name in restart_over_heal partition_over_heal restart_outside_cohort \
-                    partition_overlap partition_incomplete short_recovery unsupported supplied_effect
+                    partition_overlap partition_incomplete short_recovery unsupported supplied_effect \
+                    majority_stop_all majority_stop_minority majority_stop_outside_cohort \
+                    majority_stop_over_heal vm_reboot_over_heal vm_power_loss_over_heal
                   do
                     if nickel export "$fixture" --field "denied.$name" --color never > /dev/null 2> "$TMPDIR/negative.err"; then
                       echo "negative live reliability profile unexpectedly exported: $name" >&2

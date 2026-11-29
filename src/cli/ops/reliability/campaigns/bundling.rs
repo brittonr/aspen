@@ -1,0 +1,98 @@
+//! Assembles and verifies a `molten.production-evidence-bundle.v1` over retained run artifacts.
+//! The validation is pure; this shell only reads bounded regular files beneath one root, never
+//! following a symlink, and writes the bundle. A bundle is evidence, not production admission.
+
+/// Digests the artifacts `input` lists beneath `root`, writes the bundle to `out`, and prints the
+/// `evidence.<class>` ref.
+pub(super) fn assemble(
+    input: std::path::PathBuf,
+    root: std::path::PathBuf,
+    out: std::path::PathBuf,
+) -> molten::error::Result<()> {
+    let request: molten::live_reliability::campaign::bundle::Input = super::read(&input)?;
+    let root = open_root(&root)?;
+    let mut failure = None;
+    let outcome = molten::live_reliability::campaign::bundle::assemble(&request, &mut |path: &str| {
+        artifact(&root, path, &mut failure)
+    });
+    let assembled = outcome.map_err(|issue| denied(issue, failure.take()))?;
+    super::write(&out, &assembled.bundle)?;
+    println!("evidence.{} = {}", assembled.bundle.class, assembled.evidence_ref);
+    Ok(())
+}
+
+/// Re-reads every artifact of the bundle at `path` beneath `root`, re-runs every validation, and
+/// prints the ref.
+pub(super) fn verify(path: std::path::PathBuf, root: std::path::PathBuf) -> molten::error::Result<()> {
+    let document: molten::live_reliability::campaign::bundle::Digested = super::read(&path)?;
+    let root = open_root(&root)?;
+    let mut failure = None;
+    let outcome = molten::live_reliability::campaign::bundle::verify(&document, &mut |artifact_path: &str| {
+        artifact(&root, artifact_path, &mut failure)
+    });
+    let evidence_ref = outcome.map_err(|issue| denied(issue, failure.take()))?;
+    println!("evidence.{} = {evidence_ref}", document.class);
+    Ok(())
+}
+
+fn open_root(root: &std::path::Path) -> molten::error::Result<cap_std::fs::Dir> {
+    cap_std::fs::Dir::open_ambient_dir(root, cap_std::ambient_authority()).map_err(molten::error::Failure::from)
+}
+
+/// Keeps the I/O failure behind a read denial so the operator sees which artifact failed and why.
+fn artifact(
+    root: &cap_std::fs::Dir,
+    path: &str,
+    failure: &mut Option<molten::error::Failure>,
+) -> Result<Vec<u8>, molten::live_reliability::campaign::bundle::Issue> {
+    read_artifact(root, path).map_err(|error| {
+        *failure = Some(molten::error::Failure::invalid_harness(format!("bundle artifact {path}: {error}")));
+        molten::live_reliability::campaign::bundle::Issue::Read
+    })
+}
+
+fn denied(
+    issue: molten::live_reliability::campaign::bundle::Issue,
+    failure: Option<molten::error::Failure>,
+) -> molten::error::Failure {
+    let detail = failure.map(|failure| format!(" ({failure})")).unwrap_or_default();
+    molten::error::Failure::invalid_harness(format!("bundle-denied:{issue}{detail}"))
+}
+
+/// Walks the already validated relative `path` one directory at a time without following a
+/// symlink, then reads the final regular file.
+fn read_artifact(root: &cap_std::fs::Dir, path: &str) -> molten::error::Result<Vec<u8>> {
+    use cap_fs_ext::DirExt;
+
+    let (parents, name) = path.rsplit_once('/').unwrap_or(("", path));
+    let mut directory: Option<cap_std::fs::Dir> = None;
+    for component in parents.split('/').filter(|component| !component.is_empty()) {
+        let parent = directory.as_ref().unwrap_or(root);
+        directory = Some(parent.open_dir_nofollow(component).map_err(molten::error::Failure::from)?);
+    }
+    member(directory.as_ref().unwrap_or(root), name)
+}
+
+/// One regular file, opened without following a symlink or blocking on a FIFO. At most one byte
+/// past the bound is read, so the pure bundle check refuses an oversized artifact.
+fn member(directory: &cap_std::fs::Dir, name: &str) -> molten::error::Result<Vec<u8>> {
+    use std::io::Read;
+
+    use cap_fs_ext::OpenOptionsFollowExt;
+    #[cfg(unix)]
+    use cap_std::fs::OpenOptionsExt;
+
+    let mut options = cap_std::fs::OpenOptions::new();
+    options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
+    #[cfg(unix)]
+    options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
+    let file = directory.open_with(name, &options).map_err(molten::error::Failure::from)?;
+    if !file.metadata().map_err(molten::error::Failure::from)?.is_file() {
+        return Err(molten::error::Failure::invalid_harness(format!("{name} is not a regular file")));
+    }
+    let mut bytes = Vec::new();
+    file.take(molten::live_reliability::campaign::bundle::MAX_ARTIFACT_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(molten::error::Failure::from)?;
+    Ok(bytes)
+}

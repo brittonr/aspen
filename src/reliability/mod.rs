@@ -2,6 +2,7 @@
 //! Live observations are supporting evidence only; production remains unadmitted.
 
 pub mod authority;
+pub mod campaign;
 #[path = "import/checker.rs"]
 pub mod checker;
 #[path = "public/client.rs"]

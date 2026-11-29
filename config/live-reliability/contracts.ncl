@@ -53,9 +53,12 @@ let RegisterProfile = std.contract.Sequence [{
   && profile.evidence.max_uncertain <= profile.operations * profile.evidence.max_attempts_per_operation
 )] in
 let FaultMilliseconds = Bounded 120000 in
-let FaultProfile = fun endpoints mechanism => std.contract.Sequence [{
+# A guest VM reboot or power loss outlasts the generic bound; only its heal deadline (and down time)
+# may reach this.
+let RebootMilliseconds = Bounded 600000 in
+let FaultProfileHealing = fun heal endpoints mechanism => std.contract.Sequence [{
   fault | mechanism,
-  heal_deadline_ms | FaultMilliseconds,
+  heal_deadline_ms | heal,
   recovery_deadline_ms | FaultMilliseconds,
   stable_membership_ms | FaultMilliseconds,
   final_read_deadline_ms | FaultMilliseconds,
@@ -66,6 +69,18 @@ let FaultProfile = fun endpoints mechanism => std.contract.Sequence [{
   && std.array.length (std.array.sort_dedup std.string.compare endpoints) == std.array.length endpoints
   && profile.stable_membership_ms <= profile.recovery_deadline_ms
 )] in
+# One guest VM down for `down_ms` and back under a new boot id. `label` is the exact `kind`.
+let VmOutage = fun label endpoints => std.contract.Sequence [
+  FaultProfileHealing RebootMilliseconds endpoints {
+    kind | Prelude.contract (Prelude.is_exact_string label),
+    endpoint | String,
+    down_ms | RebootMilliseconds,
+  },
+  Prelude.contract (fun profile =>
+    std.array.elem profile.fault.endpoint endpoints
+    && profile.fault.down_ms <= profile.heal_deadline_ms),
+] in
+let FaultProfile = FaultProfileHealing FaultMilliseconds in
 {
   Profile = RegisterProfile,
   NoFault = fun endpoints => FaultProfile endpoints {
@@ -94,4 +109,22 @@ let FaultProfile = fun endpoints mechanism => std.contract.Sequence [{
       && std.array.length sides == std.array.length endpoints
       && std.array.all (fun endpoint => std.array.elem endpoint sides) endpoints),
   ],
+  # A strict majority of distinct cohort members that leaves at least one survivor.
+  MajorityStop = fun endpoints => std.contract.Sequence [
+    FaultProfile endpoints {
+      kind | Prelude.contract (Prelude.is_exact_string "majority-stop"),
+      endpoints | Prelude.contracts.NonEmptyUniqueStringArray,
+      down_ms | FaultMilliseconds,
+    },
+    Prelude.contract (fun profile =>
+      let stopped = std.array.length profile.fault.endpoints in
+      std.array.all (fun endpoint => std.array.elem endpoint endpoints) profile.fault.endpoints
+      && 2 * stopped > std.array.length endpoints
+      && stopped < std.array.length endpoints
+      && profile.fault.down_ms <= profile.heal_deadline_ms),
+  ],
+  # Guest `systemctl reboot`.
+  VmReboot = VmOutage "vm-reboot",
+  # SIGKILL of the host's `cloud-hypervisor-<vm>` unit, held stopped, then started.
+  VmPowerLoss = VmOutage "vm-power-loss",
 }

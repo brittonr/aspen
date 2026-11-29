@@ -8,4 +8,10 @@ let Contracts = import "contracts.ncl" in
     (bounds & { fault = restart & { kind = "process-restart" } }) | Contracts.ProcessRestart endpoints,
   temporary_partition = fun endpoints bounds partition =>
     (bounds & { fault = partition & { kind = "temporary-partition" } }) | Contracts.TemporaryPartition endpoints,
+  majority_stop = fun endpoints bounds stop =>
+    (bounds & { fault = stop & { kind = "majority-stop" } }) | Contracts.MajorityStop endpoints,
+  vm_reboot = fun endpoints bounds reboot =>
+    (bounds & { fault = reboot & { kind = "vm-reboot" } }) | Contracts.VmReboot endpoints,
+  vm_power_loss = fun endpoints bounds outage =>
+    (bounds & { fault = outage & { kind = "vm-power-loss" } }) | Contracts.VmPowerLoss endpoints,
 }
