@@ -48,7 +48,7 @@ One JSON file is shared by every guest and by the intake. It is limited to 64 Ki
 | `members` | Exactly `node-a`, `node-b` and `node-c`, in that order. Each member has a distinct `guest_id` no greater than 63, and a distinct explicit unicast `address` `IP:PORT` with a nonzero port. Unspecified, multicast, link-local and scoped addresses are rejected. Each also has a distinct, nonzero `secret_key` of 64 lowercase hex digits. |
 | `client` | The member that proposes the requests while it is the observed leader |
 | `requests` | 1–4 distinct labels made of `[a-z0-9-]`, each 1–64 bytes long. The request and command refs are canonical hashes of each label. |
-| `tick_millis` | 50–10,000. It is the Raft timer tick: heartbeat 1 tick, election timeout 2–3 ticks. |
+| `tick_millis` | 50–10,000. It is the Raft timer tick. The heartbeat is 1 tick. A send round is bounded by 4 ticks and at least 1 s. The election timeout is randomized between the fewest whole ticks longer than that send bound and twice that many: with 200 ms ticks, a 1 s send bound and 6–12 ticks. A node's turn awaits its send round, so an election timeout no longer than the send bound would expire inside the round, and candidates waiting out the same unreachable peer would restart their elections together and split the vote every term. Admission denies such bounds. |
 | `run_millis` | At least 20 ticks and at most one hour. Each process incarnation runs this long, then stops. |
 | `protocol` | The ChaosControl `ProtocolProfile`. `admit()` must accept it. It needs exactly one participant per member `guest_id`, each with `generation` 1, the Raft group's service generation. |
 | `workload` | The ChaosControl `SmrWorkloadProfile`. It must pass `admit_profile`, use `lossless` observation and admit at least as many commands as there are requests. `initial_state_ref` must be the empty application state `guest_initial_state_ref()`, the canonical hash of `<live-cluster-application-state-v1 []>`. |
@@ -112,7 +112,7 @@ The chain is built as follows:
 - `application_state_ref` is the handler state after that command.
 - The receipt is the application port's `ApplyCommitted` evidence.
 
-On recover, the replayed commands are exported again under new sequences. A recovered chain must equal the fresh chain.
+On recover, the node does not export again the commands it replays from its retained state, up to the `MOLTEN_GUEST_FIRST_SEQUENCE − 1` observations its earlier incarnations exported. Replaying a retained command is not a new commit, and ChaosControl's chain oracle (its requirement `chaoscontrol.smr_chain.duplicate_rollback`) reports a replica that repeats an older command index after its highest one as rollback. A replayed command that was never exported is exported, and the first new observation must link to the last exported one, so the recovered chain must still equal the fresh chain. A command the node applies again after its retained state lost it, for example under a lying write cache, is exported again and fails as a real rollback.
 
 `conformance::guest::validate_guest_observation` checks one record the way the intake will:
 - the scheduler binding is empty;

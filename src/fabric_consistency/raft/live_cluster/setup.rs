@@ -114,8 +114,7 @@ async fn build_node_with_root(
     } else {
         None
     };
-    let tick = start.explicit.map_or(std::time::Duration::from_secs(LIVE_TICK_SECONDS), |explicit| explicit.tick);
-    let (time, inbox) = time_for(group, node_id, timer, entropy_profile_ref, tick)?;
+    let (time, inbox) = time_for(group, node_id, timer, entropy_profile_ref, start.explicit)?;
     let application = application_for(group, durability_root, startup_mode)?;
     let (control, control_receiver) = control_for(group, supervision_ref)?;
     let adapters = ReplicaAdapterSet {
@@ -186,16 +185,25 @@ fn durability_for_root(
     RedbReplicaPort::new(adapter, durable_log_ref, snapshot_store_ref)
 }
 
+/// The deterministic loopback cluster's ten-second tick and election bounds, or an explicit cohort
+/// member's own tick and election bounds.
 fn time_for(
     group: &crate::fabric_consistency::Group,
     node_id: &str,
     time_profile: crate::fabric_time::AdmittedTimeProfile,
     entropy_binding_ref: String,
-    tick_duration: std::time::Duration,
+    explicit: Option<&ExplicitNodeTransport>,
 ) -> crate::error::Result<(
     TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource>,
     tokio::sync::mpsc::Receiver<ReplicaEvent>,
 )> {
+    let (tick_duration, (election_min_ticks, election_max_ticks)) = explicit.map_or(
+        (
+            std::time::Duration::from_secs(LIVE_TICK_SECONDS),
+            (LIVE_ELECTION_MIN_TICKS, LIVE_ELECTION_MAX_TICKS),
+        ),
+        |explicit| (explicit.tick, explicit.election_ticks),
+    );
     // The replica inbox is the time profile's scheduler queue: its admitted depth bounds undrained
     // timer events. At most one election and one heartbeat timer task is armed per port; a full
     // inbox parks the timer task, so events are delayed, never dropped.
@@ -214,8 +222,8 @@ fn time_for(
         entropy_binding_ref,
         tick_duration,
         heartbeat_ticks: LIVE_HEARTBEAT_TICKS,
-        election_min_ticks: LIVE_ELECTION_MIN_TICKS,
-        election_max_ticks: LIVE_ELECTION_MAX_TICKS,
+        election_min_ticks,
+        election_max_ticks,
     };
     Ok((TokioReplicaPort::new_operating_system(config, sender)?, receiver))
 }
