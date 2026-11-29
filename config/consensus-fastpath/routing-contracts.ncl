@@ -1,5 +1,5 @@
 # Typed adaptive routing profiles for the default-off consensus fast path.
-# Rust mirror: crates/molten-fastpath-core/src/acceleration/helm/course.rs; decision core: acceleration/helm.rs.
+# Rust mirror: crates/molten-fastpath-core/src/acceleration/helm/course.rs; decision core: acceleration/helm/mod.rs.
 # Every field is required and no field has a default: windows, attempt and probe bounds, resource,
 # latency, conflict and health thresholds, topology inputs, and backoff are named and reviewed here,
 # never hidden in code. An adaptive profile names its thresholds explicitly; none is accepted yet.

@@ -211,6 +211,8 @@ fn selection(mode: crate::envelope::SelectionMode) -> &'static str {
         crate::envelope::SelectionMode::PureModel => "pure-model",
         crate::envelope::SelectionMode::DeterministicSimulation => "deterministic-simulation",
         crate::envelope::SelectionMode::Live => "live",
+        #[cfg(feature = "test-fixtures")]
+        crate::envelope::SelectionMode::ExperimentalLoopbackHarness => "experimental-loopback-harness",
         crate::envelope::SelectionMode::Production => "production",
     }
 }
