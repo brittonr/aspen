@@ -4,13 +4,16 @@
 //! exact base engine; `charter` is the extension-owned conflict-classifier contract; `tether` binds
 //! both paths to one canonical operation and normalizes outcomes; `warrant` is the input port for
 //! the base engine's production-admission decision, which always denies today. `accept` is the
-//! replica's durable fast acceptance log, `muster` the coordinator's fast-attempt collector, and
-//! `recover` the ordered view-change recovery planner and recovery-before-new-view gate.
+//! replica's durable fast acceptance log, `muster` the coordinator's fast-attempt collector,
+//! `recover` the ordered view-change recovery planner and recovery-before-new-view gate, and
+//! `helm` routes each operation original-only or fast-attempt from a typed routing profile and
+//! bounded telemetry.
 
 pub mod accept;
 pub mod blueprint;
 pub mod charter;
 pub mod compose;
+pub mod helm;
 pub mod muster;
 pub mod recover;
 pub mod tether;
