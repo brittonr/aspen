@@ -196,7 +196,7 @@ pub fn synthetic_clean_octet_gate_receipt_for_tests() -> Result<IoValue> {
 
 #[cfg(any(test, feature = "test-fixtures"))]
 fn synthetic_clean_octet_gate_receipt_with_refs(object_corpus_ref: &str, fingerprint_ref: &str) -> Result<IoValue> {
-    let metadata = expected_metadata_for_command(DEFAULT_GATE_COMMAND, &capture_workspace())
+    let metadata = expected_metadata_for_command(DEFAULT_GATE_COMMAND, &Ok(built_workspace()))
         .map_err(|message| MoltenError::invalid_harness(format!("current octet metadata fixture: {message}")))?;
     let policy = octet_gate_policy_value(&OctetGateInput {
         artifacts_dir: PathBuf::from("target/octet"),
