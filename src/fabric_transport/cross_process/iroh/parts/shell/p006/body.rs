@@ -31,9 +31,9 @@ impl ClientEndpoint {
     /// first exchange binds it.
     pub fn new(bind_addr: std::net::SocketAddr, capability: EndpointCapability) -> crate::error::Result<Self> {
         crate::preserves_rail::validate_content_ref(capability.capability_ref())?;
-        if !bind_addr.ip().is_loopback() {
+        if !capability.permits_client_bind(bind_addr) {
             return Err(crate::error::Failure::invalid_harness(
-                "initial cross-process Iroh client profile requires an explicit loopback bind address",
+                "cross-process Iroh client requires an explicit loopback bind or its admitted unicast bind",
             ));
         }
         Ok(Self {
@@ -168,6 +168,7 @@ async fn bind_client_endpoint_once(
 ) -> crate::error::Result<iroh::Endpoint> {
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
+        .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
         .clear_ip_transports()
         .bind_addr(bind_addr)
         .map_err(error)?

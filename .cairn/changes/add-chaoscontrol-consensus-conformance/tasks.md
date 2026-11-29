@@ -80,3 +80,10 @@ The rehomed local Raft read-index diagnostic ran over three distinct loopback li
 ## Ordered source verification
 
 The source committed as `f89464442e` passed both pinned Octet producers with zero findings. The ordered sequence enumerated 3,168 explicit Rust sources for the object corpus, imported the workspace artifacts, passed the `strict-ci` gate (`blake3:b3070b1a0ea90e569e24a9e0c687f7f9ad8c4d0975cb634a18bf4ce8ed65162e`), and emitted the remediation plan (`blake3:b106767f31c42267fd00267e98cda2d63e3961e9e49fb286321e54056dbec5b2`). The 71 focused tests, exact loopback trace retest, denied-warning Clippy and pinned strict Cairn validation then passed in order (log BLAKE3 `0d25b2654ab5a4b1977a95c99bff3119e9238c8f72ba853ac1a0a20b0141b95a`). The independent SpaceWasm replay case was not run. Source validation and loopback traces do not count as a measured guest package, fault campaign or independent replay.
+
+## Aspen guest export prerequisites (2026-11-29)
+
+- [x] [serial] Export committed applies from a running guest-mode node as `conformance::guest` observation records: producer `ProtocolObservation` with inline `ChainObservation` bytes from the launch's first sequence, `ApplyBinding` sidecar, VMM-bound `scheduler_ref`; validated by `validate_guest_observation`. r[molten.consensus.chaoscontrol_chain_observation]
+- [x] [serial] Admit distinct-guest transport only through an `EndpointCapability` bound to one explicit unicast IP; the default cross-process profile stays loopback-only. r[molten.testing.chaoscontrol_smr_profile]
+
+The guest packaging task above stays open until ChaosControl runs the measured closure; `molten test chaoscontrol import` is unchanged and still admits only bounded instrumentation.

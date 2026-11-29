@@ -203,6 +203,13 @@ disposition = "reviewed-exclusion"
 prerequisite = "child role spawned by its parent test with explicit provisioned configuration; never a standalone test"
 
 [[test]]
+path = "tests/directlanstreams.rs"
+test = "direct_stream_two_host_qualification"
+category = "two-host-lan"
+disposition = "environment-blocked"
+prerequisite = "two operator-designated LAN hosts with fixed IPs, independent keys, an open UDP port and explicit MOLTEN_DIRECT_STREAM_TWO_HOST settings"
+
+[[test]]
 path = "tests/doltlite_oracle.rs"
 test = "live_doltlite_oracle_covers_normalized_positive_and_negative_cases"
 category = "nix-built-cohort"

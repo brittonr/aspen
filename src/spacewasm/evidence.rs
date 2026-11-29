@@ -52,6 +52,7 @@ impl Verified {
     }
 }
 
+// r[impl molten.spacewasm_core.materialization]
 pub fn verify(trust: &Trust, sources: &Sources<'_>) -> Result<Verified, String> {
     validate_pins(trust)?;
     for path in [
@@ -70,8 +71,8 @@ pub fn verify(trust: &Trust, sources: &Sources<'_>) -> Result<Verified, String> 
     let probe_file = sources.root.open(sources.probe).map_err(|error| error.to_string())?;
     let input_file = sources.root.open(sources.input).map_err(|error| error.to_string())?;
     let report_file = sources.root.create(sources.chaos_report).map_err(|error| error.to_string())?;
-    let bundle_path = command_path(&bundle)?;
-    let octet_path = command_path(&octet_dir)?;
+    let bundle_path = directory_path(&bundle)?;
+    let octet_path = directory_path(&octet_dir)?;
     let module_path = command_path(&module_file)?;
     let probe_path = command_path(&probe_file)?;
     let input_path = command_path(&input_file)?;
@@ -208,9 +209,9 @@ fn require_bundle_member(manifest: &serde_json::Value, digest: &str) -> Result<S
 
 fn verify_octet(report: &serde_json::Value, trust: &Trust, digest: &str) -> Result<(), String> {
     for (path, expected) in [
-        ("/schema", super::profile::OCTET_RECEIPT_SCHEMA),
+        ("/schema_version", super::profile::OCTET_RECEIPT_SCHEMA),
         ("/status", "passed"),
-        ("/rail", "wasm-artifact"),
+        ("/rail_id", "wasm-artifact"),
         ("/wasm_artifact/profile_id", super::profile::OCTET_PROFILE),
         ("/wasm_artifact/profile_identity", trust.octet_profile_identity.as_str()),
         ("/wasm_artifact/target_runtime/source_revision", super::profile::REVISION),
@@ -360,6 +361,14 @@ fn relative(path: &std::path::Path) -> Result<(), String> {
 fn command_path(file: &impl std::os::fd::AsRawFd) -> Result<std::path::PathBuf, String> {
     let descriptor = std::os::fd::AsRawFd::as_raw_fd(file);
     Ok(std::path::PathBuf::from(format!("/proc/{}/fd/{descriptor}", std::process::id())))
+}
+
+/// A trailing slash resolves the procfs link to the already-open directory itself, so a verifier
+/// that refuses symlinked roots still receives exactly this capability, not a re-resolved path.
+fn directory_path(directory: &cap_std::fs::Dir) -> Result<std::path::PathBuf, String> {
+    let mut path = command_path(directory)?.into_os_string();
+    path.push("/");
+    Ok(path.into())
 }
 
 #[cfg(not(target_os = "linux"))]

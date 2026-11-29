@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-ext-iroh11",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-reliability-model-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-reliability-model-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-reliability-model-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-reliability-model-core#0.1.0"
+    "molten-reliability-model-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-reliability-model-core#0.1.0"
   },
-  "cargoLockHash": "ae8d6e1a77036ee0eeca8471e640f3686149de4fa9daa6945e30ec7cf3fe3d47",
-  "inputsHash": "943af0bac736df4e7485d9478ae9dc9f2ac3601672be0cf2d7cfb4ff216f1afe",
+  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
+  "inputsHash": "0aaa6820b740962ff1039d0d892a3087c77fc5c26125e0893f7138343ecab22f",
   "crates": {
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-reliability-model-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-reliability-model-core#0.1.0": {
       "crateName": "molten-reliability-model-core",
       "version": "0.1.0",
       "edition": "2024",

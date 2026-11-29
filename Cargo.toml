@@ -175,7 +175,7 @@ molten-runtime-admission-core = { path = "crates/molten-runtime-admission-core" 
 molten-service-fsm-core = { path = "crates/molten-service-fsm-core" }
 molten-wasm-policy-core = { path = "crates/molten-wasm-policy-core" }
 clap = { version = "4", features = ["derive", "env"] }
-iroh = "1.0.0"
+iroh = "1.1.0"
 iroh-blobs = "0.103.0"
 iroh-docs = "0.101.0"
 iroh-gossip = "0.101.0"

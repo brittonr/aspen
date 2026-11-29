@@ -1,7 +1,9 @@
-//! Aspen's direct-stream same-host qualification uses separate processes and real protected Unix
-//! sockets. It does not execute or qualify two-host transport or the external Kiln/Cloud Hypervisor
-//! cohort. Set MOLTEN_TEST_DIRECT_LAN_IP to an explicit local unicast IP to select a non-loopback
-//! bind.
+//! Aspen's direct-stream qualification uses separate processes and real protected Unix sockets.
+//! By default every role runs on this host: explicit loopback, or the explicit local unicast IP in
+//! MOLTEN_TEST_DIRECT_LAN_IP. That does not qualify two-host transport. The ignored
+//! `direct_stream_two_host_qualification` runs the same cases between two real LAN hosts only when
+//! MOLTEN_DIRECT_STREAM_TWO_HOST names explicit settings (see docs/direct-lan-streaming.md).
+//! Neither mode qualifies the external Kiln/Cloud Hypervisor cohort.
 
 #![cfg(unix)]
 
@@ -23,6 +25,8 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 include!("fixtures/direct-lan-streams/process.rs");
 include!("fixtures/direct-lan-streams/evidence.rs");
+include!("fixtures/direct-lan-streams/placement/site.rs");
+include!("fixtures/direct-lan-streams/placement/case.rs");
 
 #[path = "fixtures/direct-lan-streams/cancellation.rs"]
 mod cancellation;
@@ -34,6 +38,8 @@ mod raw;
 mod role;
 #[path = "fixtures/direct-lan-streams/service.rs"]
 mod service;
+#[path = "fixtures/direct-lan-streams/twohost/mod.rs"]
+mod twohost;
 
 fn atomic_value(path: &std::path::Path, value: &preserves::IOValue) -> TestResult {
     let temporary = path.with_extension("pending");
@@ -71,74 +77,6 @@ fn assert_native_output(path: &std::path::Path) -> TestResult {
     Ok(())
 }
 
-fn run_case(case: &str, bind_ip: std::net::IpAddr, evidence_dir: Option<&std::path::Path>) -> TestResult {
-    let workspace = test_support::process_workspace(&format!("direct-stream-{case}"))?;
-    let mut listener_config = config::RoleConfig {
-        role: "listener".to_owned(),
-        case: case.to_owned(),
-        root: workspace.to_path_buf(),
-        generation: 1,
-        client_generation: 1,
-        bind_ip,
-        bind_port: 0,
-    };
-    if case == "stale" {
-        listener_config.generation = 2;
-    }
-    let listener_log = workspace.join("listener.log");
-    let mut listener = OwnedChild::spawn(&write_config(&listener_config)?, listener_log, &workspace)?;
-    let handoff_path = workspace.join("handoff.preserves");
-    listener.await_file(&handoff_path)?;
-    if matches!(case, "cancel" | "drain") {
-        listener.finish()?;
-        assert_native_output(&workspace.join("listener-evidence.preserves"))?;
-        retain_evidence(&workspace, case, evidence_dir)?;
-        return Ok(());
-    }
-    assert!(listener.child.try_wait()?.is_none(), "listener exited before independent peer launch");
-    if case == "restart" {
-        restart_listener(&workspace, &handoff_path, &mut listener_config, &mut listener)?;
-    }
-    let is_raw = matches!(
-        case,
-        "stale" | "alpn" | "over-bound" | "slow" | "disconnect" | "ack-loss" | "restart" | "concurrent"
-    );
-    let mut client_config = listener_config.clone();
-    client_config.role = if is_raw { "raw" } else { "client" }.to_owned();
-    client_config.client_generation = if matches!(case, "stale" | "restart") {
-        1
-    } else {
-        listener_config.generation
-    };
-    let mut client = OwnedChild::spawn(&write_config(&client_config)?, workspace.join("client.log"), &workspace)?;
-    if case == "queue-saturation" {
-        listener.await_file(&workspace.join("receiver-paused"))?;
-        client.await_file(&workspace.join("producer-blocked"))?;
-        assert!(
-            !workspace.join("producer-finished").exists(),
-            "producer escaped blocked receiver before control probe"
-        );
-        let mut probe_config = listener_config.clone();
-        probe_config.role = "raw".to_owned();
-        probe_config.case = "queue-probe".to_owned();
-        let mut probe = OwnedChild::spawn(&write_config(&probe_config)?, workspace.join("probe.log"), &workspace)?;
-        probe.finish()?;
-        assert!(
-            !workspace.join("producer-finished").exists(),
-            "control rejection did not precede bulk producer completion"
-        );
-        atomic_value(&workspace.join("release-receiver"), &molten::preserves_rail::string("release"))?;
-    }
-    client.finish()?;
-    listener.finish()?;
-    assert_native_output(&workspace.join("listener-evidence.preserves"))?;
-    if !is_raw {
-        assert_native_output(&workspace.join("client-evidence.preserves"))?;
-    }
-    retain_evidence(&workspace, case, evidence_dir)?;
-    Ok(())
-}
-
 // This entrypoint never derives authority or default configuration from the ambient host.
 #[test]
 #[ignore = "role entrypoint: launched only by the parent with explicit provisioned configuration"]
@@ -149,10 +87,13 @@ fn direct_stream_child_role() -> TestResult {
         return Err("invalid explicit role configuration type or size".into());
     }
     let config = serde_json::from_slice::<config::RoleConfig>(&std::fs::read(path)?)?;
-    if !matches!(config.role.as_str(), "listener" | "client" | "raw") {
-        return Err("unknown direct stream child role".into());
+    match config.role.as_str() {
+        "identity" => twohost::identity::run_role(&config),
+        "listener" | "client" | "raw" => {
+            tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(role::run(config))
+        }
+        _ => Err("unknown direct stream child role".into()),
     }
-    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(role::run(config))
 }
 
 macro_rules! qualification_case {
@@ -167,7 +108,7 @@ macro_rules! qualification_case {
                 Err(error) => return Err(error.into()),
             };
             let evidence_dir = std::env::var_os("MOLTEN_DIRECT_STREAM_EVIDENCE_DIR").map(std::path::PathBuf::from);
-            run_case($case, bind_ip, evidence_dir.as_deref())
+            run_case($case, &Placement::same_host(bind_ip), evidence_dir.as_deref()).map(drop)
         }
     };
 }
@@ -191,36 +132,23 @@ qualification_case!(direct_stream_saturated_receiver_preserves_control_admission
 // r[verify molten.fabric_transport.direct_lan]
 #[tokio::test]
 async fn direct_stream_crossed_listener_context_denies_before_binding() -> TestResult {
-    let config = config::RoleConfig {
-        role: "listener".to_owned(),
-        case: "crossed-context".to_owned(),
-        root: std::path::PathBuf::new(),
-        generation: 1,
-        client_generation: 1,
-        bind_ip: std::net::Ipv4Addr::LOCALHOST.into(),
-        bind_port: 0,
+    let placement = Placement::same_host(std::net::Ipv4Addr::LOCALHOST.into());
+    crossed_context(placement.listener_config("crossed-context", std::path::Path::new(""))).await
+}
+
+// Runs the sixteen cases between two real hosts and writes a run manifest. Without explicit
+// settings it fails rather than passing vacuously; it never falls back to same-host execution.
+// r[verify molten.fabric_transport.direct_lan]
+// r[verify molten.fabric_transport.direct_stream_bounds]
+#[test]
+#[ignore = "two-host qualification: needs two operator-designated LAN hosts named by MOLTEN_DIRECT_STREAM_TWO_HOST"]
+fn direct_stream_two_host_qualification() -> TestResult {
+    let settings = std::env::var_os(twohost::SETTINGS_ENV).ok_or("two-host mode needs explicit settings")?;
+    let shell = twohost::Shell {
+        temp_dir: std::env::temp_dir(),
+        home: std::env::var_os("HOME").map(std::path::PathBuf::from),
+        monotonic: std::time::Instant::now,
+        wall: std::time::SystemTime::now,
     };
-    let mut peer = config::peer(false, config.generation)?;
-    peer.peer_context_ref = reference("crossed-listener-context")?;
-    let result = molten::fabric_transport::direct::Acceptor::bind(molten::fabric_transport::direct::Config {
-        listener: config::listener_input(&config)?,
-        peer,
-        bounds: config::bounds(),
-        receive_budget: molten::fabric_transport::ReceiveBudget {
-            burst: 1,
-            refill_ticks: 100,
-            max_sources: 1,
-        },
-        clock: std::time::Instant::now,
-    })
-    .await;
-    let error = match result {
-        Err(error) => error,
-        Ok(listener) => {
-            listener.drain_and_close(molten::fabric_transport::ListenerDrainReason::OperatorRequest).await?;
-            panic!("crossed listener context published a handoff");
-        }
-    };
-    assert_eq!(error, molten::fabric::FabricPortError::malformed("direct-context-mismatch"));
-    Ok(())
+    twohost::run(std::path::Path::new(&settings), &shell)
 }

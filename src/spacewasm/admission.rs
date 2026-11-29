@@ -93,6 +93,8 @@ impl Plan {
     }
 }
 
+// r[impl molten.spacewasm_core.admission]
+// r[impl molten.spacewasm_core.functional_core]
 pub fn admit(request: Request<'_>) -> Result<Plan, Vec<Blocker>> {
     let mut blockers = Vec::new();
     if request.engine != super::profile::ID {
@@ -287,6 +289,7 @@ pub fn verify_authority<'a>(
 #[cfg(test)]
 mod tests {
     #[test]
+    // r[verify molten.spacewasm_core.admission]
     fn never_falls_back_when_profile_absent() {
         let current = super::Authority {
             actor: "actor",
@@ -311,6 +314,8 @@ mod tests {
     }
 
     #[test]
+    // r[verify molten.spacewasm_core.admission]
+    // r[verify molten.spacewasm_core.functional_core]
     fn aggregates_currentness_and_missing_external_evidence_deterministically() {
         let profile = super::super::profile::Profile::default();
         let evaluate = || {

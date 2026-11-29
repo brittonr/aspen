@@ -64,7 +64,9 @@ Do not populate those pins by reading the submitted receipt itself.
 `Sources` borrows a `cap_std::fs::Dir`; every source path is relative and rejects
 traversal. Reads are bounded: module/input 64 KiB, JSON reports 4 MiB, probe 64 MiB.
 External programs receive Linux procfs paths to already-open capability files
-or directories, including an already-open report destination. Executable hashes
+or directories, including an already-open report destination. Directory paths end
+in `/`, so a verifier that refuses symlinked roots (Mantle's no-follow bundle
+check) resolves the procfs link to the opened directory itself. Executable hashes
 are streamed with a 128 MiB bound, and process output is discarded rather than
 collected without bounds. Each verifier has a 35-second outer process bound;
 timeout/error kills its dedicated unreaped process group and reaps the child.
@@ -127,6 +129,9 @@ boundaries because the upstream runner does not expose consumed fuel; charging a
 whole granted slice after an early return would incorrectly exhaust the turn.
 This also pushes a hostcall's actual i64 result before admitted host pause, rather
 than mistaking NASA's raw pause-without-result behavior for a completed ABI call.
+A fuel yield is offered only while the turn has fuel left: exhausting a grant
+that was the whole remaining `total_fuel` ends the turn with
+`total-instruction-bound` instead of a continuation that could never resume.
 Each executed segment records its logical turn, both fuel ceilings, actual
 grant, and counted work before and after the call. Lifecycle events have no
 segment grant. The v2 execution and replay status envelopes bind these v2

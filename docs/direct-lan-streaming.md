@@ -4,11 +4,19 @@ Aspen exposes the explicit `molten-iroh-direct-lan-stream-v1` implementation pro
 
 ## Selection and compatibility
 
-The selected dependency cohort is registry **Iroh 1.0.0**, backed by **NOQ 1.0.0** in this repository's lockfile. The existing explicit-loopback `Listener`/`exchange_frame` conformance API and its canonical artifacts are unchanged. Direct streaming is a separately selected profile: it does not widen the loopback profile's bind policy or turn its receipts into cross-host evidence.
+The selected and qualified dependency cohort is registry **Iroh 1.1.0** (with `iroh-base`, `iroh-dns` and `iroh-relay` 1.1.0), backed by **NOQ 1.2.0** (`noq`, `noq-proto`, `noq-udp`) in this repository's lockfile. Qualification here means this repository's same-host gates listed below passed against that lock; it is not two-host evidence. The existing explicit-loopback `Listener`/`exchange_frame` conformance API and its canonical artifacts are unchanged. Direct streaming is a separately selected profile: it does not widen the loopback profile's bind policy or turn its receipts into cross-host evidence.
 
-At Kiln revision [`90acb852940fa97aa55b4cc1559db835d1dacc12`](https://github.com/OnixResearch/kiln/tree/90acb852940fa97aa55b4cc1559db835d1dacc12), the workflow adapter selects Iroh **0.95.1**, while `runtime/kiln-aspen-host` selects an older Aspen/Molten revision. Those are not the selected stream cohort. No external repository, dependency pin or lockfile is changed here, and 0.95.1/1.0.0 wire compatibility is **not** asserted.
+At Kiln revision [`0bb0175fac2c3bea069a82cfa340e74aff044e17`](https://github.com/OnixResearch/kiln/tree/0bb0175fac2c3bea069a82cfa340e74aff044e17), every Kiln crate pins `iroh = "=1.1.0"`, including the Iroh-using `kiln-adapter-iroh`, `kiln-hosted` and `kiln-adapter-iroh-observe`. `runtime/kiln-aspen-host`, the workspace where a migration bridge consumes Aspen, has its own lockfile selecting Iroh/`iroh-base`/`iroh-dns`/`iroh-relay` 1.1.0 and NOQ 1.2.0, the same versions as this lock, but it still depends on Aspen/Molten revision `22f8ded26ca1907c29948e08b53f35df23080733`, which predates the direct profile. The root Kiln workspace lock resolves NOQ 1.5.0 and is not the bridge closure. Kiln's own `DirectMigrationEndpoint` (`kiln-adapter-iroh`, ALPN `kiln/ch-migration/precopy/1`) is a separate bridge that does not use this profile. Interoperability with Iroh 1.0.x peers, or with Kiln's root NOQ 1.5.0 closure, is **not** asserted.
 
-The explicit compatible composition to evaluate is a Kiln migration-side host bridge built against this Aspen revision and its Iroh 1.0.0 closure. It uses this public protected-socket API, rather than passing Iroh 0.95.1 connection types across the boundary. Kiln's existing 0.95.1 workflow control adapter remains separate and unchanged. Kiln must select and retain its exact host-runtime revision, complete dependency closure, migration adapter and Cloud Hypervisor version before that composition can be qualified. A source-level handoff is not execution evidence or permission to repin Kiln silently.
+The explicit compatible composition to evaluate is a Kiln migration-side host bridge built against this Aspen revision and its Iroh 1.1.0/NOQ 1.2.0 closure. It uses this public protected-socket API (`direct::Acceptor`, `direct::proxy`, `ProtectedSocketService`), rather than passing Iroh connection types across the boundary. Kiln must select and retain its exact host-runtime revision, complete dependency closure, migration adapter and Cloud Hypervisor version before that composition can be qualified. A source-level handoff is not execution evidence or permission to repin Kiln silently.
+
+Moving from Iroh 1.0.0/NOQ 1.0.0 to this cohort changes these behaviours ([Iroh changelog](https://github.com/n0-computer/iroh/blob/main/CHANGELOG.md), [NOQ changelog](https://github.com/n0-computer/noq/blob/main/CHANGELOG.md)):
+
+- **Wire:** the Iroh client no longer sends TLS SNI, so the ClientHello stops disclosing the target EndpointId. Iroh servers never read SNI. Peer identity still comes only from the certificate-derived `Connection::remote_id()`, which this profile binds.
+- Connecting with an empty ALPN now fails locally (Iroh 1.0.3). The profile always uses its non-empty registered ALPN.
+- The serde encoding of `CustomAddr` changed. The profile and locator export reject custom transport addresses, so no Aspen artifact carries one.
+- A NOQ endpoint at its pending-incoming limit now silently ignores a new Initial instead of answering `CONNECTION_REFUSED`, so the remote sees a handshake timeout rather than a refusal. Application-level refusal of a concurrent attempt is unchanged.
+- NOQ 1.1–1.2 also carry congestion-control (CUBIC, BBRv3) and path-validation timer fixes, reject DATAGRAMs larger than the send buffer and change Linux GSO/GRO probing. Aspen sends no QUIC datagrams. The fixed frame, window and deadline bounds below are unchanged.
 
 ## Consumer API and authority order
 
@@ -33,7 +41,7 @@ Neither endpoint possession, successful source admission, authenticated peer ide
 - One admitted operation/connection and one bidirectional stream; the mutable listener serializes callers. Extra incoming attempts are refused while the selected operation runs. There is no spawned transfer worker or hidden transfer queue.
 - A maximum payload frame size (at most 1 MiB), total payload bytes **per direction**, frame count **per direction**, idle timeout, total operation deadline and separate `cleanup_timeout_ms` (each total/cleanup deadline at most 300,000 ms). Operation execution and its cleanup have separate finite budgets; the timeout does not silently abandon cleanup or claim it succeeded.
 - Two fixed application frame buffers. QUIC receive and send windows are each `2 * max_frame_bytes + 512`. The admitted queued/in-flight payload/control budget must therefore be at least `6 * max_frame_bytes + 1024`, and at most 64 MiB. No VM RAM image is collected in memory.
-- Pending unauthenticated handshakes are a separate selected-runtime bound: NOQ 1.0.0 defaults to 65,536 pending attempts, 10 MiB buffered per attempt and 100 MiB aggregate incoming buffered data. Iroh 1.0.0 does not expose a builder setter for these endpoint-wide defaults. These bounds are **not** included in `max_buffered_bytes`, and this source gate does not claim pre-TLS DoS protection. An operator needing smaller endpoint-wide unauthenticated bounds needs an admitted upstream/configuration change; do not report the application payload limit as a total endpoint/RSS bound.
+- Pending unauthenticated handshakes are a separate selected-runtime bound: NOQ 1.2.0 defaults to 65,536 pending attempts, 10 MiB buffered per attempt and 100 MiB aggregate incoming buffered data, unchanged from 1.0.0. Iroh 1.1.0 does not expose an endpoint builder setter for these endpoint-wide defaults; its `ServerConfigBuilder` only configures a per-`Incoming::accept_with` server config. These bounds are **not** included in `max_buffered_bytes`, and this source gate does not claim pre-TLS DoS protection. An operator needing smaller endpoint-wide unauthenticated bounds needs an admitted upstream/configuration change; do not report the application payload limit as a total endpoint/RSS bound.
 - One unacknowledged outbound frame, no application frame backlog, QUIC backpressure and no consumption of another local frame until its acknowledgement. After an exact byte/frame bound, a one-byte overflow/EOF probe is the maximum extra local consumption; a consumed overflow is reported and never replayed.
 - Partially read headers remain in the driver across readiness changes. Cancellation-safe `read` is selected against local readiness; dropping a partial `read_exact` is not used to restart a header.
 
@@ -121,7 +129,89 @@ Choose a fresh explicit evidence directory for each retained run. Each case is c
 
 `MOLTEN_TEST_DIRECT_LAN_IP=<explicit-local-unicast-IP>` selects a named local NIC for the same-host suite. Without it the suite uses explicit loopback, under the distinct direct-stream profile. Neither variant becomes actual two-host qualification. Existing `cluster fabric-transport-run`/`fabric-transport-verify` remain the unchanged legacy loopback distinct-process rail.
 
-Unexecuted external acceptance is deliberate and remains open: two real hosts with provisioned fixed direct addresses/independent keys/current operation authority; exact source/build/closure/features; cross-host bytes/duration/path and fault evidence; the selected Kiln migration bridge; and actual protected Cloud Hypervisor sockets for the pinned consumer cohort. No SSH target/cohort is configured in this assignment. A local `/dev/kvm` device is not a second host or a migration run. [Kiln #54](https://github.com/OnixResearch/kiln/issues/54), [#53](https://github.com/OnixResearch/kiln/issues/53) and [#55](https://github.com/OnixResearch/kiln/issues/55) retain channel integration, paired state transfer/paused handoff and live-migration qualification respectively. Cloud Hypervisor v54 copying/precopy proxying may be evaluated; host-local memfds must never be serialized across hosts, and a byte-stream receipt cannot authorize destination resume.
+Unexecuted external acceptance is deliberate and remains open: two real hosts with provisioned fixed direct addresses/independent keys/current operation authority; exact source/build/closure/features; cross-host bytes/duration/path and fault evidence; the selected Kiln migration bridge; and actual protected Cloud Hypervisor sockets for the pinned consumer cohort. The [two-host mode](#two-host-mode-and-runbook) below is the harness for the first three; nothing is claimed until its run is retained. A local `/dev/kvm` device is not a second host or a migration run. [Kiln #54](https://github.com/OnixResearch/kiln/issues/54), [#53](https://github.com/OnixResearch/kiln/issues/53) and [#55](https://github.com/OnixResearch/kiln/issues/55) retain channel integration, paired state transfer/paused handoff and live-migration qualification respectively. Cloud Hypervisor v54 copying/precopy proxying may be evaluated; host-local memfds must never be serialized across hosts, and a byte-stream receipt cannot authorize destination resume.
+
+## Two-host mode and runbook
+
+`direct_stream_two_host_qualification` in `tests/directlanstreams.rs` runs the fifteen separate-process cases and the crossed-context case between two real machines. It is `#[ignore]`d, inventoried as `two-host-lan`/`environment-blocked` in `config/testing/ignored-tests.toml`, and runs only when `MOLTEN_DIRECT_STREAM_TWO_HOST` names a settings file. Without that variable it fails instead of passing vacuously, and it never falls back to same-host execution. The same-host tests are unchanged.
+
+Placement: the listener role runs on the host that runs the parent, bound to `listener_ip:listener_port`. Client and raw-peer roles (including the concurrent-connection and queue-saturation probes) run on the second host, bound to `client_ip` with ephemeral ports because those cases hold two client endpoints at once. ssh carries orchestration only: one owned control connection copies each published handoff to the client host, launches each remote role from the same test binary with `env -i` under a 90-second `timeout`, polls client-side readiness files and copies client evidence back. The stream itself uses the direct profile on the LAN path; relay and discovery are not configurable.
+
+Settings (`molten-direct-stream-two-host-settings-v1`, JSON, unknown fields rejected, nothing defaulted):
+
+| Field | Rule |
+| --- | --- |
+| `remote_ssh_target` | ssh destination for the client host: letters, digits, `.`, `-`, `_`, `@`, not starting with `-` |
+| `remote_binary`, `remote_root` | Absolute client-host paths: the copied test binary, and an existing directory under which each run creates its own create-only private run directory (removed at the end of the run). Keep it short: role Unix sockets live below it. |
+| `listener_ip`, `client_ip` | Distinct, same-family numeric unicast addresses; unspecified, loopback, multicast, broadcast and link-local are refused |
+| `listener_port` | Fixed nonzero UDP port of the listener |
+| `listener_key`, `client_key` | Absolute paths of each host's own 32-byte secret; regular file, no group/world access. The client key is read only on the client host. |
+| `relay`, `discovery` | Must be `"disabled"` |
+| `source_revision`, `build_ref` | The 40-hex Aspen commit and an operator description of the build; recorded next to the measured binary BLAKE3 |
+| `evidence_dir` | Absolute path of a fresh directory (its parent must exist), normally `.cairn/changes/admit-direct-lan-streams/evidence/two-host-<YYYYMMDD>` |
+
+Before any case, each host reports its public EndpointId, host name, kernel release, BLAKE3 of `/etc/machine-id` and BLAKE3 of its test binary. The parent refuses equal EndpointIds, machine ids or host names, and different binaries. Each role then holds only its own secret plus both public EndpointIds, and refuses a secret that does not derive its exchanged identity.
+
+Each case is retained under `<evidence_dir>/<case>/` with the claim `two-host-child-output-bound-by-run-manifest-not-kiln-or-vm-qualification`. `run-manifest.preserves` (canonical) and `run-manifest.txt` record the run id; the source revision, build description and binary BLAKE3; the profile, `direct-ip` path class, `relay-disabled`, `discovery-disabled`, `explicit-unicast-bind` and port; each host's role, EndpointId, BLAKE3 of its host name, machine-id digest, kernel release and address (scope class such as `private-ipv4`, BLAKE3 of the exact `ip:port` or `ip` text, and the fixed port or `ephemeral`); each case's result, wall time and listener/client evidence summary (evidence ref, authenticated peer, delivery, terminal, path, bytes and duration); totals; start/finish times; and non-claims (`not-kiln-or-cloud-hypervisor-qualification`, `not-vm-migration-resume-or-placement-authority`, `not-throughput-wan-or-nat-qualification`). Host names and LAN addresses appear only as digests because published evidence must not carry them ([Publishing evidence](../CONTRIBUTING.md#publishing-evidence)); check them against the private settings with `printf %s 192.168.1.252:$PORT | b3sum`. A case fails if its evidence authenticates any peer other than the other host's key, or if a delivered stream used a path other than `direct-ip`. The manifest is written even when cases fail, and the test then fails. Failure diagnostics have the settings paths, addresses, ssh target, host names, temporary directory and home directory replaced by placeholders. The crossed-context case denies before binding, so it runs on the listener host only and exercises no network path.
+
+Runbook for the parent, with britton-desktop (`192.168.1.252`, listener and parent) and aspen3 (`192.168.1.132`, client, reached as `aspen3-1`). The parent holds the machine claims and sets three shell variables first: `PORT` (the chosen UDP port), `REV` (the 40-hex Aspen commit under test) and `ASPEN_WORKTREE` (the absolute path of the Aspen worktree on britton-desktop that will hold the evidence).
+
+```sh
+# 1. Build once on leviathan, from an Aspen worktree at $REV; print the test binary path.
+aremote 'cargo test -p molten --test directlanstreams --no-run --message-format=json' \
+  | jq -rR 'fromjson? | select(.reason == "compiler-artifact" and .target.name == "directlanstreams" and .profile.test) | .executable'
+BIN=<printed path>
+
+# 2. On britton-desktop: fetch the binary and its runtime closure, then copy both to aspen3.
+mkdir -p -m 700 ~/aspen-two-host
+scp "leviathan:$BIN" ~/aspen-two-host/directlanstreams
+ssh leviathan "ldd '$BIN'" | grep -o '/nix/store/[^/ ]*' | sort -u > ~/aspen-two-host/closure.txt
+nix copy --from ssh-ng://leviathan $(cat ~/aspen-two-host/closure.txt)
+ssh aspen3-1 'mkdir -p -m 700 ~/aspen-two-host/runs'
+scp ~/aspen-two-host/directlanstreams aspen3-1:aspen-two-host/directlanstreams
+nix copy --to ssh-ng://aspen3-1 $(cat ~/aspen-two-host/closure.txt)
+
+# 3. Independent keys, each generated on its own host.
+(umask 077 && head -c 32 /dev/urandom > ~/aspen-two-host/listener.key)
+ssh aspen3-1 '(umask 077 && head -c 32 /dev/urandom > ~/aspen-two-host/client.key)'
+
+# 4. Open the listener port on britton-desktop to aspen3 only, for this run (NixOS nftables firewall).
+sudo nft add rule inet nixos-fw input-allow ip saddr 192.168.1.132 udp dport "$PORT" accept comment '"aspen-two-host"'
+
+# 5. Settings, then the run (from britton-desktop). Both hosts use the same home path.
+cat > ~/aspen-two-host/settings.json <<EOF
+{
+  "schema": "molten-direct-stream-two-host-settings-v1",
+  "remote_ssh_target": "aspen3-1",
+  "remote_binary": "$HOME/aspen-two-host/directlanstreams",
+  "remote_root": "$HOME/aspen-two-host/runs",
+  "listener_ip": "192.168.1.252",
+  "client_ip": "192.168.1.132",
+  "listener_port": $PORT,
+  "listener_key": "$HOME/aspen-two-host/listener.key",
+  "client_key": "$HOME/aspen-two-host/client.key",
+  "relay": "disabled",
+  "discovery": "disabled",
+  "source_revision": "$REV",
+  "build_ref": "cargo test -p molten --test directlanstreams --no-run, Aspen dev shell on leviathan, $(basename "$BIN")",
+  "evidence_dir": "$ASPEN_WORKTREE/.cairn/changes/admit-direct-lan-streams/evidence/two-host-$(date -u +%Y%m%d)"
+}
+EOF
+cd ~/aspen-two-host
+MOLTEN_DIRECT_STREAM_TWO_HOST="$PWD/settings.json" timeout 1800 ./directlanstreams \
+  --exact direct_stream_two_host_qualification --ignored --nocapture --test-threads=1 2>&1 | tee two-host.log
+
+# 6. Close the port again.
+sudo nft -a list chain inet nixos-fw input-allow | grep aspen-two-host   # note the handle
+sudo nft delete rule inet nixos-fw input-allow handle <handle>
+
+# 7. Before committing, scan the new evidence for host material.
+cd "$ASPEN_WORKTREE"
+python3 scripts/evidence-publication-guard.py \
+  $(git ls-files --others --exclude-standard .cairn/changes/admit-direct-lan-streams/evidence)
+```
+
+`nix copy --from`/`--to` needs a trusted Nix user on the receiving store. Both client roles use ephemeral source ports, so aspen3 needs no inbound rule: its outbound flows to `192.168.1.252:$PORT` are tracked. aspen3's `192.168.1.132` is DHCP-assigned; a role fails to bind if the address has moved, so confirm it with `ssh aspen3-1 ip -4 addr show eth0` first. The two CPUs differ (Ryzen 9 9950X3D and Ryzen AI MAX+ 395), which does not matter for this byte-stream run but rules it out as a homogeneous VM-migration pair. A passing run qualifies the Aspen profile between these two hosts only; the Kiln bridge and Cloud Hypervisor precopy run stay open.
 
 ## IPv6 address hints and host-local scope
 

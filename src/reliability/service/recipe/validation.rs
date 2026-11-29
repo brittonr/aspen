@@ -133,7 +133,7 @@ pub(super) fn configuration(
             profile: config.replica.decode(),
             port_bindings: bindings,
         })?;
-    if plan.production_admitted {
+    if !crate::fabric_consistency::raft::is_plan_production_denial(&plan)? {
         return Err(super::invalid("experimental recipe cannot admit production"));
     }
     Ok(())

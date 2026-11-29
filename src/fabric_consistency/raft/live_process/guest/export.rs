@@ -1,0 +1,159 @@
+//! G4 export from a running node: each request the actual application handler applied becomes one
+//! committed-apply observation, projected into the ChaosControl `ChainObservation` shape with
+//! inline projection bytes. Sequence numbers start at the launch's first sequence.
+
+use super::*;
+use crate::fabric_consistency::chaoscontrol::ChaosControlChainProjector;
+use crate::fabric_consistency::chaoscontrol::ChaosControlConformanceProfile;
+use crate::fabric_consistency::chaoscontrol::ChaosControlObservationMode;
+use crate::fabric_consistency::chaoscontrol::CommittedApplyObservation;
+use crate::fabric_consistency::chaoscontrol::conformance::wire;
+
+pub(super) struct Exporter {
+    projector: ChaosControlChainProjector,
+    plan: chaoscontrol_smr::SmrWorkloadPlan,
+    protocol: chaoscontrol_smr::observation::ProtocolProfile,
+    participant: chaoscontrol_smr::observation::Participant,
+    group_ref: String,
+    next_sequence: u64,
+    exported: u64,
+    applied_seen: usize,
+}
+
+impl Exporter {
+    pub(super) fn new(
+        input: &GuestInput,
+        launch: &GuestLaunch,
+        group: &crate::fabric_consistency::Group,
+    ) -> crate::error::Result<Self> {
+        let plan = chaoscontrol_smr::admit_profile(&input.workload)
+            .map_err(|error| crate::error::Failure::invalid_harness(format!("guest workload profile: {error}")))?;
+        let conformance = ChaosControlConformanceProfile {
+            chaoscontrol_profile_ref: plan.profile_ref.clone(),
+            observation_mode: ChaosControlObservationMode::Lossless,
+            max_command_bytes: plan.profile.bounds.maximum_command_bytes,
+            max_projected_observations: plan.profile.bounds.maximum_commands,
+        };
+        Ok(Self {
+            projector: ChaosControlChainProjector::bind(conformance, &plan.profile.initial_state_ref)?,
+            plan,
+            protocol: input.protocol.clone(),
+            participant: input.participant_for_guest(launch.guest_id)?.clone(),
+            group_ref: group.binding_ref.clone(),
+            next_sequence: launch.first_sequence,
+            exported: 0,
+            applied_seen: 0,
+        })
+    }
+
+    pub(super) const fn exported(&self) -> u64 {
+        self.exported
+    }
+
+    /// Records for every request the handler applied since the last call. `observations` are the
+    /// effect observations of the turn (or startup) that applied them; their `ApplyCommitted`
+    /// evidence is the application receipt of each applied batch.
+    pub(super) fn export(
+        &mut self,
+        applied_request_refs: &[String],
+        observations: &[ReplicaEffectObservation],
+        workload: &Workload,
+    ) -> crate::error::Result<Vec<GuestRecord>> {
+        let fresh = applied_request_refs.get(self.applied_seen..).unwrap_or_default();
+        if fresh.is_empty() {
+            return Ok(Vec::new());
+        }
+        let receipts = observations
+            .iter()
+            .filter(|observation| observation.kind == ReplicaEffectKind::ApplyCommitted)
+            .map(|observation| observation.evidence_ref.clone())
+            .collect::<Vec<_>>();
+        let receipt_for = |offset: usize| match receipts.len() {
+            1 => receipts.first().cloned(),
+            count if count == fresh.len() => receipts.get(offset).cloned(),
+            _ => None,
+        };
+        let mut records = Vec::with_capacity(fresh.len());
+        for (offset, request_ref) in fresh.iter().enumerate() {
+            let receipt = receipt_for(offset).ok_or_else(|| {
+                crate::error::Failure::invalid_harness("applied request has no matching application receipt")
+            })?;
+            let position = self.applied_seen + offset + 1;
+            let prefix = applied_request_refs.get(..position).unwrap_or_default();
+            records.push(self.project(request_ref, position, prefix, receipt, workload)?);
+        }
+        self.applied_seen = applied_request_refs.len();
+        Ok(records)
+    }
+
+    fn project(
+        &mut self,
+        request_ref: &str,
+        position: usize,
+        applied_prefix: &[String],
+        receipt_ref: String,
+        workload: &Workload,
+    ) -> crate::error::Result<GuestRecord> {
+        let command_ref = workload.command_ref(request_ref)?.to_string();
+        let command_index = u64::try_from(position).map_err(|_| guest_error("command index does not fit u64"))?;
+        let committed = CommittedApplyObservation {
+            group_ref: self.group_ref.clone(),
+            replica_ref: self.participant.participant_ref.clone(),
+            command_index,
+            operation_ref: request_ref.to_string(),
+            command_bytes: command_bytes(request_ref, &command_ref, workload.command_schema_ref())?,
+            command_ref,
+            application_state_ref: application_state_ref(applied_prefix)?,
+            lifecycle_generation: self.participant.generation,
+            application_receipt_ref: receipt_ref,
+        };
+        let observation = self.projector.project(&committed)?;
+        let context = wire::ProjectionContext {
+            group_ref: self.group_ref.clone(),
+            source_sequence: self.next_sequence,
+            boundary_ref: labelled_ref("molten-chaoscontrol-guest-boundary-v1", command_index)?,
+            scheduler_ref: labelled_ref("molten-chaoscontrol-guest-unbound-scheduler-v1", 0)?,
+            transition_class_ref: labelled_ref("molten-chaoscontrol-guest-committed-apply-v1", 0)?,
+        };
+        let bound = wire::project(&self.protocol, &self.plan, &context, &observation)
+            .map_err(|issue| guest_error(&format!("wire projection: {issue}")))?;
+        let mut envelope = bound.envelope;
+        // The ChaosControl VMM binds the scheduler position when it collects the envelope.
+        envelope.scheduler_ref = String::new();
+        self.next_sequence = self.next_sequence.checked_add(1).ok_or_else(|| guest_error("sequence overflow"))?;
+        self.exported += 1;
+        Ok(GuestRecord::Observation {
+            envelope,
+            apply: bound.apply,
+        })
+    }
+}
+
+fn guest_error(message: &str) -> crate::error::Failure {
+    crate::error::Failure::invalid_harness(format!("guest export: {message}"))
+}
+
+fn labelled_ref(label: &'static str, index: u64) -> crate::error::Result<String> {
+    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(label, vec![
+        crate::preserves_rail::u64_value(index),
+    ]))
+}
+
+/// Canonical bytes of one proposed command: request, command and schema identities.
+fn command_bytes(request_ref: &str, command_ref: &str, schema_ref: &str) -> crate::error::Result<Vec<u8>> {
+    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
+        "molten-chaoscontrol-guest-command-v1",
+        vec![
+            crate::preserves_rail::string(request_ref),
+            crate::preserves_rail::string(command_ref),
+            crate::preserves_rail::string(schema_ref),
+        ],
+    ))
+}
+
+/// The live handler's state projection after exactly `applied` commands.
+fn application_state_ref(applied: &[String]) -> crate::error::Result<String> {
+    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("live-cluster-application-state-v1", vec![
+        crate::preserves_rail::sequence(applied.iter().map(crate::preserves_rail::string).collect()),
+    ]))
+}

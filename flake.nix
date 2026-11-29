@@ -1634,6 +1634,14 @@
             fastpathQuint.quint
           ];
         };
+        # Runtime-only single-vCPU ChaosControl guest closure: guest node executable, measured
+        # closure, closure image and disposable-key manifest signature (docs/chaoscontrol-guest-node.md).
+        chaosControlGuest = import ./nix/chaoscontrol-guest.nix {
+          inherit pkgs rustToolchain;
+          source = sourceForConfigChecks;
+          vendor = workspaceOctetFindings.vendor;
+          sourceRevision = self.rev or "unavailable";
+        };
         moltenReadinessVerifier = pkgs.writeShellScriptBin "onixos-molten-readiness-verifier" ''
           exec ${startupSourceBinding}/bin/molten reliability verify-readiness "$@"
         '';
@@ -2084,6 +2092,7 @@
         }
         // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           flux-profiler-cli = fluxProfilerCli;
+          molten-chaoscontrol-guest = chaosControlGuest.package;
         };
 
         checks =
@@ -5184,6 +5193,32 @@
                     fi
                   done
 
+                  # Acceleration descriptors stay default-off and model/simulation-scoped; every
+                  # negative case must fail while the unmodified control descriptor passes.
+                  # r[verify molten.consensus.fast_path_acceleration.profile]
+                  acceleration=config/consensus-fastpath/acceleration-profile.ncl
+                  negative_acceleration=config/consensus-fastpath/negative-acceleration.ncl
+                  expected_negative_acceleration_cases=15
+                  nickel typecheck "$acceleration"
+                  nickel export --format json "$acceleration" > "$TMPDIR/acceleration.json"
+                  jq -e '[.three_replica, .five_replica] | all(
+                    .enablement == "disabled"
+                    and .claim_profile == "experimental-default-off"
+                    and .base.implementation_profile == "live-raft-static-v1"
+                    and (.environment.selection == "pure-model" or .environment.selection == "deterministic-simulation")
+                  )' "$TMPDIR/acceleration.json"
+                  jq -e '.selection.selection_source == "group-manifest"' "$TMPDIR/acceleration.json"
+                  nickel export --format json "$negative_acceleration" --field control > "$TMPDIR/control.json"
+                  printf 'std.record.fields (import "%s/%s")\n' "$PWD" "$negative_acceleration" > "$TMPDIR/cases.ncl"
+                  nickel export --format json "$TMPDIR/cases.ncl" | jq -r '.[] | select(. != "control")' > "$TMPDIR/cases.txt"
+                  test "$(wc -l < "$TMPDIR/cases.txt")" = "$expected_negative_acceleration_cases"
+                  while read -r case; do
+                    if nickel export --format json "$negative_acceleration" --field "$case" > "$TMPDIR/negative.json" 2> "$TMPDIR/negative.stderr"; then
+                      echo "negative acceleration descriptor unexpectedly passed: $case" >&2
+                      exit 1
+                    fi
+                  done < "$TMPDIR/cases.txt"
+
                   if rg -n 'flux_profiler|enable_profiler|std::fs|std::env|std::time::Instant' \
                     crates/molten-fastpath-core/src src/fabric_consistency/fastpath; then
                     echo "pure fast-path model contains an ambient shell dependency" >&2
@@ -5920,9 +5955,14 @@
             inherit pkgs;
             src = sourceForConfigChecks;
           }
+          // import ./nix/consensus-production-admission.nix {
+            inherit pkgs;
+            src = sourceForConfigChecks;
+          }
           // import ./nix/production-raft-model.nix { inherit pkgs; }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
             dev-function-profiling = fluxProfilerCli;
+            chaoscontrol-guest-closure = chaosControlGuest.check;
             tpm2-sealed-identity = import ./nix/tpm2-identity.nix {
               inherit pkgs rustLibDir;
               testBinaries = moltenTestBinaries;

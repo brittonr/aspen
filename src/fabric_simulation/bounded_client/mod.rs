@@ -1,5 +1,6 @@
-//! Versioned client boundary for the existing bounded native Raft scenario.
-//! This is not a ChaosControl executor or a guest qualification receipt.
+//! Versioned client boundary for the existing bounded native Raft scenario and its single-vCPU
+//! ChaosControl guest profile. This is not a ChaosControl executor or a guest qualification
+//! receipt.
 #[path = "protocol/codec.rs"]
 mod codec;
 mod controls;

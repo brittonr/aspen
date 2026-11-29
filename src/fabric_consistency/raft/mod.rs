@@ -6,6 +6,7 @@
 mod admission;
 mod application;
 mod canonical;
+mod clearance;
 mod control;
 mod durability;
 mod evidence;
@@ -21,6 +22,7 @@ mod time;
 pub use admission::*;
 pub use application::*;
 pub use canonical::*;
+pub use clearance::*;
 pub use control::*;
 pub use durability::*;
 pub use evidence::*;

@@ -18,7 +18,10 @@ pub struct ReplicaStartPlan {
     pub application_manifest_ref: String,
     pub initial_effects: Vec<ReplicaEffect>,
     pub port_binding_refs: Vec<String>,
+    /// Whether production admission admitted this plan, read from the decision receipt below.
     pub production_admitted: bool,
+    /// The production-admission decision receipt the shell planned under.
+    pub production_admission_ref: String,
 }
 
 /// The membership binding the consistency group admitted.

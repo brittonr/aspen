@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-ext-iroh11",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-coordination-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-coordination-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-coordination-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-coordination-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0"
+    "molten-coordination-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-coordination-core#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "ae8d6e1a77036ee0eeca8471e640f3686149de4fa9daa6945e30ec7cf3fe3d47",
-  "inputsHash": "7647b063b5f0c3358acf48a7ef403d8d0e8bf2c150cdd87a774afec71aa2405b",
+  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
+  "inputsHash": "79deeea8150de731c2e3520adf2e6a976d81243db90fb8037c7ab699c45632bf",
   "crates": {
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-coordination-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-coordination-core#0.1.0": {
       "crateName": "molten-coordination-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -23,7 +23,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -40,7 +40,7 @@
       "description": "no_std coordination primitives, fencing tokens, lease time, and control-registry transitions for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",

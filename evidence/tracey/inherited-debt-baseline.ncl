@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3196,
-  referenced = 1223,
-  covered = 730,
+  requirements = 3208,
+  referenced = 1235,
+  covered = 742,
   uncovered = 2466,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -98,6 +98,11 @@ let metadata | BaselineMetadata = {
   # `molten.project.real_module_encapsulation` and `molten.project.unified_governance_pins_and_defect_tracking`
   # (scripts and flake checks) have none, so those three entered the debt list (2,466) and are recorded as
   # returned to debt in the same corrections file.
+  # Archiving `pilot-spacewasm-core-runtime-profile` then accepted the twelve `molten.spacewasm_core.*`
+  # requirements (3,208). Each carries compiled `impl` and `verify` markers in the feature-gated
+  # `src/spacewasm/` sources: the closeout marked the existing implementations and tests that discharge
+  # them, including the configured replay smoke for `fixtures`, `materialization` and `validation`.
+  # So covered rose to 742, and the 2,466-entry baseline is unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

@@ -24,6 +24,8 @@ pub struct ReadinessEvidence {
     pub signed_probe: crate::live_reliability::authority::SignedProbe,
     pub experimental_ready: bool,
     pub production_admitted: bool,
+    /// The live Raft production-admission decision receipt the readiness probe reported under.
+    pub production_admission_ref: String,
 }
 
 // r[impl molten.testing.live_reliability_evidence]
@@ -99,15 +101,31 @@ fn validate_endpoint(
         || proof.grant_ref != state.grant_ref
         || proof.generation != state.generation
         || !proof.experimental_ready
-        || proof.production_admitted
     {
         return Err(issue);
     }
+    require_production_denial(proof)?;
     let probe_ref = crate::live_reliability::profile::canonical_ref(&proof.signed_probe).map_err(|_| issue)?;
     if proof.probe_ref != probe_ref {
         return Err(issue);
     }
     Ok(())
+}
+
+/// The proof must report exactly the live Raft production denial: an imported readiness proof
+/// never claims production, and never binds another decision receipt.
+// r[impl molten.fabric_consistency.production_admission_consumers]
+fn require_production_denial(proof: &ReadinessEvidence) -> Result<(), crate::live_reliability::evidence::Issue> {
+    let issue = crate::live_reliability::evidence::Issue::Recovery;
+    let is_production_denied = crate::fabric_consistency::raft::is_production_denial(
+        proof.production_admitted,
+        &proof.production_admission_ref,
+    )
+    .map_err(|_| issue)?;
+    if is_production_denied {
+        return Ok(());
+    }
+    Err(issue)
 }
 
 #[cfg(test)]

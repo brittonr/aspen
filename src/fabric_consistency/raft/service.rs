@@ -13,6 +13,7 @@ pub struct ScopedLiveReplica<P: BoundLiveReplicaEffectPorts> {
     startup_observations: Vec<ReplicaEffectObservation>,
     evidence: ReplicaLedger,
     production_admitted: bool,
+    production_admission_ref: String,
 }
 
 impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
@@ -47,6 +48,7 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
             startup_observations,
             evidence,
             production_admitted: plan.production_admitted,
+            production_admission_ref: plan.production_admission_ref,
         })
     }
 
@@ -68,6 +70,11 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
 
     pub const fn production_admitted(&self) -> bool {
         self.production_admitted
+    }
+
+    /// The production-admission decision receipt this replica started under.
+    pub fn production_admission_ref(&self) -> &str {
+        &self.production_admission_ref
     }
 
     pub const fn evidence(&self) -> &ReplicaLedger {

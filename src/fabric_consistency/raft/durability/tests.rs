@@ -241,6 +241,7 @@ fn recovery_start_plan(group: &crate::fabric_consistency::Group, state: ReplicaS
         initial_effects: Vec::new(),
         port_binding_refs: Vec::new(),
         production_admitted: false,
+        production_admission_ref: super::production_admission_decision().expect("production decision").receipt_ref,
     }
 }
 

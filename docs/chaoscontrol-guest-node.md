@@ -1,0 +1,166 @@
+# ChaosControl guest node contract
+
+This is the Aspen side of the three-VM cohort in [ChaosControl #19](https://github.com/brittonr/chaoscontrol/issues/19) and [Aspen #40](https://github.com/brittonr/aspen/issues/40). Each single-vCPU guest runs one admitted Molten Raft node. ChaosControl owns the wrapper, the network and disk mapping, fault application, campaign scheduling, retained evidence and replay. Molten is Aspen's codename, and the `molten` identifiers below are literal.
+
+The contract is profile `chaoscontrol-three-guest-raft-v1`. The input schema is `molten.chaoscontrol-guest.v1`, and the closure manifest schema is `molten.chaoscontrol-guest-closure.v1`.
+
+## Entry
+
+The guest node is the `molten` library test executable, built in release mode with the `chaoscontrol-conformance` feature. In the guest image it is at `/molten/bin/molten-guest-node`. Run it as:
+
+```sh
+/molten/bin/molten-guest-node --exact fabric_consistency::raft::live_process::guest::chaoscontrol_guest_node \
+  --nocapture --test-threads=1
+```
+
+If no guest launch is selected, the entry returns at once and libtest exits 0. Ordinary test runs therefore see a no-op.
+
+The entry does not use the same-VM live-process harness:
+- no shared run directory;
+- no `start`, `checkpoint`, `partition`, `restart-start` or `stop` files;
+- no endpoint files.
+
+## Inputs
+
+A launch takes five values. Supply them either as environment variables or as kernel command-line tokens, never both. A partial set, a mixed set, an unknown `molten.guest.*` token, a duplicated token, or a relative or non-normalized path is rejected with status 2.
+
+| Environment | Kernel command line | Value |
+| --- | --- | --- |
+| `MOLTEN_GUEST_INPUT` | `molten.guest.input=` | Absolute path of the cohort input JSON |
+| `MOLTEN_GUEST_ID` | `molten.guest.id=` | ChaosControl `vm_id`, which equals the member's `guest_id` |
+| `MOLTEN_GUEST_MODE` | `molten.guest.mode=` | `fresh` for the first start; `recover` after a ChaosControl kill |
+| `MOLTEN_GUEST_DATA` | `molten.guest.data=` | Absolute existing directory on the guest's persistent device |
+| `MOLTEN_GUEST_FIRST_SEQUENCE` | `molten.guest.first_sequence=` | First `source_sequence`, at least 1; on `recover`, the next unused sequence |
+
+The node keeps its Redb state under `<data>/molten-guest`:
+- `fresh` requires that directory to be absent;
+- `recover` requires it to be present.
+
+Before exec, the wrapper must bring up `lo` and `eth0`, with `eth0` set to the member's address. For example, `vm_id` *n* gets `10.0.0.(n+1)/24`.
+
+### Cohort input (`molten.chaoscontrol-guest.v1`)
+
+One JSON file is shared by every guest and by the intake. It is limited to 64 KiB, and unknown fields are rejected.
+
+| Field | Contract |
+| --- | --- |
+| `schema`, `profile`, `key_profile` | `molten.chaoscontrol-guest.v1`, `chaoscontrol-three-guest-raft-v1`, `disposable-experimental` |
+| `members` | Exactly `node-a`, `node-b` and `node-c`, in that order. Each member has a distinct `guest_id` no greater than 63, and a distinct explicit unicast `address` `IP:PORT` with a nonzero port. Unspecified, multicast, link-local and scoped addresses are rejected. Each also has a distinct, nonzero `secret_key` of 64 lowercase hex digits. |
+| `client` | The member that proposes the requests while it is the observed leader |
+| `requests` | 1–4 distinct labels made of `[a-z0-9-]`, each 1–64 bytes long. The request and command refs are canonical hashes of each label. |
+| `tick_millis` | 50–10,000. It is the Raft timer tick: heartbeat 1 tick, election timeout 2–3 ticks. |
+| `run_millis` | At least 20 ticks and at most one hour. Each process incarnation runs this long, then stops. |
+| `protocol` | The ChaosControl `ProtocolProfile`. `admit()` must accept it. It needs exactly one participant per member `guest_id`, each with `generation` 1, the Raft group's service generation. |
+| `workload` | The ChaosControl `SmrWorkloadProfile`. It must pass `admit_profile`, use `lossless` observation and admit at least as many commands as there are requests. `initial_state_ref` must be the empty application state `guest_initial_state_ref()`, the canonical hash of `<live-cluster-application-state-v1 []>`. |
+
+Member keys are generated per campaign. They are disposable experimental keys and are shared through this file, so they prove no key secrecy between guests and carry no operator or production trust. Each member uses two keys:
+- its `secret_key` as the Iroh listener key;
+- a dialing key derived as BLAKE3 `derive_key("molten.chaoscontrol-guest.dialer-key.v1", secret_key)`.
+
+Every guest derives every peer's endpoint descriptor from this file. A guest whose own bound listener differs from its derived descriptor is rejected with status 2.
+
+A non-loopback member address enters through `EndpointCapability::with_unicast_bind`, which exists only in test builds such as the guest executable, so production builds stay loopback-only at compile time. That capability admits exactly one explicit unicast IP: listeners bind it on a fixed port, and clients bind it on any port. Unspecified, loopback, multicast, broadcast, IPv4 or IPv6 link-local, scoped and IPv4-mapped IPv6 addresses are rejected, and explicit endpoints never request router port mappings. Capabilities without it keep the cross-process Iroh profile loopback-only.
+
+`chaoscontrol::conformance::guest::tests::fixture_input` is a complete example input.
+
+## Phases
+
+The node never waits for an external signal. ChaosControl's schedule drives every fault: it applies partitions on the network fabric, and kills and restarts the `molten-node` process.
+
+1. **Admit.** Read and validate the input, check the data directory against the mode, bind the listener, and derive the peers. Any failure here exits with status 2, before any durable effect.
+2. **Start.**
+   - `fresh` opens new Redb state.
+   - `recover` reopens the retained state and replays the committed log into the application.
+   - The node emits `ready`, and on recover also `reopen`, before peer ingress.
+3. **Serve until `run_millis`.**
+   - The node handles timer events and authenticated peer frames as they arrive.
+   - On a fresh start, the client fires one immediate election timeout. Later elections come from timers.
+   - While it is leader, the client proposes each unproposed request. Once all requests are committed, whichever member is leader issues a linearizable read, at most once per term until one completes in that process. The read is a cohort-level fact (some `read` record), not a per-participant completion condition.
+   - Every request that the application handler applies is exported.
+4. **Stop.** Emit `terminal`, drain the listener and close the node.
+
+## Outputs
+
+Each record is one stdout line, `molten-guest-v1 <compact JSON>`. Lines are at most 64 KiB, and other lines (libtest's own) are not records. The `record` tag selects the shape:
+
+| `record` | Fields | Meaning |
+| --- | --- | --- |
+| `ready` | `node_id`, `guest_id`, `mode`, `input_ref`, `endpoint_ref`, `workload_profile_ref`, `profile` | Admitted and bound. `profile` equals the input `protocol`. |
+| `reopen` | `recovery_ref`, `term`, `commit_index`, `last_applied`, `is_rejoining` | Recover only: the reopened local state |
+| `leader` | `term` | This node observed itself leader in a new term |
+| `transport-loss` | `term`, `failures` | A send round lost envelopes. This is observed loss, not fault attribution. |
+| `observation` | `envelope`, `apply` | One committed apply (below) |
+| `read` | `request_ref`, `term` | The client's linearizable read completed |
+| `horizon` | `reopen_term`, `term` | Recover only: the node advanced past its reopen term as a voter |
+| `terminal` | `status`, `exported`, `dropped`, `denied`, `term`, `commit_index`, `last_applied`, `role` | Final record. `status` is `complete` or `incomplete`, and `dropped` is always 0. |
+
+### Observation format
+
+`envelope` is a ChaosControl `ProtocolObservation`:
+- `profile_ref`, `participant_ref`, `producer_ref`, `guest_id` and `generation` come from the profile participant whose `guest_id` is the launch id.
+- `source_sequence` starts at `MOLTEN_GUEST_FIRST_SEQUENCE` and increases by 1 per observation.
+- `projection` carries the inline bytes of the serialized `ChainObservation`, and `projection_ref` is `chaoscontrol_smr::observation::projection_ref(bytes)`.
+- `scheduler_ref` is `""`; the VMM binds it.
+- `dropped` is 0.
+- The serialized envelope is at most 4,000 bytes, which is one hypercall page.
+
+`apply` is the Molten `ApplyBinding`: group, participant, operation, command and packed command bytes, lifecycle generation, application receipt and the same `ChainObservation`.
+
+The chain is built as follows:
+- `event_sequence` equals `source_sequence`.
+- `command_index` is the 1-based position in the actual handler's applied sequence. The leader no-op is not a command.
+- `application_state_ref` is the handler state after that command.
+- The receipt is the application port's `ApplyCommitted` evidence.
+
+On recover, the replayed commands are exported again under new sequences. A recovered chain must equal the fresh chain.
+
+`conformance::guest::validate_guest_observation` checks one record the way the intake will:
+- the scheduler binding is empty;
+- the sequence matches the chain event;
+- every other field passes the pinned `wire::validate` once a scheduler ref is supplied.
+
+The pinned `ProtocolObservation::admit` rejects an empty `scheduler_ref`, so the VMM must bind it before any admission.
+
+## Exit status
+
+| Status | Meaning |
+| --- | --- |
+| 0 | The bounded run finished. This participant applied every request, and on recover it reached its horizon. |
+| 2 | The input or launch was rejected before any durable effect |
+| 3 | The bounded run finished incomplete |
+| 4 | Runtime failure: an effect failed, durable capacity was exhausted, or ingress failed |
+| 101 | Libtest panic, a harness defect |
+
+ChaosControl treats the final drain as complete only when the guest exits 0, `terminal.dropped` is 0, and `terminal.exported` equals the number of relayed envelopes.
+
+## Closure package
+
+`nix build .#molten-chaoscontrol-guest` produces the following (x86_64-linux):
+
+| Path | Content |
+| --- | --- |
+| `bin/molten-guest-node` | The executable. Source, vendored crate and toolchain store paths are remapped and refused as references. |
+| `closure/store-paths.json` | Every runtime store path (`closureInfo` of the executable) with its NAR BLAKE3 and size |
+| `image/molten-guest.cpio` | Deterministic newc archive of that closure, plus `/molten/bin/molten-guest-node` and `/molten/closure.json`. Concatenate it after the wrapper's init cpio. |
+| `manifest.json` | BLAKE3 refs and sizes of the binary, image and closure; the source NAR BLAKE3 (`source_ref`); `source_revision`; the profile, entry, vCPU count and non-claims |
+| `manifest.sig`, `signing-key.pub` | Raw ed25519 signature over the exact `manifest.json` bytes, and its public key |
+
+The signing key is generated inside the build and discarded. It is disposable experimental trust, per operator decision 3. Every manifest makes these non-claims: `production-trust`, `operator-trust-root`, `signing-key-custody`, `guest-execution`, `campaign-qualification` and `snapshot-backed-replay`.
+
+`source_revision` is the flake's git revision. A path or dirty build records `unavailable`, which remains a preflight blocker.
+
+`checks.chaoscontrol-guest-closure` remeasures the package offline:
+- it verifies the signature, and checks that a tampered manifest fails;
+- it rehashes every artifact;
+- it lists the image members;
+- it runs the executable from its own closure, both unselected (status 0) and with a rejected launch (status 2).
+
+The kernel is ChaosControl's own `net-vmlinux` at the ChaosControl revision the campaign runs. Aspen records it as a `molten.chaoscontrol-guest-kernel.v1` binding: that revision, attribute `net-vmlinux`, and the BLAKE3 of the `vmlinux` file.
+
+`bounded_client::verify_guest_closure`, `decode_guest_kernel`, `guest_source_bindings` and `guest_dependencies` fill `GuestDependencies` from those artifacts. An empty `guest_dependency_blockers` is preflight only.
+
+## Non-claims
+
+- The native control test runs three guest-mode processes on distinct loopback addresses. It shows that the entry, export and recovery path work from explicit inputs. It does not show cross-VM transport, applied faults or ChaosControl execution.
+- A verified manifest identifies artifacts. It is not guest execution, campaign qualification, replay or production trust.
+- `molten test chaoscontrol import` is unchanged. It still admits only `instrumentation/bounded-instrumentation`; importing guest-execution bundles comes after ChaosControl's intake lands.

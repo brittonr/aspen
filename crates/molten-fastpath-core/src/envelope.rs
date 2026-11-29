@@ -197,7 +197,9 @@ fn source_issue(source: &SourceCohort) -> Option<ProfileIssue> {
     (!is_known).then_some(ProfileIssue::UnknownReference)
 }
 
-fn ordering_issues(ordering: &BaseOrderingPrerequisites) -> [Option<ProfileIssue>; 3] {
+/// The base receive/propose/execute ordering prerequisites, shared by model profile admission and
+/// live composite compatibility.
+pub(crate) fn ordering_issues(ordering: &BaseOrderingPrerequisites) -> [Option<ProfileIssue>; 3] {
     let is_receive_unordered =
         !ordering.receive_order_preserved && !ordering.acknowledgement_waits_for_proposal_evidence;
     [

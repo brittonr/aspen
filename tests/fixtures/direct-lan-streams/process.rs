@@ -5,12 +5,19 @@ struct OwnedChild {
 
 impl OwnedChild {
     fn spawn(config: &std::path::Path, log: std::path::PathBuf, cwd: &std::path::Path) -> TestResult<Self> {
-        let output = std::fs::File::create(&log)?;
-        let child = std::process::Command::new(std::env::current_exe()?)
+        let mut command = std::process::Command::new(std::env::current_exe()?);
+        command
             .args(["--exact", CHILD_ROLE, "--ignored", "--nocapture", "--test-threads=1"])
             .env_clear()
             .env(CONFIG_ENV, config)
-            .current_dir(cwd)
+            .current_dir(cwd);
+        Self::launch(command, log)
+    }
+
+    /// Owns an already configured process (a local role or its remote ssh session) and its log.
+    fn launch(mut command: std::process::Command, log: std::path::PathBuf) -> TestResult<Self> {
+        let output = std::fs::File::create(&log)?;
+        let child = command
             .stdin(std::process::Stdio::null())
             .stdout(output.try_clone()?)
             .stderr(output)
@@ -19,17 +26,24 @@ impl OwnedChild {
     }
 
     fn await_file(&mut self, artifact: &std::path::Path) -> TestResult<Vec<u8>> {
+        self.await_probe(|| match std::fs::metadata(artifact) {
+            Ok(metadata) => {
+                if !metadata.is_file() || metadata.len() > MAX_ARTIFACT_BYTES {
+                    return Err("invalid role artifact type or bound".into());
+                }
+                Ok(Some(std::fs::read(artifact)?))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        })
+    }
+
+    /// Polls `probe` until it yields the artifact, the role exits or the role budget expires.
+    fn await_probe(&mut self, mut probe: impl FnMut() -> TestResult<Option<Vec<u8>>>) -> TestResult<Vec<u8>> {
         let mut deadline = molten::fabric_time::SupervisionDeadline::after(CHILD_BUDGET)?;
         loop {
-            match std::fs::metadata(artifact) {
-                Ok(metadata) => {
-                    if !metadata.is_file() || metadata.len() > MAX_ARTIFACT_BYTES {
-                        return Err("invalid role artifact type or bound".into());
-                    }
-                    return Ok(std::fs::read(artifact)?);
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                Err(error) => return Err(error.into()),
+            if let Some(bytes) = probe()? {
+                return Ok(bytes);
             }
             if let Some(status) = self.child.try_wait()? {
                 return Err(format!("role exited before artifact: {status}; {}", self.diagnostic()?).into());

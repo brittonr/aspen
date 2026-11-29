@@ -83,3 +83,5 @@ Jetpack is a useful implementation and evaluation reference at pinned MIT-licens
 ## Blocker
 
 Do not implement or sync this change while its prerequisites are incomplete. The model archive and distinct-process transport exist; the [live replica start plan](../../../src/fabric_consistency/raft/parts/admission/p000/body.rs) still sets `production_admitted: false`. No exact production-admitted base cohort has been selected with current operational evidence and operator approval. The existing whole-system simulation supplies reference service cores, not a run of this unimplemented acceleration core. External Jetpack code, TLA+ checks, and benchmark results cannot satisfy those gates.
+
+Operator decision 1 (2026-11-29), recorded in `tasks.md` § Blocker, makes one exception: default-off, production-denied implementation may proceed. Sync, archive, and any production claim stay blocked.

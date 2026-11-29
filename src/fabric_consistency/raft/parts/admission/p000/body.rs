@@ -1,5 +1,5 @@
-pub const LIVE_RAFT_ALGORITHM_PROFILE: &str = "raft";
-pub const LIVE_RAFT_IMPLEMENTATION_PROFILE: &str = "live-raft-static-v1";
+pub const LIVE_RAFT_ALGORITHM_PROFILE: &str = molten_coordination_core::registry::CONSENSUS_PROFILE_RAFT;
+pub const LIVE_RAFT_IMPLEMENTATION_PROFILE: &str = molten_coordination_core::registry::LIVE_RAFT_IMPLEMENTATION_ID;
 
 pub(crate) const REQUIRED_REPLICA_PORTS: [(&str, &str); molten_raft_core::admission::REQUIRED_REPLICA_PORT_COUNT] = [
     (
@@ -44,8 +44,10 @@ pub(crate) struct ReplicaStartInput {
 }
 
 /// Admit a replica start: the group binding and fabric port cohort here, then the kernel's
-/// profile, membership, and initial-state admission.
+/// profile, membership, and initial-state admission. Production status comes from the live Raft
+/// production-admission decision receipt, which denies until an operator admits an environment.
 // r[impl molten.fabric_consistency.live_service_ports]
+// r[impl molten.fabric_consistency.production_admission_consumers]
 pub(crate) fn plan_live_replica_start(input: ReplicaStartInput) -> crate::error::Result<super::ReplicaStartPlan> {
     validate_group(&input.group, &input.profile)?;
     molten_raft_core::admission::validate_profile(&input.profile).map_err(super::replica_failure)?;
@@ -69,13 +71,15 @@ pub(crate) fn plan_live_replica_start(input: ReplicaStartInput) -> crate::error:
     )
     .map_err(super::replica_failure)?;
     let initial_effects = molten_raft_core::admission::initial_effects(&state).map_err(super::replica_failure)?;
+    let production = super::production_admission_decision()?;
     Ok(super::ReplicaStartPlan {
         state,
         service_id: input.group.service_id,
         application_manifest_ref: input.group.application_manifest_ref,
         initial_effects,
         port_binding_refs,
-        production_admitted: false,
+        production_admitted: production.is_admitted(),
+        production_admission_ref: production.receipt_ref,
     })
 }
 
