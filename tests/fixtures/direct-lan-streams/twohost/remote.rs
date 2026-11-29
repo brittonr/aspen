@@ -18,7 +18,9 @@ const SSH_OPTIONS: [&str; 8] = [
 
 /// The client host of a two-host run. ssh only orchestrates: it copies handoffs/evidence and
 /// launches roles under one owned control connection. Every case directory lives under this run's
-/// private, create-only run root.
+/// private, create-only run root. ssh hands each script to the client user's login shell, which
+/// need not be POSIX (aspen3's is fish), so scripts use only what POSIX sh and fish parse alike:
+/// simple commands joined by `;`, `&&` and `||`, with words from `quote`.
 pub struct Remote {
     target: String,
     binary: std::path::PathBuf,
@@ -129,12 +131,7 @@ impl Remote {
 
     /// One round trip: the artifact when it is a regular file, `None` while it is absent.
     pub fn read_if_present(&self, path: &std::path::Path) -> TestResult<Option<Vec<u8>>> {
-        let path = quote(path)?;
-        let script = format!(
-            "if [ -f {path} ]; then head -c {} -- {path}; else exit {ABSENT_STATUS}; fi",
-            MAX_ARTIFACT_BYTES + 1
-        );
-        let output = self.output(&script, &[])?;
+        let output = self.output(&probe_script(path)?, &[])?;
         let code = output.status.code();
         if code == Some(0) {
             return Ok(Some(bounded(output.stdout)?));
@@ -217,8 +214,19 @@ fn bounded(bytes: Vec<u8>) -> TestResult<Vec<u8>> {
     Ok(bytes)
 }
 
-/// POSIX single-quoted shell word for a UTF-8 path.
+/// Absent-or-artifact probe: exit `ABSENT_STATUS` while `path` is not a regular file, otherwise
+/// its bounded bytes. No `if`/`fi`, which fish rejects.
+pub fn probe_script(path: &std::path::Path) -> TestResult<String> {
+    let path = quote(path)?;
+    Ok(format!("test -f {path} || exit {ABSENT_STATUS}; head -c {} -- {path}", MAX_ARTIFACT_BYTES + 1))
+}
+
+/// Single-quoted shell word for a UTF-8 path that POSIX sh and fish read identically. A backslash
+/// is refused: fish treats `\\` and `\'` as escapes inside single quotes, POSIX sh does not.
 pub fn quote(path: &std::path::Path) -> TestResult<String> {
     let text = path.to_str().ok_or("two-host path is not UTF-8")?;
+    if text.contains('\\') {
+        return Err("two-host path contains a backslash".into());
+    }
     Ok(format!("'{}'", text.replace('\'', r"'\''")))
 }

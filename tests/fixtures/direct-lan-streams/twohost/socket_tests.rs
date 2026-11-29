@@ -35,3 +35,26 @@ fn two_host_socket_preflight_refuses_an_overlong_remote_root() {
     let error = twohost::remote::check_socket_paths(&root).err().map(|error| error.to_string()).unwrap_or_default();
     assert!(error.starts_with("two-host-socket-path-too-long: the positive client socket path"), "{error}");
 }
+
+fn run_probe(path: &std::path::Path) -> TestResult<std::process::Output> {
+    Ok(std::process::Command::new("sh").arg("-c").arg(twohost::remote::probe_script(path)?).output()?)
+}
+
+// The 2026-11-29 rerun reached the producer-blocked probe, whose `if ... fi` script the client
+// user's fish login shell rejected with status 127. The probe now uses `test || exit; head`, which
+// POSIX sh (here) and fish (checked on the client host) both run.
+#[test]
+fn two_host_artifact_probe_reports_present_and_absent_without_compound_syntax() -> TestResult {
+    let workspace = test_support::process_workspace("two-host-artifact-probe")?;
+    let present = workspace.join("producer-blocked");
+    std::fs::write(&present, b"local-write-would-block")?;
+    let output = run_probe(&present)?;
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(output.stdout, b"local-write-would-block");
+    for absent in [workspace.join("producer-finished"), workspace.to_path_buf()] {
+        let output = run_probe(&absent)?;
+        assert_eq!(output.status.code(), Some(3), "a missing or non-regular artifact must read as absent");
+        assert!(output.stdout.is_empty());
+    }
+    Ok(())
+}

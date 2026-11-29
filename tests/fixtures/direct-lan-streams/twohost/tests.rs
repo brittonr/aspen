@@ -289,5 +289,6 @@ fn two_host_shell_quoting_keeps_paths_single_words() -> TestResult {
     assert_eq!(twohost::remote::quote(std::path::Path::new("/srv/it's here"))?, r"'/srv/it'\''s here'");
     let invalid = std::path::Path::new(std::ffi::OsStr::from_bytes(&[b'/', 0xff]));
     assert!(twohost::remote::quote(invalid).is_err());
+    assert!(twohost::remote::quote(std::path::Path::new(r"/srv/a\'b")).is_err(), "fish reads \\' as an escape");
     Ok(())
 }
