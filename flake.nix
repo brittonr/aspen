@@ -5222,6 +5222,37 @@
                     fi
                   done < "$TMPDIR/cases.txt"
 
+                  # Routing profiles are typed, default-free and default-off: the only routing
+                  # default is original-only, every descriptor references it, every adaptive
+                  # profile is disabled, and every negative routing case fails while both
+                  # unmodified controls pass.
+                  # r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
+                  routing=config/consensus-fastpath/routing-profile.ncl
+                  negative_routing=config/consensus-fastpath/routing-negative.ncl
+                  expected_negative_routing_cases=38
+                  nickel typecheck "$routing"
+                  nickel export --format json "$routing" > "$TMPDIR/routing.json"
+                  jq -e '.original_only.identity.routing_id == "original-only-routing-v1"
+                    and .original_only.mode == "original-only"
+                    and (.original_only | has("adaptive") | not)' "$TMPDIR/routing.json"
+                  jq -e '[.[] | select(.mode == "adaptive")] | all(.enablement == "disabled")' "$TMPDIR/routing.json"
+                  jq -e '[.[] | .claim_profile] | all(. == "experimental-default-off")' "$TMPDIR/routing.json"
+                  jq -e '[.three_replica, .five_replica] | all(.routing_profile_ref == "original-only-routing-v1")' \
+                    "$TMPDIR/acceleration.json"
+                  for control in control original_only_control; do
+                    nickel export --format json "$negative_routing" --field "$control" > "$TMPDIR/routing-control.json"
+                  done
+                  printf 'std.record.fields (import "%s/%s")\n' "$PWD" "$negative_routing" > "$TMPDIR/routing-cases.ncl"
+                  nickel export --format json "$TMPDIR/routing-cases.ncl" \
+                    | jq -r '.[] | select(. != "control" and . != "original_only_control")' > "$TMPDIR/routing-cases.txt"
+                  test "$(wc -l < "$TMPDIR/routing-cases.txt")" = "$expected_negative_routing_cases"
+                  while read -r case; do
+                    if nickel export --format json "$negative_routing" --field "$case" > "$TMPDIR/negative.json" 2> "$TMPDIR/negative.stderr"; then
+                      echo "negative routing profile unexpectedly passed: $case" >&2
+                      exit 1
+                    fi
+                  done < "$TMPDIR/routing-cases.txt"
+
                   if rg -n 'flux_profiler|enable_profiler|std::fs|std::env|std::time::Instant' \
                     crates/molten-fastpath-core/src src/fabric_consistency/fastpath; then
                     echo "pure fast-path model contains an ambient shell dependency" >&2
