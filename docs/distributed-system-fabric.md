@@ -106,6 +106,8 @@ The engine registry lists the live replicated Raft engine (`raft` / `live-raft-s
 
 The shell (`fabric_consistency::raft::production_admission_decision`) has no policy or approval source, so the decision denies. Start and recovery plans read `production_admitted` and `production_admission_ref` from that decision receipt, and the reliability launch, recipe validation, collaboration-scope configuration and child, readiness report, and readiness-evidence import accept only that exact denial (`is_production_denial`, `is_plan_production_denial`). Production admission stays blocked on the operator declaring an environment and approving it (`admit-live-raft-production-cohort`).
 
+The consensus fast-path acceleration reads the same decision through `fabric_consistency::fastpath::RegisteredBaseProduction`, which implements the acceleration kernel's base production-admission port. A denying decision denies the base, and even an admitted base leaves production acceleration denied until the acceleration's own production admission exists (`add-consensus-fast-path-acceleration`).
+
 ## Canonical identity and adapters
 
 Canonical identity is the BLAKE3 hash of canonical Preserves bytes. Rust structs are in-memory validation inputs only; field layout, debug text, enum discriminants, backend ids, tickets, paths, endpoint ids, and transport frames are not canonical authority.

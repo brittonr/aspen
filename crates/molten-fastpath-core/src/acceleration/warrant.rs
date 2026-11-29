@@ -2,10 +2,11 @@
 //!
 //! The decision itself belongs to the Cairn change `admit-live-raft-production-cohort`, whose
 //! environment-scoped decision receipt binds the exact live Raft implementation, environment,
-//! evidence, operator approval, and rollback posture. Until that receipt type lands, the only
-//! implementation is [`UnreceiptedBaseProduction`], which always denies. A shell adapter
-//! implements [`BaseProductionAdmissionPort`] over the receipt once it exists; this kernel never
-//! fabricates one.
+//! evidence, operator approval, and rollback posture. The shell adapter
+//! `molten::fabric_consistency::fastpath::RegisteredBaseProduction` implements
+//! [`BaseProductionAdmissionPort`] over that decision, which denies while no environment policy or
+//! operator approval exists. [`UnreceiptedBaseProduction`] is the pure binding with no decision
+//! source: it always denies. This kernel never fabricates a receipt.
 //!
 //! A receipted base is necessary, not sufficient: production acceleration also needs its own
 //! admission (benchmarks, operator approval, rollback), which is unimplemented, so
@@ -29,8 +30,10 @@ pub struct BaseProductionReceipt {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BaseProductionDenial {
-    /// No production-admission decision receipt exists for any base engine.
+    /// No production-admission decision receipt exists for the requested base engine.
     DecisionReceiptUnavailable,
+    /// The base engine's production-admission decision receipt denies.
+    DecisionDenied,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,7 +49,7 @@ pub trait BaseProductionAdmissionPort {
     fn decide(&self, request: &BaseProductionAdmissionRequest<'_>) -> BaseProductionAdmission;
 }
 
-/// The port binding in force while no decision receipt type exists: every request denies.
+/// The pure binding with no decision source: every request denies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct UnreceiptedBaseProduction;
 

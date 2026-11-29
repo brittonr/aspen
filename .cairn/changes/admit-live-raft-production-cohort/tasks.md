@@ -49,6 +49,8 @@ The change stays open for these explicit inputs:
 
 Do not substitute synthetic approvals, loopback evidence, or an in-process model for H1.
 
+**Fast-path consumer (2026-11-29, integration).** `add-consensus-fast-path-acceleration` now reads this decision through `fabric_consistency::fastpath::RegisteredBaseProduction`, a shell adapter that implements the kernel's `BaseProductionAdmissionPort` over `production_admission_decision()`. A denying decision becomes `BaseProductionDenial::DecisionDenied`, and a request about another base engine has no receipt. An admitted decision would become a receipt bound to the decision ref, the registry descriptor ref and the decision's environment. The fast-path kernel still denies production acceleration until its own task 16 exists. No approval exists, so the adapter denies today.
+
 ## Verification (2026-11-29, P1 and P2)
 
 - `aremote 'cargo test -p molten-coordination-core -p molten-raft-core'`: 49 and 59 passed. This includes the 6 new `roster::tests::clearances` tests, among them `hegel_approval_admits_exactly_inside_its_window`.

@@ -48,7 +48,7 @@ fabricated quorum evidence, or external results for that cohort.
 **Operator decision 1 (2026-11-29).** Implementation may proceed default-off and production-denied while this change stays open. The decision does not lift this blocker for sync, archive, live-engine selection, or any production claim:
 
 - No artifact may claim production admission.
-- Production acceleration still requires the base engine's production decision receipt from the new change `admit-live-raft-production-cohort`. The fast-path kernel reads that receipt through the explicit input port `molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionPort`. Until the receipt type lands, the port's only binding is `UnreceiptedBaseProduction`, which denies every request.
+- Production acceleration still requires the base engine's production decision receipt from the change `admit-live-raft-production-cohort`. The fast-path kernel reads that receipt through the explicit input port `molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionPort`. The shell binds the port with `molten::fabric_consistency::fastpath::RegisteredBaseProduction`, which answers from `fabric_consistency::raft::production_admission_decision()`. That decision denies because no environment policy or operator approval exists, so the port returns `BaseProductionDenial::DecisionDenied`. `UnreceiptedBaseProduction` remains the pure binding with no decision source.
 - Every live or production selection denies, and so does anything that depends on production admission. Even a matching receipt leaves production denied until task 16 exists.
 - Still blocked on human inputs:
   - H1: the operator declares the environment and approves `live-raft-static-v1` for production;
