@@ -131,13 +131,16 @@ fn source_closure_diagnostics(
     Ok(Some(closure_ref))
 }
 
-/// Fabricated passing receipt whose object corpus and source fingerprint bind `candidate_root`, for
-/// tests only; like the plain synthetic clean gate receipt fixture, it is not Octet output.
+/// Fabricated passing receipt whose object corpus and source fingerprint bind `candidate_root` and
+/// whose Octet configuration and profile hashes are those of `config_root`'s root `Cargo.toml` and
+/// `dylint.toml`, for tests only; like the plain synthetic clean gate receipt fixture, it is not
+/// Octet output. A real gate run in the candidate passes the candidate as both roots.
 #[cfg(any(test, feature = "test-fixtures"))]
 #[doc(hidden)]
 pub fn synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
     object_corpus_bytes: &[u8],
     candidate_root: &cap_std::fs::Dir,
+    config_root: &cap_std::fs::Dir,
 ) -> Result<IoValue> {
     let text = std::str::from_utf8(object_corpus_bytes)
         .map_err(|error| MoltenError::invalid_harness(format!("object corpus fixture: {error}")))?;
@@ -151,5 +154,6 @@ pub fn synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
     };
     let closure_ref = octet_source_closure_ref(candidate_root, &paths)?;
     let fingerprint_ref = canonical_hash(&octet_fingerprint_evidence_value(&file, &corpus, &closure_ref)?)?;
-    synthetic_clean_octet_gate_receipt_with_refs(&file.artifact_ref, &fingerprint_ref)
+    let config = capture_workspace_in(config_root);
+    synthetic_clean_octet_gate_receipt_with_refs(&file.artifact_ref, &fingerprint_ref, &config)
 }

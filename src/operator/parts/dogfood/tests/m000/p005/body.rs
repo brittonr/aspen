@@ -23,6 +23,37 @@
         assert!(has_diagnostic(&foreign.diagnostics, "octet-object-corpus-mismatch"));
     }
 
+    /// Promotion validates the Octet configuration of the candidate root it names: a closure-matching
+    /// receipt passes although the candidate's root manifests differ from the promoting binary's, and
+    /// a receipt for any other configuration, the promoter's own included, denies.
+    // r[verify molten.octet_source_gate_receipt_validation.spec.candidate_workspace_identity]
+    #[test]
+    fn octet_gate_receipt_binds_the_candidate_configuration_not_the_promoters() {
+        let subject = dogfood_ref("promotion-subject").expect("subject");
+        let fixture = candidate_fixture("octet-candidate-config");
+        let promoter = candidate_fixture("octet-promoter-config");
+        let third = candidate_fixture("octet-third-config");
+        fixture.write("Cargo.toml", &format!("{PROMOTER_CARGO_MANIFEST}\n# candidate-only manifest edit\n"));
+        fixture.write("dylint.toml", &format!("{PROMOTER_DYLINT_POLICY}\n# candidate-only lint policy edit\n"));
+        third.write("Cargo.toml", &format!("{PROMOTER_CARGO_MANIFEST}\n# third configuration\n"));
+        let verify = |config_root: &cap_std::fs::Dir| {
+            let octet = fixture.gate_with_config(config_root);
+            verify_release_promotion_octet_receipt(&octet, &fixture.corpus, &subject, &fixture.root).expect("verify")
+        };
+
+        let candidate = verify(&fixture.root);
+        assert_eq!(candidate.decision, "pass", "{:?}", candidate.diagnostics);
+
+        for (label, other) in [("third", &third.root), ("promoter", &promoter.root)] {
+            let denied = verify(other);
+            assert_eq!(denied.decision, "deny", "a {label}-configuration receipt must not promote the candidate");
+            let stale = "octet-gate-receipt-denied: octet gate receipt config hash is stale";
+            assert!(has_diagnostic(&denied.diagnostics, stale), "{:?}", denied.diagnostics);
+            let has_closure_mismatch = has_diagnostic(&denied.diagnostics, "octet-source-closure-mismatch");
+            assert!(!has_closure_mismatch, "only the configuration differs: {:?}", denied.diagnostics);
+        }
+    }
+
     // r[verify molten.evidence_gates.release_promote_requires_canonical_receipts]
     #[test]
     fn octet_placeholder_and_fixture_gates_deny() {

@@ -64,8 +64,11 @@ fn write_release_receipts(dir: &std::path::Path) -> CliResult<ReleaseReceipts> {
     let octet_object_corpus = inputs.join("object-corpus-receipt.json");
     std::fs::write(&octet_object_corpus, CLI_OBJECT_CORPUS)?;
     let octet_gate = inputs.join("octet-gate-receipt.preserves");
-    let gate =
-        molten::octet_gate::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(CLI_OBJECT_CORPUS.as_bytes(), &root)?;
+    let gate = molten::octet_gate::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
+        CLI_OBJECT_CORPUS.as_bytes(),
+        &root,
+        &root,
+    )?;
     std::fs::write(&octet_gate, molten::preserves_rail::to_text(&gate)?)?;
     let receipt_json = serde_json::to_vec(&cli_cairn_receipt(&repository_spec_paths()?))?;
     let binding = molten::operator_dogfood::release_cairn_validation_value(

@@ -191,12 +191,16 @@ fn push_outcome_checks(
 pub fn synthetic_clean_octet_gate_receipt_for_tests() -> Result<IoValue> {
     let object_corpus_ref = canonical_hash(&record("octet-test-ref", vec![string("object-corpus")]))?;
     let fingerprint_ref = canonical_hash(&record("octet-test-ref", vec![string("fingerprint")]))?;
-    synthetic_clean_octet_gate_receipt_with_refs(&object_corpus_ref, &fingerprint_ref)
+    synthetic_clean_octet_gate_receipt_with_refs(&object_corpus_ref, &fingerprint_ref, &Ok(built_workspace()))
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
-fn synthetic_clean_octet_gate_receipt_with_refs(object_corpus_ref: &str, fingerprint_ref: &str) -> Result<IoValue> {
-    let metadata = expected_metadata_for_command(DEFAULT_GATE_COMMAND, &Ok(built_workspace()))
+fn synthetic_clean_octet_gate_receipt_with_refs(
+    object_corpus_ref: &str,
+    fingerprint_ref: &str,
+    workspace: &std::result::Result<WorkspaceSnapshot, String>,
+) -> Result<IoValue> {
+    let metadata = expected_metadata_for_command(DEFAULT_GATE_COMMAND, workspace)
         .map_err(|message| MoltenError::invalid_harness(format!("current octet metadata fixture: {message}")))?;
     let policy = octet_gate_policy_value(&OctetGateInput {
         artifacts_dir: PathBuf::from("target/octet"),

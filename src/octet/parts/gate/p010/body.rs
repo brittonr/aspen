@@ -104,9 +104,10 @@ const BUILT_DYLINT_POLICY: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"
 
 /// The Octet configuration of the workspace this executable was compiled from.
 ///
-/// Source-gate consumers (node startup and control, remote job admission, upgrade planning and
-/// release promotion) validate gate receipts against it. A packaged node runs with no repository
-/// in its working directory, so these consumers never read workspace files at run time.
+/// The node control gate and scan-mode startup, which run inside a node, and the rewrite, remote
+/// job admission and upgrade-planning commands validate gate receipts against it, so none of them
+/// reads workspace files from its working directory. Release promotion instead validates against
+/// the candidate root it names (`validate_octet_candidate_source_gate`).
 // r[impl molten.octet_source_gate_receipt_validation.spec.built_workspace_identity]
 fn built_workspace() -> WorkspaceSnapshot {
     pinned_workspace_snapshot().unwrap_or_else(|| root_files_snapshot(BUILT_CARGO_MANIFEST, BUILT_DYLINT_POLICY))

@@ -48,8 +48,8 @@ pub(super) fn issued_receipt(value: &PackedValue) -> Result<UpgradeReceipt> {
     Ok(receipt.with_value(io(value)?))
 }
 
-/// Validates strict Octet source-gate receipts against the current workspace for the
-/// `upgrade-plan` consumer.
+/// Validates strict Octet source-gate receipts for the `upgrade-plan` consumer against the Octet
+/// configuration this executable was built from.
 struct OctetSourceGates;
 
 impl SourceGatePort<IoValue> for OctetSourceGates {

@@ -76,12 +76,15 @@ fn decode_octet_receipt(
 }
 
 // r[impl molten.evidence_gates.release_promote_requires_canonical_receipts]
+// r[impl molten.octet_source_gate_receipt_validation.spec.candidate_workspace_identity]
 /// Decodes an Octet gate receipt, validates it as release-promotion source-gate evidence, and
 /// recomputes its source fingerprint over the candidate tree from `object_corpus_bytes`.
 ///
-/// Placeholder text, any value that is not a strict passing `octet-gate-receipt-v1` for the current
-/// workspace metadata, and a receipt whose gated source closure differs from the candidate's are
-/// denied; the decoded receipt never grants promotion by itself.
+/// Placeholder text, any value that is not a strict passing `octet-gate-receipt-v1` for the Octet
+/// configuration of `candidate_root`'s own root `Cargo.toml` and `dylint.toml`, and a receipt whose
+/// gated source closure differs from the candidate's are denied; the decoded receipt never grants
+/// promotion by itself. The promoting executable's built configuration plays no part, so a
+/// `molten` built from other root manifests still admits a correct receipt for the candidate.
 pub fn verify_release_promotion_octet_receipt(
     receipt_bytes: &[u8],
     object_corpus_bytes: &[u8],
@@ -98,13 +101,15 @@ pub fn verify_release_promotion_octet_receipt(
         .as_ref()
         .map(|value| crate::octet_gate::verify_octet_source_closure(value, object_corpus_bytes, candidate_root))
         .transpose()?;
-    let validation =
-        crate::octet_gate::validate_octet_source_gate(&crate::octet_gate::OctetSourceGateValidationInput {
+    let validation = crate::octet_gate::validate_octet_candidate_source_gate(
+        &crate::octet_gate::OctetSourceGateValidationInput {
             consumer: RELEASE_PROMOTION_OCTET_CONSUMER.to_string(),
             subject_ref: subject_ref.to_string(),
             receipt_value: decoded,
             source_scope: Vec::new(),
-        })?;
+        },
+        candidate_root,
+    )?;
     if validation.decision != "pass" {
         for diagnostic in &validation.diagnostics {
             note(&mut diagnostics, format!("octet-gate-receipt-denied: {diagnostic}"))?;

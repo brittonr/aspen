@@ -7,6 +7,10 @@
     const FIXTURE_SOURCES: [&str; 2] = ["src/main.rs", "src/octet/gate.rs"];
     const FIXTURE_POLICY: &[u8] = b"{\"policy\":\"cairn-default\"}";
 
+    /// Root manifests of the workspace this test executable, the promoter, was built from.
+    const PROMOTER_CARGO_MANIFEST: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+    const PROMOTER_DYLINT_POLICY: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/dylint.toml"));
+
     /// A candidate tree plus the Octet and Cairn receipts a real gate and strict run would bind to it.
     struct CandidateFixture {
         path: std::path::PathBuf,
@@ -29,6 +33,18 @@
             let path = self.path.join(relative);
             std::fs::create_dir_all(path.parent().expect("parent")).expect("fixture dir");
             std::fs::write(path, contents).expect("fixture file");
+        }
+
+        /// A clean gate over this candidate's source closure for the Octet configuration of
+        /// `config_root`'s root `Cargo.toml` and `dylint.toml`.
+        fn gate_with_config(&self, config_root: &cap_std::fs::Dir) -> Vec<u8> {
+            let gate = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
+                &self.corpus,
+                &self.root,
+                config_root,
+            )
+            .expect("candidate gate");
+            crate::preserves_rail::to_text(&gate).expect("gate text").into_bytes()
         }
     }
 
@@ -53,9 +69,9 @@
         for source in FIXTURE_SOURCES {
             fixture.write(source, "fn main() {}\n");
         }
-        let gate = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(&fixture.corpus, &fixture.root)
-            .expect("candidate gate");
-        fixture.octet = crate::preserves_rail::to_text(&gate).expect("gate text").into_bytes();
+        fixture.write("Cargo.toml", PROMOTER_CARGO_MANIFEST);
+        fixture.write("dylint.toml", PROMOTER_DYLINT_POLICY);
+        fixture.octet = fixture.gate_with_config(&fixture.root);
         fixture.cairn = cairn_binding_bytes(&fixture, &cairn_receipt());
         fixture
     }
@@ -223,6 +239,23 @@
         assert_eq!(stale.decision, "deny");
         assert!(has_diagnostic(&stale.diagnostics, "cairn-validation-receipt-content-mismatch"));
         assert!(stale.checks.iter().any(|(name, status)| name == "octet-evidence-bound" && status == "pass"));
+        assert_candidate_configuration_promotion(&input, &fixture);
+    }
+
+    /// A whole promotion of a candidate whose root `Cargo.toml` differs from the promoter's passes
+    /// with that candidate's gate and denies with a gate for the promoter's own configuration.
+    // r[verify molten.octet_source_gate_receipt_validation.spec.candidate_workspace_identity]
+    fn assert_candidate_configuration_promotion(input: &PromotionInput<'_>, promoter: &CandidateFixture) {
+        let candidate = candidate_fixture("promotion-candidate-config");
+        candidate.write("Cargo.toml", &format!("{PROMOTER_CARGO_MANIFEST}\n# candidate-only manifest edit\n"));
+        let own_gate = candidate.gate_with_config(&candidate.root);
+        let own = promotion_receipt_with_evidence(input, &candidate, &own_gate, &candidate.cairn);
+        assert_eq!(own.decision, "pass", "{:?}", own.diagnostics);
+        let promoter_gate = candidate.gate_with_config(&promoter.root);
+        let foreign = promotion_receipt_with_evidence(input, &candidate, &promoter_gate, &candidate.cairn);
+        assert_eq!(foreign.decision, "deny");
+        let stale = "octet-gate-receipt-denied: octet gate receipt config hash is stale";
+        assert!(has_diagnostic(&foreign.diagnostics, stale), "{:?}", foreign.diagnostics);
     }
 
     fn promotion_receipt_with_evidence(

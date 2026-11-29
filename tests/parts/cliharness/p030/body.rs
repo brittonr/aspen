@@ -20,10 +20,12 @@ fn outside_repository(label: &str) -> CliResult<(test_support::ProcessWorkspace,
     Ok((dir, cwd))
 }
 
-fn assert_no_workspace_read(output: &std::process::Output, label: &str) {
+/// Asserts the command's stdout and stderr name no workspace manifest or workspace-metadata
+/// diagnostic. This inspects diagnostic text only; it cannot observe a silent file read.
+fn assert_no_workspace_diagnostic(output: &std::process::Output, label: &str) {
     for text in [stdout(output), stderr(output)] {
-        assert!(!text.contains("Cargo.toml"), "{label} consulted a workspace manifest:\n{text}");
-        assert!(!text.contains("workspace metadata"), "{label} derived workspace metadata at run time:\n{text}");
+        assert!(!text.contains("Cargo.toml"), "{label} named a workspace manifest in its output:\n{text}");
+        assert!(!text.contains("workspace metadata"), "{label} reported a workspace-metadata diagnostic:\n{text}");
     }
 }
 
@@ -34,7 +36,7 @@ fn packaged_node_init(cwd: &std::path::Path, root: &std::path::Path) -> CliResul
         .args(["--node-id", "node:packaged"])
         .output()?;
     assert_success(&init, "packaged node init");
-    assert_no_workspace_read(&init, "packaged node init");
+    assert_no_workspace_diagnostic(&init, "packaged node init");
     Ok(())
 }
 
@@ -49,9 +51,10 @@ fn assert_packaged_startup_denied(cwd: &std::path::Path, root: &std::path::Path,
         .output()?;
     assert!(!run.status.success(), "packaged startup without authenticated source evidence must deny");
     assert!(stderr(&run).contains(reason), "packaged startup denial names {reason}:\n{}", stderr(&run));
-    assert_no_workspace_read(&run, "packaged node run");
+    assert_no_workspace_diagnostic(&run, "packaged node run");
     assert!(!startup.exists(), "a denied startup writes no startup receipt");
     assert!(!root.join("startup-receipt.preserves").exists(), "a denied startup records no admitted startup");
+    assert!(!root.join("control/node.lock.preserves").exists(), "a denied startup takes no node lock");
     Ok(())
 }
 
@@ -97,7 +100,7 @@ fn packaged_control_gate_validation(
         .args(["--receipt-out"])
         .arg(&receipt)
         .output()?;
-    assert_no_workspace_read(&output, "packaged source-gate validation");
+    assert_no_workspace_diagnostic(&output, "packaged source-gate validation");
     let validation = read_preserves(&receipt)?;
     assert_eq!(molten::ledger::artifact_kind(&validation), "octet-source-gate-validation");
     Ok((output, molten::preserves_rail::to_text(&validation)?))
@@ -134,5 +137,44 @@ fn packaged_source_gate_validation_outside_repository_binds_built_workspace() ->
     assert!(!deny.status.success(), "a foreign-config gate receipt must deny");
     assert!(deny_text.contains("config hash is stale or missing"), "{deny_text}");
     assert!(!deny_text.contains(UNDERIVABLE_METADATA), "{deny_text}");
+    Ok(())
+}
+
+/// An empty directory outside the repository that then receives another checkout's root
+/// `Cargo.toml` and `dylint.toml`: well-formed Octet configuration that differs from the built one.
+fn foreign_checkout(label: &str) -> CliResult<(test_support::ProcessWorkspace, std::path::PathBuf)> {
+    let (dir, cwd) = outside_repository(label)?;
+    for file in ["Cargo.toml", "dylint.toml"] {
+        let built = std::fs::read_to_string(manifest_dir().join(file))?;
+        std::fs::write(cwd.join(file), format!("{built}\n# foreign checkout\n"))?;
+    }
+    Ok((dir, cwd))
+}
+
+/// A working directory holding another checkout's manifests changes nothing: validation still binds
+/// the built configuration, so a fallback that preferred the working directory's files would fail.
+// r[verify molten.octet_source_gate_receipt_validation.spec.built_workspace_identity]
+#[test]
+fn packaged_source_gate_validation_ignores_foreign_manifests_in_working_directory() -> CliResult<()> {
+    let (dir, cwd) = foreign_checkout("packaged-foreign-cwd")?;
+    let built_gate = dir.join("built-gate.preserves");
+    let clean = molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests()?;
+    std::fs::write(&built_gate, molten::preserves_rail::to_text(&clean)?)?;
+    let (pass, pass_text) = packaged_control_gate_validation(&cwd, &built_gate)?;
+    assert_success(&pass, "validation beside foreign manifests binds the built configuration");
+    assert!(stdout(&pass).contains("octet source gate validation pass"), "{pass_text}");
+
+    // A receipt for the working directory's configuration is not a receipt for this executable.
+    let cwd_root = cap_std::fs::Dir::open_ambient_dir(&cwd, cap_std::ambient_authority())?;
+    let cwd_gate = molten::octet_gate::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
+        CLI_OBJECT_CORPUS.as_bytes(),
+        &cwd_root,
+        &cwd_root,
+    )?;
+    let foreign = dir.join("cwd-config-gate.preserves");
+    std::fs::write(&foreign, molten::preserves_rail::to_text(&cwd_gate)?)?;
+    let (deny, deny_text) = packaged_control_gate_validation(&cwd, &foreign)?;
+    assert!(!deny.status.success(), "a gate for the working directory's configuration must deny");
+    assert!(deny_text.contains("config hash is stale or missing"), "{deny_text}");
     Ok(())
 }

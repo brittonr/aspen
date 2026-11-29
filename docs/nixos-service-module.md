@@ -77,10 +77,11 @@ The selected trust file must name this exact output, its signer, binding, policy
 A downstream system that runs `molten` directly, such as an OnixOS service unit, needs the same inputs as the module:
 
 - **Executable.** Use `bin/molten` from the signed binding output. That is `packages.<system>.molten-startup-source-binding`, or, for a VM guest that cannot carry the full build closure, its runtime-only profile `packages.<system>.molten-guest-runtime-binding`. Startup measures `/proc/self/exe` and admits only the executable bytes the binding measured. `packages.<system>.molten` (`default`) is the candidate that the binding compiles and copies into its `bin/`. Pin the binding output, not the candidate, so that the executable and the trust file's `output` name one selected store path.
+  - `molten-guest-runtime-binding` is runtime-only. Its admission measures the node binary, its runtime cohort and the gate cohort, and omits the build and compiler closure. It therefore carries no build provenance and no production authority. Use it for VM guests and campaigns, and use `molten-startup-source-binding` wherever build provenance is required.
 - **Trust.** Install the operator-selected `source-gate-trust.json` (schema `molten-node-source-trust-v1`) in the initialized state root before `node run`. It names the absolute `nix` verifier, the exact binding output, the signer's public key, and the binding, policy and profile refs. The output must be signed by that key.
 - **Verifier.** The `nix` named in the trust file must support `nix-command` and the `blake3-hashes` feature.
 - **State root.** Pass an explicit absolute `--state-root` to every command: `node init` once with `--node-id`, then `node run`, `node serve` and `node stop`.
-- **Working directory.** Any directory works. The node reads no repository files: source-gate consumers validate receipts against the Octet configuration compiled into the executable (see [startup source evidence](node-state-filesystem-authority.md#startup-source-evidence-and-operator-refresh)).
+- **Working directory.** Any directory works. The node reads no repository files: its in-node source-gate consumers validate receipts against the Octet configuration compiled into the executable (see [startup source evidence](node-state-filesystem-authority.md#startup-source-evidence-and-operator-refresh)).
 
 Without trust, or with trust that does not authenticate the running executable, `node run` and `node serve` both perform source admission and exit non-zero before they write a startup receipt or lock.
 

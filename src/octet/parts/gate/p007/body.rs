@@ -189,14 +189,19 @@ struct WorkspaceSnapshot {
 
 // Workspace-evaluation adapters (gate, baseline and remediation over a local Octet run) capture one
 // capability-scoped observation of the working directory; metadata validation consumes these bytes
-// and never consults process environment or the filesystem. Source-gate consumers use
-// `built_workspace` instead and never read the working directory.
+// and never consults process environment or the filesystem. In-node source-gate consumers use
+// `built_workspace`; release promotion observes the candidate root it names with `capture_workspace_in`.
 fn capture_workspace() -> std::result::Result<WorkspaceSnapshot, String> {
     if let Some(snapshot) = pinned_workspace_snapshot() {
         return Ok(snapshot);
     }
     let root = cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority())
         .map_err(|error| format!("current_dir: {error}"))?;
+    capture_workspace_in(&root)
+}
+
+/// One observation of the root `Cargo.toml` and `dylint.toml` under `root`.
+fn capture_workspace_in(root: &cap_std::fs::Dir) -> std::result::Result<WorkspaceSnapshot, String> {
     let manifest_path = PathBuf::from("Cargo.toml");
     let manifest = root.read_to_string(&manifest_path)
         .map_err(|error| format!("read {}: {error}", manifest_path.display()))?;

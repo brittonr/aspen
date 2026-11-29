@@ -95,7 +95,8 @@ pub(super) fn promote(command: super::Command) -> super::Outcome<()> {
     let octet_gate_receipt = super::super::io::read_receipt_bytes(&octet_gate_receipt)?;
     let octet_object_corpus = super::super::io::read_receipt_bytes(&octet_object_corpus)?;
     let cairn_validation_receipt = super::super::io::read_receipt_bytes(&cairn_validation_receipt)?;
-    // Octet sources and the Cairn documents both bind to the candidate source root, the cwd.
+    // The Octet configuration, the Octet sources and the Cairn documents all bind to the candidate
+    // source root, the cwd, never to the manifests this executable was built from.
     let candidate_root =
         cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority()).map_err(molten::error::Failure::from)?;
     let candidate_spec_paths = super::super::io::cairn_spec_inventory(&candidate_root)?;

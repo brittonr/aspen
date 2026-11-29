@@ -12,10 +12,31 @@ pub fn validate_produced_octet_gate_receipt(value: &IoValue) -> Result<String> {
     Ok(parsed.receipt_ref)
 }
 
+/// Validates a source-gate receipt against the Octet configuration this executable was built from.
+///
+/// In-node consumers (node control gate, scan-mode startup), rewrites and remote job admission use
+/// it; it reads no workspace file at run time.
 pub fn validate_octet_source_gate(input: &OctetSourceGateValidationInput) -> Result<OctetSourceGateValidation> {
+    validate_source_gate_against(input, &Ok(built_workspace()))
+}
+
+/// Validates a source-gate receipt against the root `Cargo.toml` and `dylint.toml` of
+/// `candidate_root`, the tree a release promotion names and whose source closure it also checks.
+// r[impl molten.octet_source_gate_receipt_validation.spec.candidate_workspace_identity]
+pub fn validate_octet_candidate_source_gate(
+    input: &OctetSourceGateValidationInput,
+    candidate_root: &cap_std::fs::Dir,
+) -> Result<OctetSourceGateValidation> {
+    validate_source_gate_against(input, &capture_workspace_in(candidate_root))
+}
+
+fn validate_source_gate_against(
+    input: &OctetSourceGateValidationInput,
+    workspace: &std::result::Result<WorkspaceSnapshot, String>,
+) -> Result<OctetSourceGateValidation> {
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
-    let setup = prepare_source_validation(input, &Ok(built_workspace()), &mut checks, &mut diagnostics)?;
+    let setup = prepare_source_validation(input, workspace, &mut checks, &mut diagnostics)?;
     let requirement_value = octet_source_gate_requirement_value(
         &input.consumer,
         &input.subject_ref,
