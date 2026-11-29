@@ -154,7 +154,9 @@ Before any case, each host reports its public EndpointId, host name, kernel rele
 
 Each case is retained under `<evidence_dir>/<case>/` with the claim `two-host-child-output-bound-by-run-manifest-not-kiln-or-vm-qualification`. `run-manifest.preserves` (canonical) and `run-manifest.txt` record the run id; the source revision, build description and binary BLAKE3; the profile, `direct-ip` path class, `relay-disabled`, `discovery-disabled`, `explicit-unicast-bind` and port; each host's role, EndpointId, BLAKE3 of its host name, machine-id digest, kernel release and address (scope class such as `private-ipv4`, BLAKE3 of the exact `ip:port` or `ip` text, and the fixed port or `ephemeral`); each case's result, wall time and listener/client evidence summary (evidence ref, authenticated peer, delivery, terminal, path, bytes and duration); totals; start/finish times; and non-claims (`not-kiln-or-cloud-hypervisor-qualification`, `not-vm-migration-resume-or-placement-authority`, `not-throughput-wan-or-nat-qualification`). Host names and LAN addresses appear only as digests because published evidence must not carry them ([Publishing evidence](../CONTRIBUTING.md#publishing-evidence)); check them against the private settings with `printf %s 192.168.1.252:$PORT | b3sum`. A case fails if its evidence authenticates any peer other than the other host's key, or if a delivered stream used a path other than `direct-ip`. The manifest is written even when cases fail, and the test then fails. Failure diagnostics have the settings paths, addresses, ssh target, host names, temporary directory and home directory replaced by placeholders. The crossed-context case denies before binding, so it runs on the listener host only and exercises no network path.
 
-Runbook for the parent, with britton-desktop (`192.168.1.252`, listener and parent) and aspen3 (`192.168.1.132`, client, reached as `aspen3-1`). The parent holds the machine claims and sets three shell variables first: `PORT` (the chosen UDP port), `REV` (the 40-hex Aspen commit under test) and `ASPEN_WORKTREE` (the absolute path of the Aspen worktree on britton-desktop that will hold the evidence).
+Runbook for the parent, with britton-desktop (`192.168.1.252`, listener and parent) and aspen3 (`192.168.1.132`, client, reached as `aspen3-1`). The parent holds the machine claims and sets three shell variables first: `PORT=47923` (the listener port the host firewall declares), `REV` (the 40-hex Aspen commit under test) and `ASPEN_WORKTREE` (the absolute path of the Aspen worktree on britton-desktop that will hold the evidence).
+
+The firewall is declared, not opened per run. onix-core `ad87c338` defines the `aspen-direct-stream` tag, which accepts UDP 47923 from `192.168.1.0/24` on the host's LAN interfaces with a counted rule; britton-desktop and aspen3 carry it. Do not add or delete `nft` rules for a run: steps 4 and 6 only read the declared rule and its packet counter, which must rise across the run.
 
 ```sh
 # 1. Build once on leviathan, from an Aspen worktree at $REV; print the test binary path.
@@ -171,12 +173,12 @@ ssh aspen3-1 'mkdir -p -m 700 ~/aspen-two-host/runs'
 scp ~/aspen-two-host/directlanstreams aspen3-1:aspen-two-host/directlanstreams
 nix copy --to ssh-ng://aspen3-1 $(cat ~/aspen-two-host/closure.txt)
 
-# 3. Independent keys, each generated on its own host.
+# 3. Independent keys, each generated on its own host (aspen3's login shell is fish, so wrap in sh -c).
 (umask 077 && head -c 32 /dev/urandom > ~/aspen-two-host/listener.key)
-ssh aspen3-1 '(umask 077 && head -c 32 /dev/urandom > ~/aspen-two-host/client.key)'
+ssh aspen3-1 "sh -c 'umask 077 && head -c 32 /dev/urandom > ~/aspen-two-host/client.key'"
 
-# 4. Open the listener port on britton-desktop to aspen3 only, for this run (NixOS nftables firewall).
-sudo nft add rule inet nixos-fw input-allow ip saddr 192.168.1.132 udp dport "$PORT" accept comment '"aspen-two-host"'
+# 4. Confirm the declared rule from the onix-core aspen-direct-stream tag; note its packet counter.
+ssh root@britton-desktop.clan 'nft list chain inet nixos-fw input-allow | grep 47923'
 
 # 5. Settings, then the run (from britton-desktop). Both hosts use the same home path.
 cat > ~/aspen-two-host/settings.json <<EOF
@@ -201,9 +203,8 @@ cd ~/aspen-two-host
 MOLTEN_DIRECT_STREAM_TWO_HOST="$PWD/settings.json" timeout 1800 ./directlanstreams \
   --exact direct_stream_two_host_qualification --ignored --nocapture --test-threads=1 2>&1 | tee two-host.log
 
-# 6. Close the port again.
-sudo nft -a list chain inet nixos-fw input-allow | grep aspen-two-host   # note the handle
-sudo nft delete rule inet nixos-fw input-allow handle <handle>
+# 6. Read the counter again; it must have risen. Nothing to close: the rule is declared.
+ssh root@britton-desktop.clan 'nft list chain inet nixos-fw input-allow | grep 47923'
 
 # 7. Before committing, scan the new evidence for host material.
 cd "$ASPEN_WORKTREE"
@@ -211,7 +212,7 @@ python3 scripts/evidence-publication-guard.py \
   $(git ls-files --others --exclude-standard .cairn/changes/admit-direct-lan-streams/evidence)
 ```
 
-`nix copy --from`/`--to` needs a trusted Nix user on the receiving store. Both client roles use ephemeral source ports, so aspen3 needs no inbound rule: its outbound flows to `192.168.1.252:$PORT` are tracked. aspen3's `192.168.1.132` is DHCP-assigned; a role fails to bind if the address has moved, so confirm it with `ssh aspen3-1 ip -4 addr show eth0` first. The two CPUs differ (Ryzen 9 9950X3D and Ryzen AI MAX+ 395), which does not matter for this byte-stream run but rules it out as a homogeneous VM-migration pair. A passing run qualifies the Aspen profile between these two hosts only; the Kiln bridge and Cloud Hypervisor precopy run stay open.
+`nix copy --from`/`--to` needs a trusted Nix user on the receiving store. Both client roles use ephemeral source ports, so aspen3 needs no inbound rule: its outbound flows to `192.168.1.252:$PORT` are tracked. aspen3's `192.168.1.132` is DHCP-assigned; a role fails to bind if the address has moved, so confirm it with `ssh aspen3-1 ip -4 addr show eth0` first. A move outside `192.168.1.0/24` also leaves the declared rule. The two CPUs differ (Ryzen 9 9950X3D and Ryzen AI MAX+ 395), which does not matter for this byte-stream run but rules it out as a homogeneous VM-migration pair. A passing run qualifies the Aspen profile between these two hosts only; the Kiln bridge and Cloud Hypervisor precopy run stay open.
 
 ## IPv6 address hints and host-local scope
 
