@@ -2,9 +2,8 @@
 //! hold the same record with its own value type. `try_map_value` converts only the value and moves
 //! every other field.
 
-/// Implements `try_map_value` for a record whose only `V`-typed field is `value`.
-#[doc(hidden)]
-#[macro_export]
+/// Implements `try_map_value` for a record whose only `V`-typed field is `value`. Crate-private:
+/// `lib.rs` mounts this module with `#[macro_use]` before every module that calls it.
 macro_rules! value_carrier {
     ($record:ident { $($field:ident),+ $(,)? }) => {
         impl<V> $record<V> {

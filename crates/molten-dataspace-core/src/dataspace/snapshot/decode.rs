@@ -11,23 +11,11 @@ use super::*;
 use crate::datum::*;
 use crate::denial::*;
 
-/// Strict canonical decode, keeping the shell's failure classes: bytes no Preserves reader accepts
-/// are `Preserves` failures; parseable bytes that are not the canonical encoding of their value,
-/// or exceed a limit, are denials.
+/// Strict canonical decode with the shell's failure classes, shared with the rail through
+/// [`StrictDecodeError`]: bytes no Preserves reader accepts are `Preserves` failures; parseable
+/// bytes that are not the canonical encoding of their value, or exceed a limit, are denials.
 pub fn strict_canonical_decode(bytes: &[u8]) -> Result<PackedValue> {
-    decode_canonical(bytes, &DecodeLimits::IN_MEMORY).map_err(strict_decode_failure)
-}
-
-fn strict_decode_failure(error: DecodeError) -> DataspaceError {
-    match error.class() {
-        DecodeErrorClass::Malformed => DataspaceError::Malformed(format!("malformed packed Preserves input: {error}")),
-        DecodeErrorClass::NonCanonical => DataspaceError::Canonical(format!(
-            "strict canonical Preserves decode failed: input bytes differ from canonical re-encoding: {error}"
-        )),
-        DecodeErrorClass::Limit => {
-            DataspaceError::Canonical(format!("strict canonical Preserves decode failed: {error}"))
-        }
-    }
+    decode_canonical(bytes, &DecodeLimits::IN_MEMORY).map_err(|error| DataspaceError::Decode(StrictDecodeError(error)))
 }
 
 fn snapshot_error(message: String) -> DataspaceError {

@@ -99,18 +99,17 @@ fn chain(operation: ResourceOperation) -> AdmissionChainInput {
     }
 }
 
+/// The commit-plan ref the pre-extraction root code (`054b09732`) produced for
+/// `chain(ResourceOperation::Update)`; the capture is recorded in the extraction change's
+/// `tasks.md`.
+const UPDATE_COMMIT_PLAN_REF: &str = "blake3:cdbfa50d7b2a45fd8a7482597f5dfd23000998f1c569185d6cfa854033c495f9";
+
 #[test]
 fn admitted_resource_update_records_every_phase() {
     let result = evaluate_admission_chain(&chain(ResourceOperation::Update));
     assert!(result.pass, "admission chain should pass for valid input");
     assert_eq!(result.phase_results.len(), AdmissionPhase::all().len());
-    let input = chain(ResourceOperation::Update);
-    let plan = molten_preserves_core::build::record("resource-commit-plan-v1", vec![
-        molten_preserves_core::build::string("admission-pass"),
-        molten_preserves_core::build::string(&input.resource_ref),
-        molten_preserves_core::build::string(&input.candidate_ref),
-    ]);
-    assert_eq!(result.commit_plan_ref, Some(molten_preserves_core::build::canonical_hash(&plan)));
+    assert_eq!(result.commit_plan_ref.as_deref(), Some(UPDATE_COMMIT_PLAN_REF));
 }
 
 #[test]

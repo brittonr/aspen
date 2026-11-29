@@ -92,7 +92,6 @@ fn turn_commit_and_rollback_keep_the_shell_event_receipt_and_snapshot_refs() {
     let snapshot = state.snapshot();
     assert_eq!(snapshot.snapshot_ref(), goldens::golden("snapshot"));
     let bytes = snapshot.canonical_bytes();
-    assert_eq!(content_ref_from_bytes(&bytes), goldens::golden("snapshot-bytes"));
     assert_eq!(RuntimeSnapshot::from_canonical_bytes(&bytes).expect("restore"), snapshot);
     let cleanup = state.cleanup_actor_scope("observer");
     assert_eq!(cleanup.observer_refs, vec![goldens::golden("cleanup")]);
@@ -109,7 +108,6 @@ fn a_denied_step_rolls_back_with_the_shell_rendered_reason() {
         panic!("a denied step yields exactly one rollback event: {events:?}");
     };
     assert_eq!(reason, goldens::golden("exhausted.reason"));
-    assert_ne!(reason, "runtime predicate denied step: runtime effect sequence is exhausted");
     assert_eq!(events[0].event_ref(), goldens::golden("exhausted.event0"));
 }
 

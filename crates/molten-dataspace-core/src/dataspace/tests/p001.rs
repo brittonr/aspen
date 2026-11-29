@@ -1,3 +1,5 @@
+use molten_preserves_core::fault::*;
+
 use super::*;
 
 #[test]
@@ -197,4 +199,49 @@ fn apply_step_with_predicate_receipt_gates_commit() {
     let receipt = receipt.expect("dataspace turn returns predicate receipt");
     assert_eq!(receipt.decision, PredicateDecision::Pass);
     assert!(state.assertions.iter().any(|assertion| assertion.actor == "producer"));
+}
+
+// Snapshot restore decodes through the rail's shared `StrictDecodeError`, so malformed bytes stay
+// `Preserves` failures and non-canonical or over-limit bytes stay harness denials. The expected
+// texts are the messages the rail's strict decode rendered before the classification moved into
+// `molten-preserves-core`.
+
+fn restore_failure(bytes: &[u8]) -> (FailureKind, String) {
+    let error = RuntimeSnapshot::from_canonical_bytes(bytes).expect_err("strict decode denies");
+    (error.failure_kind(), error.shell_display())
+}
+
+// r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
+#[test]
+fn malformed_snapshot_bytes_are_preserves_failures() {
+    let expected = (
+        FailureKind::Preserves,
+        "preserves error: malformed packed Preserves input: packed input ends inside a value".to_string(),
+    );
+    assert_eq!(restore_failure(b"\xb1\x05a"), expected);
+}
+
+// r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
+#[test]
+fn non_canonical_snapshot_bytes_are_harness_denials() {
+    let expected = (
+        FailureKind::InvalidHarness,
+        "invalid harness artifact: strict canonical Preserves decode failed: input bytes differ from canonical \
+         re-encoding: packed integer is not minimal"
+            .to_string(),
+    );
+    assert_eq!(restore_failure(b"\xb0\x02\x00\x01"), expected);
+}
+
+// r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
+#[test]
+fn over_limit_snapshot_bytes_are_harness_denials() {
+    let depth = usize::try_from(molten_preserves_core::reader::IN_MEMORY_MAX_DEPTH).expect("depth fits") + 1;
+    let nested = [vec![0xb5_u8; depth], vec![0x84_u8; depth]].concat();
+    let expected = (
+        FailureKind::InvalidHarness,
+        "invalid harness artifact: strict canonical Preserves decode failed: packed input exceeds nesting depth 1024"
+            .to_string(),
+    );
+    assert_eq!(restore_failure(&nested), expected);
 }

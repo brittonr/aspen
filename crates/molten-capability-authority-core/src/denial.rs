@@ -1,15 +1,13 @@
 //! Typed denials of the capability-authority kernel.
 //!
 //! Each variant's `Display` is the exact message the `molten` shell produced before the extraction,
-//! and every variant is an invalid-harness denial there, so the shell maps an error back to
-//! `Failure::InvalidHarness` with `to_string()` and never branches on the text.
+//! and every variant is classified as an invalid-harness denial, so the shell maps an error back to
+//! `Failure::InvalidHarness` with `Failure::from_kernel` and never branches on the text. Messages
+//! that nested a rendered shell failure use
+//! `molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX`.
 
 use molten_core::nominal::*;
 use molten_preserves_core::identity::*;
-
-/// The `Display` prefix of the shell's `Failure::InvalidHarness`, kept where an old message nested
-/// a rendered failure inside its own text.
-pub const NESTED_INVALID_HARNESS_PREFIX: &str = "invalid harness artifact: ";
 
 pub type Result<T, E = AuthorityError> = core::result::Result<T, E>;
 
@@ -157,12 +155,13 @@ fn content_ref_message(
     match context {
         RefContext::Bare => write!(formatter, "{error}, got {value}"),
         RefContext::Invalid(label) => {
-            write!(formatter, "invalid {label} {value}: {NESTED_INVALID_HARNESS_PREFIX}{error}, got {value}")
+            let prefix = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
+            write!(formatter, "invalid {label} {value}: {prefix}{error}, got {value}")
         }
-        RefContext::Expected(field) => write!(
-            formatter,
-            "expected canonical content ref for {field}, got {value}: {NESTED_INVALID_HARNESS_PREFIX}{error}, got {value}"
-        ),
+        RefContext::Expected(field) => {
+            let prefix = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
+            write!(formatter, "expected canonical content ref for {field}, got {value}: {prefix}{error}, got {value}")
+        }
     }
 }
 

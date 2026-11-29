@@ -110,7 +110,7 @@ pub struct RequestInput<'a> {
     pub resource_refs: &'a [String],
 }
 
-crate::value_carrier!(Admission {
+value_carrier!(Admission {
     decision,
     diagnostics,
     claim_ref,
@@ -118,13 +118,13 @@ crate::value_carrier!(Admission {
     receipt_ref,
 });
 
-crate::value_carrier!(UseDecision {
+value_carrier!(UseDecision {
     decision,
     diagnostics,
     decision_ref,
 });
 
-crate::value_carrier!(PeerDiagnostic {
+value_carrier!(PeerDiagnostic {
     decision,
     diagnostics,
     diagnostic_ref,

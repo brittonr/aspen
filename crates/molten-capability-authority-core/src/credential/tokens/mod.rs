@@ -91,7 +91,7 @@ pub struct CapabilityAdmissionReceipt<V = PackedValue> {
     pub receipt_ref: String,
 }
 
-crate::value_carrier!(CapabilityAdmissionReceipt {
+value_carrier!(CapabilityAdmissionReceipt {
     decision,
     diagnostics,
     admitted_token_refs,

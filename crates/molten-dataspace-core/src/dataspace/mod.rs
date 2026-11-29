@@ -16,10 +16,6 @@ pub mod restore;
 pub mod staging;
 pub mod turns;
 
-compat_module!(decode, parsing);
-compat_module!(demand, liveness);
-compat_module!(local, loopback);
-
 use alloc::collections::*;
 
 pub use effects::RuntimeRecordedEffectTransition;

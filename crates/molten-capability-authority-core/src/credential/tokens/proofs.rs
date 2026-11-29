@@ -95,7 +95,7 @@ pub struct UcanVerificationReceipt<V = PackedValue> {
     pub receipt_ref: String,
 }
 
-crate::value_carrier!(UcanVerificationReceipt {
+value_carrier!(UcanVerificationReceipt {
     decision,
     diagnostics,
     compact_token_ref,

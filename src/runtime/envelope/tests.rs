@@ -84,6 +84,21 @@ fn dto_rejects_an_unsupported_version() {
     assert_eq!(error, crate::error::Failure::invalid_harness("unsupported envelope version 2, expected 1"));
 }
 
+// Replaces the pre-extraction test of the same name. `ContentRef` is now the kernel type, whose
+// parser returns the typed `RefError`; the rail parser still renders the `Failure` text of the
+// base.
+#[test]
+fn invalid_content_ref_is_rejected() {
+    let error = ContentRef::parse("b3:not-canonical").expect_err("invalid ref");
+    assert_eq!(error, molten_preserves_core::identity::RefError::MissingPrefix);
+    assert_eq!(error.to_string(), "content ref must start with blake3:");
+    let rail = RailContentRef::parse("b3:not-canonical").expect_err("invalid rail ref");
+    assert_eq!(
+        rail.to_string(),
+        "invalid harness artifact: content ref must start with blake3:, got b3:not-canonical"
+    );
+}
+
 fn dto_json(sender: &str, capability: &str, evidence_ref: &str) -> String {
     serde_json::json!({
         "version": 1,

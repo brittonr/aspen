@@ -16,10 +16,9 @@ pub enum DataspaceError {
     View(molten_preserves_core::view::ViewError),
     /// A collection or count bound denial.
     Bound(molten_preserves_core::bounded::BoundError),
-    /// Bytes no packed Preserves reader accepts.
-    Malformed(String),
-    /// A canonical decode that is not the canonical encoding of its value, or exceeds a limit.
-    Canonical(String),
+    /// A strict canonical decode failure, with the rail's shared class and message: malformed bytes
+    /// are `Preserves` failures, non-canonical or over-limit bytes are denials.
+    Decode(molten_preserves_core::reader::failure::StrictDecodeError),
     /// A runtime snapshot that cannot be restored.
     Snapshot(String),
     /// A facet operation outside the facet tree's rules.
@@ -67,11 +66,10 @@ impl core::fmt::Display for DataspaceError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::View(error) => core::fmt::Display::fmt(error, formatter),
+            Self::Decode(error) => core::fmt::Display::fmt(error, formatter),
             Self::Bound(error) => core::fmt::Display::fmt(error, formatter),
             Self::ContentRef { value, error } => write!(formatter, "{error}, got {value}"),
-            Self::Malformed(message)
-            | Self::Canonical(message)
-            | Self::Snapshot(message)
+            Self::Snapshot(message)
             | Self::Facet(message)
             | Self::Effect(message)
             | Self::Turn(message)
@@ -90,9 +88,8 @@ impl Classified for DataspaceError {
         match self {
             Self::View(error) => error.failure_kind(),
             Self::Bound(error) => error.failure_kind(),
-            Self::Malformed(_) => FailureKind::Preserves,
-            Self::Canonical(_)
-            | Self::Snapshot(_)
+            Self::Decode(error) => error.failure_kind(),
+            Self::Snapshot(_)
             | Self::Facet(_)
             | Self::Effect(_)
             | Self::Turn(_)
@@ -127,9 +124,13 @@ mod tests {
     #[test]
     fn shell_display_renders_the_shell_failure_prefix_for_each_class() {
         let invalid = DataspaceError::Facet("runtime facet bound exceeded".into());
-        let malformed = DataspaceError::Malformed("malformed packed Preserves input: truncated".into());
+        let truncated = molten_preserves_core::reader::failure::DecodeError::Truncated;
+        let malformed = DataspaceError::Decode(truncated.into());
         assert_eq!(invalid.shell_display(), "invalid harness artifact: runtime facet bound exceeded");
-        assert_eq!(malformed.shell_display(), "preserves error: malformed packed Preserves input: truncated");
+        assert_eq!(
+            malformed.shell_display(),
+            "preserves error: malformed packed Preserves input: packed input ends inside a value"
+        );
         assert_eq!(invalid.to_string(), "runtime facet bound exceeded");
     }
 }

@@ -140,15 +140,11 @@ pub fn cleanup_for_revocation(
         assertions,
         &packed(revocation_value)?,
         logical_time,
-        bound_authority,
+        |assertion: &RuntimeAssertion| {
+            molten_capability_authority_core::delegation::bound_authority_ref(assertion.value.as_packed())
+        },
     ))?;
     Ok((remaining, receipt.try_map_value(|value| shell_value(&value))?))
-}
-
-/// The authority an `<authority-bound-assertion <authority "..."> value>` assertion is bound to.
-fn bound_authority(assertion: &RuntimeAssertion) -> Option<String> {
-    let fields = assertion.value.as_packed().symbol_record_fields("authority-bound-assertion", 2)?;
-    molten_preserves_core::view::record_string_field(&fields[0], "authority", "authority").ok()
 }
 
 fn packed_admission_input<'a>(

@@ -64,7 +64,7 @@ pub struct EffectProfileReplayBinding<V = PackedValue> {
     pub value: V,
 }
 
-crate::value_carrier!(HandlerProfileAdmissionReceipt {
+value_carrier!(HandlerProfileAdmissionReceipt {
     receipt_ref,
     decision,
     manifest_ref,
@@ -81,7 +81,7 @@ crate::value_carrier!(HandlerProfileAdmissionReceipt {
     checks,
 });
 
-crate::value_carrier!(EffectProfileReplayBinding {
+value_carrier!(EffectProfileReplayBinding {
     binding_ref,
     decision,
     integration_kind,

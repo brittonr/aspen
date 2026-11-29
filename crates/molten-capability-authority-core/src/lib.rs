@@ -43,6 +43,7 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+#[macro_use]
 mod carrier;
 
 pub mod actions;
