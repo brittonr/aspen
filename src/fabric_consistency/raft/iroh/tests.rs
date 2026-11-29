@@ -8,6 +8,8 @@ mod egress;
 mod heartbeat;
 #[path = "tests/malformed.rs"]
 mod malformed;
+#[path = "tests/teardown.rs"]
+mod teardown;
 
 use super::*;
 

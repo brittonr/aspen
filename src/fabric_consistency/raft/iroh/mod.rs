@@ -70,11 +70,20 @@ impl RejectedReplicaFrame {
 /// ingress; an inner `Err` is one rejected connection that the pump drops and counts.
 pub trait ReplicaFrameSource: Send + 'static {
     fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a>;
+
+    /// Account for a poll cancelled mid-session, before the source is returned for drain.
+    fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+        Ok(0)
+    }
 }
 
 impl ReplicaFrameSource for crate::fabric_transport::Listener {
     fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a> {
         Box::pin(poll_listener_frame(self, session_ref, timeout))
+    }
+
+    fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+        crate::fabric_transport::Listener::retire_abandoned_sessions(self)
     }
 }
 

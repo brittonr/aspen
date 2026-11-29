@@ -146,12 +146,14 @@ fn assert_run(cohort: &Cohort, runs: &[(i32, Vec<GuestRecord>)], first_sequence:
             status,
             exported: count,
             dropped,
+            listener_cleanup,
             ..
         }) = records.last()
         else {
             panic!("guest {guest_id} must end with terminal");
         };
         assert_eq!((status.as_str(), *count, *dropped), ("complete", 2, 0));
+        assert_eq!(listener_cleanup, "clean");
         chains.push(exported.into_iter().map(|(_sequence, digest)| digest).collect());
     }
     chains
@@ -208,6 +210,33 @@ fn guest_entry_cohort_commits_exports_and_recovers_from_explicit_inputs() {
         assert!(records.iter().any(|record| matches!(record, GuestRecord::Reopen { .. })));
         assert!(records.iter().any(|record| matches!(record, GuestRecord::Horizon { .. })));
     }
+}
+
+// r[verify molten.testing.chaoscontrol_smr_profile]
+#[test]
+fn guest_teardown_after_its_peers_are_killed_records_cleanup_without_panicking() {
+    let cohort = Cohort::new("chaoscontrol-guest-peers-gone");
+    let mut processes = (0..3).map(|guest_id| cohort.spawn(guest_id, GuestMode::Fresh, 1, "fresh")).collect::<Vec<_>>();
+    let started = std::time::Instant::now();
+    let committed = std::time::Duration::from_millis(cohort.input.run_millis) / 2;
+    while started.elapsed() < committed {
+        let output = std::fs::read_to_string(&processes[0].stdout).unwrap_or_default();
+        if output.lines().filter(|line| line.contains("\"record\":\"observation\"")).count() >= 2 {
+            break;
+        }
+        std::thread::sleep(WAIT_POLL);
+    }
+    for peer in processes.iter_mut().skip(1) {
+        peer.child.kill().expect("kill peer guest");
+        let _status = peer.child.wait();
+    }
+    let survivor = processes.remove(0);
+    let (status, records) = cohort.finish(survivor);
+    assert!([GUEST_EXIT_COMPLETE, GUEST_EXIT_INCOMPLETE].contains(&status), "{:#?}", trail(&records));
+    let Some(GuestRecord::Terminal { listener_cleanup, .. }) = records.last() else {
+        panic!("the surviving guest must end with terminal: {:#?}", trail(&records));
+    };
+    assert_eq!(listener_cleanup, "clean");
 }
 
 // r[verify molten.testing.chaoscontrol_smr_profile]

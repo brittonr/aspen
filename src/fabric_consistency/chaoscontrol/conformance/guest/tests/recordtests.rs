@@ -62,6 +62,7 @@ fn terminal() -> GuestRecord {
         commit_index: 4,
         last_applied: 4,
         role: "leader".into(),
+        listener_cleanup: "clean".into(),
     }
 }
 

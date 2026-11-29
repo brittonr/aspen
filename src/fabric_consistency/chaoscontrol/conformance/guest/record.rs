@@ -63,6 +63,8 @@ pub enum GuestRecord {
         commit_index: u64,
         last_applied: u64,
         role: String,
+        /// `clean`, or `failed` when ingress shutdown or listener drain failed (exit 4).
+        listener_cleanup: String,
     },
 }
 

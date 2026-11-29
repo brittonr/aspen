@@ -34,7 +34,12 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
                     }
                 }
                 let polled = tokio::select! {
-                    _ = &mut cancellation => return Ok(source),
+                    _ = &mut cancellation => {
+                        // A poll dropped mid-exchange leaves its session counted; retire it so the
+                        // returned listener can drain.
+                        let _abandoned = source.retire_abandoned_sessions()?;
+                        return Ok(source);
+                    }
                     polled = source.poll_frame(&config.session_ref, config.accept_timeout) => polled?,
                 };
                 match polled {

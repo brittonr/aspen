@@ -1,4 +1,17 @@
 impl Listener {
+    /// Retire sessions a dropped poll left counted. Accepting a frame counts its session before the
+    /// exchange awaits the peer; cancelling that poll (an ingress shutdown while a peer is
+    /// mid-exchange or already gone) drops the future before it records the session terminal.
+    /// Exclusive access proves no poll is in flight, so every counted session was abandoned.
+    // r[impl molten.fabric_transport.cross_process_listener]
+    pub fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+        let abandoned = self.state.active_sessions;
+        for _session in 0..abandoned {
+            self.finish_listener_session()?;
+        }
+        Ok(abandoned)
+    }
+
     // r[impl molten.fabric_transport.cross_process_listener]
     pub async fn drain_and_close(
         mut self,

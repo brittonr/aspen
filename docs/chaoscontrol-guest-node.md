@@ -92,7 +92,7 @@ Each record is one stdout line, `molten-guest-v1 <compact JSON>`. Lines are at m
 | `observation` | `envelope`, `apply` | One committed apply (below) |
 | `read` | `request_ref`, `term` | The client's linearizable read completed |
 | `horizon` | `reopen_term`, `term` | Recover only: the node advanced past its reopen term as a voter |
-| `terminal` | `status`, `exported`, `dropped`, `denied`, `term`, `commit_index`, `last_applied`, `role` | Final record. `status` is `complete` or `incomplete`, and `dropped` is always 0. |
+| `terminal` | `status`, `exported`, `dropped`, `denied`, `term`, `commit_index`, `last_applied`, `role`, `listener_cleanup` | Final record, emitted after teardown. `status` is `complete` or `incomplete`, and `dropped` is always 0. `listener_cleanup` is `clean`, or `failed` when ingress shutdown or listener drain failed. |
 
 ### Observation format
 
@@ -128,7 +128,7 @@ The pinned `ProtocolObservation::admit` rejects an empty `scheduler_ref`, so the
 | 0 | The bounded run finished. This participant applied every request, and on recover it reached its horizon. |
 | 2 | The input or launch was rejected before any durable effect |
 | 3 | The bounded run finished incomplete |
-| 4 | Runtime failure: an effect failed, durable capacity was exhausted, or ingress failed |
+| 4 | Runtime failure: an effect failed, durable capacity was exhausted, ingress failed, or teardown failed (`terminal.listener_cleanup` is `failed`) |
 | 101 | Libtest panic, a harness defect |
 
 ChaosControl treats the final drain as complete only when the guest exits 0, `terminal.dropped` is 0, and `terminal.exported` equals the number of relayed envelopes.
