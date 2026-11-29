@@ -19,6 +19,7 @@ pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
     effect: &ReplicaEffect,
     is_intent_required: bool,
     planned: &ReplicaState,
+    is_after_timeout: bool,
 ) -> crate::error::Result<String> {
     match effect {
         ReplicaEffect::PersistHardState {
@@ -36,7 +37,11 @@ pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
         ReplicaEffect::Send { .. } => {
             Err(crate::error::Failure::invalid_harness("live Raft send effects execute only within a send round"))
         }
-        ReplicaEffect::ArmElectionTimer { timer_ref } => ports.arm_election_timer(timer_ref),
+        ReplicaEffect::ArmElectionTimer { timer_ref } => ports.arm_election_timer(timer_ref, ElectionArm {
+            term: planned.current_term,
+            role: planned.role,
+            is_after_timeout,
+        }),
         ReplicaEffect::ArmHeartbeatTimer => ports.arm_heartbeat_timer(),
         ReplicaEffect::RestoreApplicationSnapshot { snapshot } => ports.restore_snapshot(snapshot),
         ReplicaEffect::ApplyCommitted { entries } => ports.apply_committed(entries),

@@ -60,8 +60,8 @@ impl ReplicaTransportEffects for LeaderPorts {
 }
 
 impl ReplicaTimeEffects for LeaderPorts {
-    fn arm_election_timer(&mut self, timer_ref: &str) -> crate::error::Result<String> {
-        self.recording.arm_election_timer(timer_ref)
+    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
+        self.recording.arm_election_timer(timer_ref, arm)
     }
 
     fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {

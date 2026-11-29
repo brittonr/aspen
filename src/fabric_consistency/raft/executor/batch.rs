@@ -4,6 +4,8 @@ struct IntentAdmission {
     is_guarded: bool,
     has_prepend: bool,
     effect_count: usize,
+    /// Whether the transition handles the replica's own election timeout.
+    is_after_timeout: bool,
 }
 
 /// Completed observations and tolerated send failures of one fenced batch, in effect order.
@@ -22,6 +24,7 @@ pub(super) async fn execute_planned_transition<P: LiveReplicaEffectPorts>(
     retained: &ReplicaState,
     planned: ReplicaTransition,
     ports: &mut P,
+    is_after_timeout: bool,
 ) -> ReplicaExecutionOutcome {
     // Borrow the planned payloads: fencing must not duplicate commands or entries.
     let is_guarded = planned.effects.iter().any(effects::requires_durable_intent);
@@ -42,6 +45,7 @@ pub(super) async fn execute_planned_transition<P: LiveReplicaEffectPorts>(
         is_guarded,
         has_prepend,
         effect_count,
+        is_after_timeout,
     })
     .await
 }
@@ -127,7 +131,9 @@ fn barrier_effect<P: LiveReplicaEffectPorts>(
     index: usize,
 ) -> crate::error::Result<String> {
     match effect_at(planned, admission, index) {
-        Some(effect) => effects::execute_effect(ports, effect, admission.is_guarded, &planned.next),
+        Some(effect) => {
+            effects::execute_effect(ports, effect, admission.is_guarded, &planned.next, admission.is_after_timeout)
+        }
         None if admission.has_prepend && index == 0 => {
             ports.persist_hard_state(retained.current_term, retained.voted_for.as_deref(), true)
         }

@@ -118,8 +118,8 @@ impl<D, N: ReplicaTransportEffects, T, A, C> ReplicaTransportEffects for Replica
 }
 
 impl<D, N, T: ReplicaTimeEffects, A, C> ReplicaTimeEffects for ReplicaPortBundle<D, N, T, A, C> {
-    fn arm_election_timer(&mut self, timer_ref: &str) -> crate::error::Result<String> {
-        self.time.arm_election_timer(timer_ref)
+    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
+        self.time.arm_election_timer(timer_ref, arm)
     }
 
     fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {

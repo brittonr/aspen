@@ -140,8 +140,20 @@ pub trait ReplicaTransportEffects {
     fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a>;
 }
 
+/// The replica an election timer is armed for: its planned term and role, and whether the event
+/// that armed it was the election timeout itself. A follower re-arms its election timer on every
+/// leader message; a time port that randomizes the delay draws a new one only when the previous
+/// timer fired or the term or role changed since its last draw, and otherwise keeps the drawn
+/// delay, so its entropy use follows elections rather than the heartbeat rate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ElectionArm {
+    pub term: u64,
+    pub role: ReplicaRole,
+    pub is_after_timeout: bool,
+}
+
 pub trait ReplicaTimeEffects {
-    fn arm_election_timer(&mut self, timer_ref: &str) -> crate::error::Result<String>;
+    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String>;
 
     fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String>;
 }
@@ -200,6 +212,7 @@ pub async fn execute_scoped_replica_start<P: LiveReplicaEffectPorts>(
             effects: plan.initial_effects.clone(),
         },
         ports,
+        false,
     )
     .await
 }
@@ -210,6 +223,7 @@ pub async fn execute_replica_event<P: LiveReplicaEffectPorts>(
     event: ReplicaEvent,
     ports: &mut P,
 ) -> ReplicaExecutionOutcome {
+    let is_after_timeout = matches!(event, ReplicaEvent::ElectionTimeout { .. });
     let planned = match apply_replica_event(state, event) {
         Ok(planned) => planned,
         Err(error) => {
@@ -219,5 +233,5 @@ pub async fn execute_replica_event<P: LiveReplicaEffectPorts>(
             };
         }
     };
-    batch::execute_planned_transition(state, planned, ports).await
+    batch::execute_planned_transition(state, planned, ports, is_after_timeout).await
 }
