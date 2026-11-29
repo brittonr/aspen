@@ -206,13 +206,31 @@ fn routed_unicast_ip() -> Option<std::net::IpAddr> {
     (!ip.is_loopback() && is_exportable).then_some(ip)
 }
 
+// Deterministic on every host: no socket binds, so the admitted address need not exist locally.
+// r[verify molten.fabric_transport.live_service_unicast_bind]
+#[test]
+fn admitted_unicast_bind_permits_exactly_its_socket_and_records_its_admission() {
+    let address = unicast([192, 0, 2, 10], 7_400);
+    let capability = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, address).expect("admitted");
+    assert!(capability.permits_listener_bind(address));
+    assert!(capability.permits_client_bind(unicast([192, 0, 2, 10], 0)));
+    assert!(capability.permits_listener_bind(unicast([127, 0, 0, 1], 7_400)), "loopback stays admitted");
+    let listener = capability.bind_evidence(address);
+    assert_eq!(listener.class, BindClass::AdmittedUnicast);
+    assert_eq!(listener.admission_ref.as_deref(), Some(LOCATOR_COHORT_REF));
+    let client = ClientEndpoint::new(unicast([192, 0, 2, 10], 0), capability).expect("unbound client");
+    assert_eq!(client.bind_evidence().class, BindClass::AdmittedUnicast);
+    assert_eq!(client.bind_evidence().admission_ref.as_deref(), Some(LOCATOR_COHORT_REF));
+}
+
+// Binding a non-loopback IP needs that IP on a local interface. The Nix nextest sandbox has only
+// loopback, so this runs explicitly (`--ignored`) on a host with a routed IPv4 address and fails
+// when there is none. The deterministic admission test above runs everywhere.
 // r[verify molten.fabric_transport.live_service_unicast_bind]
 #[tokio::test]
+#[ignore = "binds a routed non-loopback IPv4 address; the build sandbox has only loopback"]
 async fn admitted_unicast_bind_binds_serves_and_records_its_admission() {
-    let Some(ip) = routed_unicast_ip() else {
-        eprintln!("no routed non-loopback IPv4 address on this host; the live campaign covers the bound path");
-        return;
-    };
+    let ip = routed_unicast_ip().expect("a routed non-loopback IPv4 address on this host");
     let port = std::net::UdpSocket::bind((ip, 0)).and_then(|socket| socket.local_addr()).expect("free port").port();
     let address = std::net::SocketAddr::new(ip, port);
     let listener_capability = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, address).expect("admitted");
@@ -250,13 +268,20 @@ async fn unicast_admission_denies_every_unadmitted_bind_before_binding() {
         unicast([169, 254, 1, 1], 7_400),
         unicast([224, 0, 0, 1], 7_400),
         std::net::SocketAddr::new(std::net::Ipv4Addr::new(10, 0, 0, 2).to_ipv6_mapped().into(), 7_400),
+        // IPv6 link-local.
         std::net::SocketAddr::new(std::net::Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1).into(), 7_400),
+        // Scoped global IPv6: the scope id itself denies.
+        "[2001:db8::7%2]:7400".parse().unwrap(),
         unicast([10, 0, 0, 2], 0),
     ] {
         assert!(admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, ambient).is_err(), "{ambient} admitted");
     }
     let second = capability.with_admitted_unicast_bind(&admission_at(unicast([10, 0, 0, 3], 7_400)));
     assert!(second.is_err(), "a capability admits at most one unicast IP");
+    let global: std::net::SocketAddr = "[2001:db8::7]:7400".parse().unwrap();
+    let unscoped = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, global).expect("unscoped global");
+    assert!(!unscoped.permits_listener_bind("[2001:db8::7%2]:7400".parse().unwrap()), "scoped listener bind");
+    assert!(!unscoped.permits_client_bind("[2001:db8::7%2]:0".parse().unwrap()), "scoped client bind");
     let mut unreferenced = admission_at(address);
     unreferenced.admission_ref = "not-a-reference".into();
     let unreferenced = self::capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF).with_admitted_unicast_bind(&unreferenced);

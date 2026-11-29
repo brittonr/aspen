@@ -6,15 +6,15 @@
 
 ### Decision: Typed operator admission, not a public constructor
 
-**Choice:** `UnicastBindAdmission { bind_addr, admission_ref }` names the exact IP and listener port. `with_admitted_unicast_bind` validates the content reference and the nonzero port, then shares `extend_unicast` with the guest path. That path applies `unicast_bind_issue` and allows at most one unicast IP. The capability stores the admitted port, so the listener may bind only that socket. Clients may bind any port on the admitted IP, as before.
+**Choice:** `UnicastBindAdmission { bind_addr, admission_ref }` names the exact socket. `with_admitted_unicast_bind` is crate-internal, and `Transport::admitted`, which reads the operator-signed grant configuration, is its only non-test caller. It validates the content reference, applies `admit_ip_hint` to the full socket (so any scope id or flow label denies) and checks the nonzero port. It then shares `extend_unicast` with the guest path, which applies `unicast_bind_issue` and allows at most one unicast IP. The capability stores the admitted port, so the listener may bind only that socket. Clients may bind any port on the admitted IP, and both permits reject scoped sockets. Recipe validation denies an unsound admission before any grant is signed.
 
-**Rationale:** The deployment input, not ambient host state, chooses the address, and the admission reference is carried into evidence. The guest path keeps its existing semantics (any nonzero listener port, no admission reference) through the same internal type, with no call-site churn.
+**Rationale:** The deployment input, not ambient host state, chooses the address. The guest path keeps its existing semantics (any nonzero listener port, no admission reference) through the same internal type. The admission type stays deserializable because the signed configuration carries it; sealing it fully would need a custom verified-grant decoder, and the crate-internal constructor is the cheap part of that.
 
 ### Decision: Bind evidence on listener and client
 
-**Choice:** `EndpointCapability::bind_evidence(address)` classifies a bind as loopback, admitted unicast or guest unicast. `Listener::bind_evidence` and `ClientEndpoint::bind_evidence` expose it.
+**Choice:** `EndpointCapability::bind_evidence(address)` derives the class from the address: loopback, admitted unicast, guest unicast, or unadmitted unicast (for example a direct-profile acceptor). `Listener::bind_evidence` and `ClientEndpoint::bind_evidence` expose it.
 
-**Rationale:** Frame evidence and descriptors keep their canonical bytes. Descriptor locators already export the bound IP through `ip_hint_domain`.
+**Rationale:** The evidence is in-memory only and is not serialized into run evidence, so frame evidence, descriptors, loopback configurations and frozen fixtures keep their canonical bytes. Descriptor locators already export the bound IP through `ip_hint_domain`.
 
 ### Decision: Signed service configuration carries the admission
 

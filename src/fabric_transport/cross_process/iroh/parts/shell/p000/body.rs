@@ -51,9 +51,9 @@ impl EndpointCapability {
 
     /// Extend this capability to one explicit, non-loopback unicast IP from an admitted cohort
     /// mapping (for example one ChaosControl guest's `eth0` address). Only the test-built guest
-    /// node constructs it, so production builds stay loopback-only. Unspecified, multicast,
-    /// broadcast, link-local, scoped and IPv4-mapped addresses deny, and a capability admits at
-    /// most one such IP.
+    /// constructs it; non-test code reaches a unicast bind only through a signed
+    /// [`UnicastBindAdmission`]. Unspecified, multicast, 255.255.255.255, link-local and
+    /// IPv4-mapped addresses deny, and a capability admits at most one such IP.
     // r[impl molten.testing.chaoscontrol_smr_profile]
     #[cfg(test)]
     pub fn with_unicast_bind(self, ip: std::net::IpAddr) -> crate::error::Result<Self> {
@@ -77,17 +77,24 @@ impl EndpointCapability {
 
     /// A listener binds explicit loopback, or this capability's admitted unicast IP on its fixed
     /// admitted port (any nonzero port for the test-built guest).
+    /// Scoped or flow-labelled sockets never match, so neither is ever bound as a unicast address.
     pub fn permits_listener_bind(&self, address: std::net::SocketAddr) -> bool {
         let admitted = |bind: &UnicastBind| {
             bind.ip == address.ip() && address.port() != 0 && bind.listener_port.is_none_or(|port| port == address.port())
         };
-        address.ip().is_loopback() || self.unicast_bind.as_ref().is_some_and(admitted)
+        address.ip().is_loopback() || (is_unscoped(address) && self.unicast_bind.as_ref().is_some_and(admitted))
     }
 
     /// A client binds explicit loopback, or this capability's admitted unicast IP on any port.
     pub fn permits_client_bind(&self, address: std::net::SocketAddr) -> bool {
-        address.ip().is_loopback() || self.unicast_bind.as_ref().is_some_and(|bind| bind.ip == address.ip())
+        let admitted = |bind: &UnicastBind| bind.ip == address.ip();
+        address.ip().is_loopback() || (is_unscoped(address) && self.unicast_bind.as_ref().is_some_and(admitted))
     }
+}
+
+/// Whether `address` carries no IPv6 scope id or flow label (`ip_hint_domain`).
+fn is_unscoped(address: std::net::SocketAddr) -> bool {
+    crate::fabric_transport::admit_ip_hint(&address).is_ok()
 }
 
 /// Why `ip` cannot be one explicit unicast bind, if it cannot.

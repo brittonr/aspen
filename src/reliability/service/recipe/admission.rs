@@ -78,3 +78,64 @@ fn incompatible_configurable_retention_is_denied_before_service_effects() {
         assert!(error.to_string().contains("snapshot retention window exceeds the admitted protocol frame bound"));
     }
 }
+
+fn unicast_admission(address: &str) -> Option<crate::fabric_transport::UnicastBindAdmission> {
+    Some(crate::fabric_transport::UnicastBindAdmission {
+        bind_addr: address.parse().unwrap(),
+        admission_ref: reference("unicast-bind"),
+    })
+}
+
+fn transport_capability() -> crate::fabric_transport::EndpointCapability {
+    crate::fabric_transport::EndpointCapability::from_secret_bytes([7; 32], reference("transport-capability")).unwrap()
+}
+
+// `Transport::open` derives its capability through `admitted` before `Listener::bind`, so each
+// denial here happens before any socket binds.
+// r[verify molten.consensus.live_service_unicast_bind]
+#[test]
+fn signed_unicast_bind_must_match_the_transport_sockets() {
+    let output = super::materialize(input()).unwrap();
+    let mut transport = output.configurations.values().next().unwrap().transport.clone();
+    let unicast: std::net::SocketAddr = "10.0.0.2:7400".parse().unwrap();
+    assert!(transport.unicast_bind.is_none());
+    let loopback_only = transport.admitted(transport_capability()).unwrap();
+    assert!(!loopback_only.permits_listener_bind(unicast), "no signed admission stays loopback-only");
+    transport.bind_addr = unicast;
+    transport.client_bind_addr = "10.0.0.2:7600".parse().unwrap();
+    transport.unicast_bind = unicast_admission("10.0.0.2:7400");
+    let admitted = transport.admitted(transport_capability()).unwrap();
+    assert!(admitted.permits_listener_bind(unicast));
+    assert!(admitted.permits_client_bind(transport.client_bind_addr));
+    let mut other_ip = transport.clone();
+    other_ip.unicast_bind = unicast_admission("10.0.0.3:7400");
+    let mut other_port = transport.clone();
+    other_port.unicast_bind = unicast_admission("10.0.0.2:7401");
+    let mut other_client = transport.clone();
+    other_client.client_bind_addr = "10.0.0.4:7600".parse().unwrap();
+    for denied in [other_ip, other_port, other_client] {
+        let error = denied.admitted(transport_capability()).unwrap_err().to_string();
+        assert!(error.contains("differs from the configured listener or client address"), "{error}");
+    }
+}
+
+// r[verify molten.consensus.live_service_unicast_bind]
+#[test]
+fn unsound_unicast_admission_is_denied_before_signing() {
+    let mut loopback = input();
+    loopback.nodes[0].unicast_bind_ref = Some(reference("unicast-bind"));
+    let mut malformed = input();
+    malformed.nodes[0].bind_addr = "10.0.0.2:7400".parse().unwrap();
+    malformed.nodes[0].client_bind_addr = "10.0.0.2:7600".parse().unwrap();
+    malformed.nodes[0].unicast_bind_ref = Some("not-a-reference".into());
+    let mut split = malformed.clone();
+    split.nodes[0].unicast_bind_ref = Some(reference("unicast-bind"));
+    split.nodes[0].client_bind_addr = "10.0.0.4:7600".parse().unwrap();
+    let mut scoped = malformed.clone();
+    scoped.nodes[0].unicast_bind_ref = Some(reference("unicast-bind"));
+    scoped.nodes[0].bind_addr = "[2001:db8::7%2]:7400".parse().unwrap();
+    scoped.nodes[0].client_bind_addr = "[2001:db8::7]:7600".parse().unwrap();
+    for denied in [loopback, malformed, split, scoped] {
+        assert!(super::materialize(denied).is_err());
+    }
+}

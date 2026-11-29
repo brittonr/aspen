@@ -171,10 +171,20 @@ impl Transport {
         }
         let capability =
             crate::fabric_transport::EndpointCapability::from_secret_bytes(bytes, self.capability_ref.clone())?;
+        self.admitted(capability)
+    }
+
+    /// Extends `capability` by the signed unicast admission, which must name exactly the configured
+    /// listener socket and share the client bind IP; without one the capability stays
+    /// loopback-only.
+    // r[impl molten.consensus.live_service_unicast_bind]
+    pub(crate) fn admitted(
+        &self,
+        capability: crate::fabric_transport::EndpointCapability,
+    ) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
         let Some(admission) = &self.unicast_bind else {
             return Ok(capability);
         };
-        // r[impl molten.consensus.live_service_unicast_bind]
         if admission.bind_addr != self.bind_addr || admission.bind_addr.ip() != self.client_bind_addr.ip() {
             return Err(crate::error::Failure::invalid_harness(
                 "admitted unicast bind differs from the configured listener or client address",
