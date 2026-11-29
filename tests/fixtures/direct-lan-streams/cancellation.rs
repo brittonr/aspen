@@ -26,6 +26,8 @@ fn configuration() -> crate::config::RoleConfig {
         client_generation: 1,
         bind_ip: std::net::Ipv4Addr::LOCALHOST.into(),
         bind_port: 0,
+        secret_path: None,
+        identities: None,
     }
 }
 

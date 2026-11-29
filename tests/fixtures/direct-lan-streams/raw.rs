@@ -89,7 +89,7 @@ async fn bind_endpoint(config: &config::RoleConfig, alpn: &[u8]) -> TestResult<i
         .relay_mode(iroh::RelayMode::Disabled)
         .clear_ip_transports()
         .bind_addr(std::net::SocketAddr::new(config.bind_ip, 0))?
-        .secret_key(iroh::SecretKey::from_bytes(&config::secret(true)))
+        .secret_key(iroh::SecretKey::from_bytes(&config::secret_for(config, true)?))
         .alpns(vec![alpn.to_vec()]);
     if config.case == "slow" {
         // Make the native QUIC deadline win without changing the admitted application bound.

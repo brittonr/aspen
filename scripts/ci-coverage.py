@@ -61,6 +61,7 @@ CATEGORY_DISPOSITIONS = {
     "ebpf-replay-capture": {"environment-blocked"},
     "owner-approved-evidence": {"environment-blocked"},
     "external-artifact-cohort": {"environment-blocked"},
+    "two-host-lan": {"environment-blocked"},
     "diagnostic-only": {"reviewed-exclusion"},
     "role-entrypoint": {"reviewed-exclusion"},
 }
