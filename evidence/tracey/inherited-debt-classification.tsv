@@ -576,6 +576,7 @@ specification	source_area	class	requirement_id
 .cairn/specs/evidence-gates/spec.md	evidence	accepted-implementation-unestablished	molten.evidence.valence_stack_adapter.pure_core
 .cairn/specs/evidence-gates/spec.md	evidence	accepted-implementation-unestablished	molten.evidence.valence_stack_adapter.pure_core.shell
 .cairn/specs/evidence-gates/spec.md	evidence	accepted-implementation-unestablished	molten.evidence.valence_stack_adapter.validation
+.cairn/specs/evidence-gates/spec.md	evidence_gates	accepted-implementation-unestablished	molten.evidence_gates.ci_octet_and_cairn_hermetic
 .cairn/specs/evidence-gates/spec.md	modularity	accepted-implementation-unestablished	molten.modularity.layer_boundaries.evidence_policy_split
 .cairn/specs/evidence-gates/spec.md	modularity	accepted-implementation-unestablished	molten.modularity.layer_boundaries.ownership
 .cairn/specs/evidence-gates/spec.md	modularity	accepted-implementation-unestablished	molten.modularity.layer_boundaries.runtime_adapter_split
@@ -2060,6 +2061,7 @@ specification	source_area	class	requirement_id
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.capability_context.validation
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.capability_context.validation.stale
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.capability_context.validation.tampered_grant
+.cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.ci_workspace_member_coverage
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.cli_surface
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.cli_surface.local_run
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.cluster_cli.fail_closed_negatives
@@ -2102,6 +2104,7 @@ specification	source_area	class	requirement_id
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.distributed_simulation.property_invariants
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.distributed_simulation.run_receipts
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.distributed_simulation.simulator_core
+.cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.feature_and_ignore_ci_accounting
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.first_divergence_reports
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.first_divergence_reports.effect_response
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.fixture_adapters
@@ -2165,6 +2168,7 @@ specification	source_area	class	requirement_id
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.modularity.harness_layers
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.modularity.pure_gate_decisions
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.modularity.runtime_boundary
+.cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.molten_core_hegel_properties
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.molten_core_no_std_ci_gate
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.multinode.cross_node_reconciliation_gate
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.multinode.declarative_scenario_fixtures

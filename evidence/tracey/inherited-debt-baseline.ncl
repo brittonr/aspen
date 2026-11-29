@@ -42,14 +42,14 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3173,
-  referenced = 1200,
+  requirements = 3177,
+  referenced = 1204,
   covered = 714,
-  uncovered = 2459,
+  uncovered = 2463,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "68e7923e66e85f7c44ddf09629abf2e5322790748db5543159b53a2a43fd75db",
+  uncovered_list_blake3 = "efad5e6703836ac561f669880d804e74023b8ce944f094120235a4181daf3a2b",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -82,7 +82,11 @@ let metadata | BaselineMetadata = {
   # compiled `impl` and `verify` markers, so covered rose to 713. Extracting the protocol-session kernel gave
   # `molten.runtime_spine.canonical_content_refs.migration` a compiled `verify` marker on the shared content-ref
   # parser test in `crates/molten-protocol-session-core/src/tests/rules.rs`, beside its compiled `impl` markers,
-  # so it left the debt list (2,459) and covered rose to 714.
+  # so it left the debt list (2,459) and covered rose to 714. Archiving `close-ci-verification-blind-spots` then
+  # accepted four CI-accounting requirements (3,177); their implementations and verifications live in
+  # `scripts/`, nextest profiles and flake checks, which never discharge coverage, so all four entered the debt
+  # list (2,463) and are recorded as returned to debt in
+  # `evidence/tracey/2026-11-26-code-backed-coverage-corrections.ncl`.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",
