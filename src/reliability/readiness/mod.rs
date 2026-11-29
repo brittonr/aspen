@@ -35,12 +35,46 @@ pub struct Verified {
     pub production_admitted: bool,
     /// The live Raft production-admission decision receipt `production_admitted` was read from.
     pub production_admission_ref: String,
+    /// The evaluation time of a pinned admitting decision, from which an importer re-derives it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub production_admission_evaluated_at: Option<u64>,
 }
+
+/// The decision a readiness report states: the node's pinned admission while its approval window
+/// covers now, otherwise the bound denial.
+struct ProductionReport {
+    admitted: bool,
+    receipt_ref: String,
+    evaluated_at: Option<u64>,
+}
+
+// r[impl molten.fabric_consistency.production_admission_consumers]
+fn production_report(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<ProductionReport> {
+    let operator = crate::fabric_consistency::raft::source::pinned_approval_operator()?;
+    if let Some(pinned) =
+        crate::fabric_consistency::raft::source::PinnedProductionAdmission::load_pinned(root, &operator)?
+        && pinned.is_current(super::authority::wall_clock_ms()? / MILLIS_PER_SECOND)
+    {
+        return Ok(ProductionReport {
+            admitted: true,
+            receipt_ref: pinned.decision().receipt_ref.clone(),
+            evaluated_at: Some(pinned.evaluated_at()),
+        });
+    }
+    let denial = crate::fabric_consistency::raft::production_admission_decision()?;
+    Ok(ProductionReport {
+        admitted: denial.is_admitted(),
+        receipt_ref: denial.receipt_ref,
+        evaluated_at: None,
+    })
+}
+
+const MILLIS_PER_SECOND: u64 = 1000;
 
 pub fn verify(input: Input<'_>) -> crate::error::Result<Verified> {
     let grant = super::authority::load(input.root)?;
     validate_descriptor(&grant, &input)?;
-    let production = crate::fabric_consistency::raft::production_admission_decision()?;
+    let production = production_report(input.root)?;
     let before = current::read(input.root, input.health_path)?;
     if before.source_binding_ref != input.source_binding_ref {
         return Err(denied("readiness source binding differs from independently expected source"));
@@ -84,8 +118,9 @@ pub fn verify(input: Input<'_>) -> crate::error::Result<Verified> {
         probe_ref: super::profile::canonical_ref(&signed).map_err(|_| denied("probe encoding"))?,
         signed_probe: signed,
         experimental_ready: true,
-        production_admitted: production.is_admitted(),
+        production_admitted: production.admitted,
         production_admission_ref: production.receipt_ref,
+        production_admission_evaluated_at: production.evaluated_at,
     })
 }
 

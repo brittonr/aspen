@@ -52,6 +52,8 @@ pub(super) fn readiness(
                 probe_public_key: observation.admission.probe_public_key.clone(),
                 challenge: observation.challenge.clone(),
                 state: observation.admission.state.clone(),
+                // Campaigns run in denial mode: evidence precedes the approval it supports.
+                production: None,
             })
         })
         .collect();

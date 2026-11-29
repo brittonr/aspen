@@ -15,10 +15,17 @@ pub fn command(operation: &str, root: &crate::node_state::DirectoryRoot) -> crat
                 .enable_all()
                 .build()
                 .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?;
-            runtime.block_on(async { configuration.assemble(authorization, source, group).await?.serve().await })?;
-            Ok(
-                serde_json::json!({"schema":"molten.coordination-stopped.v1", "stopped":true,"production_admitted":false}),
-            )
+            let is_production_admitted = runtime.block_on(async {
+                let host = configuration.assemble(authorization, source, group).await?;
+                let is_pinned = host.context.production_expires_at.is_some();
+                host.serve().await.map(|()| is_pinned)
+            })?;
+            // r[impl molten.fabric_consistency.production_admission_consumers]
+            Ok(serde_json::json!({
+                "schema": "molten.coordination-stopped.v1",
+                "stopped": true,
+                "production_admitted": is_production_admitted,
+            }))
         }
         "status" => status(&authorization, &configuration),
         "stop" => super::control::stop(&authorization),

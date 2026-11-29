@@ -25,6 +25,8 @@ pub struct Startup {
     pub health_path: String,
     pub peer_probes: std::collections::BTreeMap<String, super::leader::PeerProbe>,
     pub transport_registration: crate::fabric_transport::IrohAdapter,
+    /// The production admission this start pinned for its declared environment, if it selects one.
+    pub production: Option<crate::fabric_consistency::raft::source::PinnedProductionAdmission>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -51,12 +53,11 @@ pub async fn start(input: Startup) -> crate::error::Result<super::runtime::Host>
             profile: input.profile,
             port_bindings: replica_bindings(input.bindings),
         })?;
-    if !crate::fabric_consistency::raft::is_plan_production_denial(&plan)? {
-        return Err(crate::error::Failure::invalid_harness("live registry is nonproduction only"));
-    }
+    admit_production(&mut plan, input.production.as_ref())?;
     let durability = input.durability.reconcile_repaired_storage()?;
     if input.is_recovery {
         plan = durability.plan_recovery(plan)?.start_plan;
+        admit_production(&mut plan, input.production.as_ref())?;
     }
     let identity = identity(&input.group, &plan);
     let capacity = usize::try_from(input.timer.profile.max_scheduler_queue_depth)
@@ -103,8 +104,28 @@ pub async fn start(input: Startup) -> crate::error::Result<super::runtime::Host>
             peer_probes: input.peer_probes,
             source_trust_ref: native.source_trust_ref,
             transport_registration: input.transport_registration,
+            production_expires_at: input.production.as_ref().map(|pinned| pinned.expires_at()),
         },
     ))
+}
+
+/// Bind `plan` to the start's pinned production admission, if it has one, and accept only the
+/// bound denial or exactly that re-verified receipt. Recovery re-derives the denial, so a
+/// recovered plan is bound again.
+// r[impl molten.fabric_consistency.production_admission_consumers]
+fn admit_production(
+    plan: &mut crate::fabric_consistency::raft::ReplicaStartPlan,
+    pinned: Option<&crate::fabric_consistency::raft::source::PinnedProductionAdmission>,
+) -> crate::error::Result<()> {
+    if let Some(pinned) = pinned {
+        pinned.stamp(plan)?;
+    }
+    if !crate::fabric_consistency::raft::is_plan_production_accepted(plan, pinned)? {
+        return Err(crate::error::Failure::invalid_harness(
+            "live registry accepts only the bound denial or its pinned production admission",
+        ));
+    }
+    Ok(())
 }
 
 /// Registry profile, public peer cohort and durable state must match the admitted group before

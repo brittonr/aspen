@@ -83,4 +83,10 @@ in
   EvidenceClasses = RequiredEvidenceClasses,
   EnvironmentPolicy = PolicyContract,
   Registration = RegistrationContract,
+  Environment = DeclaredEnvironment,
+  Engine = {
+    algorithm_profile = AlgorithmProfile,
+    profile_version = LiveRaftVersion,
+    implementation_id = LiveRaftImplementation,
+  },
 }

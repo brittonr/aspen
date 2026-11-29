@@ -1,5 +1,6 @@
-# The live Raft engine's production-admission registration. No environment is declared and no
-# operator approval exists, so every production-admission decision denies.
+# The live Raft engine's production-admission registration. `environments/` declares the target
+# environment, but no environment policy is registered here until the operator approves it, and no
+# signed operator approval exists, so every production-admission decision denies.
 let Contracts = import "contracts.ncl" in
 {
   schema = "molten.consensus.production-admission-registration.v1",
@@ -11,7 +12,7 @@ let Contracts = import "contracts.ncl" in
   evidence_classes = Contracts.EvidenceClasses,
   environment_policies = [],
   non_claims = [
-    "no-declared-production-environment",
+    "no-registered-environment-policy",
     "no-operator-approval-receipt",
     "loopback-distinct-process-evidence-is-not-environment-evidence",
     "policy-without-approval-never-admits",
