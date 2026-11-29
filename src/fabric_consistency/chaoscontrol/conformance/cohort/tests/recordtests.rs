@@ -1,21 +1,16 @@
 //! Guest record framing and observation checks over a real wire projection.
 
 use super::*;
-use crate::fabric_consistency::chaoscontrol::ChaosControlChainProjector;
-use crate::fabric_consistency::chaoscontrol::ChaosControlConformanceProfile;
-use crate::fabric_consistency::chaoscontrol::ChaosControlObservationMode;
-use crate::fabric_consistency::chaoscontrol::CommittedApplyObservation;
-use crate::fabric_consistency::chaoscontrol::conformance::wire;
 
 const FIRST_SEQUENCE: u64 = 5;
 
 fn observation_record(input: &GuestInput, group_ref: &str) -> GuestRecord {
     let plan = chaoscontrol_smr::admit_profile(&input.workload).expect("plan");
     let participant = input.participant_for_guest(1).expect("participant");
-    let mut projector = ChaosControlChainProjector::bind(
-        ChaosControlConformanceProfile {
+    let mut projector = crate::fabric_consistency::chaoscontrol::ChaosControlChainProjector::bind(
+        crate::fabric_consistency::chaoscontrol::ChaosControlConformanceProfile {
             chaoscontrol_profile_ref: plan.profile_ref.clone(),
-            observation_mode: ChaosControlObservationMode::Lossless,
+            observation_mode: crate::fabric_consistency::chaoscontrol::ChaosControlObservationMode::Lossless,
             max_command_bytes: plan.profile.bounds.maximum_command_bytes,
             max_projected_observations: plan.profile.bounds.maximum_commands,
         },
@@ -24,7 +19,7 @@ fn observation_record(input: &GuestInput, group_ref: &str) -> GuestRecord {
     .expect("projector");
     let (request_ref, command_ref) = request_refs("guest-request-1").expect("request refs");
     let observation = projector
-        .project(&CommittedApplyObservation {
+        .project(&crate::fabric_consistency::chaoscontrol::CommittedApplyObservation {
             group_ref: group_ref.to_string(),
             replica_ref: participant.participant_ref.clone(),
             command_index: 1,
@@ -36,14 +31,20 @@ fn observation_record(input: &GuestInput, group_ref: &str) -> GuestRecord {
             application_receipt_ref: labelled("receipt", "one"),
         })
         .expect("projection");
-    let context = wire::ProjectionContext {
+    let context = crate::fabric_consistency::chaoscontrol::conformance::wire::ProjectionContext {
         group_ref: group_ref.to_string(),
         source_sequence: FIRST_SEQUENCE,
         boundary_ref: labelled("boundary", "one"),
         scheduler_ref: labelled("scheduler", "unbound"),
         transition_class_ref: labelled("transition", "apply"),
     };
-    let bound = wire::project(&input.protocol, &plan, &context, &observation).expect("wire projection");
+    let bound = crate::fabric_consistency::chaoscontrol::conformance::wire::project(
+        &input.protocol,
+        &plan,
+        &context,
+        &observation,
+    )
+    .expect("wire projection");
     let mut envelope = bound.envelope;
     envelope.scheduler_ref = String::new();
     GuestRecord::Observation {

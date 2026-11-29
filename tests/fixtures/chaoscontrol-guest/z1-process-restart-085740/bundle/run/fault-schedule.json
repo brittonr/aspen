@@ -1,0 +1,13 @@
+{
+  "schema": "chaoscontrol.guest-cohort-fault-schedule.v1",
+  "faults": [],
+  "process_faults": [
+    {
+      "at_tick": 100,
+      "vm": 1,
+      "target": "molten-node",
+      "action": "restart",
+      "request_id": "restart-b-1"
+    }
+  ]
+}

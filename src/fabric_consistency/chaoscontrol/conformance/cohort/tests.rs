@@ -110,7 +110,7 @@ fn encoded(input: &GuestInput) -> Vec<u8> {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn fixture_cohort_input_admits_and_round_trips() {
+fn fixture_input_admits_and_round_trips() {
     let input = fixture_input(guest_addresses());
     let decoded = decode_guest_input(&encoded(&input)).expect("admitted input");
     assert_eq!(decoded, input);
@@ -133,7 +133,7 @@ fn assert_denied(mutate: impl FnOnce(&mut GuestInput), expected: &str) {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn cohort_input_denies_membership_address_and_key_violations() {
+fn input_denies_membership_address_and_key_violations() {
     assert_denied(|input| input.schema = "molten.chaoscontrol-guest.v0".into(), "unsupported schema");
     assert_denied(|input| input.key_profile = "operator".into(), "unsupported schema");
     assert_denied(|input| input.members.swap(0, 1), "exactly the three");
@@ -154,7 +154,7 @@ fn cohort_input_denies_membership_address_and_key_violations() {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn cohort_input_denies_workload_timing_and_profile_violations() {
+fn input_denies_workload_timing_and_profile_violations() {
     assert_denied(|input| input.requests.clear(), "request count");
     assert_denied(|input| input.requests = (0..5).map(|index| format!("r-{index}")).collect(), "request count");
     assert_denied(|input| input.requests[1] = input.requests[0].clone(), "distinct");
@@ -174,7 +174,7 @@ fn cohort_input_denies_workload_timing_and_profile_violations() {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn cohort_input_denies_unknown_fields_and_oversize_bytes() {
+fn input_denies_unknown_fields_and_oversize_bytes() {
     let mut value = serde_json::to_value(fixture_input(guest_addresses())).expect("input value");
     value["shared_run_directory"] = serde_json::json!("/run/molten");
     let unknown = serde_json::to_vec(&value).expect("unknown-field JSON");

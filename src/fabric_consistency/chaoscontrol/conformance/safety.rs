@@ -5,8 +5,6 @@
 //! and one application receipt, so a second committed application cannot hide
 //! behind an otherwise well-formed chain. This module performs no I/O.
 
-use std::collections::BTreeMap;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Issue {
     History,
@@ -107,10 +105,10 @@ impl Report {
 pub fn evaluate(plan: &chaoscontrol_smr::SmrWorkloadPlan, applies: &[AppliedChain]) -> Result<Report, Issue> {
     let chains = applies.iter().map(|apply| apply.chain.clone()).collect::<Vec<_>>();
     let history = chaoscontrol_smr::validate_history(plan, &chains).map_err(|_| Issue::History)?;
-    let mut operations = BTreeMap::<&str, (u64, &str)>::new();
-    let mut replica_operations = BTreeMap::<(&str, &str), (u64, &str)>::new();
-    let mut receipts = BTreeMap::<&str, (u64, &str)>::new();
-    let mut violations = Vec::new();
+    let mut operations = std::collections::BTreeMap::<&str, (u64, &str)>::new();
+    let mut replica_operations = std::collections::BTreeMap::<(&str, &str), (u64, &str)>::new();
+    let mut receipts = std::collections::BTreeMap::<&str, (u64, &str)>::new();
+    let mut violations = Vec::with_capacity(applies.len().saturating_mul(2));
     for apply in applies {
         let index = apply.chain.command_index;
         let receipt = apply.application_receipt_ref.as_str();

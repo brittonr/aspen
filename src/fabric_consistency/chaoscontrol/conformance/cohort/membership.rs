@@ -2,9 +2,6 @@
 //! disposable experimental keys, the bounded workload and the ChaosControl protocol and SMR
 //! workload profiles every guest and the intake read from the same file.
 
-use crate::fabric_simulation::bounded_client::CLIENT_PARTICIPANTS;
-use crate::fabric_simulation::bounded_client::GUEST_PROFILE;
-
 pub const GUEST_INPUT_SCHEMA: &str = "molten.chaoscontrol-guest.v1";
 /// Transport keys are generated per campaign and shared through the cohort input: they prove no
 /// key secrecy between guests and carry no operator or production trust.
@@ -70,7 +67,10 @@ pub fn guest_initial_state_ref() -> crate::error::Result<String> {
 
 impl GuestInput {
     pub fn validate(&self) -> crate::error::Result<()> {
-        if self.schema != GUEST_INPUT_SCHEMA || self.profile != GUEST_PROFILE || self.key_profile != GUEST_KEY_PROFILE {
+        if self.schema != GUEST_INPUT_SCHEMA
+            || self.profile != crate::fabric_simulation::bounded_client::GUEST_PROFILE
+            || self.key_profile != GUEST_KEY_PROFILE
+        {
             return Err(deny("unsupported schema, profile or key profile"));
         }
         self.validate_members()?;
@@ -89,7 +89,12 @@ impl GuestInput {
     }
 
     fn validate_members(&self) -> crate::error::Result<()> {
-        if !self.members.iter().map(|member| member.node_id.as_str()).eq(CLIENT_PARTICIPANTS) {
+        if !self
+            .members
+            .iter()
+            .map(|member| member.node_id.as_str())
+            .eq(crate::fabric_simulation::bounded_client::CLIENT_PARTICIPANTS)
+        {
             return Err(deny("members must be exactly the three admitted Raft participants in order"));
         }
         let mut guest_ids = std::collections::BTreeSet::new();

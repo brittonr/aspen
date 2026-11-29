@@ -1,5 +1,8 @@
 //! Capability-rooted offline ChaosControl import and retained-policy status.
 
+#[path = "chaoscontrolguest.rs"]
+mod guest;
+
 type Outcome<T> = molten::error::Result<T>;
 
 #[derive(Debug, clap::Subcommand)]
@@ -15,6 +18,8 @@ pub(crate) enum Command {
         #[arg(long)]
         ledger: std::path::PathBuf,
     },
+    /// Verify a signed ChaosControl guest-execution bundle and store its canonical receipt.
+    ImportGuest(guest::ImportArguments),
     /// Revalidate a receipt against its retained policy and show its summary.
     Status {
         #[arg(long)]
@@ -32,6 +37,7 @@ pub(crate) fn run(command: Command) -> Outcome<()> {
             bundle,
             ledger,
         } => import(&source_root, &expected, &bundle, &ledger),
+        Command::ImportGuest(arguments) => guest::import(&arguments),
         Command::Status { ledger, receipt_ref } => status(&ledger, &receipt_ref),
     }
 }
@@ -76,6 +82,10 @@ fn status(ledger: &std::path::Path, receipt_ref: &str) -> Outcome<()> {
         receipt_ref,
         molten::fabric_consistency::chaoscontrol::conformance::admission::MAX_RECEIPT_BYTES,
     )?;
+    // A guest-execution receipt revalidates through its own retained inputs.
+    if let Some(outcome) = guest::status(&value, receipt_ref) {
+        return outcome;
+    }
     let fields = value
         .collect_simple_record(
             molten::fabric_consistency::chaoscontrol::conformance::admission::RECEIPT_RECORD_LABEL,
@@ -122,16 +132,26 @@ fn denied(
 }
 
 fn read_member(root: &cap_std::fs::Dir, member: &str, maximum_bytes: u64) -> Outcome<Vec<u8>> {
+    let path = molten::node_state::RelativePath::parse(member)?;
+    if path.as_path().file_name() != Some(std::ffi::OsStr::new(member)) {
+        return Err(molten::error::Failure::invalid_harness("ChaosControl input must be one relative file leaf"));
+    }
+    read_relative(root, &path, maximum_bytes)
+}
+
+/// Read one bounded regular file at a normalized relative path inside `root`, without following
+/// a final symbolic link or blocking on a FIFO. `cap_std` keeps every component inside `root`.
+fn read_relative(
+    root: &cap_std::fs::Dir,
+    path: &molten::node_state::RelativePath,
+    maximum_bytes: u64,
+) -> Outcome<Vec<u8>> {
     use std::io::Read;
 
     use cap_fs_ext::OpenOptionsFollowExt;
     #[cfg(unix)]
     use cap_std::fs::OpenOptionsExt;
 
-    let path = molten::node_state::RelativePath::parse(member)?;
-    if path.as_path().file_name() != Some(std::ffi::OsStr::new(member)) {
-        return Err(molten::error::Failure::invalid_harness("ChaosControl input must be one relative file leaf"));
-    }
     let mut options = cap_std::fs::OpenOptions::new();
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
     #[cfg(unix)]

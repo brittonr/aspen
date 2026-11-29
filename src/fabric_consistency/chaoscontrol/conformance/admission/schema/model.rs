@@ -161,6 +161,22 @@ pub enum ImportIssue {
     Replay,
     Oracle,
     Receipt,
+    /// Guest execution: a bundle or trust signature does not verify under the supplied key.
+    Signature,
+    /// Guest execution: the trust record is not the supplied disposable experimental campaign trust.
+    Trust,
+    /// Guest execution: a retained artifact differs from its declaration or execution identity.
+    Artifact,
+    /// Guest execution: the guest image is not the expected measured Molten closure.
+    Consumer,
+    /// Guest execution: observer path, lossless mode, dropped-event accounting or drains.
+    Observer,
+    /// Guest execution: the protocol, workload, boundary or fault-schedule identity differs.
+    Profile,
+    /// Guest execution: the run manifest or its bounds.
+    Run,
+    /// Guest execution: the retained, recomputed, Molten-projected or expected verdicts differ.
+    Verdict,
 }
 
 impl std::fmt::Display for ImportIssue {
@@ -180,6 +196,14 @@ impl std::fmt::Display for ImportIssue {
             Self::Replay => "replay",
             Self::Oracle => "oracle",
             Self::Receipt => "receipt",
+            Self::Signature => "signature",
+            Self::Trust => "trust",
+            Self::Artifact => "artifact",
+            Self::Consumer => "consumer",
+            Self::Observer => "observer",
+            Self::Profile => "profile",
+            Self::Run => "run",
+            Self::Verdict => "verdict",
         })
     }
 }

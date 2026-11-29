@@ -1,0 +1,66 @@
+{
+  "chunk_ticks": 10,
+  "cmdline": "",
+  "drains": 3,
+  "fault_schedule": "fault-schedule.json",
+  "hide_tsc": false,
+  "host_watchdog_us": "1000",
+  "interrupted": false,
+  "memory_mb": 1024,
+  "observations": 6,
+  "origin": "boot",
+  "process_faults_queued": 1,
+  "protocol_rejections": [
+    {
+      "byte_bound": 0,
+      "drain_bound": 0,
+      "malformed": 0,
+      "record_bound": 0,
+      "scheduler_claimed": 0,
+      "vm": 0
+    },
+    {
+      "byte_bound": 0,
+      "drain_bound": 0,
+      "malformed": 0,
+      "record_bound": 0,
+      "scheduler_claimed": 0,
+      "vm": 1
+    },
+    {
+      "byte_bound": 0,
+      "drain_bound": 0,
+      "malformed": 0,
+      "record_bound": 0,
+      "scheduler_claimed": 0,
+      "vm": 2
+    }
+  ],
+  "quantum": 100,
+  "random_faults": false,
+  "replay_of": null,
+  "schema": "chaoscontrol.guest-cohort-run-config.v1",
+  "seed": 42,
+  "setup_barrier": true,
+  "setup_complete": [
+    true,
+    true,
+    true
+  ],
+  "setup_snapshot": {
+    "codec": "simulation-snapshot-cbor-zstd-v4",
+    "digest": "sha256:c146012b874c1e2ece5b5db245cdcbb79a7d3375d4a38bf569a46980236d37a4",
+    "path": "snapshots/c146012b874c1e2ece5b5db245cdcbb79a7d3375d4a38bf569a46980236d37a4.snapshot.bin",
+    "schema_version": 4,
+    "store": "file-content-addressed"
+  },
+  "setup_snapshot_decoded_bytes": 5245670017,
+  "setup_ticks": 60000,
+  "setup_ticks_run": 1172,
+  "stop_when_drained": true,
+  "stopped_early": true,
+  "ticks_requested": 6000,
+  "ticks_run": 1810,
+  "vcpus_per_vm": 1,
+  "vms": 3
+}

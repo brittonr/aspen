@@ -3,7 +3,6 @@
 //! inline projection bytes. Sequence numbers start at the launch's first sequence.
 
 use super::*;
-use crate::fabric_consistency::chaoscontrol::ChaosControlChainObservation;
 use crate::fabric_consistency::chaoscontrol::ChaosControlChainProjector;
 use crate::fabric_consistency::chaoscontrol::ChaosControlConformanceProfile;
 use crate::fabric_consistency::chaoscontrol::ChaosControlObservationMode;
@@ -126,7 +125,7 @@ impl Exporter {
         applied_prefix: &[String],
         receipt_ref: String,
         workload: &Workload,
-    ) -> crate::error::Result<(u64, ChaosControlChainObservation)> {
+    ) -> crate::error::Result<(u64, crate::fabric_consistency::chaoscontrol::ChaosControlChainObservation)> {
         let command_ref = workload.command_ref(request_ref)?.to_string();
         let command_index = u64::try_from(position).map_err(|_| guest_error("command index does not fit u64"))?;
         let committed = CommittedApplyObservation {
@@ -147,7 +146,7 @@ impl Exporter {
     fn bind(
         &mut self,
         command_index: u64,
-        observation: &ChaosControlChainObservation,
+        observation: &crate::fabric_consistency::chaoscontrol::ChaosControlChainObservation,
     ) -> crate::error::Result<GuestRecord> {
         let context = wire::ProjectionContext {
             group_ref: self.group_ref.clone(),
@@ -202,13 +201,14 @@ fn application_state_ref(applied: &[String]) -> crate::error::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fabric_consistency::chaoscontrol::conformance::guest::tests::fixture_input;
 
     /// `(source_sequence, command_index)` of every record exported by guest 0 recovered at
     /// `first_sequence` with `replayed` retained commands, once its handler has applied the first
     /// `applied` workload requests.
     fn recovered_exports(first_sequence: u64, replayed: usize, applied: usize) -> Vec<(u64, u64)> {
-        let input = fixture_input([1_u8, 2, 3].map(|host| std::net::SocketAddr::from(([10, 0, 0, host], 7_400))));
+        let input = crate::fabric_consistency::chaoscontrol::conformance::cohort::tests::fixture_input(
+            [1_u8, 2, 3].map(|host| std::net::SocketAddr::from(([10, 0, 0, host], 7_400))),
+        );
         let launch = GuestLaunch {
             input: std::path::PathBuf::new(),
             guest_id: 0,

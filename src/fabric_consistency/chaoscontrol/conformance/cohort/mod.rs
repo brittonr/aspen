@@ -2,13 +2,13 @@
 //! selection and the line-framed observation records the guest emits. These types identify and
 //! bound data; they do not attest that a guest executed, nor qualify a campaign.
 
-mod input;
-mod launch;
-mod record;
+mod framing;
+mod membership;
+mod startup;
 
-pub use input::*;
-pub use launch::*;
-pub use record::*;
+pub use framing::*;
+pub use membership::*;
+pub use startup::*;
 
 #[cfg(test)]
 pub(crate) mod tests;

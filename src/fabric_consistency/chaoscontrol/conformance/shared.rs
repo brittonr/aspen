@@ -5,8 +5,6 @@
 //! profile can substitute for the other. This module performs no I/O and
 //! establishes no authority or release claim.
 
-use std::collections::BTreeSet;
-
 pub const CORPUS_RECORD_LABEL: &str = "molten-consensus-operation-corpus-v1";
 pub const INVARIANT_IDS: [&str; 6] = [
     "cohort-agreement",
@@ -86,9 +84,9 @@ pub fn compare(left: &Claim, right: &Claim) -> Result<(), BoundaryIssue> {
     if left.operation_corpus_ref != right.operation_corpus_ref || left.operation_corpus_ref != corpus_ref()? {
         return Err(BoundaryIssue::Corpus);
     }
-    let expected = INVARIANT_IDS.into_iter().collect::<BTreeSet<_>>();
-    let left_set = left.invariant_ids.iter().map(String::as_str).collect::<BTreeSet<_>>();
-    let right_set = right.invariant_ids.iter().map(String::as_str).collect::<BTreeSet<_>>();
+    let expected = INVARIANT_IDS.into_iter().collect::<std::collections::BTreeSet<_>>();
+    let left_set = left.invariant_ids.iter().map(String::as_str).collect::<std::collections::BTreeSet<_>>();
+    let right_set = right.invariant_ids.iter().map(String::as_str).collect::<std::collections::BTreeSet<_>>();
     if left_set != expected || right_set != expected {
         return Err(BoundaryIssue::Invariants);
     }
