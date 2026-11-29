@@ -61,7 +61,7 @@ Every guest derives every peer's endpoint descriptor from this file. A guest who
 
 A non-loopback member address enters through `EndpointCapability::with_unicast_bind`, which exists only in test builds such as the guest executable, so production builds stay loopback-only at compile time. That capability admits exactly one explicit unicast IP: listeners bind it on a fixed port, and clients bind it on any port. Unspecified, loopback, multicast, broadcast, IPv4 or IPv6 link-local, scoped and IPv4-mapped IPv6 addresses are rejected, and explicit endpoints never request router port mappings. Capabilities without it keep the cross-process Iroh profile loopback-only.
 
-`chaoscontrol::conformance::guest::tests::fixture_input` is a complete example input.
+`chaoscontrol::conformance::cohort::tests::fixture_input` is a complete example input.
 
 ## Phases
 
@@ -116,7 +116,7 @@ On recover, the node does not export again the commands it replays from its reta
 
 When the retained state replays fewer commands than were exported, for example under a lying write cache, the node resumes export one command earlier. It exports the last retained command again with identical facts, below the replica's highest exported index, so the oracle reports rollback even when only the newest exported command was lost. With nothing retained, the first command the node applies again is exported. Below the highest exported index it is a rollback, and with different facts it is a changed observation. The only undetected case is losing the single exported command and applying it again with identical facts.
 
-`conformance::guest::validate_guest_observation` checks one record the way the intake will:
+`conformance::cohort::validate_guest_observation` checks one record the way the intake will:
 - the scheduler binding is empty;
 - the sequence matches the chain event;
 - every other field passes the pinned `wire::validate` once a scheduler ref is supplied.
@@ -161,9 +161,39 @@ The kernel is ChaosControl's own `net-vmlinux` at the ChaosControl revision the 
 
 `bounded_client::verify_guest_closure`, `decode_guest_kernel`, `guest_source_bindings` and `guest_dependencies` fill `GuestDependencies` from those artifacts. An empty `guest_dependency_blockers` is preflight only.
 
+## Importing guest-execution bundles
+
+`molten test chaoscontrol import-guest` (built with `chaoscontrol-conformance`) imports one signed bundle that ChaosControl's `guest-execution-bundle export` wrote. It is a separate evidence class; `molten test chaoscontrol import` still admits only `instrumentation/bounded-instrumentation`.
+
+```sh
+molten test chaoscontrol import-guest --source-root SRC --expected expected.json \
+  --closure-manifest manifest.json --closure-signature manifest.sig --closure-public-key signing-key.pub \
+  --trust trust.json --trust-signature trust.json.sig [--replay-verdict replay-verdict.json] \
+  --bundle-root CAMPAIGN/bundle --ledger LEDGER
+```
+
+The inputs under `SRC` are supplied apart from the bundle:
+- the policy (`molten.chaoscontrol-expected-guest-execution.v1`), which names:
+  - the producer revision and tool;
+  - the campaign id and its disposable `ssh-ed25519` key;
+  - the protocol and workload profiles and the boundary ref;
+  - the expected closure (manifest and executable refs);
+  - the adapter and launch-contract refs;
+  - the seed, the fault-schedule digest and the expected verdict;
+  - `not-replayed`, or `snapshot-backed` with the original execution ref and replay class;
+- the closure package's signed manifest;
+- the campaign trust record and its signature;
+- for a replay, ChaosControl's `replay-verdict` output.
+
+From `--bundle-root` the shell reads `bundle.json`, its signature, `inputs/sources.json` and the run-config, observations, drains, fault-schedule and fault-outcomes members. It reads them at their declared bundle-relative locations.
+
+The pure core (`conformance::guestbundle`) admits the bundle or denies it with one typed reason, for example `signature`, `trust`, `consumer`, `artifact`, `observer`, `profile`, `run`, `fault`, `history`, `verdict`, `replay` or `claim`. A denial creates no ledger. The receipt (`external-chaoscontrol-guest-execution-receipt-v1`) retains every input, and `molten test chaoscontrol status` reruns the admission before it prints the summary.
+
+Molten does not re-measure the kernel, initrd, disk image, serial logs or setup snapshot. The receipt lists them as signature-bound: their digests are covered only by the campaign signature.
+
 ## Non-claims
 
 - The native control test runs three guest-mode processes on distinct loopback addresses. It shows that the entry, export and recovery path work from explicit inputs. It does not show cross-VM transport, applied faults or ChaosControl execution.
 - A verified manifest identifies artifacts. It is not guest execution, campaign qualification, replay or production trust.
-- `molten test chaoscontrol import` is unchanged. It still admits only `instrumentation/bounded-instrumentation`; importing guest-execution bundles comes after ChaosControl's intake lands.
+- `molten test chaoscontrol import` still admits only `instrumentation/bounded-instrumentation`. A guest-execution receipt from `import-guest` is bounded KVM evidence under a disposable campaign key: no operator trust root, authority, security, production or release claim, and no repeatability claim.
 - The node makes no claim on leader recovery time after a fault. In the first ChaosControl campaigns, the next leader appeared 500 VMM ticks after a partition healed and 630 ticks after node-b restarted. That is about 20 s and 29 s of guest time (3 GHz guest TSC). Followers reported a `transport-loss` of one envelope roughly every 10–20 ticks even before any fault, and under a stable leader. After the heal, the old leader stayed at term 1 for another 250–310 ticks, while the other two members ran elections from term 4 to term 10, each round losing one envelope. The isolated member, with a stale log, kept raising the term because there is no PreVote. The restarted member stayed at term 1 for about 360 ticks, losing one envelope on each election-timeout round, before its term rose and forced a new election. The `transport-loss` record names neither the failed peer nor the failure class, so the cause is not established. The candidates are send rounds that reach the send bound on healthy links, sessions that stay broken after a heal, and term disruption without PreVote.

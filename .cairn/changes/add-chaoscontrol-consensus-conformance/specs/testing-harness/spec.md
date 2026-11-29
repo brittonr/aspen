@@ -26,6 +26,16 @@ r[molten.testing.chaoscontrol_smr_evidence] Molten MUST validate external produc
 - WHEN import validation runs
 - THEN it rejects the effect claim or classifies the evidence as incomplete.
 
+#### Scenario: Signed guest-execution bundle imports under disposable trust
+- GIVEN a ChaosControl guest-execution bundle signed by its campaign key, an independently supplied campaign key and disposable experimental trust record, and the expected measured Molten guest closure
+- WHEN offline guest import runs
+- THEN Molten emits a canonical guest-execution receipt that retains its inputs, its verdict and replay class, and its non-claims, and grants no authority.
+
+#### Scenario: Guest bundle ran a different closure or was tampered
+- GIVEN a guest bundle whose signature, key class, guest executable, drains, profile, verdict, replay class or claim differs from the supplied expectation
+- WHEN offline guest import runs
+- THEN it rejects the bundle with the typed reason and writes no receipt.
+
 ### Requirement: Simulation and VM claims remain separate
 r[molten.testing.chaoscontrol_smr_claim_boundary] Molten MAY share operation corpora, invariant identifiers, and expected failure classes across whole-system simulation and ChaosControl. It MUST retain distinct evidence profiles. Neither profile MAY substitute for the other or grant authority, security, deployment, or release eligibility.
 

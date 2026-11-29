@@ -87,7 +87,7 @@ Carry exact client source, binary, image/initrd, kernel, complete build/runtime 
 - Resolved on the Aspen side: the [guest node contract](chaoscontrol-guest-node.md) defines a guest-mode entry under `live_process`, one admitted node per guest, membership/addresses/disposable keys from an explicit cohort input, committed-apply export in the ChaosControl `ChainObservation` shape with inline projection bytes, and the versioned `chaoscontrol-three-guest-raft-v1` profile. `.#molten-chaoscontrol-guest` packages the runtime-only closure (executable, measured closure and newc image, BLAKE3 refs, disposable-key signature); the kernel is ChaosControl's own `net-vmlinux`. The native three-process loopback control of that entry is not guest execution.
 - The native three-child signal directory does not become a cross-guest control protocol, and the guest entry does not use it. The current guest process supervisor admits memory-backed shared directories; block-backed shared directories are explicitly rejected pending reviewed device mapping. Do not relabel tmpfs as persistent storage or pretend that one guest satisfies MultiNodeGuestIntake's distinct-guest requirement.
 - ChaosControl #19 must supply the admitted single-vCPU-per-guest topology, the `eth0`/persistent-device mapping the contract requires, actual fault application, and retain the source/build/closure/observation/horizon evidence. #14/#15/#18 own retained finding/replay, mutation corpus attribution and replay-ready handoff.
-- Actual SDK instrumentation quality, guest execution, producer-exit saved-evidence independent replay and qualification must run through those existing rails before cohort acceptance. Missing dependencies and unsupported profiles remain blockers, not waived tests. `molten test chaoscontrol import` still admits only bounded instrumentation; importing guest-execution bundles follows the ChaosControl intake.
+- Actual SDK instrumentation quality, guest execution, producer-exit saved-evidence independent replay and qualification must run through those existing rails before cohort acceptance. Missing dependencies and unsupported profiles remain blockers, not waived tests. `molten test chaoscontrol import` still admits only bounded instrumentation; signed guest-execution bundles import through the separate `import-guest` class described in the [guest node contract](chaoscontrol-guest-node.md#importing-guest-execution-bundles).
 
 The native boundary needs no guest package aliases or new runtime dependencies. The optional offline consumer has its own Cargo/Nix/release-policy/lock/hash/plan/notice bindings under the existing pin-update policy.
 
@@ -154,13 +154,13 @@ bounded canonical ledger artifact, reimports its retained inputs and requires
 the recomputed identity before rendering the summary. This checks retained
 policy, not current operator trust or independently measured execution.
 
-Only `instrumentation` with claim `bounded-instrumentation` is admitted.
+This importer admits only `instrumentation` with claim `bounded-instrumentation`.
 `guest-execution`, snapshot-backed replay, authority and release promotion reject
-explicitly; they are never downgraded into passing instrumentation. The current
-consumer can check and retain real semantic mismatches but cannot attest a VM,
-physical fault, independent guest run or saved-snapshot reconstruction. Guest
-packaging, actual Raft/application instrumentation and campaigns remain separate
-unchecked Cairn tasks. Reproduce the pure controls with
+explicitly; they are never downgraded into passing instrumentation. This consumer
+can check and retain real semantic mismatches but cannot attest a VM, physical
+fault, independent guest run or saved-snapshot reconstruction. Signed ChaosControl
+guest-execution bundles use the separate `import-guest` evidence class
+(`conformance::guestbundle`). Reproduce the pure controls with
 `nix develop -c cargo test --locked --lib --features chaoscontrol-conformance chaoscontrol`.
 
 The [retained source/instrumentation checkpoint](../.cairn/changes/add-chaoscontrol-consensus-conformance/evidence/consumer-cutover-20261117/qualification.json)

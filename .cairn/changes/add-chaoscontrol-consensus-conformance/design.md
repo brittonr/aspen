@@ -105,13 +105,52 @@ execution-attestation, campaign or physical replay requirements.
 
 The Aspen guest prerequisites (2026-11-29) follow [docs/chaoscontrol-guest-node.md](../../../docs/chaoscontrol-guest-node.md).
 A running guest-mode node exports every request the actual application handler applied as
-`conformance::guest` `observation` records: a producer `ProtocolObservation` with inline
+`conformance::cohort` `observation` records: a producer `ProtocolObservation` with inline
 `ChainObservation` bytes, sequenced from the launch's first sequence, plus the `ApplyBinding`
 sidecar. The VMM binds `scheduler_ref`. The cohort input carries the ChaosControl protocol and
 SMR workload profiles every guest and the intake share. `molten-chaoscontrol-guest` is the
 runtime-only measured closure. Distinct-guest transport is an `EndpointCapability` admitted for
-exactly one explicit unicast IP; the default cross-process profile stays loopback-only. The
-importer still admits only bounded instrumentation until ChaosControl's guest intake lands.
+exactly one explicit unicast IP; the default cross-process profile stays loopback-only.
+
+ChaosControl's guest intake landed with ChaosControl #19 (`add-molten-bounded-cohort`, archived on
+ChaosControl `main` `2fc7bb08`). That change ran this closure, built from Aspen `c7648afb3`, as a
+three-guest cohort through no-fault, partition, process crash/restart and storage-flush campaigns,
+with a snapshot-backed replay. ChaosControl's verifier signs and verifies those guest-execution
+bundles under disposable experimental trust. Loss, reorder, quorum-loss, leader-crash and
+snapshot catch-up profiles have no KVM campaign. Partition has no failing negative control, and
+repeatability across replays is not claimed because the guest reads a host-advancing TSC.
+
+### Guest-execution evidence import
+
+Guest bundles enter Molten through a second, explicit evidence class,
+`conformance::guestbundle`, beside the unchanged instrumentation importer. The instrumentation
+importer still denies the guest-execution class. The pure core takes raw bytes the shell read and
+an independently supplied policy (`molten.chaoscontrol-expected-guest-execution.v1`). It checks,
+in order:
+
+- producer identity: the mirrored bundle format of ChaosControl `2fc7bb08` and its
+  `guest-execution-bundle` tool, with the tool's build revision recorded as an operator input;
+- the claim, which must be exactly `bounded-guest-observations`;
+- the trust record and bundle `SSHSIG` signatures, under the supplied campaign key;
+- the trust record: key class `disposable-experimental` and its trust non-claims;
+- the bundle's guest-execution class and full producer non-claim set;
+- the protocol, workload and boundary refs;
+- the measured Molten closure: the signed `manifest.json` must hash to the expected manifest ref,
+  and every guest source must name its executable and source refs;
+- the declared artifacts and execution ref, with the interpreted members re-measured;
+- observer completeness: lossless mode, zero dropped events and rejections, one final drain per
+  participant;
+- the run manifest's bounds, the fault-schedule digest and applied fault outcomes;
+- the producer's guest history, recomputed;
+- Molten's own Phase 1 chain rules over the same records;
+- the verdict, which both oracles and the policy must agree on;
+- the replay class, rechecked against the signed replay run.
+
+The canonical receipt retains every input, so `status` reruns the same admission. It records
+`authority: false` and Molten's non-claims, and artifacts Molten did not re-measure are listed as
+signature-bound. A KVM result never becomes authority, security, production or release evidence.
+The keys are disposable, and there is no operator trust root. The signature proves only that
+the retained campaign key signed these bytes.
 
 ## Risks / Trade-offs
 

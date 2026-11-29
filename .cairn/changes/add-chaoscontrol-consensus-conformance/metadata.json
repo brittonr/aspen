@@ -3,5 +3,5 @@
     "fabric-consistency-service-runtime"
   ],
   "groups": ["current"],
-  "status": "blocked"
+  "status": "current"
 }
