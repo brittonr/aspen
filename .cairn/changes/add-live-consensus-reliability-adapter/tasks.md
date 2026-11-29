@@ -22,7 +22,7 @@ The [register profile and admission](../../../src/reliability/model/profile.rs) 
 
 ## Phase 4: Checker and evidence integration
 
-- [x] [serial] Invoke the pinned register checker over complete live histories and retain valid, invalid, and unknown reports. r[molten.consensus.live_linearizability]
+- [x] [serial] Invoke the pinned register checker over complete live histories and retain its `valid`, `invalid`, or `unknown` report without promotion. Every live run was `valid`; the retained `invalid` and `unknown` reports come from fixture runs on other checker images (`e87455e3…`, `483b2caf…`), not from a live run or the live image `93189d4e…`. r[molten.consensus.live_linearizability]
 - [x] [parallel] Add optional pinned reference-checker runs and block promotion on disagreement. r[molten.consensus.live_linearizability]
 - [x] [serial] Implement a pure fail-closed importer for producer, cohort, profile, generator, history, fault, recovery, checker, witness, teardown, and non-claim facts. r[molten.testing.live_reliability_evidence]
 - [x] [serial] Add a thin shell that stores a canonical external live-reliability receipt without granting other evidence or authority roles. r[molten.testing.live_reliability_evidence]
@@ -34,13 +34,23 @@ The [register profile and admission](../../../src/reliability/model/profile.rs) 
 - [x] [serial] Run pure adapter and importer tests, public client fixtures, disposable live campaigns, checker conformance, evidence validation, and Nix checks. r[molten.testing.live_reliability_validation]
 - [x] [serial] Run Cairn proposal, design, tasks, and validation gates before sync or archive. r[molten.testing.live_reliability_validation]
 
-## Blocker
+## Prerequisites and non-claims
 
-The provider contracts are no longer missing specifications: ChaosControl's semantic-history contract is archived, and OnixOS retains archived `2026-08-30-add-live-black-box-reliability-rail` and `2026-08-30-onixos-molten-native-service` changes. Historical source, pure/VM controls and checked archive tasks do not establish current-producer admission or a live campaign.
+**Met prerequisites.**
+- ChaosControl's semantic-history contract is archived and pinned (`chaoscontrol-conformance-src`).
+- OnixOS provides the disposable runner: `lib.x86_64-linux.moltenLiveReliability` at `05fe8ac801bfdb9c852f075376fec9afe9877fa2`, which isolates keys, ships the native node and transport units, and checks residual faults before product teardown.
+- The current Molten producer is the signed `molten-guest-runtime-binding`.
+- `admit-live-service-unicast-binds` admits the cohort's signed non-loopback peer binds.
+- A committed three-VM run imported a canonical receipt (run 6, below).
 
-Live behavior still requires the exact current provider integration, independently provisioned signed-output/source trust and credentials, an admitted production-shaped coordination endpoint/native service cohort, actual disposable hosts, complete histories/fault observations, checker results and teardown evidence. The retained v0.1.0 service and an experimental three-node recipe cannot satisfy those requirements. Existing generator, history, importer and public-client source must be reconciled rather than replaced; no unchecked execution criterion is completed by this prerequisite correction.
+**Operator decision 4 (2026-11-29).** Live-campaign keys and source trust may be generated inside the build as disposable experimental trust: the binding signature (`nix/live-reliability/signature.nix`) and the OnixOS runner's per-run Ed25519 slots. Independently provisioned operator trust is not required for this change. The decision grants no production, operator or release trust.
 
-The documented `nix/live-reliability.nix` was not available from provider `onixcomputer/onix-modules` main at `f6668778464f713abc9d301c0ebedd0628bf79bb` (GitHub contents returned 404). The retained local history for that path points to superseded work `752387f0`, not a currently admitted provider package. Do not launch or qualify that historical integration in place of an exact signed cohort.
+**Non-claims.**
+- One host with disposable VMs; no multi-host or WAN proof.
+- Disposable keys and source trust; no custody or production trust.
+- No production admission or release eligibility.
+- The experimental three-node recipe is not a production cohort.
+- The receipt states these in `NON_CLAIMS`, and `campaign-inputs.json` repeats them.
 
 ## Local verification (2026-11-21)
 
@@ -139,25 +149,34 @@ OnixOS is private, so it is no longer an Aspen flake input or `checks` output. `
   - OnixOS `verify.py` passed (24 artifacts, verdicts `["valid"]`). `molten reliability intake` succeeded (3 endpoints, effect `blake3:5ebeb7d1…`) and `molten reliability check` returned `valid`.
   - The rail still classified the run `blocked` (`teardown-incomplete` / `teardown-faults-remaining`), so the intake recorded `teardown=false` and `molten reliability import` denied with `evidence-denied:Teardown`.
   - Cause: OnixOS `faults::residual_free` runs after the product teardown calls and requires `systemctl is-active molten-coordination.service`. Molten's signed public teardown stops that host by design, and the unit deactivated at ~92 s, before the residual check. This is an OnixOS rail ordering defect, not a Molten defect. The fix is to run `residual_free` before the teardown calls.
-- The adapter and cohort tasks are checked on run 4's evidence: every hook phase succeeded across a three-VM cohort. The checker-retention and final-validation tasks stay unchecked until an imported receipt exists, and `metadata.json` stays `blocked`.
+- Run 4 exercised every hook phase on an uncommitted tree. The adapter and cohort tasks are checked on committed run 6 (below).
 - Campaign run 5 (`20261129T113205Z`) ran from an export of committed Aspen `115130b27f256e0296c7c6a95b86b5fd5917a5fd` (recorded as `molten_revision`, not dirty), with OnixOS `05fe8ac8`. Only the campaign script came from the worktree, re-pinned to that OnixOS commit.
   - The rail classified it `bounded-live-valid` with no blockers: teardown complete, checker verdict `valid`, 3/3 final reads.
   - OnixOS `verify.py` passed (26 artifacts). Intake succeeded with `teardown=true`, and `molten reliability check` returned `valid`.
   - `molten reliability import` denied with `evidence-denied:Fault`. The selected policy's `heal_deadline_ms` was 30000, but apply (event 20, 6.52 s) to the `heal` lifecycle event (event 64, 38.26 s) took 31.74 s, because the rail emits `heal` only after the fault-phase workload. Run 4 took 23.1 s for the same span.
-  - This is a campaign-selection bound, not a Molten defect. `campaign.ncl` now sets `heal_deadline_ms = 120000`, the rail's own fault phase (`phases.fault_ticks`) and the contract maximum. Re-selecting a policy for an already-observed history would be post hoc, so this history is not re-imported; the next committed run is.
+  - This is a campaign-selection bound, not a Molten defect. `campaign.ncl` now sets `heal_deadline_ms = 120000`, the authoring contract's maximum fault bound. OnixOS does not enforce `phases.fault_ticks` while running; apply-to-heal is bounded only by the fault-phase operation waves (21 operations in at least 11 waves of at most 15 s each). Re-selecting a policy for an already-observed history would be post hoc, so this history is not re-imported. Run 6 started after `87c5c28a8` was committed and took its policy from that tree.
 - Final-validation pass on the same tree, run alongside the campaign on leviathan:
   - Clippy, Octet (0 findings), `no-std-kernel-plans.sh --check` and `checks.x86_64-linux.live-reliability-profiles` all passed.
   - `live_reliability::` plus `fabric_transport::cross_process` gave 117 passed, 1 ignored and 1 failed. The failure was `harness::replay::signed_write_replays_are_denied_after_failover_and_restart_while_resigned_retries_commit` at `scenarios/replay.rs:37`, the post-failover fenced-replay assertion. It passed 3/3 when re-run alone, so it is load-sensitive and recorded rather than masked.
-- Campaign run 6 (`20261129T121621Z`) ran from an export of committed Aspen `87c5c28a811528d8b1b549a2c04b3cba4a127c27` (recorded `molten_revision`, not dirty), the committed campaign script, and OnixOS `05fe8ac801bfdb9c852f075376fec9afe9877fa2` with NAR hash `sha256-IOMusYC4xnBCtePYR6ybLiT0BWnAfUKsKL7+eSeeAnM=`.
-  - The rail classified it `bounded-live-valid` (rail exit 0, no blockers, teardown complete, 3/3 final reads), and the controller retained `residual.json`.
-  - OnixOS `verify.py` passed (26 artifacts; effect `blake3:1f581cae…`).
-  - `molten reliability intake` succeeded (3 endpoints, `teardown=true`).
-  - `molten reliability check` ran the pinned checker (image BLAKE3 `93189d4e…`) over the complete live history (`blake3:3dccaa46…`) and returned `valid`.
-  - `molten reliability import` stored `status=bounded-valid verdict=valid`, receipt `blake3:4847176c9cc0940850caf2b297225ac48bfd9c5bbe54c861b439c517037b0f5f`, in the capability ledger with `production-admitted=false`.
-  - The checker task is checked on this live run plus the retained pinned-checker invalid and unknown fixture reports above. Every live run in this change was `valid`, so no live invalid or unknown history was observed.
-- Final validation on the clean committed `87c5c28a8` tree:
+- Campaign run 6 (`20261129T121621Z`; evidence under `aspen-swarm/live-campaign/20261129T121621Z/` on the build host) checks the adapter, cohort and checker tasks.
+  - **Inputs.** It ran from a `git archive` export of committed Aspen `87c5c28a811528d8b1b549a2c04b3cba4a127c27`, using that tree's own campaign script, with OnixOS `05fe8ac801bfdb9c852f075376fec9afe9877fa2` (NAR hash `sha256-IOMusYC4xnBCtePYR6ybLiT0BWnAfUKsKL7+eSeeAnM=`).
+  - **Aspen tree identity.** The export's NAR hash, `sha256-C6nahhxCPErjoRqsimI816OcnDqItUmUX7BGrRor/R0=`, equals `nix flake prefetch git+file://REPO?rev=87c5c28a8`, so the tree is exactly that commit. Run 6 predates the script recording this hash in `campaign-inputs.json`.
+  - **Command.** `MOLTEN_ROOT=$EXPORT MOLTEN_REVISION=87c5c28a8… bash $EXPORT/scripts/live-reliability-campaign.sh --out live-campaign/20261129T121621Z --onixos-source <nix-copied OnixOS source>`.
+  - **Rail.** `bounded-live-valid`: exit 0, no blockers, empty `protocol_violations` and `history_issues`, teardown complete, 3/3 final reads. Apply-to-heal took 82.76 s, inside the 120 s bound, and the controller retained `residual.json`.
+  - **Digests (BLAKE3).**
+    - history.json `6cff1f00aba0ace7aa4305cee380d64f7b0d8a89fac86cd037218f83e40d991d`
+    - effect `1f581caed6f161c80607f9a6d818f72ddf18ef664df7d2e691053d8378b0acb1`
+    - checker report `7adaa168f6456340eb7b8f6017d5894370405bada8e96a01d487703f67b2d2d6`
+    - rail receipt `c8fd31a0697a838acbfab8e54e7a7a9db442ae3778bff22cdb0e80cbdf719a28`
+    - campaign receipt `6232748269639fbad2f9c73c0b9b139cfbac305d0c4ccbf3c4c0ccbe49008208`
+    - checker image `93189d4e2f9295ef4606b3307385956431c4ab317745538ffcdd58bb8fb0287e`
+  - **Original import.** OnixOS `verify.py` passed (26 artifacts). Intake, `check` (`valid`) and import succeeded; the import receipt was `blake3:4847176c9cc0940850caf2b297225ac48bfd9c5bbe54c861b439c517037b0f5f`.
+  - **Re-import with the stricter code.** Intake now refuses rail protocol violations and history issues, and the receipt now carries the campaign non-claims. Re-running intake, check and import over run 6's retained artifacts succeeded: `status=bounded-valid verdict=valid`, receipt `blake3:4260cc91792bf279aaba5854a7566af4d60464ed478fee116a5e89404ea9897d`, `production-admitted=false`. This tightened the import; nothing was relaxed, and the fault policy is unchanged.
+  - **Checker task.** Every live run was `valid`. The retained `invalid` and `unknown` reports come from fixture runs on checker images `e87455e3…` and `483b2caf…`.
+- Final validation (2026-11-29, this tree):
   - The pinned checker's `selftest` passed its mutation corpus.
-  - `live_reliability::` plus `fabric_transport::cross_process`: 117 passed and 1 ignored. The load-sensitive replay harness test was skipped because another agent owns it.
-  - The ignored unicast bind-and-serve test passed when run explicitly.
-  - Workspace Clippy `-D warnings` was clean, Octet reported 0 findings, `no-std-kernel-plans.sh --check` exited 0, `checks.x86_64-linux.live-reliability-profiles` built, and strict Cairn passed.
-- Non-claims: single-host disposable VMs, disposable keys and source trust, no production admission or release eligibility, no multi-host or WAN proof.
+  - `live_reliability::` plus `fabric_transport::cross_process`: 118 passed, 1 ignored (log `2da8ea01…`). The load-sensitive replay harness test was skipped because `cairn/flaky-replay-20261129` owns it.
+  - The ignored unicast bind-and-serve test passed when run explicitly (log `f4ffd572…`).
+  - Workspace Clippy `-D warnings` clean (log `a3bf61f2…`); Octet 0 findings (log `1c687d44…`); `no-std-kernel-plans.sh --check` exit 0 and `cargo fmt --check` clean (both logs empty, `af1349b9…`).
+  - `checks.x86_64-linux.live-reliability-profiles` built; strict Cairn and both changes' gates passed.
+- Non-claims are listed under § Prerequisites and non-claims.
