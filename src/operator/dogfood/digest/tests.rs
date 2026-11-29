@@ -50,7 +50,7 @@ fn canonical_json_matches_cairn_bytes_for_every_vector() {
 }
 
 #[test]
-fn canonical_json_hash_matches_cairn_digests_for_every_vector() {
+fn canonical_json_hash_matches_every_cairn_vector() {
     for (input, _, digest) in CAIRN_VECTORS {
         assert_eq!(super::canonical_json_hash(&parse(input)), *digest, "digest of {input}");
     }
@@ -68,7 +68,7 @@ fn recomputes_the_receipt_hash_of_a_real_cairn_strict_receipt() {
 }
 
 #[test]
-fn one_changed_input_byte_changes_the_digest() {
+fn one_changed_input_byte_changes_the_hash() {
     let (input, _, digest) = CAIRN_VECTORS[0];
     let changed = input.replacen("\"b\":1", "\"b\":2", 1);
     assert_ne!(changed, input);

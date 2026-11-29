@@ -46,7 +46,7 @@ fn cli_cairn_receipt(spec_paths: &[String]) -> serde_json::Value {
         "policy": "cairn-default",
         "layout": "cairn",
     });
-    let hash = molten::operator_dogfood::cairn_receipt::canonical_json_hash(&receipt);
+    let hash = molten::operator_dogfood::digest::canonical_json_hash(&receipt);
     receipt["receipt_hash"] = serde_json::Value::String(hash);
     receipt
 }

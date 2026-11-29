@@ -4,8 +4,8 @@
 //! canonical pass/fail evidence is the Preserves report, checkpoint, and gate
 //! receipt graph emitted by this module.
 
-#[path = "dogfood/cairn_receipt.rs"]
-pub mod cairn_receipt;
+#[path = "dogfood/digest.rs"]
+pub mod digest;
 
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p000/body.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p018/body.rs"));

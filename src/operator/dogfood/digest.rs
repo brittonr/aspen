@@ -40,5 +40,5 @@ fn sorted(value: &serde_json::Value) -> serde_json::Value {
 }
 
 #[cfg(test)]
-#[path = "cairn_receipt/tests.rs"]
+#[path = "digest/tests.rs"]
 mod tests;

@@ -92,7 +92,7 @@
         let object = receipt.as_object_mut().expect("receipt object");
         object.remove("receipt_hash");
         let resolution = object.remove("resolution");
-        let hash = crate::pilot::cairn_receipt::canonical_json_hash(receipt);
+        let hash = crate::pilot::digest::canonical_json_hash(receipt);
         let object = receipt.as_object_mut().expect("receipt object");
         object.insert("receipt_hash".to_string(), serde_json::Value::String(hash));
         if let Some(resolution) = resolution {

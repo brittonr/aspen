@@ -242,7 +242,7 @@ fn cairn_receipt_hash_diagnostics(
     let mut hashed = receipt.clone();
     hashed.remove(CAIRN_RECEIPT_HASH_FIELD);
     hashed.remove(CAIRN_RESOLUTION_FIELD);
-    let computed = cairn_receipt::canonical_json_hash(&serde_json::Value::Object(hashed));
+    let computed = digest::canonical_json_hash(&serde_json::Value::Object(hashed));
     if computed != declared {
         note(diagnostics, format!("cairn-validation-receipt-hash-mismatch: declared {declared} recomputed {computed}"))?;
     }
