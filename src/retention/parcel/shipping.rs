@@ -31,8 +31,7 @@ pub fn export_candidate_bundle_with_roots(
     let (artifact_refs, diagnostics) = super::copying::export_groups(&store, bundle_root, &explain)?;
     let bundle = molten_retention_core::review::manifest::candidate_bundle(&explain, &artifact_refs, &diagnostics)?;
     super::layout::write_value(bundle_root, &super::layout::bundle_path("bundle.preserves")?, &bundle.value)?;
-    let scanned = scanned_values(bundle_root, profile)?;
-    let disclosure = molten_retention_core::review::disclosure::profile_candidate_bundle(profile, &bundle, &scanned)?;
+    let disclosure = profile_disclosure(bundle_root, profile, &bundle)?;
     super::layout::write_value(
         bundle_root,
         &super::layout::bundle_path(super::layout::PROFILE_FILE)?,
@@ -45,26 +44,29 @@ pub fn export_candidate_bundle_with_roots(
     Ok(bundle)
 }
 
-/// The explanation and artifact files a non-internal profile scans for sensitive markers, with
-/// their bundle paths.
-fn scanned_values(
+/// The disclosure profile of the export: the bundle, then the explanation and every artifact file
+/// a non-internal profile scans, each scanned as soon as it is read, in listing order.
+fn profile_disclosure(
     bundle_root: &crate::local_store::ArtifactStoreRoot,
     profile: molten_retention_core::review::disclosure::CandidateBundleExportProfile,
-) -> crate::error::Result<Vec<(String, molten_preserves_core::model::PackedValue)>> {
-    if profile == molten_retention_core::review::disclosure::CandidateBundleExportProfile::Internal {
-        return Ok(Vec::new());
+    bundle: &molten_retention_core::review::manifest::CandidateBundle,
+) -> crate::error::Result<molten_retention_core::review::disclosure::CandidateBundleProfile> {
+    let mut scan = molten_retention_core::review::disclosure::ExportScan::start(profile, bundle)?;
+    if !scan.scans_members() {
+        return Ok(scan.finish()?);
     }
     let explain = super::layout::read_value(bundle_root, &super::layout::bundle_path("explain.preserves")?)?;
-    let mut scanned = vec![("/explain".to_string(), explain)];
+    scan.scan("/explain", &explain)?;
     if !bundle_root.root().try_exists(&super::layout::bundle_path("artifacts")?)? {
-        return Ok(scanned);
+        return Ok(scan.finish()?);
     }
     for directory in molten_retention_core::review::manifest::ARTIFACT_DIRS {
         for (name, path) in super::layout::artifact_files(bundle_root, directory)? {
-            scanned.push((format!("/artifacts/{directory}/{name}"), super::layout::read_value(bundle_root, &path)?));
+            let value = super::layout::read_value(bundle_root, &path)?;
+            scan.scan(&format!("/artifacts/{directory}/{name}"), &value)?;
         }
     }
-    Ok(scanned)
+    Ok(scan.finish()?)
 }
 
 /// Writes the redacted copies a diagnostic export carries under `redacted/`.

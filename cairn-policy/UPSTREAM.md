@@ -4,7 +4,7 @@ The local lifecycle policy is vendored from the reviewed Cairn source revision `
 
 `contracts.ncl`, `lifecycle-store-contracts.ncl`, `nominal-evidence-identities.ncl`, `structured-lifecycle-contracts.ncl` and every fixture except `fixtures/valid-with-exemption.ncl` are byte-identical to `cairn-policy/` at that revision. `default.ncl` starts from the same revision's copy, with these local ports of Molten's policy content:
 
-- the `cairn-default` traceability profile uses `.cairn/specs` requirement roots and `src`, `tests`, `docs`, and `scripts` evidence roots;
+- the `cairn-default` traceability profile uses `.cairn/specs` requirement roots and `src`, `tests`, `crates`, `docs`, and `scripts` evidence roots (`crates` holds the workspace crates, including the `no_std` kernels, whose `r[impl]`/`r[verify]` markers moved out of `src/`);
 - the `fabric-transport` and `adopt-artifact-binding-and-semantic-effects` traceability profiles are local;
 - the stack-provenance and function-address gates use Molten boundary text; their accepted Valence policy hashes are upstream's reviewed digests, which equal the BLAKE3 of that revision's `cairn-policy/generated/stack-provenance-authentication-profile.json` and `cairn-policy/generated/function-address-authentication-profile.json` exports;
 - `runtime_evidence_policy.aggregation_profiles` lists `smoke`, `release`, and `dogfood`;

@@ -1,6 +1,9 @@
 //! Byte parity through the `IOValue` facade: every scenario keeps the refs and denial messages the
 //! shell computed before the worker runtime moved into `molten-service-fsm-core`.
+//!
+//! The goldens are the kernel's own parity table, mounted here rather than copied.
 
+#[path = "../../../crates/molten-service-fsm-core/src/service/runtime/tests/goldens.rs"]
 mod goldens;
 
 use goldens::*;

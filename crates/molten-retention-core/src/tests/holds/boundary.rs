@@ -1,3 +1,4 @@
+// r[verify molten.resources.no_std_retention_and_resources_kernels]
 //! Receipt reads and the `retention-receipt` boundary schema denials.
 
 use super::*;

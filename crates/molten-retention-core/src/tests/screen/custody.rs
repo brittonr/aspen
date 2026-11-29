@@ -1,3 +1,4 @@
+// r[verify molten.resources.no_std_retention_and_resources_kernels]
 //! Remote clearance admission and the destructive admission decision over stored artifacts.
 
 use super::*;

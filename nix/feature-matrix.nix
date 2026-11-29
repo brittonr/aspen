@@ -10,7 +10,9 @@
 #    gated by `required-features` or a crate-level `#![cfg(feature = ...)]` are discovered from
 #    `cargo metadata`, and a target that cannot execute here needs an entry in
 #    `config/testing/feature-gated-targets.toml`.
-# 4. The DoltLite oracle integration test runs against the Nix-built remotes-disabled cohort, and its
+# 4. The four `compile_fail` doctests on `CoordinationClockSeal` (`src/coordination/pacing.rs`) run with
+#    `cargo test --doc`, which nextest does not run; exactly four must run and pass.
+# 5. The DoltLite oracle integration test runs against the Nix-built remotes-disabled cohort, and its
 #    output must show every ignored-test inventory entry railed to `nix:feature-matrix` passed.
 #
 # r[impl molten.testing.feature_and_ignore_ci_accounting]
@@ -90,6 +92,15 @@ pkgs.runCommand "molten-feature-matrix"
         print(f"feature-matrix-stale-feature:{feature}", file=sys.stderr)
     sys.exit(1 if missing or stale else 0)
     PY
+
+    # The coordination seal's negative tests are `compile_fail` doctests; a filter that matched none
+    # would pass vacuously, so the run must report exactly four.
+    cargo test --locked --offline -p molten --doc -- CoordinationClockSeal \
+      | tee "$out/coordination-seal-doctests.txt"
+    if ! grep -Eq '^test result: ok\. 4 passed; 0 failed;' "$out/coordination-seal-doctests.txt"; then
+      echo "feature-matrix-seal-doctests:expected exactly 4 passing CoordinationClockSeal doctests" >&2
+      exit 1
+    fi
 
     for feature in $expectedFeatures; do
       echo "feature-matrix: cargo check --all-targets --features $feature"

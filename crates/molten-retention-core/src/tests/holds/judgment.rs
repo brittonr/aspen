@@ -1,3 +1,4 @@
+// r[verify molten.resources.no_std_retention_and_resources_kernels]
 //! Evaluations: denial reasons, receipts, tombstones, and tombstone reads.
 
 use super::*;

@@ -72,40 +72,80 @@ pub struct CandidateBundleProfileValueInput<'a> {
 const NOTES_LABEL: &str = "retention bundle profile diagnostics";
 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
-/// The disclosure decision for exporting `bundle` under `profile`.
+/// The disclosure decision for exporting `bundle` under `profile`, over values already read.
 ///
 /// `scanned` holds the `(path, value)` pairs the shell read after the bundle itself:
 /// `("/explain", explain)`, then every `("/artifacts/<dir>/<file name>", value)` in listing
-/// order. The bundle value is scanned first, at `/bundle`. Internal exports scan nothing.
+/// order. It is [`ExportScan`] fed with every pair in order.
 pub fn profile_candidate_bundle(
     profile: CandidateBundleExportProfile,
     bundle: &crate::review::manifest::CandidateBundle,
     scanned: &[(String, PackedValue)],
 ) -> crate::failure::Result<CandidateBundleProfile> {
-    let mut marker_refs = Vec::new();
-    if profile != CandidateBundleExportProfile::Internal {
-        crate::review::scrub::collect_sensitive_markers(
-            &bundle.value,
-            "/bundle",
-            &bundle.bundle_ref,
-            &mut marker_refs,
-        )?;
-        for (path, value) in scanned {
-            crate::review::scrub::collect_sensitive_markers(value, path, &bundle.bundle_ref, &mut marker_refs)?;
-        }
-        marker_refs.sort();
-        marker_refs.dedup();
+    let mut scan = ExportScan::start(profile, bundle)?;
+    for (path, value) in scanned {
+        scan.scan(path, value)?;
     }
-    let diagnostics = profile_notes(profile, &marker_refs)?;
-    let is_denied = profile == CandidateBundleExportProfile::Public && !marker_refs.is_empty();
-    let value = candidate_bundle_profile_value(&CandidateBundleProfileValueInput {
-        profile,
-        decision: crate::vocab::pass_or_deny(!is_denied),
-        bundle_ref: &bundle.bundle_ref,
-        marker_refs: &marker_refs,
-        diagnostics: &diagnostics,
-    })?;
-    parse_candidate_bundle_profile(&value)
+    scan.finish()
+}
+
+/// The disclosure decision for exporting a bundle, built one member at a time so the shell can
+/// scan each member as soon as it reads it.
+///
+/// [`ExportScan::start`] scans the bundle value at `/bundle`; the shell then passes
+/// `("/explain", explain)` and every `("/artifacts/<dir>/<file name>", value)` in listing order.
+/// An internal export scans nothing, so the shell need not read its members.
+#[derive(Debug)]
+pub struct ExportScan<'b> {
+    profile: CandidateBundleExportProfile,
+    bundle: &'b crate::review::manifest::CandidateBundle,
+    marker_refs: Vec<String>,
+}
+
+impl<'b> ExportScan<'b> {
+    // r[impl molten.resources.no_std_retention_and_resources_kernels]
+    /// Starts the scan of `bundle` under `profile`, scanning the bundle value itself first.
+    pub fn start(
+        profile: CandidateBundleExportProfile,
+        bundle: &'b crate::review::manifest::CandidateBundle,
+    ) -> crate::failure::Result<Self> {
+        let mut scan = Self {
+            profile,
+            bundle,
+            marker_refs: Vec::new(),
+        };
+        scan.scan("/bundle", &bundle.value)?;
+        Ok(scan)
+    }
+
+    /// Whether this export scans its members at all; internal exports do not.
+    pub fn scans_members(&self) -> bool {
+        self.profile != CandidateBundleExportProfile::Internal
+    }
+
+    /// Collects the sensitive markers of the member `value` read at bundle path `path`.
+    pub fn scan(&mut self, path: &str, value: &PackedValue) -> crate::failure::Result<()> {
+        if !self.scans_members() {
+            return Ok(());
+        }
+        crate::review::scrub::collect_sensitive_markers(value, path, &self.bundle.bundle_ref, &mut self.marker_refs)
+    }
+
+    /// The disclosure profile record over every marker scanned so far.
+    pub fn finish(mut self) -> crate::failure::Result<CandidateBundleProfile> {
+        self.marker_refs.sort();
+        self.marker_refs.dedup();
+        let diagnostics = profile_notes(self.profile, &self.marker_refs)?;
+        let is_denied = self.profile == CandidateBundleExportProfile::Public && !self.marker_refs.is_empty();
+        let value = candidate_bundle_profile_value(&CandidateBundleProfileValueInput {
+            profile: self.profile,
+            decision: crate::vocab::pass_or_deny(!is_denied),
+            bundle_ref: &self.bundle.bundle_ref,
+            marker_refs: &self.marker_refs,
+            diagnostics: &diagnostics,
+        })?;
+        parse_candidate_bundle_profile(&value)
+    }
 }
 
 fn profile_notes(profile: CandidateBundleExportProfile, marker_refs: &[String]) -> crate::failure::Result<Vec<String>> {

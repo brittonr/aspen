@@ -2,7 +2,11 @@
 //! GC plans and the shared fixtures of the lifecycle checks: admissions and remote clearances
 //! built by the kernel encoders and stored in a [`MemoryStore`].
 
+mod audit;
 mod closure;
+mod forge;
+mod gate;
+mod lifecycle;
 mod replay;
 
 use super::*;
@@ -33,6 +37,7 @@ struct Seed<'a> {
     object_ref: &'a str,
 }
 
+#[derive(Clone)]
 struct Flow {
     plan: GcPlan,
     apply: GcApply,

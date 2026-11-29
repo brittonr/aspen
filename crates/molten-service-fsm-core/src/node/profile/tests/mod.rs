@@ -1,6 +1,7 @@
 //! Node profile resolution: backed, overridden, denied and local-default configs.
 
 mod cases;
+mod goldens;
 mod parity;
 
 use super::*;

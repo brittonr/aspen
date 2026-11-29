@@ -1,4 +1,4 @@
-//! The read port over stored retention artifacts (the shell names it `RetentionStore`).
+//! The read port over stored retention artifacts (the shell's `Shelf` implements it).
 //!
 //! Kernel steps that consult earlier artifacts (admissions, remote clearances, pins, tombstones,
 //! plans, applies, execution gates, audits, and receipts) read them through [`Store`]. The kernel

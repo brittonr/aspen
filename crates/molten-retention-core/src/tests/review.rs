@@ -13,6 +13,8 @@ use crate::review::scrub::*;
 use crate::review::survey::*;
 use crate::vocab::*;
 
+mod streaming;
+
 /// A tombstone `parse_tombstone` accepts, for `object_ref`.
 fn tombstone(object_ref: &str) -> PackedValue {
     record("retention-tombstone-v1", vec![
