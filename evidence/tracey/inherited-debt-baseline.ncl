@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3245,
-  referenced = 1271,
-  covered = 776,
+  requirements = 3248,
+  referenced = 1274,
+  covered = 779,
   uncovered = 2469,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -127,6 +127,10 @@ let metadata | BaselineMetadata = {
   # marker on the in-memory guest-bundle import test that re-imports the retained inputs to the same receipt.
   # `molten.testing.chaoscontrol_smr_validation` has only compiled `verify` markers, so it entered the debt list
   # (2,469) and is recorded as returned to debt in the same corrections file.
+  # Archiving `admit-direct-lan-streams` then accepted `molten.fabric_transport.direct_lan`,
+  # `molten.fabric_transport.receive_gate` and `molten.fabric_transport.direct_stream_bounds` (3,248). All three
+  # carry compiled `impl` and `verify` markers in the direct-stream transport and its separate-process suite, so
+  # referenced rose to 1,274, covered rose to 779, and the 2,469-entry baseline is unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",
