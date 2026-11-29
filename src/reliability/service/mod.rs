@@ -54,7 +54,9 @@ pub use registry::RegistryAdmission;
 pub use runtime::Host;
 pub use runtime::HostAdmission;
 
-#[cfg(test)]
+// The harness claims ports through Linux abstract Unix sockets and reads the kernel's ephemeral
+// range.
+#[cfg(all(test, target_os = "linux"))]
 mod harness;
 #[cfg(test)]
 mod tests;
