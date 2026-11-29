@@ -111,7 +111,7 @@ struct TimePort {
 }
 
 impl ReplicaTimeEffects for TimePort {
-    fn arm_election_timer(&mut self, timer_ref: &str) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, timer_ref: &str, _arm: ElectionArm) -> crate::error::Result<String> {
         self.election_timer_refs.push(timer_ref.to_string());
         Ok(test_ref("service-election-timer"))
     }

@@ -1,6 +1,8 @@
 use super::*;
 use crate::fabric_time::CryptographicEntropySource;
 
+mod jitter;
+
 const ELECTION_STREAM_ID: &str = "raft-election";
 const ELECTION_PURPOSE: &str = "raft-election-timeout";
 const FIRST_TIMER_SEQUENCE: u64 = 0;
@@ -34,6 +36,8 @@ pub struct TokioReplicaPort<S: CryptographicEntropySource> {
     next_timer_sequence: u64,
     election_handle: Option<tokio::task::JoinHandle<()>>,
     heartbeat_handle: Option<tokio::task::JoinHandle<()>>,
+    /// The last randomized election delay and the replica it was drawn for.
+    drawn_delay: Option<jitter::DrawnDelay>,
 }
 
 impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
@@ -75,6 +79,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
             next_timer_sequence: FIRST_TIMER_SEQUENCE,
             election_handle: None,
             heartbeat_handle: None,
+            drawn_delay: None,
         })
     }
 
@@ -93,31 +98,6 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
     pub fn cancel_all(&mut self) {
         abort(&mut self.election_handle);
         abort(&mut self.heartbeat_handle);
-    }
-
-    fn election_delay(&mut self) -> crate::error::Result<(u64, String)> {
-        let span = self
-            .election_max_ticks
-            .checked_sub(self.election_min_ticks)
-            .and_then(|difference| difference.checked_add(1))
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft election span overflow"))?;
-        let (transition, metadata) = self.entropy.draw(
-            &self.profile,
-            self.generation,
-            &self.entropy_stream,
-            crate::fabric_time::EntropyRequest::BoundedChoice { upper_exclusive: span },
-        )?;
-        let crate::fabric_time::EntropyValue::Choice(choice) = transition.value else {
-            return Err(crate::error::Failure::invalid_harness(
-                "live Raft election entropy did not produce a bounded choice",
-            ));
-        };
-        self.entropy_stream = transition.next;
-        let delay = self
-            .election_min_ticks
-            .checked_add(choice)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft election delay overflow"))?;
-        Ok((delay, crate::fabric_time::entropy_event(&metadata)?.evidence_ref))
     }
 
     fn timer_evidence(&mut self, delay_ticks: u64, ordering_key: u64) -> crate::error::Result<String> {
@@ -179,9 +159,9 @@ impl TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource> {
 // it leads, so arming one kind cancels the other: a superseded role's timer must not fire.
 // r[impl molten.consensus.raft_timer_lifecycle_safety]
 impl<S: CryptographicEntropySource> ReplicaTimeEffects for TokioReplicaPort<S> {
-    fn arm_election_timer(&mut self, timer_ref: &str) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
         crate::preserves_rail::validate_content_ref(timer_ref)?;
-        let (delay_ticks, entropy_evidence_ref) = self.election_delay()?;
+        let (delay_ticks, entropy_evidence_ref) = self.election_delay_for(arm)?;
         let timer_evidence_ref = self.timer_evidence(delay_ticks, self.next_timer_sequence)?;
         let duration = self.duration(delay_ticks)?;
         abort(&mut self.heartbeat_handle);

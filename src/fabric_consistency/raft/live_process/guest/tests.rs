@@ -37,8 +37,10 @@ impl Cohort {
                 .expect("reserved loopback address")
         });
         let mut input = fixture_input(addresses);
-        // Unoptimized test builds on a shared host need slow ticks for stable leadership.
-        input.tick_millis = 1_000;
+        // Unoptimized test builds on a shared host need slow ticks for stable leadership. A 500 ms
+        // tick gives a 2 s send bound and 5.5-11 s election timeouts, so a recovering cohort, which
+        // waits out one election timeout, still elects and commits within the run.
+        input.tick_millis = 500;
         input.run_millis = 25_000;
         let input_path = root.join("cohort.json");
         std::fs::write(&input_path, serde_json::to_vec(&input).expect("input JSON")).expect("input file");
@@ -119,7 +121,14 @@ fn trail(records: &[GuestRecord]) -> Vec<String> {
         .collect()
 }
 
-fn assert_run(cohort: &Cohort, runs: &[(i32, Vec<GuestRecord>)], first_sequence: u64) -> Vec<Vec<String>> {
+/// Check every guest completed and exported `exports` observations from `first_sequence` on, and
+/// return each guest's exported chain digests.
+fn assert_run(
+    cohort: &Cohort,
+    runs: &[(i32, Vec<GuestRecord>)],
+    first_sequence: u64,
+    exports: u64,
+) -> Vec<Vec<String>> {
     let group_ref = crate::fabric_consistency::raft::tests::active_group().binding_ref;
     let scheduler_ref = crate::fabric_consistency::raft::tests::test_ref("guest-test-scheduler");
     let trails = runs.iter().map(|(status, records)| (status, trail(records))).collect::<Vec<_>>();
@@ -141,7 +150,7 @@ fn assert_run(cohort: &Cohort, runs: &[(i32, Vec<GuestRecord>)], first_sequence:
         }
         let exported = observations(records);
         let sequences = exported.iter().map(|(sequence, _digest)| *sequence).collect::<Vec<_>>();
-        assert_eq!(sequences, vec![first_sequence, first_sequence + 1]);
+        assert_eq!(sequences, (first_sequence..first_sequence + exports).collect::<Vec<_>>());
         let Some(GuestRecord::Terminal {
             status,
             exported: count,
@@ -152,7 +161,7 @@ fn assert_run(cohort: &Cohort, runs: &[(i32, Vec<GuestRecord>)], first_sequence:
         else {
             panic!("guest {guest_id} must end with terminal");
         };
-        assert_eq!((status.as_str(), *count, *dropped), ("complete", 2, 0));
+        assert_eq!((status.as_str(), *count, *dropped), ("complete", exports, 0));
         assert_eq!(listener_cleanup, "clean");
         chains.push(exported.into_iter().map(|(_sequence, digest)| digest).collect());
     }
@@ -193,7 +202,7 @@ fn empty_handler_state_is_the_admitted_initial_state() {
 fn guest_entry_cohort_commits_exports_and_recovers_from_explicit_inputs() {
     let cohort = Cohort::new("chaoscontrol-guest-cohort");
     let fresh = cohort.run_all(GuestMode::Fresh, 1, "fresh");
-    let fresh_chains = assert_run(&cohort, &fresh, 1);
+    let fresh_chains = assert_run(&cohort, &fresh, 1, 2);
     assert!(fresh_chains.windows(2).all(|pair| pair[0] == pair[1]), "replicas disagree: {fresh_chains:?}");
     assert!(has_record(&fresh, |record| matches!(record, GuestRecord::Leader { .. })));
     assert!(has_record(&fresh, |record| matches!(record, GuestRecord::Read { .. })));
@@ -202,9 +211,17 @@ fn guest_entry_cohort_commits_exports_and_recovers_from_explicit_inputs() {
     assert_eq!(status, GUEST_EXIT_REJECTED, "fresh start over retained state must reject: {records:?}");
     assert!(records.is_empty());
 
+    // Every command was exported before the restart (next sequence 3): the replayed prefix is not
+    // exported again, so the recovered replica never repeats an older command index.
     let recovered = cohort.run_all(GuestMode::Recover, 3, "recover");
-    let recovered_chains = assert_run(&cohort, &recovered, 3);
-    assert_eq!(recovered_chains, fresh_chains, "recovery replays the identical committed chain");
+    let recovered_chains = assert_run(&cohort, &recovered, 3, 0);
+    assert!(recovered_chains.iter().all(Vec::is_empty), "replayed commands re-exported: {recovered_chains:?}");
+    // Only one command was exported before the restart (next sequence 2): the replayed command that
+    // was never exported is, and it continues the identical fresh chain.
+    let resumed = cohort.run_all(GuestMode::Recover, 2, "resume");
+    let resumed_chains = assert_run(&cohort, &resumed, 2, 1);
+    let fresh_tails = fresh_chains.iter().map(|chain| chain[1..].to_vec()).collect::<Vec<_>>();
+    assert_eq!(resumed_chains, fresh_tails, "recovery resumes the identical committed chain");
     assert!(has_record(&recovered, |record| matches!(record, GuestRecord::Read { .. })));
     for (_status, records) in &recovered {
         assert!(records.iter().any(|record| matches!(record, GuestRecord::Reopen { .. })));

@@ -68,12 +68,9 @@ pub(super) async fn admit(launch: GuestLaunch) -> crate::error::Result<Admitted>
     let member = input.member_for_guest(launch.guest_id)?.clone();
     let root = data_root(&launch)?;
     let tick = std::time::Duration::from_millis(input.tick_millis);
-    let explicit = setup::ExplicitNodeTransport {
-        capability: dialer_capability(&member)?,
-        bind_addr: std::net::SocketAddr::new(member_address(&member)?.ip(), 0),
-        tick,
-        send_timeout: tick.saturating_mul(SEND_TIMEOUT_TICKS).max(MIN_SEND_TIMEOUT),
-    };
+    let send_timeout = tick.saturating_mul(SEND_TIMEOUT_TICKS).max(MIN_SEND_TIMEOUT);
+    let bind_addr = std::net::SocketAddr::new(member_address(&member)?.ip(), 0);
+    let explicit = setup::ExplicitNodeTransport::new(dialer_capability(&member)?, bind_addr, tick, send_timeout)?;
     let mut endpoints = std::collections::BTreeMap::new();
     let mut admitted_peers = std::collections::BTreeMap::new();
     for peer in &input.members {

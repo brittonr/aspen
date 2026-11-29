@@ -204,7 +204,7 @@ impl ReplicaTransportEffects for UncertaintyPorts {
 }
 
 impl ReplicaTimeEffects for UncertaintyPorts {
-    fn arm_election_timer(&mut self, _: &str) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, _: &str, _: ElectionArm) -> crate::error::Result<String> {
         Ok(super::tests::test_ref("uncertainty-election-timer"))
     }
     fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {

@@ -24,8 +24,12 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
         let group = crate::fabric_consistency::raft::tests::active_group();
         let reopen_term = (launch.mode == GuestMode::Recover).then(|| node.service.state().current_term);
         let workload = Workload::new(input, &node.service.state().node_id)?;
+        let mut exporter = Exporter::new(input, launch, &group)?;
+        if reopen_term.is_some() {
+            exporter.resume_after_recovery(node.service.ports().application.handler().applied_request_refs.len());
+        }
         Ok(Self {
-            exporter: Exporter::new(input, launch, &group)?,
+            exporter,
             workload,
             node,
             emitter,

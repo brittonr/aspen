@@ -204,35 +204,6 @@ fn redb_recovery_denies_commit_boundary_beyond_durable_log() {
     assert!(error.to_string().contains("commit boundary is stale or beyond the log"));
 }
 
-// r[verify molten.fabric_consistency.live_service_ports]
-#[test]
-fn redb_replica_port_rejects_over_bound_entry_batch_without_mutation() {
-    let root = crate::test_support::process_workspace("live-raft-redb-over-bound").expect("workspace");
-    let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(
-        &root,
-        crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb),
-        crate::fabric_durability::tests::descriptor(),
-    )
-    .expect("Redb adapter");
-    let mut port = RedbReplicaPort::new(
-        adapter,
-        super::tests::test_ref("Redb-negative-durable-log"),
-        super::tests::test_ref("Redb-negative-snapshot-store"),
-    )
-    .expect("Redb replica durability port");
-    let entries = (0..MAX_REPLICA_MESSAGE_ENTRIES)
-        .map(|offset| {
-            let index = u64::try_from(offset + 1).expect("bounded entry index");
-            entry(index, &format!("over-bound-entry-{offset}"))
-        })
-        .collect::<Vec<_>>();
-
-    let error = port.persist_entries(None, &entries).expect_err("over-bound durability operation must deny");
-    assert!(error.to_string().contains("ByteLimitExceeded"), "unexpected error: {error}");
-    assert!(port.adapter().state().buffered_log.is_empty());
-    assert!(port.adapter().state().durable_log.is_empty());
-}
-
 fn recovery_start_plan(group: &crate::fabric_consistency::Group, state: ReplicaState) -> ReplicaStartPlan {
     ReplicaStartPlan {
         state,
@@ -260,3 +231,4 @@ include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durab
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/uncertainty.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/suffix.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/compaction.rs"));
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/paged.rs"));

@@ -11,6 +11,7 @@ pub(super) struct RecordingPorts {
     pub(super) hard_states: Vec<(u64, Option<String>, bool)>,
     pub(super) unavailable_peer: Option<String>,
     pub(super) sent: Vec<ReplicaMessageEnvelope>,
+    pub(super) election_arms: Vec<ElectionArm>,
 }
 
 impl RecordingPorts {
@@ -95,7 +96,8 @@ impl ReplicaTransportEffects for RecordingPorts {
 }
 
 impl ReplicaTimeEffects for RecordingPorts {
-    fn arm_election_timer(&mut self, _timer_ref: &str) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, _timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
+        self.election_arms.push(arm);
         self.record(ReplicaEffectKind::ArmElectionTimer)
     }
 
@@ -252,4 +254,43 @@ async fn commit_or_application_failure_prevents_state_publication_and_retains_in
             assert!(!ports.executed.contains(&ReplicaEffectKind::ApplyCommitted));
         }
     }
+}
+
+// r[verify molten.consensus.raft_timer_lifecycle_safety]
+#[tokio::test]
+async fn election_arms_carry_the_planned_term_role_and_whether_the_timer_fired() {
+    let group = super::tests::active_group();
+    let state = super::tests::started_state(&group, super::tests::NODE_A);
+    let mut ports = RecordingPorts::default();
+    let timeout = ReplicaEvent::ElectionTimeout {
+        timer_ref: state.active_election_timer_ref.clone(),
+    };
+    let ReplicaExecutionOutcome::Applied(candidate) = execute_replica_event(&state, timeout, &mut ports).await else {
+        panic!("expected an election");
+    };
+    let term = candidate.next.current_term;
+    let fired = ElectionArm {
+        term,
+        role: ReplicaRole::Candidate,
+        is_after_timeout: true,
+    };
+    assert_eq!(ports.election_arms, vec![fired]);
+
+    let (leader, follower) = super::tests::elect_node_a();
+    let proposal = apply_replica_event(&leader, ReplicaEvent::Propose {
+        request_ref: super::tests::test_ref("arm-request"),
+        command_ref: super::tests::test_ref("arm-command"),
+        command_schema_ref: super::tests::test_ref("arm-schema"),
+    })
+    .expect("proposal plan");
+    let append = super::tests::sent_envelope_to(&proposal, &follower.node_id);
+    let mut ports = RecordingPorts::default();
+    let replicated = execute_replica_event(&follower, ReplicaEvent::Message { envelope: append }, &mut ports).await;
+    assert!(matches!(replicated, ReplicaExecutionOutcome::Applied(_)), "{replicated:?}");
+    let kept = ElectionArm {
+        term: follower.current_term,
+        role: ReplicaRole::Follower,
+        is_after_timeout: false,
+    };
+    assert_eq!(ports.election_arms, vec![kept], "a leader message re-arms without a fired timer");
 }

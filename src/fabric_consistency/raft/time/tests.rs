@@ -11,6 +11,12 @@ const EVENT_QUIET_MILLISECONDS: u64 = 20;
 const EVENT_POLL_MILLISECONDS: u64 = 1;
 const TIME_TEST_EVENT_CAPACITY: usize = 1;
 const ENTROPY_BINDING_LABEL: &str = "admitted-entropy-binding";
+/// A follower at term 1 re-arming for a leader message.
+const FOLLOWER: ElectionArm = ElectionArm {
+    term: 1,
+    role: ReplicaRole::Follower,
+    is_after_timeout: false,
+};
 
 #[derive(Debug, Default)]
 struct FixedEntropySource;
@@ -33,7 +39,7 @@ async fn tokio_replica_port_delivers_entropy_bound_election_and_heartbeat_events
         port(HEARTBEAT_TICKS, ELECTION_MIN_TICKS, ELECTION_MAX_TICKS).expect("Tokio replica time port");
 
     let timer_ref = super::tests::test_ref("election-timer-token");
-    let election_evidence = port.arm_election_timer(&timer_ref).expect("election timer");
+    let election_evidence = port.arm_election_timer(&timer_ref, FOLLOWER).expect("election timer");
     assert!(election_evidence.starts_with("blake3:"));
     let election_event =
         tokio::time::timeout(std::time::Duration::from_millis(EVENT_TIMEOUT_MILLISECONDS), receiver.recv())
@@ -64,9 +70,10 @@ async fn rearming_election_timer_cancels_the_superseded_delivery() {
     let (mut port, mut receiver) =
         port(HEARTBEAT_TICKS, ELECTION_MIN_TICKS, ELECTION_MAX_TICKS).expect("Tokio replica time port");
 
-    port.arm_election_timer(&super::tests::test_ref("superseded-timer-token")).expect("first timer");
+    port.arm_election_timer(&super::tests::test_ref("superseded-timer-token"), FOLLOWER)
+        .expect("first timer");
     let replacement_timer_ref = super::tests::test_ref("replacement-timer-token");
-    port.arm_election_timer(&replacement_timer_ref).expect("replacement timer");
+    port.arm_election_timer(&replacement_timer_ref, FOLLOWER).expect("replacement timer");
     let delivered = tokio::time::timeout(std::time::Duration::from_millis(EVENT_TIMEOUT_MILLISECONDS), receiver.recv())
         .await
         .expect("bounded replacement wait")
@@ -94,7 +101,7 @@ async fn full_event_queue_parks_timer_delivery_until_drained() {
     })
     .await
     .expect("queue fills to capacity");
-    port.arm_election_timer(&timer_ref).expect("election timer");
+    port.arm_election_timer(&timer_ref, FOLLOWER).expect("election timer");
     tokio::time::sleep(std::time::Duration::from_millis(EVENT_QUIET_MILLISECONDS)).await;
     assert_eq!(receiver.len(), TIME_TEST_EVENT_CAPACITY);
 
@@ -117,7 +124,7 @@ async fn full_event_queue_parks_timer_delivery_until_drained() {
 async fn arming_heartbeats_on_election_win_cancels_the_pending_election_timer() {
     let (mut port, mut receiver) =
         port(HEARTBEAT_TICKS, ELECTION_MIN_TICKS, ELECTION_MAX_TICKS).expect("Tokio replica time port");
-    port.arm_election_timer(&super::tests::test_ref("candidate-election-timer"))
+    port.arm_election_timer(&super::tests::test_ref("candidate-election-timer"), FOLLOWER)
         .expect("candidate timer");
     port.arm_heartbeat_timer().expect("leader heartbeat timer");
     let delivered = tokio::time::timeout(std::time::Duration::from_millis(EVENT_TIMEOUT_MILLISECONDS), receiver.recv())
@@ -137,7 +144,7 @@ async fn arming_an_election_timer_on_step_down_cancels_the_pending_heartbeat() {
         port(HEARTBEAT_TICKS, ELECTION_MIN_TICKS, ELECTION_MAX_TICKS).expect("Tokio replica time port");
     port.arm_heartbeat_timer().expect("leader heartbeat timer");
     let follower_timer_ref = super::tests::test_ref("follower-election-timer");
-    port.arm_election_timer(&follower_timer_ref).expect("follower timer");
+    port.arm_election_timer(&follower_timer_ref, FOLLOWER).expect("follower timer");
     let delivered = tokio::time::timeout(std::time::Duration::from_millis(EVENT_TIMEOUT_MILLISECONDS), receiver.recv())
         .await
         .expect("bounded election wait")
@@ -162,9 +169,79 @@ fn tokio_replica_port_denies_unsafe_timer_bounds_before_activation() {
 async fn tokio_replica_port_denies_malformed_timer_token_without_delivery() {
     let (mut port, mut receiver) =
         port(HEARTBEAT_TICKS, ELECTION_MIN_TICKS, ELECTION_MAX_TICKS).expect("Tokio replica time port");
-    let error = port.arm_election_timer("malformed-timer-token").expect_err("malformed timer token must deny");
+    let error = port
+        .arm_election_timer("malformed-timer-token", FOLLOWER)
+        .expect_err("malformed timer token must deny");
     assert!(error.to_string().contains("content ref"), "unexpected error: {error}");
     assert!(receiver.try_recv().is_err());
+}
+
+/// Election draws the live test profile's entropy budget admits.
+fn draw_budget() -> u64 {
+    let draw_bytes = crate::fabric_time::EntropyRequest::BoundedChoice { upper_exclusive: 2 }.requested_bytes();
+    let budget = crate::fabric_time::tests::live_profile().profile.max_entropy_total_bytes;
+    budget.checked_div(draw_bytes).expect("a positive draw size")
+}
+
+/// Arm fired timers until the entropy budget denies one; return how many drew a delay. Exhaustion
+/// is reported as an error, never ignored.
+fn remaining_draws(port: &mut TokioReplicaPort<FixedEntropySource>) -> u64 {
+    let timer_ref = super::tests::test_ref("budget-election-timer");
+    let fired = ElectionArm {
+        is_after_timeout: true,
+        ..FOLLOWER
+    };
+    let mut draws = 0;
+    loop {
+        match port.arm_election_timer(&timer_ref, fired) {
+            Ok(_evidence) => draws += 1,
+            Err(error) => {
+                assert!(error.to_string().contains("TotalLimitExceeded"), "unexpected error: {error}");
+                return draws;
+            }
+        }
+        assert!(draws <= draw_budget(), "the entropy budget must end the draws");
+    }
+}
+
+// r[verify molten.consensus.raft_timer_lifecycle_safety]
+#[tokio::test(start_paused = true)]
+async fn leader_messages_in_one_term_keep_the_drawn_election_delay() {
+    let (mut port, _receiver) =
+        port(HEARTBEAT_TICKS, ELECTION_MIN_TICKS, ELECTION_MAX_TICKS).expect("Tokio replica time port");
+    let timer_ref = super::tests::test_ref("heartbeat-rearmed-timer");
+    // Many more re-arms than the budget's draws: one follower term draws one delay.
+    for _heartbeat in 0..draw_budget() * 8 {
+        port.arm_election_timer(&timer_ref, FOLLOWER).expect("heartbeat re-arm");
+    }
+    assert_eq!(remaining_draws(&mut port), draw_budget() - 1);
+}
+
+// r[verify molten.consensus.raft_timer_lifecycle_safety]
+#[tokio::test(start_paused = true)]
+async fn a_fired_timer_a_new_term_and_a_new_role_each_draw_a_fresh_delay() {
+    let (mut port, _receiver) =
+        port(HEARTBEAT_TICKS, ELECTION_MIN_TICKS, ELECTION_MAX_TICKS).expect("Tokio replica time port");
+    let timer_ref = super::tests::test_ref("fresh-election-timer");
+    let arms = [
+        FOLLOWER,
+        FOLLOWER,
+        ElectionArm {
+            is_after_timeout: true,
+            ..FOLLOWER
+        },
+        ElectionArm { term: 2, ..FOLLOWER },
+        ElectionArm {
+            term: 2,
+            role: ReplicaRole::Candidate,
+            is_after_timeout: false,
+        },
+    ];
+    for arm in arms {
+        port.arm_election_timer(&timer_ref, arm).expect("election arm");
+    }
+    // The repeated follower arm kept its delay; the fired timer, the term and the role drew anew.
+    assert_eq!(remaining_draws(&mut port), draw_budget() - 4);
 }
 
 fn port(

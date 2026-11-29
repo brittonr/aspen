@@ -3,6 +3,7 @@
 //! inline projection bytes. Sequence numbers start at the launch's first sequence.
 
 use super::*;
+use crate::fabric_consistency::chaoscontrol::ChaosControlChainObservation;
 use crate::fabric_consistency::chaoscontrol::ChaosControlChainProjector;
 use crate::fabric_consistency::chaoscontrol::ChaosControlConformanceProfile;
 use crate::fabric_consistency::chaoscontrol::ChaosControlObservationMode;
@@ -18,6 +19,9 @@ pub(super) struct Exporter {
     next_sequence: u64,
     exported: u64,
     applied_seen: usize,
+    /// Commands earlier incarnations exported; recovery replays them through the projector's chain
+    /// without exporting them again.
+    exported_through: usize,
 }
 
 impl Exporter {
@@ -43,11 +47,36 @@ impl Exporter {
             next_sequence: launch.first_sequence,
             exported: 0,
             applied_seen: 0,
+            exported_through: 0,
         })
     }
 
     pub(super) const fn exported(&self) -> u64 {
         self.exported
+    }
+
+    /// On recover, resume export after the commands the reopened node replayed from its retained
+    /// state, but only as far as earlier incarnations exported them (`first_sequence - 1`
+    /// observations). Replaying a retained command is not a new commit, and exporting it again
+    /// would repeat an older command index after the replica's highest one, which ChaosControl's
+    /// chain oracle reports as rollback. A command an earlier incarnation applied but never
+    /// exported is still exported.
+    ///
+    /// When the retained state replays fewer commands than were exported (for example under a
+    /// lying write cache), export resumes one command earlier: the last retained command is
+    /// exported again with its identical facts below the replica's highest exported index, so the
+    /// oracle reports rollback even when only the newest exported command was lost. With nothing
+    /// retained, the first command the node applies again is exported: below the highest exported
+    /// index it is a rollback, and with different facts a changed observation. Losing the only
+    /// exported command and applying it again with identical facts stays undetected.
+    // r[impl molten.testing.chaoscontrol_smr_profile]
+    pub(super) fn resume_after_recovery(&mut self, replayed: usize) {
+        let exported_before = usize::try_from(self.next_sequence.saturating_sub(1)).unwrap_or(usize::MAX);
+        self.exported_through = if replayed < exported_before {
+            replayed.saturating_sub(1)
+        } else {
+            exported_before
+        };
     }
 
     /// Records for every request the handler applied since the last call. `observations` are the
@@ -80,20 +109,24 @@ impl Exporter {
             })?;
             let position = self.applied_seen + offset + 1;
             let prefix = applied_request_refs.get(..position).unwrap_or_default();
-            records.push(self.project(request_ref, position, prefix, receipt, workload)?);
+            let (command_index, observation) = self.chain(request_ref, position, prefix, receipt, workload)?;
+            if position > self.exported_through {
+                records.push(self.bind(command_index, &observation)?);
+            }
         }
         self.applied_seen = applied_request_refs.len();
         Ok(records)
     }
 
-    fn project(
+    /// Extend the projector's chain by one applied command.
+    fn chain(
         &mut self,
         request_ref: &str,
         position: usize,
         applied_prefix: &[String],
         receipt_ref: String,
         workload: &Workload,
-    ) -> crate::error::Result<GuestRecord> {
+    ) -> crate::error::Result<(u64, ChaosControlChainObservation)> {
         let command_ref = workload.command_ref(request_ref)?.to_string();
         let command_index = u64::try_from(position).map_err(|_| guest_error("command index does not fit u64"))?;
         let committed = CommittedApplyObservation {
@@ -107,7 +140,15 @@ impl Exporter {
             lifecycle_generation: self.participant.generation,
             application_receipt_ref: receipt_ref,
         };
-        let observation = self.projector.project(&committed)?;
+        Ok((command_index, self.projector.project(&committed)?))
+    }
+
+    /// Bind one chain observation to the next source sequence as an observation record.
+    fn bind(
+        &mut self,
+        command_index: u64,
+        observation: &ChaosControlChainObservation,
+    ) -> crate::error::Result<GuestRecord> {
         let context = wire::ProjectionContext {
             group_ref: self.group_ref.clone(),
             source_sequence: self.next_sequence,
@@ -115,7 +156,7 @@ impl Exporter {
             scheduler_ref: labelled_ref("molten-chaoscontrol-guest-unbound-scheduler-v1", 0)?,
             transition_class_ref: labelled_ref("molten-chaoscontrol-guest-committed-apply-v1", 0)?,
         };
-        let bound = wire::project(&self.protocol, &self.plan, &context, &observation)
+        let bound = wire::project(&self.protocol, &self.plan, &context, observation)
             .map_err(|issue| guest_error(&format!("wire projection: {issue}")))?;
         let mut envelope = bound.envelope;
         // The ChaosControl VMM binds the scheduler position when it collects the envelope.
@@ -156,4 +197,67 @@ fn application_state_ref(applied: &[String]) -> crate::error::Result<String> {
     crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("live-cluster-application-state-v1", vec![
         crate::preserves_rail::sequence(applied.iter().map(crate::preserves_rail::string).collect()),
     ]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fabric_consistency::chaoscontrol::conformance::guest::tests::fixture_input;
+
+    /// `(source_sequence, command_index)` of every record exported by guest 0 recovered at
+    /// `first_sequence` with `replayed` retained commands, once its handler has applied the first
+    /// `applied` workload requests.
+    fn recovered_exports(first_sequence: u64, replayed: usize, applied: usize) -> Vec<(u64, u64)> {
+        let input = fixture_input([1_u8, 2, 3].map(|host| std::net::SocketAddr::from(([10, 0, 0, host], 7_400))));
+        let launch = GuestLaunch {
+            input: std::path::PathBuf::new(),
+            guest_id: 0,
+            mode: GuestMode::Recover,
+            data: std::path::PathBuf::new(),
+            first_sequence,
+        };
+        let group = crate::fabric_consistency::raft::tests::active_group();
+        let workload = Workload::new(&input, "node-a").expect("workload");
+        let mut exporter = Exporter::new(&input, &launch, &group).expect("exporter");
+        exporter.resume_after_recovery(replayed);
+        let applied_request_refs = input
+            .requests
+            .iter()
+            .take(applied)
+            .map(|label| request_refs(label).expect("refs").0)
+            .collect::<Vec<_>>();
+        let receipt = ReplicaEffectObservation {
+            sequence: 0,
+            kind: ReplicaEffectKind::ApplyCommitted,
+            evidence_ref: crate::fabric_consistency::raft::tests::test_ref("guest-export-receipt"),
+        };
+        let records = exporter.export(&applied_request_refs, &[receipt], &workload).expect("export");
+        records
+            .iter()
+            .filter_map(|record| match record {
+                GuestRecord::Observation { envelope, apply } => {
+                    Some((envelope.source_sequence, apply.chain.command_index))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    // r[verify molten.testing.chaoscontrol_smr_profile]
+    #[test]
+    fn a_full_replay_exports_only_commands_no_earlier_incarnation_exported() {
+        assert_eq!(recovered_exports(3, 2, 2), Vec::new(), "both replayed commands were exported");
+        assert_eq!(recovered_exports(2, 2, 2), vec![(2, 2)], "the second replayed command was never exported");
+    }
+
+    // r[verify molten.testing.chaoscontrol_smr_profile]
+    #[test]
+    fn a_short_replay_exports_the_last_retained_command_again_as_a_rollback() {
+        // Two commands were exported (first sequence 3), but the retained state replays only the
+        // first: it is exported again below the highest exported index 2, which is a rollback.
+        assert_eq!(recovered_exports(3, 1, 1), vec![(3, 1)]);
+        assert_eq!(recovered_exports(3, 1, 2), vec![(3, 1), (4, 2)]);
+        // Nothing retained: the first command applied again is exported below index 2.
+        assert_eq!(recovered_exports(3, 0, 1), vec![(3, 1)]);
+    }
 }
