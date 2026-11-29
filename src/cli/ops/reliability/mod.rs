@@ -76,6 +76,26 @@ pub enum Command {
         #[arg(long)] state_root: std::path::PathBuf,
         #[arg(long)] key: std::path::PathBuf,
     },
+    /// Lower one environment policy of the registration export to canonical packed Preserves.
+    ProductionPolicyExport {
+        #[arg(long)] registration: std::path::PathBuf,
+        #[arg(long)] environment: String,
+        #[arg(long)] out: std::path::PathBuf,
+    },
+    /// Canonicalize an operator-authored approval (Preserves text) into the bytes to sign.
+    ProductionApprovalEncode {
+        #[arg(long)] text: std::path::PathBuf,
+        #[arg(long)] out: std::path::PathBuf,
+    },
+    /// Verify a signed approval against the pinned operator, policy and declaration, and decide.
+    VerifyProductionApproval {
+        #[arg(long)] environment: String,
+        #[arg(long)] policy: std::path::PathBuf,
+        #[arg(long)] environment_declaration: std::path::PathBuf,
+        #[arg(long)] approval: std::path::PathBuf,
+        /// Evaluation time in Unix seconds; defaults to the admitted wall clock.
+        #[arg(long)] at: Option<u64>,
+    },
 }
 
 #[derive(Debug, clap::Subcommand)]
@@ -128,6 +148,13 @@ pub fn run(command: Command) -> molten::error::Result<()> {
         Command::LiveAuthority { cohort, keys, node, controller, out } =>
             deploying::live_authority(deploying::Paths { cohort, keys, node, controller, out }),
         Command::TransportKey { state_root, key } => deploying::transport_key(state_root, key),
+        Command::ProductionPolicyExport { registration, environment, out } =>
+            deploying::export_policy(&registration, &environment, &out),
+        Command::ProductionApprovalEncode { text, out } => deploying::encode_approval(&text, &out),
+        Command::VerifyProductionApproval { environment, policy, environment_declaration, approval, at } =>
+            deploying::verify_approval(deploying::VerifyPaths {
+                environment, policy, declaration: environment_declaration, approval, at,
+            }),
     }
 }
 

@@ -110,3 +110,101 @@ fn create<T: serde::Serialize>(path: &std::path::Path, value: &T) -> molten::err
 fn denied(message: impl Into<String>) -> molten::error::Failure {
     molten::error::Failure::invalid_harness(message)
 }
+
+// Operator tooling for live Raft production admission. These commands export and check inputs;
+// none signs an approval or admits production by itself.
+
+const MAX_ADMISSION_INPUT_BYTES: u64 = 1_048_576;
+
+pub(super) struct VerifyPaths {
+    pub environment: String,
+    pub policy: std::path::PathBuf,
+    pub declaration: std::path::PathBuf,
+    pub approval: std::path::PathBuf,
+    pub at: Option<u64>,
+}
+
+/// Lower `environment`'s policy from a registration export to canonical packed Preserves bytes.
+pub(super) fn export_policy(
+    registration: &std::path::Path,
+    environment: &str,
+    out: &std::path::Path,
+) -> molten::error::Result<()> {
+    let registration: serde_json::Value = super::read(registration)?;
+    let policy = molten::fabric_consistency::raft::source::production_policy_value(&registration, environment)?;
+    let bytes = molten_preserves_core::writer::encode_canonical(&policy);
+    std::fs::write(out, &bytes).map_err(molten::error::Failure::from)?;
+    print_json(&serde_json::json!({
+        "environment": environment,
+        "policy_ref": molten::preserves_rail::content_ref_from_bytes(&bytes),
+    }))
+}
+
+/// Canonicalize an operator-authored approval (Preserves text) into the bytes the operator signs.
+pub(super) fn encode_approval(text: &std::path::Path, out: &std::path::Path) -> molten::error::Result<()> {
+    let text = String::from_utf8(bounded_input(text)?).map_err(|_| denied("approval text is not UTF-8"))?;
+    let value = molten::preserves_rail::packed_from_iovalue(&molten::preserves_rail::parse_text(&text)?)?;
+    let approval = molten_coordination_core::registry::parse_consensus_engine_operator_approval(&value)
+        .map_err(molten::error::Failure::from_kernel)?;
+    let bytes = molten_preserves_core::writer::encode_canonical(&value);
+    std::fs::write(out, &bytes).map_err(molten::error::Failure::from)?;
+    print_json(&serde_json::json!({
+        "approval_ref": approval.approval_ref,
+        "operator_id": approval.operator_id,
+        "environment": approval.environment,
+        "approved_at": approval.approved_at,
+        "expires_at": approval.expires_at,
+    }))
+}
+
+/// Verify a signed approval against the pinned operator, the policy and the declaration, then
+/// decide at `at` (default: the admitted wall clock). A denial is reported and is an error.
+pub(super) fn verify_approval(paths: VerifyPaths) -> molten::error::Result<()> {
+    let files = molten::fabric_consistency::raft::source::AdmissionFiles {
+        environment: paths.environment,
+        policy_hex: hex::encode(bounded_input(&paths.policy)?),
+        declaration: super::read(&paths.declaration)?,
+        approval: super::read(&paths.approval)?,
+    };
+    let verified = molten::fabric_consistency::raft::source::VerifiedAdmission::verify(
+        files,
+        &molten::fabric_consistency::raft::source::pinned_approval_operator()?,
+    )?;
+    let at = match paths.at {
+        Some(at) => at,
+        None => molten::live_reliability::authority::wall_clock_ms()? / 1000,
+    };
+    let decision = verified.decide(at)?;
+    print_json(&serde_json::json!({
+        "environment": verified.environment(),
+        "declaration_ref": verified.declaration().declaration_ref,
+        "operator_id": verified.approval().operator_id,
+        "approved_at": verified.approval().approved_at,
+        "expires_at": verified.approval().expires_at,
+        "evaluated_at": at,
+        "decision": decision.decision,
+        "receipt_ref": decision.receipt_ref,
+        "diagnostics": decision.diagnostics,
+    }))?;
+    if !decision.is_admitted() {
+        return Err(denied("production approval does not admit at this time"));
+    }
+    Ok(())
+}
+
+fn bounded_input(path: &std::path::Path) -> molten::error::Result<Vec<u8>> {
+    let file = std::fs::File::open(path).map_err(molten::error::Failure::from)?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_ADMISSION_INPUT_BYTES + 1), &mut bytes)
+        .map_err(molten::error::Failure::from)?;
+    if bytes.len() as u64 > MAX_ADMISSION_INPUT_BYTES {
+        return Err(denied("input-frame-bound"));
+    }
+    Ok(bytes)
+}
+
+fn print_json(value: &serde_json::Value) -> molten::error::Result<()> {
+    let text = serde_json::to_string(value).map_err(|error| denied(error.to_string()))?;
+    println!("{text}");
+    Ok(())
+}

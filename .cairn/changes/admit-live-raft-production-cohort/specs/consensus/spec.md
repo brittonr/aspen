@@ -8,7 +8,7 @@ r[molten.fabric_consistency.production_admission_decision] Molten MUST register 
 - the policy names the exact profile, version, implementation and environment, binds accepted evidence for every required evidence class, and declares a supported rollback posture;
 - the approval names that policy, the exact descriptor, the environment, the policy's failure model, and exactly the policy's evidence refs, and the evaluation time falls inside an approval window the policy bounds.
 
-A missing, mismatched, expired, not-yet-valid or unevaluable input MUST deny. Model-only, experimental and disabled engines, and the generic `model` scope, MUST NOT be admitted by policy. The kernel MUST parse approvals and MUST NOT build them. The authored registration MUST default to deny and MUST declare no environment until an operator does.
+A missing, mismatched, expired, not-yet-valid or unevaluable input MUST deny. Model-only, experimental and disabled engines, and the generic `model` scope, MUST NOT be admitted by policy. The kernel MUST parse approvals and MUST NOT build them. The authored registration MUST default to deny and MUST list no environment policy until an operator approves one. The shell MUST accept an approval only inside an envelope whose ed25519 signature over the approval's canonical packed Preserves bytes verifies under the operator public key pinned in the source tree, from an approval naming that operator. It MUST decide for the environment its loaded source declares, never for the reserved `production` scope, and MUST bind the policy's failure model to the canonical hash of that environment's declaration.
 
 #### Scenario: Matching policy and approval admit only their environment
 - GIVEN a policy for a declared environment and an operator approval whose refs match it and the exact live descriptor
@@ -29,18 +29,24 @@ A missing, mismatched, expired, not-yet-valid or unevaluable input MUST deny. Mo
 #### Scenario: No approval can be minted in production code
 - GIVEN the kernel and shell sources
 - WHEN the policy check scans them for the operator approval record
-- THEN only the kernel's parser and its test builders name it
-- AND the authored registration declares no environment and defaults to deny.
+- THEN only the kernel's parser and the kernel and shell test builders name it
+- AND the authored registration lists no environment policy and defaults to deny.
+
+#### Scenario: Only an approval signed by the pinned operator is loaded
+- GIVEN an environment policy, its declaration and a signed approval envelope
+- WHEN the signature is by another key, the approval bytes or signature are altered, the approval names another operator, or the declaration does not hash to the policy's failure model
+- THEN the shell refuses the source
+- AND an authentic approval for another policy, or evaluated outside its window, does not admit.
 
 ### Requirement: Live Raft production status is derived from the decision receipt
-r[molten.fabric_consistency.production_admission_consumers] Live Raft start and recovery plans MUST derive their production status and the ref of their production-admission decision receipt from that decision rather than hard-coding either. Every nonproduction consumer MUST accept only the exact denial receipt the shell's decision returns, and MUST deny a plan or proof that claims production or binds another decision receipt. The consumers are:
+r[molten.fabric_consistency.production_admission_consumers] Live Raft start and recovery plans MUST derive their production status and the ref of their production-admission decision receipt from that decision rather than hard-coding either. Every nonproduction consumer MUST accept only the exact denial receipt the shell's decision returns, and MUST deny a plan or proof that claims production or binds another decision receipt. A service whose operator selected a declared environment MUST decide once per start with an admitted clock, pin that receipt, and fail its start when the decision does not admit or its cohort is not exactly the declared hosts. The reliability launch, recipe validation, readiness report and readiness-evidence import MAY additionally accept exactly that pinned receipt, re-derived from its verified source at the pinned evaluation time, for its declared environment only; the collaboration-scope runtime MUST accept only the denial. A serving host MUST fail-stop when its pinned approval expires. The consumers are:
 
 - the reliability launch and recipe validation;
 - the collaboration-scope runtime configuration and child process;
 - the readiness report;
 - readiness-evidence import.
 
-While no operator has approved an environment, the shell MUST have no policy or approval source, and every path MUST deny.
+While no operator has approved an environment, no signed approval exists, and every path MUST deny.
 
 #### Scenario: Plans carry the bound denial
 - GIVEN a valid live replica start input
@@ -49,9 +55,15 @@ While no operator has approved an environment, the shell MUST have no policy or 
 - AND it binds the ref of the shell's denial receipt.
 
 #### Scenario: Substituted or promoted claims are refused
-- GIVEN a plan, running service or readiness proof
+- GIVEN a plan, running service or readiness proof, and no pinned admission for its consumer
 - WHEN it claims production, or binds a decision receipt other than the shell's denial
 - THEN the consumer refuses it.
+
+#### Scenario: A pinned admission is accepted only as pinned
+- GIVEN a service start that pinned an admitting decision for its declared environment
+- WHEN a consumer checks a plan or proof bound to that receipt, to a receipt from another evaluation time, or to a substituted receipt
+- THEN the reliability launch, readiness report and evidence import accept only the pinned receipt after re-deriving it
+- AND the collaboration-scope runtime refuses it, and an expired approval stops the service.
 
 ## MODIFIED Requirements
 

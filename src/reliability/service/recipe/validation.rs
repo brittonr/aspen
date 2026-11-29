@@ -150,7 +150,10 @@ pub(super) fn configuration(
             profile: config.replica.decode(),
             port_bindings: bindings,
         })?;
-    if !crate::fabric_consistency::raft::is_plan_production_denial(&plan)? {
+    // Recipe authoring holds no pinned decision: production admission binds only when a serving
+    // node pins its declared environment's decision, so a recipe plan must be the bound denial.
+    // r[impl molten.fabric_consistency.production_admission_consumers]
+    if !crate::fabric_consistency::raft::is_plan_production_accepted(&plan, None)? {
         return Err(super::invalid("experimental recipe cannot admit production"));
     }
     Ok(())

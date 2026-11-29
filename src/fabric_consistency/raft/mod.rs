@@ -17,6 +17,7 @@ mod ports;
 #[path = "parts/recovery/mod.rs"]
 mod recovery;
 mod service;
+pub mod source;
 mod time;
 
 pub use admission::*;

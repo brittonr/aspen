@@ -7,6 +7,10 @@ pub struct ExpectedReadiness {
     pub probe_public_key: String,
     pub challenge: crate::live_reliability::authority::Challenge,
     pub state: crate::live_reliability::authority::ProbeState,
+    /// The importer's independently held production-admission source for the environment it
+    /// imports into. Without it, only the bound production denial is accepted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub production: Option<crate::fabric_consistency::raft::source::AdmissionFiles>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -26,6 +30,9 @@ pub struct ReadinessEvidence {
     pub production_admitted: bool,
     /// The live Raft production-admission decision receipt the readiness probe reported under.
     pub production_admission_ref: String,
+    /// The evaluation time the node pinned an admitting decision at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub production_admission_evaluated_at: Option<u64>,
 }
 
 // r[impl molten.testing.live_reliability_evidence]
@@ -104,7 +111,7 @@ fn validate_endpoint(
     {
         return Err(issue);
     }
-    require_production_denial(proof)?;
+    require_production_decision(expected, proof)?;
     let probe_ref = crate::live_reliability::profile::canonical_ref(&proof.signed_probe).map_err(|_| issue)?;
     if proof.probe_ref != probe_ref {
         return Err(issue);
@@ -112,17 +119,43 @@ fn validate_endpoint(
     Ok(())
 }
 
-/// The proof must report exactly the live Raft production denial: an imported readiness proof
-/// never claims production, and never binds another decision receipt.
+/// The proof must report exactly the live Raft production denial, or exactly the admitting
+/// decision the importer re-derives from its own source for its environment, verified against
+/// the pinned operator at the proof's pinned evaluation time.
 // r[impl molten.fabric_consistency.production_admission_consumers]
-fn require_production_denial(proof: &ReadinessEvidence) -> Result<(), crate::live_reliability::evidence::Issue> {
+fn require_production_decision(
+    expected: &ExpectedReadiness,
+    proof: &ReadinessEvidence,
+) -> Result<(), crate::live_reliability::evidence::Issue> {
     let issue = crate::live_reliability::evidence::Issue::Recovery;
     let is_production_denied = crate::fabric_consistency::raft::is_production_denial(
         proof.production_admitted,
         &proof.production_admission_ref,
     )
     .map_err(|_| issue)?;
-    if is_production_denied {
+    if is_production_denied && proof.production_admission_evaluated_at.is_none() {
+        return Ok(());
+    }
+    let (Some(files), Some(evaluated_at)) = (&expected.production, proof.production_admission_evaluated_at) else {
+        return Err(issue);
+    };
+    let operator = crate::fabric_consistency::raft::source::pinned_approval_operator().map_err(|_| issue)?;
+    require_admitted_production(files, &operator, evaluated_at, proof)
+}
+
+/// The decision `files` yields at `evaluated_at` must admit, and the proof must claim exactly it.
+pub(crate) fn require_admitted_production(
+    files: &crate::fabric_consistency::raft::source::AdmissionFiles,
+    operator: &crate::fabric_consistency::raft::source::ApprovalOperator,
+    evaluated_at: u64,
+    proof: &ReadinessEvidence,
+) -> Result<(), crate::live_reliability::evidence::Issue> {
+    let issue = crate::live_reliability::evidence::Issue::Recovery;
+    let source = crate::fabric_consistency::raft::source::VerifiedAdmission::verify(files.clone(), operator)
+        .map_err(|_| issue)?;
+    let pinned = crate::fabric_consistency::raft::source::PinnedProductionAdmission::pin(source, evaluated_at)
+        .map_err(|_| issue)?;
+    if pinned.admits(proof.production_admitted, &proof.production_admission_ref).map_err(|_| issue)? {
         return Ok(());
     }
     Err(issue)

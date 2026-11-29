@@ -87,6 +87,7 @@ impl Configuration {
     ) -> crate::error::Result<super::runtime::Host> {
         authority.require("serve")?;
         super::snapshot::admit_configuration(&self)?;
+        let production = self.pin_production(&authority.root)?;
         let profile = self.durability.profile.into_profile()?;
         let namespace = self.durability.namespace.into_descriptor(&profile)?;
         let retention_authority_ref = namespace.retention_authority_ref.clone();
@@ -144,10 +145,36 @@ impl Configuration {
             health_path: self.health_path,
             peer_probes: self.peer_probes,
             transport_registration: transport.registration,
+            production,
         })
         .await
     }
+
+    /// Decide production admission once for this start, with the admitted wall clock, when the
+    /// state root selects a declared environment; the cohort must be exactly the declared hosts.
+    /// A selection that does not verify, scope or admit (an expired approval included) fails the
+    /// start.
+    // r[impl molten.fabric_consistency.production_admission_consumers]
+    fn pin_production(
+        &self,
+        root: &crate::node_state::DirectoryRoot,
+    ) -> crate::error::Result<Option<crate::fabric_consistency::raft::source::PinnedProductionAdmission>> {
+        crate::fabric_consistency::raft::source::PinnedProductionAdmission::pin_at_start(
+            root,
+            &crate::fabric_consistency::raft::source::pinned_approval_operator()?,
+            &crate::fabric_consistency::raft::source::CohortMembership {
+                node_id: &self.node_id,
+                voters: &self.membership.voters,
+                public_endpoints: &self.admission.peers,
+                peer_bind: self.transport.bind_addr,
+                client_bind: self.transport.client_bind_addr,
+            },
+            || Ok(crate::live_reliability::authority::wall_clock_ms()? / MILLIS_PER_SECOND),
+        )
+    }
 }
+
+const MILLIS_PER_SECOND: u64 = 1000;
 
 /// Diagnostic code of a configuration whose peer exchange timeout is not below its minimum
 /// election timeout.
