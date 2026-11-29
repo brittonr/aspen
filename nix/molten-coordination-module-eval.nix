@@ -22,7 +22,7 @@ let
     publicKeysFile = "/etc/molten/keys.json";
   };
   selected = {
-    environment = "onix-home-lan-3host-v1";
+    environment = "onix-home-lan-3vm-v1";
     policyFile = "/etc/molten/policy.preserves";
     environmentFile = "/etc/molten/environment.json";
     approvalFile = "/etc/molten/approval.json";

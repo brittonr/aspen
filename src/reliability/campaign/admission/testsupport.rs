@@ -86,10 +86,10 @@ pub(super) fn config(scenario: super::config::Scenario) -> super::config::Select
     super::config::Selection {
         schema: super::config::SCHEMA.into(),
         run_id: "cohort-campaign-test".into(),
-        environment: "onix-home-lan-3host-v1".into(),
+        environment: "onix-home-lan-3vm-v1".into(),
         aspen_rev: "7d1cbbb9f0000000000000000000000000000000".into(),
         production_admission: super::DENIAL_MODE.into(),
-        cohort_run_id: "molten-raft-cohort-onix-home-lan-3host-v1".into(),
+        cohort_run_id: "molten-raft-cohort-onix-home-lan-3vm-v1".into(),
         controller_address: "192.168.1.252".into(),
         source_binding_ref: reference("source-binding"),
         build_ref: "/nix/store/molten-startup-source-binding".into(),

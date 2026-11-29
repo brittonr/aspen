@@ -12,9 +12,9 @@ let endpoints = std.array.map (fun guest => "%{guest.address}:7500") guests in
 let product_identities = { generator_ref = ref, adapter_ref = ref, model_ref = ref, outcome_ref = ref } in
 let deployment = {
   run_prefix = "fixture",
-  environment = "onix-home-lan-3host-v1",
+  environment = "onix-home-lan-3vm-v1",
   aspen_rev = "0000000000000000000000000000000000000000",
-  cohort_run_id = "molten-raft-cohort-onix-home-lan-3host-v1",
+  cohort_run_id = "molten-raft-cohort-onix-home-lan-3vm-v1",
   controller_address = "192.168.1.252",
   source_binding_ref = ref,
   build_ref = "/nix/store/molten-startup-source-binding",

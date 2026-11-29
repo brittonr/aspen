@@ -6,7 +6,7 @@ use molten_coordination_core::registry::PRODUCTION_EVIDENCE_CLASSES;
 type Files = std::collections::BTreeMap<String, Vec<u8>>;
 type SummaryEdit = fn(&mut serde_json::Value);
 
-const ENV: &str = "onix-home-lan-3host-v1";
+const ENV: &str = "onix-home-lan-3vm-v1";
 const REV: &str = "0123456789abcdef0123456789abcdef01234567";
 
 fn summary(environment: &str, run_id: &str, edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {

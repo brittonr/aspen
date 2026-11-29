@@ -174,7 +174,7 @@ in
       environment = lib.mkOption {
         type = lib.types.nullOr lib.types.nonEmptyStr;
         default = null;
-        example = "onix-home-lan-3host-v1";
+        example = "onix-home-lan-3vm-v1";
         description = "Declared environment the production-admission selection names. Unset keeps the bound denial.";
       };
       policyFile = file "Canonical packed Preserves policy from `molten consensus production-policy export`.";
