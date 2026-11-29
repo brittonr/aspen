@@ -4,16 +4,21 @@
 const FENCED: &str = "fenced to Raft term";
 /// The replay marker is created exclusively, so a replayed nonce meets an existing marker file.
 const RECORDED: &str = "exists";
+/// Writes the term leader executes before failover, one replay attempt each after failover: a
+/// replay that meets an election in progress is answered uncertain after its host recorded the
+/// nonce, so it cannot be resent.
+const PRE_FAILOVER_WRITES: usize = 4;
 
 // r[verify molten.consensus.reliability_replay_and_failstop]
 #[test]
 fn signed_write_replays_are_denied_after_failover_and_restart_while_resigned_retries_commit() {
     let mut cluster = super::hosts::Cluster::start("replay", Default::default()).expect("three reliability hosts");
-    // The term leader executes a write fenced to its term; the same signed write replayed to it in
+    // The term leader executes writes fenced to its term; the same signed write replayed to it in
     // that term meets its durable marker.
     let first = cluster.expect(cluster.leader_write(super::cohort::VALUES[1]), "the term leader commits");
     let (leader, term, write) = (first.leader.as_str(), first.term, &first.write);
     let leader_endpoint = cluster.endpoint(leader);
+    let executed = executed_in_term(&cluster, &first);
     let replay = super::client::definitive(write, leader_endpoint, super::hosts::CONVERGENCE);
     assert_nonce_recorded(&replay, "same-term replay");
 
@@ -32,9 +37,11 @@ fn signed_write_replays_are_denied_after_failover_and_restart_while_resigned_ret
     );
     assert!(failover.term > term, "failover leads a later term than {term}: {}", failover.term);
 
-    // The pre-failover write, replayed to the new leader, which never saw its nonce, meets the fence.
-    let replay = super::client::send(write, cluster.endpoint(&failover.leader));
-    assert!(super::client::is_denied_by(&replay, FENCED), "failover replay: {replay:?}");
+    // A pre-failover write, replayed through the new leader, which never saw its nonce, meets the
+    // fence; no replay is accepted or denied otherwise.
+    let attempts = replay_until_judged(&cluster, &executed, cluster.endpoint(&failover.leader));
+    let judged = attempts.last().expect("at least one failover replay");
+    assert!(super::client::is_denied_by(judged, FENCED), "failover replay: {attempts:?}");
 
     // Restart: the stopped leader's node root keeps its marker across the new host process.
     let relaunched = cluster.launch(leader);
@@ -48,6 +55,49 @@ fn signed_write_replays_are_denied_after_failover_and_restart_while_resigned_ret
     let retry = cluster.client.committed_write(leader_endpoint, super::cohort::VALUES[0], super::hosts::CONVERGENCE);
     let (_retry, retry_term) = cluster.expect(retry, "re-signed retry through the restarted host");
     assert!(retry_term >= failover.term);
+}
+
+/// The term leader's first write and up to [`PRE_FAILOVER_WRITES`] in all that it commits in the
+/// same term. Each is sent to the leader alone, so no other host holds its nonce. A write that
+/// does not commit (leadership moved) ends the series, since later ones would be fenced too.
+fn executed_in_term(
+    cluster: &super::hosts::Cluster,
+    first: &super::hosts::Leadership,
+) -> Vec<crate::live_reliability::protocol::Request> {
+    let endpoint = cluster.endpoint(&first.leader);
+    let mut executed = vec![first.write.clone()];
+    while executed.len() < PRE_FAILOVER_WRITES {
+        let write = cluster.client.write(endpoint, super::cohort::VALUES[1], first.term);
+        let write = cluster.expect(write, "sign a write fenced to the leader term");
+        if super::client::send(&write, endpoint).outcome != crate::live_reliability::protocol::Outcome::Ok {
+            break;
+        }
+        executed.push(write);
+    }
+    executed
+}
+
+/// Replay `executed` writes to `target` in turn until a leader judges one. Each attempt first waits
+/// until `target` answers a linearizable read, so a leader is observed through it. An election can
+/// still start before the replay arrives; `target` then answers pre-effect uncertainty after it has
+/// durably recorded the nonce, so the next attempt replays the next write instead of resending it.
+fn replay_until_judged(
+    cluster: &super::hosts::Cluster,
+    executed: &[crate::live_reliability::protocol::Request],
+    target: std::net::SocketAddr,
+) -> Vec<crate::live_reliability::protocol::Response> {
+    let mut attempts = Vec::with_capacity(executed.len());
+    for write in executed {
+        let observed = cluster.client.answered_read(target, target, super::hosts::CONVERGENCE);
+        cluster.expect(observed.map(drop), "a leader is observed through the failover leader");
+        let response = super::client::send(write, target);
+        let is_judged = response.outcome != crate::live_reliability::protocol::Outcome::Info;
+        attempts.push(response);
+        if is_judged {
+            break;
+        }
+    }
+    attempts
 }
 
 /// A replay denied at admission by an existing durable nonce marker, before the term fence.
