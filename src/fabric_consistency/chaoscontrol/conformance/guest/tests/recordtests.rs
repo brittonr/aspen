@@ -63,6 +63,7 @@ fn terminal() -> GuestRecord {
         last_applied: 4,
         role: "leader".into(),
         listener_cleanup: "clean".into(),
+        abandoned_sessions: 1,
     }
 }
 

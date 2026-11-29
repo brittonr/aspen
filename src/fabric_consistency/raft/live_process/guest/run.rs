@@ -70,8 +70,8 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
             }
             while self.node._control_receiver.try_recv().is_ok() {}
         }
-        let listener = ingress.shutdown().await;
-        self.finish(listener).await
+        let (listener, abandoned_sessions) = ingress.shutdown_counting_abandoned().await;
+        self.finish(listener, abandoned_sessions).await
     }
 
     async fn turn(&mut self, event: ReplicaEvent) -> crate::error::Result<()> {
@@ -130,9 +130,11 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
 
     /// Tear down without panicking: a failed ingress shutdown or listener drain is recorded in the
     /// terminal record (`listener_cleanup: failed`) and returned as a runtime failure (exit 4).
+    /// Sessions that shutdown cancelled mid-exchange are reported as `abandoned_sessions`.
     async fn finish(
         mut self,
         listener: crate::error::Result<crate::fabric_transport::Listener>,
+        abandoned_sessions: u64,
     ) -> crate::error::Result<bool> {
         let state = self.node.service.state();
         let (term, commit_index, last_applied) = (state.current_term, state.commit_index, state.last_applied);
@@ -158,6 +160,7 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
             last_applied,
             role,
             listener_cleanup: if teardown.is_ok() { "clean" } else { "failed" }.to_string(),
+            abandoned_sessions,
         })?;
         teardown.map(|()| is_complete)
     }

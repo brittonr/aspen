@@ -71,7 +71,8 @@ impl RejectedReplicaFrame {
 pub trait ReplicaFrameSource: Send + 'static {
     fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a>;
 
-    /// Account for a poll cancelled mid-session, before the source is returned for drain.
+    /// Retire the one session a poll cancelled mid-session left counted (0 or 1), before the
+    /// source is returned for drain. Any other counted session must stay counted.
     fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
         Ok(0)
     }
@@ -110,6 +111,7 @@ pub struct ReplicaIngressPump<S: ReplicaFrameSource = crate::fabric_transport::L
     task: Option<tokio::task::JoinHandle<crate::error::Result<S>>>,
     dropped_frames: std::sync::Arc<std::sync::atomic::AtomicU64>,
     authentication_failures: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    abandoned_sessions: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl ReplicaTransportPort {

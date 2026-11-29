@@ -212,9 +212,12 @@ fn guest_entry_cohort_commits_exports_and_recovers_from_explicit_inputs() {
     }
 }
 
+/// Teardown smoke test for `try_close_node` and the terminal record, not a leak regression test:
+/// guest 0 reaches a cancelled counted session only if a kill lands inside its millisecond-scale
+/// exchange with a peer. The deterministic leak regressions are in `raft/iroh/tests/teardown.rs`.
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn guest_teardown_after_its_peers_are_killed_records_cleanup_without_panicking() {
+fn guest_teardown_smoke_after_its_peers_are_killed_records_cleanup_without_panicking() {
     let cohort = Cohort::new("chaoscontrol-guest-peers-gone");
     let mut processes = (0..3).map(|guest_id| cohort.spawn(guest_id, GuestMode::Fresh, 1, "fresh")).collect::<Vec<_>>();
     let started = std::time::Instant::now();
@@ -233,10 +236,16 @@ fn guest_teardown_after_its_peers_are_killed_records_cleanup_without_panicking()
     let survivor = processes.remove(0);
     let (status, records) = cohort.finish(survivor);
     assert!([GUEST_EXIT_COMPLETE, GUEST_EXIT_INCOMPLETE].contains(&status), "{:#?}", trail(&records));
-    let Some(GuestRecord::Terminal { listener_cleanup, .. }) = records.last() else {
+    let Some(GuestRecord::Terminal {
+        listener_cleanup,
+        abandoned_sessions,
+        ..
+    }) = records.last()
+    else {
         panic!("the surviving guest must end with terminal: {:#?}", trail(&records));
     };
     assert_eq!(listener_cleanup, "clean");
+    assert!(*abandoned_sessions <= 1, "shutdown cancels at most one in-flight session: {abandoned_sessions}");
 }
 
 // r[verify molten.testing.chaoscontrol_smr_profile]

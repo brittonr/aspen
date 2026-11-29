@@ -1,15 +1,29 @@
 impl Listener {
-    /// Retire sessions a dropped poll left counted. Accepting a frame counts its session before the
-    /// exchange awaits the peer; cancelling that poll (an ingress shutdown while a peer is
-    /// mid-exchange or already gone) drops the future before it records the session terminal.
-    /// Exclusive access proves no poll is in flight, so every counted session was abandoned.
+    /// Retire the one session a dropped poll left counted, returning 0 or 1. A poll marks its
+    /// session in flight once it counts it and clears the mark when it completes, so the mark
+    /// survives only when the poll future was dropped mid-exchange (an ingress shutdown while a
+    /// peer is mid-exchange or already gone). Any other counted session is a leak: it stays counted
+    /// and drain still refuses.
     // r[impl molten.fabric_transport.cross_process_listener]
-    pub fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
-        let abandoned = self.state.active_sessions;
-        for _session in 0..abandoned {
-            self.finish_listener_session()?;
+    pub(crate) fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+        if !std::mem::take(&mut self.in_flight_session) {
+            return Ok(0);
         }
-        Ok(abandoned)
+        self.finish_listener_session()?;
+        Ok(1)
+    }
+
+    fn mark_session_in_flight(&mut self) {
+        self.in_flight_session = true;
+        #[cfg(test)]
+        self.accepted_sessions_probe.store(self.state.accepted_sessions, std::sync::atomic::Ordering::Release);
+    }
+
+    /// Test support: a shared view of `accepted_sessions` as of the latest poll to count a session,
+    /// so a test can wait for a pump-owned poll to reach its session.
+    #[cfg(test)]
+    pub(crate) fn accepted_sessions_probe(&self) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
+        std::sync::Arc::clone(&self.accepted_sessions_probe)
     }
 
     // r[impl molten.fabric_transport.cross_process_listener]

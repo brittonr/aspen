@@ -92,7 +92,7 @@ Each record is one stdout line, `molten-guest-v1 <compact JSON>`. Lines are at m
 | `observation` | `envelope`, `apply` | One committed apply (below) |
 | `read` | `request_ref`, `term` | The client's linearizable read completed |
 | `horizon` | `reopen_term`, `term` | Recover only: the node advanced past its reopen term as a voter |
-| `terminal` | `status`, `exported`, `dropped`, `denied`, `term`, `commit_index`, `last_applied`, `role`, `listener_cleanup` | Final record, emitted after teardown. `status` is `complete` or `incomplete`, and `dropped` is always 0. `listener_cleanup` is `clean`, or `failed` when ingress shutdown or listener drain failed. |
+| `terminal` | `status`, `exported`, `dropped`, `denied`, `term`, `commit_index`, `last_applied`, `role`, `listener_cleanup`, `abandoned_sessions` | Final record, emitted after teardown. `status` is `complete` or `incomplete`, and `dropped` is always 0. `listener_cleanup` is `clean`, or `failed` when ingress shutdown or listener drain failed. `abandoned_sessions` (0 or 1) counts the peer session that ingress shutdown cancelled mid-exchange and retired so the listener could drain. It is never counted as a completed exchange, and nonzero means a peer vanished or stalled mid-exchange at the end of the run. |
 
 ### Observation format
 

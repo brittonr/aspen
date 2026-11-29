@@ -65,6 +65,10 @@ pub enum GuestRecord {
         role: String,
         /// `clean`, or `failed` when ingress shutdown or listener drain failed (exit 4).
         listener_cleanup: String,
+        /// Peer sessions that ingress shutdown cancelled mid-exchange and retired so the listener
+        /// could drain. Nonzero means peers vanished or stalled mid-exchange; no event came from
+        /// them.
+        abandoned_sessions: u64,
     },
 }
 
