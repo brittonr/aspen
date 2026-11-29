@@ -11,13 +11,14 @@ pub(super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn endpoint(address: &str) -> String {
+pub(super) fn endpoint(address: &str) -> String {
     format!("{address}:7500")
 }
 
 /// Mutable campaign inputs; [`Scenario::campaign`] renders the retained bytes.
 pub(super) struct Scenario {
     pub rail: serde_json::Value,
+    /// The retained effect record; `null` retains no `effects/` file at all.
     pub effect: serde_json::Value,
     pub events: Vec<serde_json::Value>,
     pub readiness: std::collections::BTreeMap<String, serde_json::Value>,
@@ -25,7 +26,7 @@ pub(super) struct Scenario {
     pub rail_receipt: serde_json::Value,
     pub operator: super::Operator,
     register: crate::live_reliability::profile::Register,
-    fault_id: &'static str,
+    fault_id: String,
 }
 
 impl Scenario {
@@ -72,18 +73,30 @@ impl Scenario {
         Self::new(fault, (mechanism, "process-restart", nodes))
     }
 
-    fn new(
+    /// No fault: the rail selects none, retains no effect, and records no fault stage, heal or
+    /// recovery.
+    pub(super) fn no_fault() -> Self {
+        let mut scenario = Self::restart();
+        scenario.rail["faults"] = serde_json::json!([]);
+        scenario.effect = serde_json::Value::Null;
+        scenario.events = super::fixturehistory::events(&scenario.register, "", super::fixturehistory::Wave::NoFault);
+        scenario.operator.fault.fault = crate::live_reliability::fault::Mechanism::NoFault;
+        scenario
+    }
+
+    pub(super) fn new(
         fault: serde_json::Value,
         (mechanism, label, nodes): (crate::live_reliability::fault::Mechanism, &str, Vec<serde_json::Value>),
     ) -> Self {
-        let fault_id = if label == "process-restart" {
-            "restart-leader"
-        } else {
-            "partition-c"
+        let fault_id = fault["fault_id"].as_str().expect("fault id").to_owned();
+        let wave = match label {
+            "temporary-partition" => super::fixturehistory::Wave::Partition,
+            "majority-stop" => super::fixturehistory::Wave::QuorumLoss,
+            _ => super::fixturehistory::Wave::ProcessLoss,
         };
         let mut effect = serde_json::json!({"schema":"onixos.live-fault-effect.v1","run_id":"molten-live-run",
             "fault_id":fault_id,"class":fault["class"],"mechanism":label,"target_node":fault["target_node"],
-            "hold_ms":500,"nodes":nodes,"applied":true,"observed":true,"healed":true});
+            "hold_ms":fault["hold_ms"],"nodes":nodes,"applied":true,"observed":true,"healed":true});
         if let Some(sides) = fault.get("partition") {
             effect["sides"] = sides.clone();
         }
@@ -102,7 +115,7 @@ impl Scenario {
         Self {
             rail: rail_profile(fault),
             effect,
-            events: super::fixturehistory::events(&register, fault_id),
+            events: super::fixturehistory::events(&register, &fault_id, wave),
             readiness,
             teardown: serde_json::json!({"complete":true,"plan":"destroy-vm","vms":{"controller":{"terminated":true,
                 "seconds":1.0,"within_bound":true}}}),
@@ -159,7 +172,11 @@ impl Scenario {
             rail_receipt: bytes(&self.rail_receipt),
             teardown: bytes(&self.teardown),
             reports: [("chaoscontrol-native".to_owned(), bytes(&report))].into(),
-            effects: [(self.fault_id.to_owned(), effect)].into(),
+            effects: if self.effect.is_null() {
+                std::collections::BTreeMap::new()
+            } else {
+                [(self.fault_id.clone(), effect)].into()
+            },
             readiness: self.readiness.iter().map(|(node, document)| (node.clone(), bytes(document))).collect(),
         }
     }

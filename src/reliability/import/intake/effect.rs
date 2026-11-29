@@ -20,8 +20,15 @@ struct Selected<'a> {
     fault: &'a super::rail::Fault,
 }
 
-pub(super) fn observe(input: &Input<'_>) -> Result<crate::live_reliability::evidence::FaultObservation, super::Issue> {
+/// The one admitted fault's observation, or `None` for a no-fault campaign that retained no fault
+/// evidence at all.
+pub(super) fn observe(
+    input: &Input<'_>,
+) -> Result<Option<crate::live_reliability::evidence::FaultObservation>, super::Issue> {
     crate::live_reliability::fault::admit(input.policy, input.endpoints).map_err(|_| super::Issue::FaultPolicy)?;
+    if input.policy.fault == crate::live_reliability::fault::Mechanism::NoFault {
+        return require_no_fault(input).map(|()| None);
+    }
     let [fault] = input.rail.faults.as_slice() else {
         return Err(super::Issue::FaultCount);
     };
@@ -45,7 +52,23 @@ pub(super) fn observe(input: &Input<'_>) -> Result<crate::live_reliability::evid
         return Err(super::Issue::EffectHold);
     }
     bind_sides(input, &record, fault)?;
-    stages(input.events, &selected, super::digest(bytes))
+    stages(input.events, &selected, super::digest(bytes)).map(Some)
+}
+
+/// A no-fault campaign selects no rail fault, retains no effect record, and its history records
+/// no fault stage, heal or recovery.
+fn require_no_fault(input: &Input<'_>) -> Result<(), super::Issue> {
+    if !input.rail.faults.is_empty() || !input.effects.is_empty() {
+        return Err(super::Issue::FaultCount);
+    }
+    let is_fault_stage = |event: &serde_json::Value| {
+        let is_lifecycle_stage = event["phase"] == "heal" || event["phase"] == "recovery";
+        event["kind"] == "fault" || (event["kind"] == "lifecycle" && is_lifecycle_stage)
+    };
+    if input.events.iter().any(is_fault_stage) {
+        return Err(super::Issue::FaultPolicy);
+    }
+    Ok(())
 }
 
 fn select<'a>(
@@ -58,6 +81,13 @@ fn select<'a>(
         }
         crate::live_reliability::fault::Mechanism::TemporaryPartition { duration_ms, .. } => {
             ("temporary-partition", "network_partition", *duration_ms)
+        }
+        crate::live_reliability::fault::Mechanism::MajorityStop { down_ms, .. } => {
+            ("majority-stop", "majority_stop", *down_ms)
+        }
+        crate::live_reliability::fault::Mechanism::VmReboot { down_ms, .. } => ("vm-reboot", "vm_reboot", *down_ms),
+        crate::live_reliability::fault::Mechanism::VmPowerLoss { down_ms, .. } => {
+            ("vm-power-loss", "vm_power_loss", *down_ms)
         }
         crate::live_reliability::fault::Mechanism::NoFault => return Err(super::Issue::FaultPolicy),
     };
@@ -82,24 +112,34 @@ fn bind_sides(input: &Input<'_>, record: &super::rail::Effect, fault: &super::ra
             .ok_or(super::Issue::EffectSides)
     };
     match &input.policy.fault {
-        crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, .. } => {
-            let target = nodes(std::slice::from_ref(endpoint))?;
-            let affected: Nodes = record.nodes.iter().map(|node| node.node.clone()).collect();
-            let is_bound = record.sides.is_none()
-                && fault.partition.is_none()
-                && record.nodes.len() == 1
-                && affected == target
-                && target.contains(&record.target_node);
-            if is_bound {
-                Ok(())
-            } else {
-                Err(super::Issue::EffectSides)
-            }
+        crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, .. }
+        | crate::live_reliability::fault::Mechanism::VmReboot { endpoint, .. }
+        | crate::live_reliability::fault::Mechanism::VmPowerLoss { endpoint, .. } => {
+            bind_stopped(record, fault, &nodes(std::slice::from_ref(endpoint))?)
+        }
+        crate::live_reliability::fault::Mechanism::MajorityStop { endpoints, .. } => {
+            bind_stopped(record, fault, &nodes(endpoints)?)
         }
         crate::live_reliability::fault::Mechanism::TemporaryPartition { left, right, .. } => {
             bind_partition(input.targets, record, fault, (nodes(left)?, nodes(right)?))
         }
         crate::live_reliability::fault::Mechanism::NoFault => Err(super::Issue::FaultPolicy),
+    }
+}
+
+/// Process-level faults have no sides and one record entry per stopped node, exactly `stopped`,
+/// with the rail's target among them.
+fn bind_stopped(record: &super::rail::Effect, fault: &super::rail::Fault, stopped: &Nodes) -> Result<(), super::Issue> {
+    let affected: Nodes = record.nodes.iter().map(|node| node.node.clone()).collect();
+    let is_bound = record.sides.is_none()
+        && fault.partition.is_none()
+        && record.nodes.len() == stopped.len()
+        && affected == *stopped
+        && stopped.contains(&record.target_node);
+    if is_bound {
+        Ok(())
+    } else {
+        Err(super::Issue::EffectSides)
     }
 }
 

@@ -1,10 +1,12 @@
 let mk = import "profile.ncl" in
 let Faults = import "faults.ncl" in
-# Disposable OnixOS campaign selection (legacyPackages.x86_64-linux.moltenLiveReliability).
-# `inputs.identities` are the measured product identities and `inputs.endpoints` the three cohort
-# public endpoints in member order. The first member is partitioned from the other two; the
-# partition hold equals `duration_ms`. Selecting this profile supplies no effect reference and no
-# provider permission.
+# Campaign workload selection. The disposable OnixOS rail
+# (legacyPackages.x86_64-linux.moltenLiveReliability) reads `register` and `fault`; the real-host
+# cohort deploys exactly one of `register` (default) or `snapshot_catch_up` as its signed workload.
+# `inputs.identities` are the measured product identities and `inputs.endpoints` the cohort public
+# endpoints in member order. The first member is partitioned from the other two; the partition
+# hold equals `duration_ms`. Selecting this profile supplies no effect reference and no provider
+# permission.
 fun inputs =>
   let product = mk inputs.identities inputs.endpoints in
   # The OnixOS rail logs `heal` only after the fault-phase operation waves (it does not enforce
@@ -19,6 +21,7 @@ fun inputs =>
   in
   {
     register = product,
+    snapshot_catch_up = (import "catch-up.ncl") inputs.identities inputs.endpoints,
     fault =
       Faults.temporary_partition
         inputs.endpoints

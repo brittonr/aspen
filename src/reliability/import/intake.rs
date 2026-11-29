@@ -92,8 +92,9 @@ pub const OPERATOR_IDENTITIES: [&str; 5] = [
     "artifact",
 ];
 
-/// OnixOS `LIVE_REQUIRED_NON_CLAIMS`; the provider profile must state exactly these.
-const PROVIDER_NON_CLAIMS: [&str; 8] = [
+/// OnixOS `LIVE_REQUIRED_NON_CLAIMS`; the provider profile must state exactly these. The real-host
+/// campaign driver states them too: the rail itself proves none of them.
+pub const PROVIDER_NON_CLAIMS: [&str; 8] = [
     "no-deterministic-replay-proof",
     "no-exhaustive-fault-coverage",
     "no-physical-power-loss-proof",
@@ -131,7 +132,8 @@ pub fn convert(campaign: &Campaign, operator: &Operator) -> Result<Conversion, I
         endpoints: &parsed.endpoints,
         events,
     })?;
-    let recovery = recovery::final_reads(&parsed.admitted, &parsed.plan, events, fault.recovered)?;
+    let recovered = fault.as_ref().map(|fault| fault.recovered);
+    let recovery = recovery::final_reads(&parsed.admitted, &parsed.plan, events, recovered)?;
     let (expected_readiness, readiness) = recovery::readiness(&campaign.readiness, &parsed.targets, &parsed.endpoints)?;
     let (report, reference_report) = identity::reports(campaign, &parsed, operator)?;
     let identities = identity::identities(&parsed, operator)?;
@@ -141,7 +143,7 @@ pub fn convert(campaign: &Campaign, operator: &Operator) -> Result<Conversion, I
         plan: parsed.plan.clone(),
         fault: ExpectedFaultDocument {
             profile: operator.fault.clone(),
-            effect_ref: Some(fault.effect_ref.clone()),
+            effect_ref: fault.as_ref().map(|fault| fault.effect_ref.clone()),
         },
         identities: identities.clone(),
         endpoints: parsed.endpoints.clone(),
@@ -158,7 +160,7 @@ pub fn convert(campaign: &Campaign, operator: &Operator) -> Result<Conversion, I
         history: parsed.history,
         report,
         reference_report,
-        faults: vec![fault],
+        faults: fault.into_iter().collect(),
         recovery,
         readiness,
         non_claims: crate::live_reliability::evidence::NON_CLAIMS.iter().map(|claim| (*claim).to_owned()).collect(),
@@ -266,9 +268,17 @@ mod recovery;
 mod fixture;
 
 #[cfg(test)]
+#[path = "intake/faults/fixturefaults.rs"]
+mod fixturefaults;
+
+#[cfg(test)]
 #[path = "intake/fixturehistory.rs"]
 mod fixturehistory;
 
 #[cfg(test)]
 #[path = "intake/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "intake/faults/faulttests.rs"]
+mod faulttests;

@@ -11,7 +11,7 @@ pub(super) struct Paths {
     pub evidence_out: std::path::PathBuf,
 }
 
-const MAX_FILE_BYTES: u64 = 1_048_576;
+const MAX_FILE_BYTES: u64 = super::MAX_INPUT_BYTES;
 const MAX_LISTED_FILES: usize = 128;
 
 pub(super) fn run(paths: Paths) -> molten::error::Result<()> {

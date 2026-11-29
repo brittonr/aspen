@@ -117,6 +117,36 @@ pub(super) struct NodeEffect {
     pub process_vanished: Option<bool>,
     pub restarted_pid: Option<u32>,
     pub residual_removed: bool,
+    /// Guest `/proc/sys/kernel/random/boot_id` before a VM reboot or power loss; absent from older
+    /// records.
+    #[serde(default = "absent_boot_id")]
+    pub before_boot_id: Option<String>,
+    /// Guest `/proc/sys/kernel/random/boot_id` after a VM reboot or power loss; absent from older
+    /// records.
+    #[serde(default = "absent_boot_id")]
+    pub after_boot_id: Option<String>,
+}
+
+/// Records written before VM faults carry no boot id.
+const fn absent_boot_id() -> Option<String> {
+    None
+}
+
+impl NodeEffect {
+    fn has_vanished(&self) -> bool {
+        self.process_vanished == Some(true)
+    }
+
+    fn has_new_pid(&self) -> bool {
+        self.restarted_pid.is_some() && self.restarted_pid != self.before_pid
+    }
+
+    /// A guest reboot or power loss resets pids, so only a changed boot id and some restarted pid
+    /// prove it.
+    fn has_rebooted(&self) -> bool {
+        let has_boot_ids = self.before_boot_id.is_some() && self.after_boot_id.is_some();
+        has_boot_ids && self.before_boot_id != self.after_boot_id && self.restarted_pid.is_some()
+    }
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
@@ -141,16 +171,10 @@ impl Effect {
                 every(&|node| node.control_probe_ok && node.rule.is_some())
                     && self.nodes.iter().map(|node| node.dropped_packets).sum::<u64>() > 0
             }
-            "process_restart" => every(&|node| node.process_vanished == Some(true)),
+            "process_restart" | "majority_stop" => every(&|node| node.has_vanished() && node.has_new_pid()),
+            "vm_reboot" | "vm_power_loss" => every(&|node| node.has_vanished() && node.has_rebooted()),
             _ => false,
         };
-        let is_restarted = self.class != "process_restart"
-            || every(&|node| node.restarted_pid.is_some() && node.restarted_pid != node.before_pid);
-        self.applied
-            && self.observed
-            && self.healed
-            && is_observed
-            && is_restarted
-            && every(&|node| node.residual_removed)
+        self.applied && self.observed && self.healed && is_observed && every(&|node| node.residual_removed)
     }
 }

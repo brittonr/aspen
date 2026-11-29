@@ -96,6 +96,24 @@ pub enum Command {
         /// Evaluation time in Unix seconds; defaults to the admitted wall clock.
         #[arg(long)] at: Option<u64>,
     },
+    /// Run one denial-mode cohort campaign (`molten.live-cohort-campaign.v1`); `--dry-run` drives the
+    /// in-memory cohort and contacts no host.
+    Campaign {
+        #[arg(long)] config: std::path::PathBuf,
+        #[arg(long)] out: std::path::PathBuf,
+        #[arg(long)] dry_run: bool,
+    },
+    /// Assemble a `molten.production-evidence-bundle.v1` and print `evidence.<class>`.
+    EvidenceBundle {
+        #[arg(long)] input: std::path::PathBuf,
+        #[arg(long)] root: std::path::PathBuf,
+        #[arg(long)] out: std::path::PathBuf,
+    },
+    /// Re-verify a bundle against its artifacts and print `evidence.<class>`.
+    VerifyEvidenceBundle {
+        #[arg(long)] bundle: std::path::PathBuf,
+        #[arg(long)] root: std::path::PathBuf,
+    },
 }
 
 #[derive(Debug, clap::Subcommand)]
@@ -155,15 +173,23 @@ pub fn run(command: Command) -> molten::error::Result<()> {
             deploying::verify_approval(deploying::VerifyPaths {
                 environment, policy, declaration: environment_declaration, approval, at,
             }),
+        Command::Campaign { config, out, dry_run } => campaigning::run(campaigning::Paths { config, out, dry_run }),
+        Command::EvidenceBundle { input, root, out } => bundling::assemble(input, root, out),
+        Command::VerifyEvidenceBundle { bundle, root } => bundling::verify(bundle, root),
     }
 }
 
+/// Long-workload plans and histories (snapshot catch-up) exceed 1 MiB; every input stays bounded.
+const MAX_INPUT_BYTES: u64 = 16 * 1_048_576;
+
 fn read<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> molten::error::Result<T> {
     let file = std::fs::File::open(path).map_err(molten::error::Failure::from)?;
-    let mut bounded = std::io::Read::take(file, 1_048_577);
+    let mut bounded = std::io::Read::take(file, MAX_INPUT_BYTES + 1);
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut bounded, &mut bytes).map_err(molten::error::Failure::from)?;
-    if bytes.len() > 1_048_576 { return Err(molten::error::Failure::invalid_harness("input-frame-bound")); }
+    if bytes.len() as u64 > MAX_INPUT_BYTES {
+        return Err(molten::error::Failure::invalid_harness("input-frame-bound"));
+    }
     serde_json::from_slice(&bytes).map_err(|error| molten::error::Failure::invalid_harness(error.to_string()))
 }
 
@@ -179,6 +205,12 @@ mod deploying;
 mod authenticated;
 mod provisioning;
 mod verifying;
+#[path = "campaigns/bundling.rs"]
+mod bundling;
+#[path = "campaigns/campaigning.rs"]
+mod campaigning;
+#[path = "campaigns/livecohort.rs"]
+mod livecohort;
 
 fn checked(
     config: &std::path::Path,

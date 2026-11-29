@@ -97,3 +97,59 @@ Slice C supports the Phase 3 deployment task. It does not complete any Phase 3 t
 - `anix build -L .#checks.x86_64-linux.nixos-vm-molten-coordination`: exit 0, test script 57.7 s. This is the VM check with 3 KVM guests, chosen over an eval-only check. Every member reached a quorum-ready `reliability service status`. The limits and copied hardening matched, the daily timer was active, and there was no production selection and no seed copy left. A renewal produced a different grant and quorum again. Stopping two voters made the third's status fail; restarting them restored quorum on all three. Two earlier runs failed: the first on the status and health findings above, the second on a `TimersCalendar` assertion in the test. The passing run's tree differs from this commit only by this line and the next.
 - `cairn validate --strict` and `cairn gate tasks admit-live-raft-production-cohort`: rc 0, PASS.
 - Docs: `docs/nixos-service-module.md` has a "Live Raft coordination module" section and validation paragraphs.
+
+## Slice D
+
+Slice D is the campaign driver and evidence tooling of Phase 3 task 2 ("Run the cross-host three-node live Raft evidence"). It covers plan §2.6 and §3, adapted to the operator's 2026-11-29 scope change: the cohort members are Cloud Hypervisor guest VMs. The task itself stays unchecked: no campaign has run against the guests yet, because the cohort is not deployed and code freeze R has not been cut.
+
+**Built:**
+- `molten reliability campaign --config --out [--dry-run]` (`src/reliability/campaign/`, `src/cli/ops/reliability/campaigns/{campaigning,campaignworkload,livecohort,bundling}.rs`).
+  - It admits a `molten.live-cohort-campaign.v1` selection in denial mode only, with 3 or 5 guests, and keeps per-guest VM host and unit placement and all addressing as configuration.
+  - It generates the plan, signs each operation the way `reliability adapter` does, and writes semantic history v2. It runs one fault (or none) and the final reads, retains `live-reliability/` in the intake shapes plus `effects.jsonl`, and then runs `intake` and `import`.
+- **Faults:**
+  - in-guest SIGKILL plus stop, for process-restart and majority-stop;
+  - an in-guest `inet molten-fault` table for partitions. The hosts' FORWARD chain is never touched, so the routed controller keeps reaching every public endpoint;
+  - a guest `systemctl reboot` for `vm-reboot`;
+  - host-side SIGKILL plus stop and start of `cloud-hypervisor-<vm>` for `vm-power-loss`, with a wait for a new guest boot id.
+- **Fault kinds:** `majority-stop`, `vm-reboot` and `vm-power-loss` in the model core, `config/live-reliability/{contracts,faults}.ncl` and the importer.
+  - The importer also requires a write invoked during a majority-stop loss window that never completes `ok`.
+  - No-fault campaigns are now accepted by intake.
+- **Scenarios and phases:**
+  - the long workload `config/live-reliability/catch-up.ncl` (exported as `snapshot_catch_up`): 2619 fault-phase writes, against a snapshot threshold of 2048;
+  - stale-epoch replay;
+  - negative membership probes;
+  - the resource-soak sampler;
+  - the operator-recovery runbook recorder.
+- **Evidence bundle:** `reliability evidence-bundle` and `verify-evidence-bundle` (`molten.production-evidence-bundle.v1`). `evidence.<class>` is the canonical BLAKE3, and dry-run summaries are refused.
+- **Authoring:** `config/live-reliability/cohort-campaign.ncl` and its fixture; requirement `r[molten.testing.live_cohort_campaign]` (`specs/testing-harness/spec.md`).
+- **Input bound:** the CLI input bound is now 16 MiB, for long-workload plans and histories.
+
+**Verification (2026-11-29):**
+- `aremote 'cargo test -p molten-reliability-model-core'`: 22 passed.
+- `aremote 'cargo test -p molten --lib -- live_reliability::campaign live_reliability::intake live_reliability::evidence'`: 81 passed, 0 failed. This includes `dry_run_campaigns_of_every_fault_kind_import_as_bounded_evidence`, which runs the driver, then `intake::convert` and `evidence::import` for no-fault, partition, restart, majority-stop, vm-reboot and vm-power-loss. It also includes the preflight, unobserved-fault, readiness and snapshot-catch-up negatives, the replay, membership, runbook and soak phase tests, and the bundle and soak tests.
+- `aremote 'cargo test -p molten --lib -- live_reliability'`: 145 passed and 1 failed.
+  - The failure was `service::harness::ports::a_claimed_port_cannot_be_claimed_again_until_its_claim_drops`, a pre-existing harness test that this slice does not touch. It passed when rerun alone (2/2 ports tests).
+- `aremote` dry-run smoke of `molten reliability campaign --dry-run` over every exported fixture selection:
+  - **Workload selections:** every workload fault kind ran to completion. Its summary was `mode=dry-run`, `production_admission=denied`, with the stated shortfalls `readiness-incomplete` (no member material in a dry run) and an absent checker.
+  - **`snapshot_catch_up`:** denied `snapshot-catch-up-writes:8`, because the fixture deploys the 32-op register.
+  - **`stale-epoch-replay`:** complete.
+  - **`evidence-bundle`:** a bundle over the dry-run summary was refused with `bundle-denied:summary-mode`.
+- `nickel export config/live-reliability/fixtures/cohort-campaign.ncl` and `campaign.ncl` (`snapshot_catch_up`): both exported. The fault-authoring accepted set exported, and its 14 denied keys failed with "contract broken".
+- `cairn validate --strict` passed, and `cairn gate proposal|design|tasks admit-live-raft-production-cohort` passed.
+- Rerun after the fixes:
+  - `aremote 'cargo clippy -p molten -p molten-reliability-model-core --all-targets -- -D warnings'`: clean.
+  - `cargo test -p molten --lib -- live_reliability`: 146 passed, 0 failed.
+  - `cargo test -p molten-reliability-model-core`: 22 passed.
+- **Not yet run:** any campaign against the guests (no deployed cohort, and code freeze R is not cut).
+
+### Slice D verification after the Octet cleanup (2026-11-29)
+
+The Octet findings were repaired with no behaviour change: qualified owner paths instead of imports, predicate names for boolean bindings, checked `u32` to `usize` conversions, `pub(super)` for the `usize` workload helpers, explicit serde defaults, collected iterators or per-round reservations instead of loop growth, returned values instead of `&mut Vec` parameters, and renamed items that repeated a module path word (`config::Selection`, `ports::Bindings`, `recorder::History`, `bundle::Digested`, `replay::resend`). The source files moved into subdirectories of at most 7 files (`src/reliability/campaign/{admission,execution,faulting,probes,soaking,evidence,simulation}/`, `src/cli/ops/reliability/campaigns/`, `src/reliability/import/intake/faults/`); the module paths are unchanged. The substituted-membership probe now rewrites onix-core's pretty-printed `cohort.json` (`"name": "<member>"`), fails without the expected diagnostic when nothing was rewritten, and expects the diagnostic `live-authority` actually returns (`live cohort names, keys or grant lifetime are not admitted`).
+
+- `aremote 'cargo octet check --artifact-dir target/octet'` (every workspace member, all targets): `Status: clean`, 0 findings.
+- `aremote 'cargo clippy -p molten -p molten-reliability-model-core --all-targets -- -D warnings'`: clean.
+- `aremote 'cargo test -p molten-reliability-model-core'`: 22 passed.
+- `aremote 'cargo test -p molten --lib -- live_reliability'`: 145 passed, 1 failed: the pre-existing `service::harness::ports::a_claimed_port_cannot_be_claimed_again_until_its_claim_drops`. Its re-claim after the drop failed, most likely because a concurrent harness cluster in the same process took the freed port. Run alone 20 times, it passed 20 of 20; run with its 12 harness siblings (`-- live_reliability::service::harness`) 10 times, it failed once, at the same assertion.
+- `anix build .#checks.x86_64-linux.live-reliability-profiles`: built, including `cohort-campaigns.json`.
+- The fault-kind and importer files alone (without the driver, its CLI and configs): clippy clean, `live_reliability` 108 passed, Octet clean, and the profiles check built without the `cohort-campaigns.json` export.
+- `cairn validate --strict` and `cairn gate proposal|design|tasks admit-live-raft-production-cohort`: passed.

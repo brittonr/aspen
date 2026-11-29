@@ -80,11 +80,13 @@ fn observation(node: &str, bytes: &[u8], targets: &super::rail::Targets) -> Resu
     Ok(observation)
 }
 
+/// One row per final read; `recovered` is the fault's recovery event, `None` for a no-fault
+/// campaign, whose readiness window starts at the first event.
 pub(super) fn final_reads(
     admitted: &crate::live_reliability::profile::Admitted,
     plan: &crate::live_reliability::generator::OperationPlan,
     events: &[serde_json::Value],
-    recovered: u64,
+    recovered: Option<u64>,
 ) -> Result<Vec<crate::live_reliability::evidence::FinalRead>, super::Issue> {
     let profile = admitted.profile();
     let final_start = plan.operations.len().checked_sub(profile.endpoints.len()).ok_or(super::Issue::Plan)?;
@@ -98,8 +100,9 @@ fn final_read(
     profile: &crate::live_reliability::profile::Register,
     operation: &crate::live_reliability::generator::PlannedOperation,
     events: &[serde_json::Value],
-    recovered: u64,
+    recovered: Option<u64>,
 ) -> Result<crate::live_reliability::evidence::FinalRead, super::Issue> {
+    let window_start = recovered.map_or(0, |recovered| recovered.saturating_add(1));
     let (invoke_index, invoke) = indexed(events)
         .find(|(_, event)| event["kind"] == "invoke" && event["logical_operation_id"] == operation.id)
         .ok_or(super::Issue::FinalRead)?;
@@ -112,9 +115,7 @@ fn final_read(
     }
     let window = |phase: &'static str| {
         indexed(events).filter(move |(index, event)| {
-            (recovered.saturating_add(1)..invoke_index).contains(index)
-                && event["kind"] == "lifecycle"
-                && event["phase"] == phase
+            (window_start..invoke_index).contains(index) && event["kind"] == "lifecycle" && event["phase"] == phase
         })
     };
     let (ready_event, ready) = window("ready").last().ok_or(super::Issue::FinalRead)?;

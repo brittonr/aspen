@@ -20,6 +20,9 @@ pub(super) fn validate_faults(
         crate::live_reliability::fault::Mechanism::TemporaryPartition { duration_ms, .. } => {
             ("temporary-partition", *duration_ms)
         }
+        crate::live_reliability::fault::Mechanism::MajorityStop { down_ms, .. } => ("majority-stop", *down_ms),
+        crate::live_reliability::fault::Mechanism::VmReboot { down_ms, .. } => ("vm-reboot", *down_ms),
+        crate::live_reliability::fault::Mechanism::VmPowerLoss { down_ms, .. } => ("vm-power-loss", *down_ms),
     };
     let [fault] = evidence.faults.as_slice() else {
         return Err(super::Issue::Fault);
@@ -37,6 +40,33 @@ pub(super) fn validate_faults(
     if !(duration_ms * NS_PER_MS..=profile.heal_deadline_ms * NS_PER_MS).contains(&disruption)
         || recovery > profile.recovery_deadline_ms * NS_PER_MS
     {
+        return Err(super::Issue::Fault);
+    }
+    if matches!(profile.fault, crate::live_reliability::fault::Mechanism::MajorityStop { .. }) {
+        validate_quorum_loss(fault, events)?;
+    }
+    Ok(())
+}
+
+/// A stopped majority leaves no quorum: some write invoked after the stop applied must complete
+/// before heal, and none of those writes may be acknowledged. Writes still pending or completing
+/// after heal say nothing about the loss window.
+fn validate_quorum_loss(fault: &super::FaultObservation, events: &[serde_json::Value]) -> Result<(), super::Issue> {
+    let window = fault.applied.saturating_add(1)..fault.healed;
+    let in_window = |index: &u64| window.contains(index);
+    let completions: Vec<&serde_json::Value> = (0_u64..)
+        .zip(events)
+        .filter(|(index, event)| in_window(index) && event["kind"] == "invoke" && event["input"]["function"] == "write")
+        .filter_map(|(_, invoke)| {
+            (0_u64..)
+                .zip(events)
+                .find(|(index, event)| {
+                    in_window(index) && event["kind"] == "complete" && event["attempt_id"] == invoke["attempt_id"]
+                })
+                .map(|(_, complete)| complete)
+        })
+        .collect();
+    if completions.is_empty() || completions.iter().any(|complete| complete["outcome"] == "ok") {
         return Err(super::Issue::Fault);
     }
     Ok(())
