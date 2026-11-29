@@ -20,7 +20,7 @@ pub(super) fn node_root(
         operator_secret: material.operator_secret,
         policy: material.policy.clone(),
         grant: node.grant.clone(),
-        probe_secret: node.probe_secret,
+        probe: crate::live_reliability::authority::ProbeKey::Secret(node.probe_secret),
     })?;
     let key = serde_json::to_vec(&node.transport_secret).map_err(|error| super::cohort::invalid(error.to_string()))?;
     root.secrets()?.write_restricted(&path(super::cohort::TRANSPORT_KEY_FILE)?, &key, OWNER_ONLY)?;

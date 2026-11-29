@@ -1,0 +1,194 @@
+const NAMES: [&str; 3] = ["node-a", "node-b", "node-c"];
+
+fn workload(endpoints: Vec<String>) -> crate::live_reliability::profile::Register {
+    let reference = |label: &str| super::identity(&serde_json::json!({ "cohort-test": label })).unwrap();
+    crate::live_reliability::profile::Register {
+        schema: "molten.live-register-profile.v1".into(),
+        group: "live-register-group".into(),
+        service: "service-registry".into(),
+        keys: vec!["live-register".into()],
+        initial_value: None,
+        values: vec![1, 2, 3],
+        generator_ref: reference("generator"),
+        adapter_ref: reference("adapter"),
+        model_ref: reference("model"),
+        outcome_ref: reference("outcome"),
+        seed: 29,
+        read_weight: 1,
+        write_weight: 1,
+        clients: vec!["client-a".into(), "client-b".into()],
+        endpoints,
+        concurrency: 2,
+        operations: 32,
+        control_operations: 8,
+        consistency_model: "register".into(),
+        recovery: crate::live_reliability::profile::RecoveryBounds {
+            timeout_ms: 30_000,
+            stable_membership_observations: 3,
+            require_all_endpoint_reads: true,
+        },
+        evidence: crate::live_reliability::profile::EvidenceBounds {
+            max_attempts_per_operation: 1,
+            max_events: 256,
+            max_uncertain: 16,
+            max_bytes: 8_388_608,
+            checker_states: 50_000,
+            checker_branches: 100_000,
+            checker_memo_bytes: 8_388_608,
+            checker_reductions: 256,
+        },
+    }
+}
+
+fn member(index: u8) -> super::cohort::Member {
+    let host = format!("192.168.1.{}", index + 1);
+    super::cohort::Member {
+        name: NAMES[usize::from(index)].into(),
+        node_id: format!("node:{}", NAMES[usize::from(index)]),
+        endpoint: format!("{host}:7500").parse().unwrap(),
+        peer_addr: format!("{host}:7400").parse().unwrap(),
+        client_bind_addr: format!("{host}:7600").parse().unwrap(),
+    }
+}
+
+pub(super) fn cohort() -> super::cohort::Description {
+    let members = [member(0), member(1), member(2)];
+    super::cohort::Description {
+        schema: super::cohort::SCHEMA.into(),
+        run_id: "cohort-test-run".into(),
+        extension_id: "registry-extension".into(),
+        source_binding_ref: super::identity(&serde_json::json!({ "cohort-test": "source" })).unwrap(),
+        workload: workload(members.iter().map(|member| member.endpoint.to_string()).collect()),
+        tick_ms: 100,
+        grant_lifetime_ms: 3_600_000,
+        members,
+    }
+}
+
+pub(super) const OPERATOR: [u8; 32] = [41; 32];
+pub(super) const CLIENT: [u8; 32] = [42; 32];
+
+/// The disposable probe secret only member `name` holds.
+pub(super) fn probe(name: &str) -> [u8; 32] {
+    [60 + index(name); 32]
+}
+
+/// The disposable transport secret only member `name` holds.
+pub(super) fn transport(name: &str) -> [u8; 32] {
+    [50 + index(name); 32]
+}
+
+fn index(name: &str) -> u8 {
+    NAMES.iter().zip(0u8..).find(|(candidate, _)| **candidate == name).map(|(_, index)| index).unwrap()
+}
+
+pub(super) fn public(secret: &[u8; 32]) -> String {
+    iroh::SecretKey::from_bytes(secret).public().to_string()
+}
+
+/// The published public keys of the test campaign.
+pub(super) fn keys() -> super::cohort::published::PublicKeys {
+    super::cohort::published::PublicKeys {
+        operator: public(&OPERATOR),
+        client: public(&CLIENT),
+        members: NAMES
+            .iter()
+            .map(|name| {
+                ((*name).into(), super::cohort::published::MemberKeys {
+                    probe: public(&probe(name)),
+                    transport: public(&transport(name)),
+                })
+            })
+            .collect(),
+    }
+}
+
+pub(super) fn root(label: &str) -> (crate::test_support::ProcessWorkspace, crate::node_state::DirectoryRoot) {
+    let workspace = crate::test_support::process_workspace(label).unwrap();
+    let root = crate::node_state::DirectoryRoot::open(AsRef::<std::path::Path>::as_ref(&workspace)).unwrap();
+    root.create_layout().unwrap();
+    (workspace, root)
+}
+
+fn provisioned(
+    label: &str,
+    lowered: &super::cohort::Lowered,
+    name: &str,
+) -> (crate::test_support::ProcessWorkspace, crate::node_state::DirectoryRoot) {
+    let (workspace, root) = root(label);
+    crate::live_reliability::authority::provision(&root, crate::live_reliability::authority::ProvisionInput {
+        operator_secret: OPERATOR,
+        policy: lowered.policy.clone(),
+        grant: lowered.grants[name].clone(),
+        probe: crate::live_reliability::authority::ProbeKey::Secret(probe(name)),
+    })
+    .unwrap();
+    (workspace, root)
+}
+
+// r[verify molten.testing.live_reliability_cohort]
+#[test]
+fn lowered_cohort_provisions_every_member_and_installs_one_transport_key() {
+    let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
+    let lowered = super::cohort::lower(&cohort(), &keys(), now).unwrap();
+    assert_eq!(lowered.grants.keys().map(String::as_str).collect::<Vec<_>>(), NAMES);
+    for name in NAMES {
+        let grant = &lowered.grants[name];
+        let readiness = &lowered.readiness[name];
+        assert_eq!(readiness.state.grant_ref, crate::live_reliability::authority::grant_identity(grant).unwrap());
+        assert_eq!(readiness.probe_public_key, grant.probe_public_key);
+        let (_workspace, root) = provisioned(&format!("cohort-{name}"), &lowered, name);
+        super::super::install_transport_key(&root, transport(name)).unwrap();
+        assert!(super::super::install_transport_key(&root, transport(name)).is_err(), "installed key was replaced");
+    }
+}
+
+#[test]
+fn independent_lowerings_share_configuration_and_differ_only_in_validity() {
+    let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
+    let node = super::cohort::lower(&cohort(), &keys(), now).unwrap();
+    let controller = super::cohort::lower(&cohort(), &keys(), now + 5_000).unwrap();
+    for name in NAMES {
+        let (left, right) = (&node.grants[name], &controller.grants[name]);
+        assert_eq!(left.configuration, right.configuration);
+        assert_eq!((&left.group_ref, &left.client_scope_ref), (&right.group_ref, &right.client_scope_ref));
+        assert_ne!(left.expires_at_ms, right.expires_at_ms);
+    }
+}
+
+#[test]
+fn transport_key_reusing_a_signing_purpose_is_denied() {
+    let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
+    let lowered = super::cohort::lower(&cohort(), &keys(), now).unwrap();
+    let (_workspace, root) = provisioned("cohort-transport-purpose", &lowered, "node-a");
+    for reused in [probe("node-a"), CLIENT, OPERATOR] {
+        assert!(super::super::install_transport_key(&root, reused).is_err());
+    }
+}
+
+#[test]
+fn malformed_cohorts_and_keys_are_denied() {
+    let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
+    let mut schema = cohort();
+    schema.schema = "molten.live-cohort.v0".into();
+    let mut endpoints = cohort();
+    endpoints.workload.endpoints.reverse();
+    let mut duplicate = cohort();
+    duplicate.members[2].name = "node-a".into();
+    let mut label = cohort();
+    label.members[0].name = "Node-A".into();
+    let mut lifetime = cohort();
+    lifetime.grant_lifetime_ms = 0;
+    for denied in [schema, endpoints, duplicate, label, lifetime] {
+        assert!(super::cohort::lower(&denied, &keys(), now).is_err());
+    }
+    let mut missing = keys();
+    missing.members.remove("node-c");
+    let mut shared = keys();
+    shared.client = shared.operator.clone();
+    let mut reused = keys();
+    reused.members.get_mut("node-b").unwrap().probe = public(&probe("node-a"));
+    for denied in [missing, shared, reused] {
+        assert!(super::cohort::lower(&cohort(), &denied, now).is_err());
+    }
+}

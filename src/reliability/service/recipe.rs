@@ -1,5 +1,8 @@
 //! Deterministic three-node configuration materialization. Output remains unsigned and
 //! unprovisioned.
+pub mod cohort;
+#[cfg(test)]
+mod cohorttests;
 mod network;
 pub(super) mod node;
 #[cfg(test)]

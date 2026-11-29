@@ -28,6 +28,15 @@ pub enum Command {
         #[arg(long)] ledger: std::path::PathBuf,
         #[arg(long)] receipt: std::path::PathBuf,
     },
+    Intake {
+        #[arg(long)] campaign: std::path::PathBuf,
+        #[arg(long)] fault: std::path::PathBuf,
+        #[arg(long)] checker: std::path::PathBuf,
+        #[arg(long)] reference_checker: Option<std::path::PathBuf>,
+        #[arg(long)] identities: std::path::PathBuf,
+        #[arg(long)] expected_out: std::path::PathBuf,
+        #[arg(long)] evidence_out: std::path::PathBuf,
+    },
     Compare {
         #[arg(long)] profiles: std::path::PathBuf,
         #[arg(long)] report: std::path::PathBuf,
@@ -56,6 +65,17 @@ pub enum Command {
         #[arg(long)] input: std::path::PathBuf,
         #[arg(long)] out: std::path::PathBuf,
     },
+    LiveAuthority {
+        #[arg(long)] cohort: std::path::PathBuf,
+        #[arg(long)] keys: std::path::PathBuf,
+        #[arg(long)] node: Option<String>,
+        #[arg(long)] controller: bool,
+        #[arg(long)] out: std::path::PathBuf,
+    },
+    TransportKey {
+        #[arg(long)] state_root: std::path::PathBuf,
+        #[arg(long)] key: std::path::PathBuf,
+    },
 }
 
 #[derive(Debug, clap::Subcommand)]
@@ -79,6 +99,8 @@ pub fn run(command: Command) -> molten::error::Result<()> {
             let paths = importing::Paths { expected, evidence, checker, reference_checker, work_root, ledger, receipt };
             importing::run(paths)
         },
+        Command::Intake { campaign, fault, checker, reference_checker, identities, expected_out, evidence_out } =>
+            intake::run(intake::Paths { campaign, fault, checker, reference_checker, identities, expected_out, evidence_out }),
         Command::Compare { profiles, report } => {
             let profiles: Vec<molten::live_reliability::comparison::ProfileEvidence> = read(&profiles)?;
             let comparison = molten::live_reliability::comparison::compare(&profiles)
@@ -103,6 +125,9 @@ pub fn run(command: Command) -> molten::error::Result<()> {
             let input = read(&input)?;
             write(&out, &molten::live_reliability::service::recipe::materialize(input)?)
         },
+        Command::LiveAuthority { cohort, keys, node, controller, out } =>
+            deploying::live_authority(deploying::Paths { cohort, keys, node, controller, out }),
+        Command::TransportKey { state_root, key } => deploying::transport_key(state_root, key),
     }
 }
 
@@ -122,6 +147,8 @@ fn write<T: serde::Serialize>(path: &std::path::Path, value: &T) -> molten::erro
 }
 
 mod importing;
+mod intake;
+mod deploying;
 mod authenticated;
 mod provisioning;
 mod verifying;

@@ -25,11 +25,16 @@ pub use issuance::SignedGrant;
 pub use issuance::SignedPolicy;
 pub use issuance::VerifiedGrant;
 pub use issuance::grant_identity;
+pub use storage::PUBLIC_PROBE_KEY_SCHEMA;
+pub use storage::ProbeKey;
+pub use storage::ProbeKeyFile;
 pub use storage::ProvisionInput;
+pub use storage::PublicProbeKey;
 pub use storage::load;
 pub use storage::load_at;
 pub use storage::load_probe_key;
 pub use storage::provision;
+pub use storage::wall_clock_ms;
 
 fn denied(message: impl Into<String>) -> crate::error::Failure {
     crate::error::Failure::invalid_harness(message)

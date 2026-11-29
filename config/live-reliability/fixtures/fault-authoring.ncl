@@ -3,7 +3,8 @@ let Faults = import "../faults.ncl" in
 let Contracts = import "../contracts.ncl" in
 # Synthetic references exercise authoring, not artifact or provider admission.
 let ref = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" in
-let product = mk { generator_ref = ref, adapter_ref = ref, model_ref = ref, outcome_ref = ref } in
+let product = mk { generator_ref = ref, adapter_ref = ref, model_ref = ref, outcome_ref = ref }
+  ["node-a:7180", "node-b:7180", "node-c:7180"] in
 let nodes = product.endpoints in
 let bounds = {
   heal_deadline_ms = 10,

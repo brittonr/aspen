@@ -1,7 +1,8 @@
 let Contracts = import "contracts.ncl" in
 # Embed this profile inside an exact Onix deployment cohort.
-# Call with measured canonical product identities; there are no default artifact identities.
-fun identities =>
+# Call with measured canonical product identities and the cohort's public endpoints; there are no
+# default artifact identities or endpoints.
+fun identities cohort_endpoints =>
 {
   schema = "molten.live-register-profile.v1",
   group = "live-register-group",
@@ -17,7 +18,7 @@ fun identities =>
   read_weight = 1,
   write_weight = 1,
   clients = ["client-a", "client-b"],
-  endpoints = ["node-a:7180", "node-b:7180", "node-c:7180"],
+  endpoints = cohort_endpoints,
   concurrency = 2,
   operations = 32,
   control_operations = 8,
