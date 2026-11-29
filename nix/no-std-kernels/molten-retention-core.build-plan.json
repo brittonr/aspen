@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-ext-guest-node",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-retention-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-retention-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-preserves-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0",
-    "molten-retention-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-retention-core#0.1.0"
+    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-preserves-core#0.1.0",
+    "molten-retention-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-retention-core#0.1.0"
   },
   "cargoLockHash": "ae8d6e1a77036ee0eeca8471e640f3686149de4fa9daa6945e30ec7cf3fe3d47",
-  "inputsHash": "17b6498500c384ce1b713b5a3242c8d1a674922ac178bede5937eb26427fb17c",
+  "inputsHash": "88f4adb036a0782eb3a1dd9b6af855ebb58b071c0c00f55793fe82fa3e6c9d49",
   "crates": {
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -40,7 +40,7 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-retention-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-retention-core#0.1.0": {
       "crateName": "molten-retention-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -52,7 +52,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],

@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-ext-guest-node",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-job-dag-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-job-dag-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-job-dag-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-job-dag-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0"
+    "molten-job-dag-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-job-dag-core#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "ae8d6e1a77036ee0eeca8471e640f3686149de4fa9daa6945e30ec7cf3fe3d47",
-  "inputsHash": "f4e7666741f90d54f3e8d6d3f16601ebe3d4e28d9a6559313c981e4d6ae21c5c",
+  "inputsHash": "f9dc91ccd270e56011b44b4a6427a66c17c0cce1661af2933e853087460080c9",
   "crates": {
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-job-dag-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-job-dag-core#0.1.0": {
       "crateName": "molten-job-dag-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -23,7 +23,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -40,7 +40,7 @@
       "description": "no_std job DAG model, validation, topological planning, routing, and remote-execution admission kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-guest-node/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
