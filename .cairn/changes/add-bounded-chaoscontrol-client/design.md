@@ -14,4 +14,6 @@ Reuse live-process election, committed request, quorum read, snapshot catch-up, 
 
 ## Non-Claims
 
-This profile observes one control-plane request and bounded recovery only. It does not prove arbitrary histories, physical power loss, linearizability, exactly-once external effects, KVM replay, SMP support, release eligibility or production readiness. Original-build reruns require identical immutable source/binary bindings; changed candidates require newly measured bindings.
+This native profile observes one control-plane request and bounded recovery only. It does not prove arbitrary histories, physical power loss, linearizability, exactly-once external effects, KVM replay, SMP support, release eligibility or production readiness. Original-build reruns require identical immutable source/binary bindings; changed candidates require newly measured bindings.
+
+The guest profile's ChaosControl #19 qualification (ChaosControl `2fc7bb08`, archived `add-molten-bounded-cohort`) adds bounded three-guest campaigns on the measured `c7648afb3` closure, and a `snapshot_backed_reproduced` replay of a mutant finding with candidate verdicts. All of it is under disposable experimental trust. It does not claim repeatability across boots or replays, because the guest reads a host-advancing TSC and one of three replays did not reproduce. It also does not claim production or operator trust, release eligibility, physical power-loss durability or SMP determinism.
