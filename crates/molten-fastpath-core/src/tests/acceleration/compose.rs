@@ -36,7 +36,7 @@ fn exact_three_and_five_replica_composites_admit_with_the_base_as_original_path(
             let Decision::Admitted(composite) = &decision else {
                 panic!("{node_count} replicas under {selection:?} did not admit: {decision:?}");
             };
-            assert_eq!(composite.base, super::fixtures::base_identity());
+            assert_eq!(composite.base, super::fixtures::base_identity_for(node_count));
             assert_eq!(composite.acceleration, super::fixtures::identity());
             assert_eq!(composite.quorums, crate::tests::support::quorums(node_count));
             assert!(decision.emits_fast_path_traffic());

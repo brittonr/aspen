@@ -6,9 +6,13 @@
 //! that is absent, disabled, or denied leaves that base engine unchanged.
 
 pub const ACCELERATION_DESCRIPTOR_SCHEMA: &str = "molten.consensus.fastpath-acceleration-descriptor.v1";
-/// The live base engine every initial acceleration descriptor composes with.
+/// The live base engine every initial acceleration descriptor composes with: three static voters
+/// run `live-raft-static-v1`, five static voters run `live-raft-static-5-v1`.
 pub const LIVE_RAFT_ALGORITHM_PROFILE: &str = "raft";
 pub const LIVE_RAFT_IMPLEMENTATION_PROFILE: &str = "live-raft-static-v1";
+pub const LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_PROFILE: &str = "live-raft-static-5-v1";
+const THREE_VOTERS: usize = 3;
+const FIVE_VOTERS: usize = 5;
 /// The only claim an acceleration descriptor may make while production admission is unestablished.
 pub const EXPERIMENTAL_DEFAULT_OFF_CLAIM: &str = "experimental-default-off";
 
@@ -161,6 +165,19 @@ pub fn supported_command_classes() -> &'static [CommandClass] {
 
 pub fn supported_read_modes() -> &'static [ReadMode] {
     &[ReadMode::LogOrdered]
+}
+
+/// The exact live base implementation profile a descriptor over these static voters must compose
+/// with; no other voter count has a live base.
+// r[impl molten.consensus.fast_path_acceleration.compatibility]
+pub fn live_raft_implementation_profile(
+    voters: &alloc::collections::BTreeSet<alloc::string::String>,
+) -> Option<&'static str> {
+    match voters.len() {
+        THREE_VOTERS => Some(LIVE_RAFT_IMPLEMENTATION_PROFILE),
+        FIVE_VOTERS => Some(LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_PROFILE),
+        _ => None,
+    }
 }
 
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]

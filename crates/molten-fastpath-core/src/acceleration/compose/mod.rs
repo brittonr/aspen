@@ -7,6 +7,7 @@
 //! live-incompatible, or over-claiming descriptor never activates. Live and production selections
 //! always deny while the live shell and production admission are unestablished.
 
+pub mod berth;
 mod checks;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -47,6 +48,8 @@ pub enum CompatibilityIssue {
     LiveSelectionDenied,
     RecoveryPolicyIncomplete,
     ResourceEnvelopeUnbounded,
+    /// The service profile does not bind the descriptor to the running Raft replica it names.
+    ServiceBinding(berth::BindingIssue),
     SilentlyDefaulted,
     Stale,
     Unknown,
@@ -73,6 +76,7 @@ impl core::fmt::Display for CompatibilityIssue {
             Self::ConflictContract(issue) => return write!(formatter, "conflict-contract:{issue}"),
             Self::EmptyField(field) => return write!(formatter, "empty-field:{field}"),
             Self::EvidenceIncomplete(kind) => return write!(formatter, "evidence-incomplete:{kind:?}"),
+            Self::ServiceBinding(issue) => return write!(formatter, "service-binding:{issue}"),
             Self::UnsupportedCapability(capability) => {
                 return write!(formatter, "unsupported-capability:{capability:?}");
             }

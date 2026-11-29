@@ -18,11 +18,21 @@ type Group = crate::acceleration::compose::GroupObservation;
 type Command = crate::acceleration::charter::BoundCommand;
 
 pub(super) fn base_identity() -> crate::acceleration::blueprint::BaseEngineIdentity {
+    base_identity_for(crate::tests::support::THREE_NODES)
+}
+
+/// The exact live base a group of `node_count` static voters runs.
+pub(super) fn base_identity_for(node_count: usize) -> crate::acceleration::blueprint::BaseEngineIdentity {
     crate::acceleration::blueprint::BaseEngineIdentity {
         algorithm_profile: crate::acceleration::blueprint::LIVE_RAFT_ALGORITHM_PROFILE.to_owned(),
-        implementation_profile: crate::acceleration::blueprint::LIVE_RAFT_IMPLEMENTATION_PROFILE.to_owned(),
+        implementation_profile: base_profile(node_count).to_owned(),
         implementation_ref: IMPLEMENTATION_REF.to_owned(),
     }
+}
+
+pub(super) fn base_profile(node_count: usize) -> &'static str {
+    crate::acceleration::blueprint::live_raft_implementation_profile(&replicas(node_count))
+        .expect("live base voter count")
 }
 
 pub(super) fn identity() -> crate::acceleration::blueprint::ProfileIdentity {
@@ -108,7 +118,7 @@ pub(super) fn descriptor(node_count: usize) -> Blueprint {
         schema: crate::acceleration::blueprint::ACCELERATION_DESCRIPTOR_SCHEMA.to_owned(),
         identity: identity(),
         generation: GENERATION,
-        base: base_identity(),
+        base: base_identity_for(node_count),
         compatibility_cohort_ref: "live-raft-static-v1-acceleration-cohort-v1".to_owned(),
         conflict_contract: contract(),
         quorum_recovery: crate::acceleration::blueprint::QuorumRecoveryPolicy {
@@ -136,7 +146,7 @@ pub(super) fn descriptor(node_count: usize) -> Blueprint {
         evidence: evidence(node_count),
         enablement: crate::acceleration::blueprint::EnablementPosture::Enabled,
         fallback: crate::acceleration::blueprint::FallbackPolicy::OriginalPath {
-            base_implementation_profile: crate::acceleration::blueprint::LIVE_RAFT_IMPLEMENTATION_PROFILE.to_owned(),
+            base_implementation_profile: base_profile(node_count).to_owned(),
         },
         rollback_posture_ref: "disable-acceleration-v1".to_owned(),
         claim_profile: crate::acceleration::blueprint::EXPERIMENTAL_DEFAULT_OFF_CLAIM.to_owned(),
@@ -147,7 +157,7 @@ pub(super) fn descriptor(node_count: usize) -> Blueprint {
 pub(super) fn group(node_count: usize) -> Group {
     Group {
         base: crate::acceleration::compose::BaseEngineObservation {
-            identity: base_identity(),
+            identity: base_identity_for(node_count),
             live_engine: true,
             ordering: crate::envelope::BaseOrderingPrerequisites {
                 receive_order_preserved: true,
