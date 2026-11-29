@@ -42,14 +42,14 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3196,
-  referenced = 1223,
-  covered = 730,
-  uncovered = 2466,
+  requirements = 3212,
+  referenced = 1239,
+  covered = 745,
+  uncovered = 2467,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "18397edc6d1f64d26442456da35a3f4a5a8c7e6068c1d8e5079b6910fef37f61",
+  uncovered_list_blake3 = "5137843cd2ed36e37e157e2e6ec7082ecfbbdcf7937bb495a4098620c9f68d97",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -97,7 +97,14 @@ let metadata | BaselineMetadata = {
   # `molten.consensus.production_raft_formal_model` (TLA+ and the `production-raft-model` flake check),
   # `molten.project.real_module_encapsulation` and `molten.project.unified_governance_pins_and_defect_tracking`
   # (scripts and flake checks) have none, so those three entered the debt list (2,466) and are recorded as
-  # returned to debt in the same corrections file.
+  # returned to debt in the same corrections file. Archiving `add-bounded-chaoscontrol-client` and
+  # `add-chaoscontrol-consensus-conformance` then accepted sixteen requirements (3,212). Fifteen carry compiled
+  # `impl` and `verify` markers, so covered rose to 745: at archive time `molten.chaoscontrol_client.verification`
+  # gained an `impl` marker on the native client's build-binding record that its repeat test compares, and
+  # `molten.testing.chaoscontrol_smr_boundary` a `verify` marker on the in-memory guest-bundle import test that
+  # re-imports the retained inputs to the same receipt. `molten.testing.chaoscontrol_smr_validation` has only
+  # compiled `verify` markers, so it entered the debt list (2,467) and is recorded as returned to debt in the same
+  # corrections file.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

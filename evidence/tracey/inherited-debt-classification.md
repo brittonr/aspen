@@ -7,7 +7,7 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | Count | Specification |
 | ---: | --- |
 | 420 | `.cairn/specs/runtime-spine/spec.md` |
-| 370 | `.cairn/specs/testing-harness/spec.md` |
+| 371 | `.cairn/specs/testing-harness/spec.md` |
 | 207 | `.cairn/specs/evidence-gates/spec.md` |
 | 134 | `.cairn/specs/project/spec.md` |
 | 74 | `.cairn/specs/node-runtime/spec.md` |
@@ -92,7 +92,7 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 
 | Count | Source area |
 | ---: | --- |
-| 341 | `testing` |
+| 342 | `testing` |
 | 141 | `runtime_spine` |
 | 111 | `evidence` |
 | 90 | `project` |

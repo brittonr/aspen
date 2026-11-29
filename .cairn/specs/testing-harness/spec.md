@@ -3995,3 +3995,146 @@ r[molten.testing.evidence_matrix_native_producers] `tests/evidence-matrix.ncl` M
 - GIVEN a locally runnable capability family (durable state recovery, effect uncertainty, cross-process transport, world replay/promotion/restore, or control-plane failover)
 - WHEN `molten evidence qualify` executes its native producer
 - THEN it MUST emit an exact-subject canonical Preserves receipt bound to actual runtime execution.
+
+### Requirement: Bounded retained client input
+
+r[molten.chaoscontrol_client.bounded_input]
+
+The client MUST validate a versioned finite topology, command vocabulary, request identities, payload limit and recovery budget before effects. It MUST retain canonical input and reduce only prerequisite-valid prefixes bound to the original input.
+
+#### Scenario: Invalid prefix
+
+- GIVEN a reopen without a preceding crash
+- WHEN input is admitted
+- THEN admission MUST reject before effects
+
+### Requirement: Real native execution
+
+r[molten.chaoscontrol_client.real_execution]
+
+WorkloadExecutor MUST call admitted production operations through the existing live-process harness and MUST record command execution separately from semantic observations. Expected arrays or a successful no-op MUST NOT qualify.
+
+#### Scenario: Native baseline
+
+- GIVEN a retained supported scenario
+- WHEN the native driver executes
+- THEN independent participant readbacks MUST determine the result
+
+### Requirement: Independent recovery observations
+
+r[molten.chaoscontrol_client.observation]
+
+The checker MUST retain fault intent/application, storage application/sync/unknown/quarantine, local/peer/absent recovery and every participant fault-off horizon separately. Missing observations MUST remain incomplete or not evaluated.
+
+#### Scenario: Short recovery
+
+- GIVEN one eligible participant has a short observation horizon
+- WHEN aggregate progress otherwise succeeds
+- THEN the client MUST NOT qualify the cohort
+
+### Requirement: Attributable semantic controls
+
+r[molten.chaoscontrol_client.controls]
+
+A semantic control MUST separately bind deployment, reached divergence and intended property rejection in one history. Suppression MUST remove detection or invalidate qualification. Healthy, not reached, survived, unsupported and incomplete outcomes MUST remain distinct.
+
+#### Scenario: Duplicate application
+
+- GIVEN an admitted request is deliberately applied twice through the actual handler
+- WHEN apply-once observes duplicate request identities
+- THEN only that property MUST count detection
+
+### Requirement: Guest dependency boundary
+
+r[molten.chaoscontrol_client.guest_boundary]
+
+The client MUST use the existing ChaosControl guest intake, require a single-vCPU supported profile and bind exact source, binary/image, kernel, adapter, oracle, schema and dependency closure identities. Native execution MUST NOT satisfy missing guest evidence.
+
+#### Scenario: Missing guest closure
+
+- GIVEN guest binary or dependency identity is unavailable
+- WHEN guest qualification is requested
+- THEN it MUST remain explicitly blocked
+
+### Requirement: Executed verification only
+
+r[molten.chaoscontrol_client.verification]
+
+Reports MUST identify actual commands, retained artifacts, bounds and non-claims; an independent repeat MUST bind the original immutable binary and property identity. Changed candidates MUST use new build bindings.
+
+#### Scenario: Unexecuted campaign
+
+- GIVEN only source fixtures exist
+- WHEN client status is reported
+- THEN no guest campaign or replay verdict MUST be claimed
+
+### Requirement: ChaosControl SMR profiles use immutable contracts
+r[molten.testing.chaoscontrol_smr_profile] Molten MUST bind an immutable ChaosControl package revision, workload schema ref, protocol-observation envelope and cohort schema refs, hash profile ref, initial-state ref, observation mode, guest closure, Molten artifact refs, campaign profile, and evidence classes. Workspace-relative paths MUST NOT become evidence-bearing runtime inputs.
+
+#### Scenario: Exact producer and consumer cohort is admitted
+- GIVEN all producer, schema, guest, Molten, profile, and bound refs are complete and compatible
+- WHEN external campaign preflight runs
+- THEN it emits an exact cohort ref and bounded execution plan.
+
+#### Scenario: Local sibling path is the only producer identity
+- GIVEN configuration names a mutable sibling checkout without immutable source and schema refs
+- WHEN evidence-bearing preflight runs
+- THEN it rejects the cohort before materialization or KVM execution.
+
+### Requirement: ChaosControl evidence imports fail closed
+r[molten.testing.chaoscontrol_smr_evidence] Molten MUST validate external producer identity, schema, consumer artifacts, observer path, observation mode, dropped-event accounting, profile, bounds, fault outcomes, observation summary, safety, liveness preconditions, replay class, and non-claims. The importer MUST emit a canonical external-evidence receipt or a typed rejection.
+
+#### Scenario: Complete external bundle imports
+- GIVEN a bounded ChaosControl bundle matches the admitted Molten cohort and workload contract
+- WHEN offline import runs
+- THEN Molten emits a canonical receipt that preserves the external evidence role and source refs.
+
+#### Scenario: Selected fault is presented as observed
+- GIVEN a bundle records fault selection without matching applied and observed outcomes
+- WHEN import validation runs
+- THEN it rejects the effect claim or classifies the evidence as incomplete.
+
+#### Scenario: Signed guest-execution bundle imports under disposable trust
+- GIVEN a ChaosControl guest-execution bundle signed by its campaign key, a policy that names that disposable campaign key and its experimental trust record, and the expected measured Molten guest closure
+- WHEN offline guest import runs
+- THEN Molten emits a canonical guest-execution receipt that retains its inputs, its verdict and replay class, and its non-claims, and grants no authority.
+- AND the receipt records the closure check as a declared-source binding that does not measure the booted guest image, and does not claim that the policy's key came from anywhere but the campaign itself.
+
+#### Scenario: Guest bundle declares a different closure or was tampered
+- GIVEN a guest bundle whose signature, key class, declared guest executable, drains, profile, verdict, replay class or claim differs from the supplied expectation
+- WHEN offline guest import runs
+- THEN it rejects the bundle with the typed reason and writes no receipt.
+
+#### Scenario: Replay class outside ChaosControl's rules
+- GIVEN a replay verdict whose class is not one of ChaosControl's replay classes, or whose class disagrees with the signed replay (reproduced over a passing run, `no_bug_found` over a failing run, or a divergence the signed replay does not bear out)
+- WHEN offline guest import runs
+- THEN it rejects the bundle as `replay` and writes no receipt.
+
+### Requirement: Simulation and VM claims remain separate
+r[molten.testing.chaoscontrol_smr_claim_boundary] Molten MAY share operation corpora, invariant identifiers, and expected failure classes across whole-system simulation and ChaosControl. It MUST retain distinct evidence profiles. Neither profile MAY substitute for the other or grant authority, security, deployment, or release eligibility.
+
+#### Scenario: Simulation and VM results match
+- GIVEN both profiles produce matching bounded semantic results
+- WHEN evidence is assembled
+- THEN each receipt retains its own environment, adapter, fault, replay, and non-claim facts.
+
+#### Scenario: VM receipt is promoted to production proof
+- GIVEN a consumer labels one bounded KVM workload receipt as universal consensus correctness, production SLO evidence, or release eligibility
+- WHEN claim admission runs
+- THEN it rejects the promoted role.
+
+### Requirement: ChaosControl integration preserves a functional core
+r[molten.testing.chaoscontrol_smr_boundary] Chain projection inputs, operation-outcome mapping, external evidence admission, claim classification, and cross-profile comparison MUST be pure deterministic logic. Nix, files, processes, KVM, guest control, bundle reads, persistence, and output MUST remain in shells.
+
+#### Scenario: Import decision runs in memory
+- GIVEN parsed external evidence and expected cohort facts
+- WHEN admission runs
+- THEN it returns the same decision without filesystem, environment, process, wall-clock, network, or KVM access.
+
+### Requirement: External consensus conformance covers success and failure
+r[molten.testing.chaoscontrol_smr_validation] The change MUST include positive and negative tests for chain projection, observation completeness, operation identity, profiles, guest packaging, faults, recovery, liveness, evidence import, replay, and claim boundaries.
+
+#### Scenario: Selected validation rail runs
+- GIVEN valid no-fault and recovery fixtures plus deliberate divergence, duplicate, rollback, stall, malformed evidence, and overclaim fixtures
+- WHEN validation runs
+- THEN valid fixtures pass and each negative fixture fails with its expected stable class.

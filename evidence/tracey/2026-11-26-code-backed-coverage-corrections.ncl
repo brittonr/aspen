@@ -103,6 +103,10 @@ let corrections | Corrections = {
       requirement_id = "molten.project.unified_governance_pins_and_defect_tracking",
       reason = "accepted when align-formal-models-architecture-and-governance-toolchains was archived; implemented and verified by scripts/check-governance-pins.py, scripts/test_check_governance_pins.py and the governance-pins flake check, whose markers do not discharge coverage",
     },
+    {
+      requirement_id = "molten.testing.chaoscontrol_smr_validation",
+      reason = "accepted when add-chaoscontrol-consensus-conformance was archived; it requires the positive and negative test suite itself, so the fault and guest-bundle tests carry compiled verify markers, but no compiled source carries an impl marker for it",
+    },
   ],
   non_claims = [
     "original-manifests-rewritten",

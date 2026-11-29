@@ -2064,6 +2064,7 @@ specification	source_area	class	requirement_id
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.capability_context.validation
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.capability_context.validation.stale
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.capability_context.validation.tampered_grant
+.cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.chaoscontrol_smr_validation
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.ci_workspace_member_coverage
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.cli_surface
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.cli_surface.local_run

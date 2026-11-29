@@ -24,6 +24,7 @@ fn real_signed_campaign_bundle_imports_as_bounded_guest_evidence() {
     assert_eq!(imported.receipt_ref, crate::preserves_rail::canonical_hash(&imported.value).unwrap());
 }
 
+// r[verify molten.testing.chaoscontrol_smr_boundary]
 #[test]
 fn receipt_retains_inputs_and_readback_reproduces_the_same_receipt() {
     let inputs = fixture::real_inputs();
