@@ -10,8 +10,8 @@
 //! fault corpus, and the model-only evidence vocabulary. Its `acceleration` module owns typed
 //! acceleration descriptors (`blueprint`), composite admission against the running base engine
 //! (`compose`), the extension-owned conflict-classifier contract (`charter`), dual-path identity
-//! binding and normalized outcomes (`tether`), and the base production-admission input port
-//! (`warrant`). It
+//! binding and normalized outcomes (`tether`), the base production-admission input port
+//! (`warrant`), and adaptive routing over a typed profile and bounded telemetry (`helm`). It
 //! has no filesystem, process, network, clock, Tokio, Iroh, Redb, Wasmtime, or Preserves
 //! dependency. The `molten` shell (`src/fabric_consistency/fastpath/`) re-exports the model at
 //! the historical facade path and maps each typed [`Rejection`] into a classified `Failure`.
@@ -45,6 +45,7 @@ pub enum Rejection {
     Ledger(crate::quorate::LedgerIssue),
     Profile(crate::envelope::ProfileIssue),
     Recovery(crate::succession::RecoveryIssue),
+    Routing(crate::acceleration::helm::course::RoutingIssue),
 }
 
 impl core::fmt::Display for Rejection {
@@ -58,6 +59,7 @@ impl core::fmt::Display for Rejection {
             Self::Ledger(issue) => write!(formatter, "application-ledger:{issue}"),
             Self::Profile(issue) => write!(formatter, "model-profile:{issue}"),
             Self::Recovery(issue) => write!(formatter, "view-change-recovery:{issue}"),
+            Self::Routing(issue) => write!(formatter, "routing-profile:{issue}"),
         }
     }
 }
@@ -73,6 +75,7 @@ impl core::error::Error for Rejection {
             Self::Ledger(issue) => Some(issue),
             Self::Profile(issue) => Some(issue),
             Self::Recovery(issue) => Some(issue),
+            Self::Routing(issue) => Some(issue),
         }
     }
 }
@@ -80,6 +83,12 @@ impl core::error::Error for Rejection {
 impl From<crate::acceleration::compose::CompatibilityIssue> for Rejection {
     fn from(issue: crate::acceleration::compose::CompatibilityIssue) -> Self {
         Self::Acceleration(issue)
+    }
+}
+
+impl From<crate::acceleration::helm::course::RoutingIssue> for Rejection {
+    fn from(issue: crate::acceleration::helm::course::RoutingIssue) -> Self {
+        Self::Routing(issue)
     }
 }
 
