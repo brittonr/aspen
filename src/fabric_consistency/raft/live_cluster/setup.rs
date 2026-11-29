@@ -1,6 +1,9 @@
+#[path = "setup/clock.rs"]
+mod clock;
 #[path = "setup/explicit.rs"]
 mod member;
 
+use clock::*;
 pub(in crate::fabric_consistency::raft) use member::*;
 
 use super::*;
@@ -83,7 +86,7 @@ async fn build_node_with_root(
 ) -> crate::error::Result<Node> {
     let startup_mode = start.mode;
     let protocol_ref = super::super::tests::test_ref("live-cluster-protocol");
-    let timer = crate::fabric_time::tests::live_profile().profile;
+    let timer = timer_profile();
     let timer_profile_ref = timer.profile_ref.clone();
     let entropy_profile_ref = super::super::tests::test_ref("live-cluster-entropy");
     let supervision_ref = super::super::tests::test_ref("live-cluster-supervision");
@@ -183,49 +186,6 @@ fn durability_for_root(
     namespace.atomicity_domain.namespace_id.clone_from(&namespace.namespace_id);
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(root, profile, namespace)?;
     RedbReplicaPort::new(adapter, durable_log_ref, snapshot_store_ref)
-}
-
-/// The deterministic loopback cluster's ten-second tick and election bounds, or an explicit cohort
-/// member's own tick and election bounds.
-fn time_for(
-    group: &crate::fabric_consistency::Group,
-    node_id: &str,
-    time_profile: crate::fabric_time::AdmittedTimeProfile,
-    entropy_binding_ref: String,
-    explicit: Option<&ExplicitNodeTransport>,
-) -> crate::error::Result<(
-    TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource>,
-    tokio::sync::mpsc::Receiver<ReplicaEvent>,
-)> {
-    let (tick_duration, (election_min_ticks, election_max_ticks)) = explicit.map_or(
-        (
-            std::time::Duration::from_secs(LIVE_TICK_SECONDS),
-            (LIVE_ELECTION_MIN_TICKS, LIVE_ELECTION_MAX_TICKS),
-        ),
-        |explicit| (explicit.tick, explicit.election_ticks),
-    );
-    // The replica inbox is the time profile's scheduler queue: its admitted depth bounds undrained
-    // timer events. At most one election and one heartbeat timer task is armed per port; a full
-    // inbox parks the timer task, so events are delayed, never dropped.
-    let capacity = usize::try_from(time_profile.max_scheduler_queue_depth)
-        .ok()
-        .filter(|capacity| *capacity > 0)
-        .ok_or_else(|| {
-            crate::error::Failure::invalid_harness("live Raft inbox needs a positive admitted queue depth")
-        })?;
-    let (sender, receiver) = tokio::sync::mpsc::channel(capacity);
-    let config = TokioReplicaConfig {
-        profile: time_profile,
-        generation: group.service_generation,
-        service_id: format!("{}-{node_id}", group.service_id),
-        capability_ref: super::super::tests::test_ref(&format!("live-cluster-{node_id}-time-capability")),
-        entropy_binding_ref,
-        tick_duration,
-        heartbeat_ticks: LIVE_HEARTBEAT_TICKS,
-        election_min_ticks,
-        election_max_ticks,
-    };
-    Ok((TokioReplicaPort::new_operating_system(config, sender)?, receiver))
 }
 
 fn application_for(

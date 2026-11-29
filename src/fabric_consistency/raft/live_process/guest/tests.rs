@@ -37,8 +37,10 @@ impl Cohort {
                 .expect("reserved loopback address")
         });
         let mut input = fixture_input(addresses);
-        // Unoptimized test builds on a shared host need slow ticks for stable leadership.
-        input.tick_millis = 1_000;
+        // Unoptimized test builds on a shared host need slow ticks for stable leadership. A 500 ms
+        // tick gives a 2 s send bound and 5.5-11 s election timeouts, so a recovering cohort, which
+        // waits out one election timeout, still elects and commits within the run.
+        input.tick_millis = 500;
         input.run_millis = 25_000;
         let input_path = root.join("cohort.json");
         std::fs::write(&input_path, serde_json::to_vec(&input).expect("input JSON")).expect("input file");
