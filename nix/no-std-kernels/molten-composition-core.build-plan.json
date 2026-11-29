@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-integration-repair",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-core-octet-merge",
   "roots": [
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-integration-repair/crates/molten-composition-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-octet-merge/crates/molten-composition-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-composition-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-integration-repair/crates/molten-composition-core#0.1.0"
+    "molten-composition-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-octet-merge/crates/molten-composition-core#0.1.0"
   },
   "cargoLockHash": "2f5b9fd57e96c4e0eb6fdcd7f2850a2e361ce08be31a41ed5837359f056e4c28",
-  "inputsHash": "f3e101015de332463ee75f426d67af131cabcb6d9373a199bd4358e4d53279ec",
+  "inputsHash": "a2fe5b2884929815cc9136aefc56d169ce445d0cfa2e87189a5aec9eea2ffbd3",
   "crates": {
-    "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-integration-repair/crates/molten-composition-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-octet-merge/crates/molten-composition-core#0.1.0": {
       "crateName": "molten-composition-core",
       "version": "0.1.0",
       "edition": "2024",

@@ -5629,11 +5629,13 @@
                     echo "workspace Octet check admitted the planted molten-core violation" >&2
                     exit 1
                   fi
-                  # The planted line follows a blank line appended after the last line of codec.rs.
+                  # The planted line follows a blank line appended after the last line of codec.rs. Octet
+                  # reports it once per target that compiles codec.rs, so compare the distinct diagnostics.
                   planted_line=$(( $(wc -l < crates/molten-core/src/codec.rs) + 2 ))
                   expected="octet-finding:molten_core:crates/molten-core/src/codec.rs:$planted_line:no_unwrap"
-                  if ! printf '%s\n' "$expected" | cmp -s - "$out/planted.txt"; then
-                    echo "planted Octet run must report exactly $expected" >&2
+                  printf '%s\n' "$expected" > "$TMPDIR/planted-expected.txt"
+                  if ! sort -u "$out/planted.txt" | cmp -s - "$TMPDIR/planted-expected.txt"; then
+                    echo "planted Octet run must report only $expected" >&2
                     cat "$out/planted.txt" >&2
                     exit 1
                   fi
