@@ -1,8 +1,10 @@
-//! Tests of the acceleration descriptor, composite admission, conflict-classifier contract, and
-//! dual-path identity kernels.
+//! Tests of the acceleration descriptor, composite and service-profile admission,
+//! conflict-classifier contract, dual-path identity, and evidence kernels.
 
+mod berth;
 mod charter;
 mod compose;
 mod denials;
 mod fixtures;
+mod ledger;
 mod tether;

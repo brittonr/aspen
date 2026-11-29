@@ -10,8 +10,8 @@
 //! fault corpus, and the model-only evidence vocabulary. Its `acceleration` module owns typed
 //! acceleration descriptors (`blueprint`), composite admission against the running base engine
 //! (`compose`), the extension-owned conflict-classifier contract (`charter`), dual-path identity
-//! binding and normalized outcomes (`tether`), and the base production-admission input port
-//! (`warrant`). It
+//! binding and normalized outcomes (`tether`), bounded canonical evidence (`ledger`), and the base
+//! production-admission input port (`warrant`). It
 //! has no filesystem, process, network, clock, Tokio, Iroh, Redb, Wasmtime, or Preserves
 //! dependency. The `molten` shell (`src/fabric_consistency/fastpath/`) re-exports the model at
 //! the historical facade path and maps each typed [`Rejection`] into a classified `Failure`.
@@ -41,6 +41,7 @@ pub enum Rejection {
     Classifier(crate::acceleration::charter::ClassifierContractIssue),
     Conflict(crate::commute::ConflictContractIssue),
     DualPath(crate::acceleration::tether::DualPathIssue),
+    Evidence(crate::acceleration::ledger::EvidenceIssue),
     Fault(crate::hazard::FaultScenarioIssue),
     Ledger(crate::quorate::LedgerIssue),
     Profile(crate::envelope::ProfileIssue),
@@ -54,6 +55,7 @@ impl core::fmt::Display for Rejection {
             Self::Classifier(issue) => write!(formatter, "conflict-classifier:{issue}"),
             Self::Conflict(issue) => write!(formatter, "conflict-contract:{issue}"),
             Self::DualPath(issue) => write!(formatter, "dual-path:{issue}"),
+            Self::Evidence(issue) => write!(formatter, "acceleration-evidence:{issue}"),
             Self::Fault(issue) => write!(formatter, "fault-scenario:{issue}"),
             Self::Ledger(issue) => write!(formatter, "application-ledger:{issue}"),
             Self::Profile(issue) => write!(formatter, "model-profile:{issue}"),
@@ -69,6 +71,7 @@ impl core::error::Error for Rejection {
             Self::Classifier(issue) => Some(issue),
             Self::Conflict(issue) => Some(issue),
             Self::DualPath(issue) => Some(issue),
+            Self::Evidence(issue) => Some(issue),
             Self::Fault(issue) => Some(issue),
             Self::Ledger(issue) => Some(issue),
             Self::Profile(issue) => Some(issue),
@@ -92,6 +95,12 @@ impl From<crate::acceleration::charter::ClassifierContractIssue> for Rejection {
 impl From<crate::acceleration::tether::DualPathIssue> for Rejection {
     fn from(issue: crate::acceleration::tether::DualPathIssue) -> Self {
         Self::DualPath(issue)
+    }
+}
+
+impl From<crate::acceleration::ledger::EvidenceIssue> for Rejection {
+    fn from(issue: crate::acceleration::ledger::EvidenceIssue) -> Self {
+        Self::Evidence(issue)
     }
 }
 
