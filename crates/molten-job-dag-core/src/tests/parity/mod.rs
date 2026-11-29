@@ -1,6 +1,7 @@
 //! Parity pins against the pre-extraction root job DAG (`6c0716b44`, root test
-//! `job_dag_parity_capture`, kept with its output and regeneration command in the change's
-//! `evidence/job-dag-parity-capture/`): every pure row of that capture is rebuilt here from the
+//! `job_dag_parity_capture`, kept with its output and regeneration command in
+//! `.cairn/changes/extract-no-std-retention-evidence-job-and-catalog-kernels/evidence/
+//! job-dag-parity-capture/`): every pure row of that capture is rebuilt here from the
 //! same fixed inputs with the kernel's public builders and must yield the same canonical
 //! `blake3:` ref (or, for order/chain rows, the same listing).
 //!

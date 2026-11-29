@@ -4,10 +4,6 @@
     tigerstyle::path_segment_repetition,
     reason = "the stub preserves exact published fabric-time API names"
 )]
-#![allow(
-    tigerstyle::too_many_parameters,
-    reason = "the stub preserves the exact accepted plan_retry signature"
-)]
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TimeDomain {
@@ -82,6 +78,17 @@ pub struct RetryPlan {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RetryInput<'a> {
+    pub active_generation: u64,
+    pub subject_id: &'a str,
+    pub generation: u64,
+    pub now: &'a TimeValue,
+    pub attempt: u64,
+    pub policy: RetryPolicy,
+    pub entropy_jitter_ticks: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StubError {
     ProfileMismatch,
     UnsupportedDomain,
@@ -116,16 +123,8 @@ pub fn checked_add_duration(
     }))
 }
 
-pub fn plan_retry(
-    profile: &AdmittedTimeProfile,
-    _active_generation: u64,
-    _subject_id: &str,
-    _generation: u64,
-    now: &TimeValue,
-    attempt: u64,
-    policy: RetryPolicy,
-    _entropy_jitter_ticks: Option<u64>,
-) -> Result<RetryPlan, StubError> {
+pub fn plan_retry(profile: &AdmittedTimeProfile, input: RetryInput<'_>) -> Result<RetryPlan, StubError> {
+    let RetryInput { now, attempt, policy, .. } = input;
     if policy.maximum_attempts == 0
         || policy.base_delay_ticks == 0
         || attempt >= policy.maximum_attempts

@@ -6,13 +6,13 @@ System-extension admission is a conjunction of independently meaningful boundari
 
 A sandboxed plugin, a system extension, and an application workload have different authority roles. Plugin permission evidence cannot turn a plugin into a system service; application permission to use a service cannot become permission to own its protocol or adapters. The [plugin lifecycle FSM](../../plugin-lifecycle-fsm.md) makes a related distinction: possession of receipts supplies inputs to an admission relation, rather than ambient authority. Its plugin-specific transitions are not the system-extension transition table.
 
-In the core, `validate_extension_tier` accepts an `ExtensionTierRequest` and produces an `ExtensionTierAdmission`. It checks collection bounds, duplicate declarations, authority/tier compatibility, and required evidence categories. System-extension evidence includes manifest, policy, provenance, explicit port bindings, resource grants, and lifecycle admission. The admitted authority list is the sorted requested list, not an implicit grant of every system-level facility. These are deterministic checks over supplied facts; the function does not contact a policy service or inspect executable files. See the [tier implementation](../../../crates/molten-core/src/fabric/tier.rs).
+In the core, `validate_extension_tier` accepts an `ExtensionTierRequest` and produces an `ExtensionTierAdmission`. It checks collection bounds, duplicate declarations, authority/tier compatibility, and required evidence categories. System-extension evidence includes manifest, policy, provenance, explicit port bindings, resource grants, and lifecycle admission. The admitted authority list is the sorted requested list, not an implicit grant of every system-level facility. These are deterministic checks over supplied facts; the function does not contact a policy service or inspect executable files. See the [tier implementation](../../../crates/molten-core/src/fabric/privilege.rs).
 
 Manifest admission is a second boundary. `SystemExtensionAdmissionContext` supplies a port registry, a tier admission, and the admitted execution profiles. `admit_system_extension_manifest` validates the input against that context and returns either an admitted manifest or accumulated issues. Separating these inputs matters: a well-formed manifest is not evidence that its requested execution profile or authority has been admitted in this deployment.
 
 ## What becomes bound
 
-The [manifest implementation](../../../crates/molten-core/src/system_extension/manifest.rs) checks identity, callback groups, reference sets, state compatibility, resources, non-claims, and ports. Required callbacks are `initialize`, `start`, `drain`, and `shutdown`. Unknown callbacks and duplicate declarations are rejected, rather than interpreted as future functionality. Capability, policy, and provenance reference sets must be nonempty and syntactically valid. State compatibility explicitly includes the current schema itself.
+The [manifest implementation](../../../crates/molten-core/src/system_extension/manifest/) checks identity, callback groups, reference sets, state compatibility, resources, non-claims, and ports. Required callbacks are `initialize`, `start`, `drain`, and `shutdown`. Unknown callbacks and duplicate declarations are rejected, rather than interpreted as future functionality. Capability, policy, and provenance reference sets must be nonempty and syntactically valid. State compatibility explicitly includes the current schema itself.
 
 The admitted representation retains both port requirements and resolved bindings. This is important for subsequent effect validation: resolving a provider does not erase the narrower operation and schema requirements of this manifest. Every authority named by a port requirement must occur in the supplied tier admission. Required ports must resolve; the input cannot omit all required ports.
 
@@ -43,6 +43,6 @@ Admission neither activates code nor proves its semantics. Reference validation 
 - [System-extension runtime](../../system-extension-runtime.md)
 - [Native system-extension host](../../native-system-extension-host.md)
 - [Plugin lifecycle FSM](../../plugin-lifecycle-fsm.md)
-- [Tier admission implementation](../../../crates/molten-core/src/fabric/tier.rs)
-- [Manifest admission implementation](../../../crates/molten-core/src/system_extension/manifest.rs)
+- [Tier admission implementation](../../../crates/molten-core/src/fabric/privilege.rs)
+- [Manifest admission implementation](../../../crates/molten-core/src/system_extension/manifest/intake.rs)
 - [Core admission and lifecycle tests](../../../crates/molten-core/src/system_extension/tests.rs)

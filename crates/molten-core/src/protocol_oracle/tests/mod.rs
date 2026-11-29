@@ -1,10 +1,10 @@
 use super::*;
 
-mod cohort;
-mod evidence;
-mod projection;
-mod reference;
+mod claims;
+mod gaps;
+mod replicated;
 mod safety;
+mod wire;
 
 const SERVICE: &str = "replicated-log";
 

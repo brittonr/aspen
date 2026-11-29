@@ -7,8 +7,8 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | Count | Specification |
 | ---: | --- |
 | 420 | `.cairn/specs/runtime-spine/spec.md` |
-| 367 | `.cairn/specs/testing-harness/spec.md` |
-| 206 | `.cairn/specs/evidence-gates/spec.md` |
+| 370 | `.cairn/specs/testing-harness/spec.md` |
+| 207 | `.cairn/specs/evidence-gates/spec.md` |
 | 132 | `.cairn/specs/project/spec.md` |
 | 74 | `.cairn/specs/node-runtime/spec.md` |
 | 68 | `.cairn/specs/operator-workflow/spec.md` |
@@ -92,7 +92,7 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 
 | Count | Source area |
 | ---: | --- |
-| 338 | `testing` |
+| 341 | `testing` |
 | 141 | `runtime_spine` |
 | 111 | `evidence` |
 | 88 | `project` |
@@ -273,6 +273,7 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 1 | `crypto_identity` |
 | 1 | `dag_sync` |
 | 1 | `durable_state_ports` |
+| 1 | `evidence_gates` |
 | 1 | `fabric_membership` |
 | 1 | `fabric_observability` |
 | 1 | `fabric_transport` |

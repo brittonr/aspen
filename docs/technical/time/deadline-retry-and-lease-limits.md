@@ -4,7 +4,7 @@ Deadlines, retry plans, and lease observations answer related but different ques
 
 ## A deadline is a bounded decision problem
 
-`Deadline` carries profile, subject, generation, target `TimeValue`, and explicit uncertainty. `evaluate_deadline` validates that identity and generation, rejects a wall-clock target, validates both target and observation, and requires their domains to agree. It then classifies the observation relative to the target ([deadline and lease implementation](../../../crates/molten-core/src/fabric_time/lease.rs)).
+`Deadline` carries profile, subject, generation, target `TimeValue`, and explicit uncertainty. `evaluate_deadline` validates that identity and generation, rejects a wall-clock target, validates both target and observation, and requires their domains to agree. It then classifies the observation relative to the target ([deadline and lease implementation](../../../crates/molten-core/src/fabric_time/tenure/mod.rs)).
 
 For observed coordinate N and uncertainty U, the implementation uses saturating arithmetic to form an earliest possible observation `N − U` and latest possible observation `N + U`. If the latest value is strictly below the target, the result is pending. If the earliest value is at or above the target, it is expired. Otherwise it is indeterminate within uncertainty. Saturation at integer endpoints avoids wrapping the observation interval; it does not make the uncertainty physically justified.
 
@@ -14,7 +14,7 @@ For an illustrative target of 100 and uncertainty 5, observation 94 is pending, 
 
 `RetryPolicy` requires nonzero maximum attempts, base delay, and maximum delay, with base no greater than maximum. Bounded jitter requires a positive bound. Attempts are zero-based in the arithmetic and are denied when `attempt >= maximum_attempts`. Fixed backoff uses the base directly; exponential backoff computes a capped base times two to the attempt power.
 
-The exponential helper guards attempts at or beyond `u64::BITS` before shifting. Below that width, it uses checked multiplication and saturates an overflowing product to the maximum delay. This avoids both narrowing the attempt and performing an attempt-sized loop. Jitter is different: a bounded policy requires an explicit supplied value within its inclusive maximum; a no-jitter policy rejects even a supplied zero. Checked base-plus-jitter addition happens before the maximum-delay cap, and adding the resulting duration to the current instant is also checked ([retry implementation](../../../crates/molten-core/src/fabric_time/lease.rs)).
+The exponential helper guards attempts at or beyond `u64::BITS` before shifting. Below that width, it uses checked multiplication and saturates an overflowing product to the maximum delay. This avoids both narrowing the attempt and performing an attempt-sized loop. Jitter is different: a bounded policy requires an explicit supplied value within its inclusive maximum; a no-jitter policy rejects even a supplied zero. Checked base-plus-jitter addition happens before the maximum-delay cap, and adding the resulting duration to the current instant is also checked ([retry implementation](../../../crates/molten-core/src/fabric_time/tenure/pacing.rs)).
 
 For an illustrative policy with base 3, maximum delay 20, and enough admitted attempts, exponential attempts 0, 1, 2, and 3 produce unjittered delays 3, 6, 12, and 20. A much larger admitted attempt remains capped at 20. This saturation does not authorize an attempt beyond the finite attempt limit. Nor does it rescue jitter-addition overflow or a target beyond the coordinate range.
 
@@ -44,6 +44,7 @@ The governing runtime notes that corrected exponential arithmetic retains `v1` s
 
 - [Fabric-time deadline, retry, lease, and replay contract](../../fabric-time-scheduler-runtime.md)
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
-- [Deadline evaluation, retry arithmetic, and lease classification](../../../crates/molten-core/src/fabric_time/lease.rs)
-- [Checked domain arithmetic](../../../crates/molten-core/src/fabric_time/domain.rs)
+- [Deadline evaluation and lease classification](../../../crates/molten-core/src/fabric_time/tenure/mod.rs)
+- [Retry arithmetic](../../../crates/molten-core/src/fabric_time/tenure/pacing.rs)
+- [Checked domain arithmetic](../../../crates/molten-core/src/fabric_time/quantity/mod.rs)
 - [Technical companion](../README.md)

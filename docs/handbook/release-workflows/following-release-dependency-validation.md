@@ -65,5 +65,5 @@ The checked-in `floating-revision.ncl` fixture sets `immutable_revision` to `mai
 - [Floating-revision negative fixture](../../../config/release-dependencies/fixtures/negative/floating-revision.ncl)
 - [Profile export shell](../../../crates/molten-release-policy/src/declared.rs)
 - [Repository observer](../../../crates/molten-release-policy/src/observe.rs)
-- [Pure validator and report material](../../../crates/molten-core/src/release_dependency.rs)
+- [Pure validator and report material](../../../crates/molten-core/src/provenance/mod.rs)
 - [Flake release rails](../../../flake.nix)

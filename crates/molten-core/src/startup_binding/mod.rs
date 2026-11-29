@@ -1,9 +1,10 @@
 //! Exact-candidate admission. Authentication and byte measurement belong to the shell.
 
-pub mod closure;
-
-use alloc::string;
-use alloc::vec;
+mod lineage;
+// Facade for the internal `lineage` module.
+pub mod closure {
+    pub use super::lineage::*;
+}
 
 pub const SCHEMA: &str = "molten-node-source-binding-v1";
 pub const PRODUCER_PROFILE: &str = "molten-nix-source-binding-v1";
@@ -20,31 +21,31 @@ pub const REQUIRED_ROLES: [&str; 4] = [
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Artifact {
-    pub role: string::String,
-    pub content_ref: string::String,
+    pub role: alloc::string::String,
+    pub content_ref: alloc::string::String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Binding {
-    pub schema: string::String,
-    pub producer_profile: string::String,
-    pub executable_ref: string::String,
-    pub source_ref: string::String,
-    pub dependencies_ref: string::String,
-    pub toolchain_ref: string::String,
-    pub policy_ref: string::String,
-    pub profile_ref: string::String,
-    pub artifacts: vec::Vec<Artifact>,
+    pub schema: alloc::string::String,
+    pub producer_profile: alloc::string::String,
+    pub executable_ref: alloc::string::String,
+    pub source_ref: alloc::string::String,
+    pub dependencies_ref: alloc::string::String,
+    pub toolchain_ref: alloc::string::String,
+    pub policy_ref: alloc::string::String,
+    pub profile_ref: alloc::string::String,
+    pub artifacts: alloc::vec::Vec<Artifact>,
 }
 
 /// Selected independently of the untrusted evidence carrier.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Selection {
-    pub binding_ref: string::String,
-    pub policy_ref: string::String,
-    pub profile_ref: string::String,
+    pub binding_ref: alloc::string::String,
+    pub policy_ref: alloc::string::String,
+    pub profile_ref: alloc::string::String,
 }
 
 /// Facts supplied only after the shell verifies signatures and measures bytes.

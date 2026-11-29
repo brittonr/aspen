@@ -1,10 +1,10 @@
 //! Receiver-owned, bounded federation decisions. No effect or merge authority.
+mod lifecycle;
 mod model;
 mod planner;
-mod session;
+pub use lifecycle::*;
 pub use model::*;
 pub use planner::*;
-pub use session::*;
 
 #[cfg(test)]
 mod tests;

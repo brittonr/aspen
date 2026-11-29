@@ -1,10 +1,12 @@
+mod gate;
 mod model;
-mod preflight;
+mod outcome;
 mod transition;
 mod validation;
 
+pub use gate::*;
 pub use model::*;
-pub use preflight::*;
+pub use outcome::*;
 pub use transition::*;
 pub use validation::*;
 

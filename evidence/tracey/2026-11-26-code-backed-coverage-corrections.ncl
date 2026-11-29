@@ -75,6 +75,22 @@ let corrections | Corrections = {
       requirement_id = "molten.testing.traceability_code_backed_coverage",
       reason = "the inherited-debt guard that implements this requirement is implemented and verified in tools/, which never discharges coverage; the inherited-tracey-debt flake check verifies it",
     },
+    {
+      requirement_id = "molten.evidence_gates.ci_octet_and_cairn_hermetic",
+      reason = "accepted when close-ci-verification-blind-spots was archived; implemented and verified by scripts/ci-coverage.py, scripts/test_ci_coverage.py and the octet-workspace and cairn-validate-strict flake checks, whose markers do not discharge coverage",
+    },
+    {
+      requirement_id = "molten.testing.ci_workspace_member_coverage",
+      reason = "accepted when close-ci-verification-blind-spots was archived; implemented and verified by the nextest profiles, scripts/ci-coverage.py nextest-scope and junit-members, and the nextest-config and nextest flake checks, whose markers do not discharge coverage",
+    },
+    {
+      requirement_id = "molten.testing.feature_and_ignore_ci_accounting",
+      reason = "accepted when close-ci-verification-blind-spots was archived; implemented and verified by scripts/ci-coverage.py, nix/feature-matrix.nix and the feature-matrix and ci-coverage-audit flake checks, whose markers do not discharge coverage",
+    },
+    {
+      requirement_id = "molten.testing.molten_core_hegel_properties",
+      reason = "accepted when close-ci-verification-blind-spots was archived; the compiled Hegel suite carries the verify marker, but the presence audit that implements the requirement is scripts/ci-coverage.py hegel-coverage, whose markers do not discharge coverage",
+    },
   ],
   non_claims = [
     "original-manifests-rewritten",

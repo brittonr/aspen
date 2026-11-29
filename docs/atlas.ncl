@@ -174,7 +174,7 @@
       payload = {
         type = "ReceiveObservation",
         fields = [ "peer_identity", "peer_context_ref", "service_id", "alpn", "generation", "role" ],
-        source = "crates/molten-core/src/fabric_transport/receive.rs",
+        source = "crates/molten-core/src/fabric_transport/intake/mod.rs",
       },
       chapter = "networking",
     },

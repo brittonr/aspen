@@ -57,35 +57,32 @@ fn step(
     Option<Ledger>,
 ) {
     let within = |next: Option<u64>, maximum: u64| next.filter(|count| *count <= maximum);
-    // The drawn batch is at most MAX_EFFECT_BATCH, so it always fits; an impossible conversion denies.
-    let batch_count = usize::try_from(batch).ok();
-    match (kind, batch_count) {
-        (0, _) => (
+    match kind {
+        0 => (
             molten_core::system_extension::reserve_stream(envelope, usage),
             within(model.streams.checked_add(1), envelope.max_open_streams).map(|streams| Ledger { streams, ..model }),
         ),
-        (1, _) => (
+        1 => (
             molten_core::system_extension::release_stream(usage),
             model.streams.checked_sub(1).map(|streams| Ledger { streams, ..model }),
         ),
-        (2, _) => (
+        2 => (
             molten_core::system_extension::reserve_timer(envelope, usage),
             within(model.timers.checked_add(1), envelope.max_timers).map(|timers| Ledger { timers, ..model }),
         ),
-        (3, _) => (
+        3 => (
             molten_core::system_extension::release_timer(usage),
             model.timers.checked_sub(1).map(|timers| Ledger { timers, ..model }),
         ),
-        (4, Some(count)) => (
-            molten_core::system_extension::reserve_effect_requests(envelope, usage, count),
+        4 => (
+            molten_core::system_extension::reserve_effect_requests(envelope, usage, batch),
             within(model.effects.checked_add(batch), envelope.max_effect_requests)
                 .map(|effects| Ledger { effects, ..model }),
         ),
-        (_, Some(count)) => (
-            molten_core::system_extension::release_effect_requests(usage, count),
+        _ => (
+            molten_core::system_extension::release_effect_requests(usage, batch),
             model.effects.checked_sub(batch).map(|effects| Ledger { effects, ..model }),
         ),
-        (_, None) => (Err(Vec::new()), None),
     }
 }
 
@@ -131,11 +128,9 @@ fn hegel_reservations_are_conserved_within_the_envelope(tc: hegel::TestCase) {
     for _ in 0..model.timers {
         drained = drained.and_then(molten_core::system_extension::release_timer);
     }
-    let effects = usize::try_from(model.effects).ok();
     let drained = drained
         .ok()
-        .zip(effects)
-        .and_then(|(usage, effects)| molten_core::system_extension::release_effect_requests(usage, effects).ok());
+        .and_then(|usage| molten_core::system_extension::release_effect_requests(usage, model.effects).ok());
     let zero = molten_core::system_extension::ResourceUsage::default();
     assert_eq!(drained, Some(zero), "draining every reservation must return to zero");
     assert!(

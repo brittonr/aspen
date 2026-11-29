@@ -16,7 +16,7 @@ The checked [profile template](../../fabric-cryptographic-identity/profile-templ
 
 The adapter's `sign` signs the canonical domain bytes after handle admission. Its public outcome contains signature bytes and metadata, including purpose, generation, domain reference, payload reference, signer reference, verifier context, and signature reference. The outcome receives a separate canonical identity. Distinguish the three objects: the referenced payload, the signed domain, and the signature carrier. Their references are not interchangeable.
 
-During verification, the shell validates the supplied canonical carrier, parses the public key and signature, and calls the public key verifier over the expected domain bytes. It then supplies the observed cryptographic result to core admission. The core compares expected purpose, payload, signer, context, profile, and generation with the observation. These are complementary layers: core comparisons cannot establish that Ed25519 verification actually happened, while signature verification alone cannot establish that the caller selected the intended purpose or currentness context. See [verification mechanics](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs) and [core admission](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs).
+During verification, the shell validates the supplied canonical carrier, parses the public key and signature, and calls the public key verifier over the expected domain bytes. It then supplies the observed cryptographic result to core admission. The core compares expected purpose, payload, signer, context, profile, and generation with the observation. These are complementary layers: core comparisons cannot establish that Ed25519 verification actually happened, while signature verification alone cannot establish that the caller selected the intended purpose or currentness context. See [verification mechanics](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs) and [core admission](../../../crates/molten-core/src/fabric_crypto_identity/verdict.rs).
 
 ## Illustrative context substitution
 
@@ -43,4 +43,4 @@ Canonicalization excludes Rust layout, rendered diagnostics, and transport frami
 - [Production profile template](../../fabric-cryptographic-identity/profile-template.ncl)
 - [Canonical records and preimages](../../../src/fabric_crypto_identity/parts/canonical/p000/body.rs)
 - [Canonical reconstruction guards](../../../src/fabric_crypto_identity/file/parts/adapter/p003/body.rs)
-- [Core verification admission](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs)
+- [Core verification admission](../../../crates/molten-core/src/fabric_crypto_identity/verdict.rs)

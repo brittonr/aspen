@@ -34,20 +34,6 @@ fn small_build(profile: &ProllyProfile) -> MapBuild {
     build_map(profile, &entries).expect("small build")
 }
 
-/// A deterministic generator, so a failing case reproduces exactly.
-struct Generator(u64);
-
-impl Generator {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
-        self.0 >> 33
-    }
-
-    fn below(&mut self, bound: usize) -> usize {
-        usize::try_from(self.next() % u64::try_from(bound).expect("bound")).expect("index")
-    }
-}
-
 fn generated_edits(generator: &mut Generator, entries: &[SemanticEntry]) -> Vec<MapEdit> {
     let mut edits = Vec::new();
     let mut touched = std::collections::BTreeSet::new();
@@ -73,8 +59,8 @@ fn generated_edits(generator: &mut Generator, entries: &[SemanticEntry]) -> Vec<
             }
             _ => {
                 let candidate = small_entry(generator.below(SMALL_ENTRY_COUNT * 2) * 2 + 1, fill, length);
-                let exists = entries.iter().any(|entry| entry.key == candidate.key);
-                if !exists && touched.insert(candidate.key.clone()) {
+                let is_present = entries.iter().any(|entry| entry.key == candidate.key);
+                if !is_present && touched.insert(candidate.key.clone()) {
                     edits.push(MapEdit::Insert(candidate));
                 }
             }

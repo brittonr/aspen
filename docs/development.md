@@ -112,6 +112,11 @@ explicitly alongside source directories so `replay.command` retains their input
 selection. Include the owning `crates/*/src` directories for touched workspace
 packages. Missing scope inventory must remain a gate denial.
 
+The first `cargo octet check` takes `[workspace.metadata.octet] default_scope`, which
+lists every workspace member, so it checks the whole workspace and must report
+`Status: clean`. Every member is held at zero findings; see
+[CI workspace scope](distributed-testing.md#ci-workspace-scope).
+
 The strict gate is fail-closed: `warning-only` denies even when `cargo-octet` exits `0`, and `command.txt`, `status.json`, `summary.txt`, structured finding keys, object corpus receipts, and fingerprint evidence are bound by canonical refs in the Octet receipt. The dev shell provides `cargo-octet` from the catalogued `octet-toolchain` flake input (`OnixResearch/octet` `3f7abb641ee604f54629da415bc7686f89662065`, toolchain `nightly-2026-03-21`); an ambient `cargo-octet` elsewhere on `PATH` is not Octet evidence. That input is the root flake's only Octet pin: the focused `*-octet-deny-all` checks and the archived cutover evidence use it too, and `checks.governance-pins` rejects a second Octet, Cairn or ChaosControl revision (see [single governance pins](reproducible-dependencies.md#single-governance-pins)). The [nominal adoption record](../docs/nominal-authority-references.md#result-and-adoption-status) separates the approved focused acceptance from retained whole-core warning debt. The frozen verifier pilot retains its original Octet cohort in its own flake under `verification/verified-node-replication-pilot/`; see its [exact inputs](../docs/verified-node-replication-pilot.md#exact-inputs). The quarantine commands below are historical burn-down tooling: their example expiry dates have passed, and no baseline or review receipt admits current findings.
 
 The [2026-10-15 local source checkpoint](../docs/octet-burndown-handoff.md#current-source-checkpoint)

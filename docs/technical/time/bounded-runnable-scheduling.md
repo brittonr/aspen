@@ -4,7 +4,7 @@ Molten's scheduler separates admission of work, readiness, selection, and host w
 
 ## Three envelopes, not one queue size
 
-`RunnableKey` identifies a service, generation, and runnable occurrence. `RunnableState` records priority, enqueue sequence, wait turns, and one of five phases: ready, running, blocked, completed, or cancelled. `SchedulerState` carries the profile reference, generation, next enqueue sequence, choice sequence, and retained runnable states ([scheduler core](../../../crates/molten-core/src/fabric_time/scheduler/mod.rs)).
+`RunnableKey` identifies a service, generation, and runnable occurrence. `RunnableState` records priority, enqueue sequence, wait turns, and one of five phases: ready, running, blocked, completed, or cancelled. `SchedulerState` carries the profile reference, generation, next enqueue sequence, choice sequence, and retained runnable states ([scheduler core](../../../crates/molten-core/src/fabric_time/dispatch/mod.rs)).
 
 The relevant logical envelopes are distinct:
 
@@ -12,13 +12,13 @@ The relevant logical envelopes are distinct:
 - Ready work consumes `max_scheduler_queue_depth`.
 - Selected running work consumes `max_scheduler_concurrency`.
 
-An occurrence can stop consuming ready capacity without ceasing to be active. A blocked occurrence retains its active slot; so does a running occurrence. Completing or cancelling an occurrence releases its active slot and stamps it with a terminal sequence. `reclaim_terminal_history` then clears every terminal slot older than the newest `terminal_retention_limit` terminal entries. That limit is set from `max_runnables`. Retained lifetime history is therefore bounded by that window, separately from the active-work bound ([scheduler core](../../../crates/molten-core/src/fabric_time/scheduler/mod.rs)).
+An occurrence can stop consuming ready capacity without ceasing to be active. A blocked occurrence retains its active slot; so does a running occurrence. Completing or cancelling an occurrence releases its active slot and stamps it with a terminal sequence. `reclaim_terminal_history` then clears every terminal slot older than the newest `terminal_retention_limit` terminal entries. That limit is set from `max_runnables`. Retained lifetime history is therefore bounded by that window, separately from the active-work bound ([terminal-history reclamation](../../../crates/molten-core/src/fabric_time/dispatch/upkeep.rs)).
 
 ## Every path back to ready is admission
 
 The helper `ready_overload_action` is shared by new wake, blocked wake, and yield. Queue fullness is checked for all three. Only a genuinely new occurrence is additionally charged against the active-work bound. Under the admitted policy, denied readiness returns either `RejectedOverload` or `Backpressure`, with an unchanged next state.
 
-An existing occurrence can be woken only from blocked. Waking an already ready, running, completed, or cancelled occurrence yields `DuplicateRunnable`; it does not silently revive or reposition it. A successful blocked wake installs the supplied priority, takes a fresh checked enqueue sequence, and resets wait turns. Yield similarly requires running state and available ready capacity, then requeues the occurrence. These mechanics preserve atomicity: an unsuccessful transition does not partially free concurrency, change priority, or consume an enqueue position ([scheduler core](../../../crates/molten-core/src/fabric_time/scheduler/mod.rs)).
+An existing occurrence can be woken only from blocked. Waking an already ready, running, completed, or cancelled occurrence yields `DuplicateRunnable`; it does not silently revive or reposition it. A successful blocked wake installs the supplied priority, takes a fresh checked enqueue sequence, and resets wait turns. Yield similarly requires running state and available ready capacity, then requeues the occurrence. These mechanics preserve atomicity: an unsuccessful transition does not partially free concurrency, change priority, or consume an enqueue position ([command staging](../../../crates/molten-core/src/fabric_time/dispatch/staging.rs)).
 
 `ExtensionTimeContext` adds service identity, admitted port-profile, and extension resource checks. Its blocked-resume path intentionally avoids charging the extension's active envelope twice. This outer boundary does not replace the shared ready-capacity law ([extension shell](../../../src/fabric_time/shell.rs)).
 
@@ -50,7 +50,7 @@ Suggested review exercises reproduce the saturation scenario, verify unchanged d
 
 - [Fabric-time scheduler and capacity contract](../../fabric-time-scheduler-runtime.md)
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
-- [Runnable state machine and choice ordering](../../../crates/molten-core/src/fabric_time/scheduler/mod.rs)
+- [Runnable state machine](../../../crates/molten-core/src/fabric_time/dispatch/staging.rs) and [choice ordering](../../../crates/molten-core/src/fabric_time/dispatch/ranking.rs)
 - [System-extension scheduler admission](../../../src/fabric_time/shell.rs)
 - [Fallible capacity reservation shell](../../../src/fabric_time/capacity/mod.rs)
 - [Technical companion](../README.md)

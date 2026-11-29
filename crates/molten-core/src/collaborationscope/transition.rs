@@ -141,10 +141,13 @@ pub fn mutation_policies(state: &State, mutation: &Mutation) -> Result<Vec<crate
     Ok(policies)
 }
 
-fn add_scope_policies(policies: &mut Vec<crate::nominal::PolicyRef>, scope: &CollaborationScope) {
-    policies.push(scope.policy.clone());
+fn add_scope_policies(
+    policies: &mut impl crate::accumulate::VecSink<crate::nominal::PolicyRef>,
+    scope: &CollaborationScope,
+) {
+    policies.push_item(scope.policy.clone());
     if let Some(floor) = &scope.organization_floor {
-        policies.push(floor.clone());
+        policies.push_item(floor.clone());
     }
 }
 

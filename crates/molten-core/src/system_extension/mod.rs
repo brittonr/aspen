@@ -4,16 +4,43 @@
 //! environment, or persistence effects. The outer `molten` crate owns callback
 //! invocation and canonical Preserves evidence.
 
-mod dispatch;
-mod facade;
-mod generation;
-mod lifecycle;
-mod manifest;
+// Module files live in per-topic directories; each module name avoids the words of the items it
+// defines.
+#[path = "supervision/budget.rs"]
+mod budget;
+#[path = "manifest/checks.rs"]
+mod checks;
+#[path = "recovery/cohort.rs"]
+mod cohort;
+#[path = "generation/mod.rs"]
+mod epoch;
+#[path = "manifest/intake.rs"]
+mod intake;
+#[path = "supervision/ledger.rs"]
+mod ledger;
 mod native_host;
-mod readmission;
-mod recovery;
-mod recoveryplan;
-mod supervision;
+#[path = "recovery/planner.rs"]
+mod planner;
+#[path = "callback/ports.rs"]
+mod ports;
+#[path = "supervision/probe.rs"]
+mod probe;
+#[path = "recovery/redelivery.rs"]
+mod redelivery;
+#[path = "callback/results.rs"]
+mod results;
+#[path = "callback/routing.rs"]
+mod routing;
+#[path = "lifecycle/stages.rs"]
+mod stages;
+#[path = "lifecycle/stepper.rs"]
+mod stepper;
+#[path = "manifest/upgrade.rs"]
+mod upgrade;
+#[path = "facade/mod.rs"]
+mod veneer;
+#[path = "supervision/verdicts.rs"]
+mod verdicts;
 
 #[cfg(test)]
 mod hostingtests;
@@ -24,18 +51,24 @@ mod recoverytests;
 #[cfg(test)]
 mod tests;
 
-pub use dispatch::*;
-pub use facade::*;
-pub use generation::Generation;
-pub use generation::Incarnation;
-pub use lifecycle::*;
-pub use manifest::*;
-pub use native_host::admit_native_effect_output as admit_materialized_native_effect_output;
+pub use budget::*;
+pub use cohort::*;
+pub use epoch::Generation;
+pub use epoch::Incarnation;
+pub use intake::*;
+pub use ledger::*;
 pub use native_host::*;
-pub use readmission::*;
-pub use recovery::*;
-pub use recoveryplan::*;
-pub use supervision::*;
+pub use planner::*;
+pub use ports::*;
+pub use probe::*;
+pub use redelivery::*;
+pub use results::*;
+pub use routing::*;
+pub use stages::*;
+pub use stepper::*;
+pub use upgrade::*;
+pub use veneer::*;
+pub use verdicts::*;
 
 pub const SYSTEM_EXTENSION_MANIFEST_SCHEMA: &str = "molten.system-extension.manifest.v1";
 pub const SYSTEM_EXTENSION_LIFECYCLE_SCHEMA: &str = "molten.system-extension.lifecycle.v2";

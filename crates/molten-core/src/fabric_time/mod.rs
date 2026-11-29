@@ -4,26 +4,24 @@
 //! outer runtime shell. This module accepts explicit values and returns bounded
 //! deterministic transitions.
 
-mod domain;
-mod entropy;
-mod lease;
-mod profile;
-mod reservation;
-mod scheduler;
-mod timer;
+mod admission;
+mod alarm;
+mod booking;
+mod dispatch;
+mod quantity;
+mod randomness;
+mod tenure;
 
-#[cfg(test)]
-mod reservation_tests;
 #[cfg(test)]
 mod tests;
 
-pub use domain::*;
-pub use entropy::*;
-pub use lease::*;
-pub use profile::*;
-pub use reservation::*;
-pub use scheduler::*;
-pub use timer::*;
+pub use admission::*;
+pub use alarm::*;
+pub use booking::*;
+pub use dispatch::*;
+pub use quantity::*;
+pub use randomness::*;
+pub use tenure::*;
 
 pub const FABRIC_TIME_PROFILE_SCHEMA: &str = "molten.fabric-time.profile.v1";
 pub const FABRIC_TIME_OBSERVATION_SCHEMA: &str = "molten.fabric-time.observation.v1";

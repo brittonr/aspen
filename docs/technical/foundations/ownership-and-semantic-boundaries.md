@@ -18,7 +18,7 @@ Retention's [destructive admission](../../../crates/molten-retention-core/src/sc
 
 ## Worked failure scenario: a plugin requesting storage ownership
 
-Consider an illustrative sandboxed plugin that labels an operation as a durable-state service and requests `DurableState` plus `ProtocolOwnership`. The operation's spelling is irrelevant to its tier. In the [tier validator](../../../crates/molten-core/src/fabric/tier.rs), both authorities require `SystemExtension`; the test `sandboxed_plugin_cannot_gain_system_authority_from_operation_shape` exercises this denial.
+Consider an illustrative sandboxed plugin that labels an operation as a durable-state service and requests `DurableState` plus `ProtocolOwnership`. The operation's spelling is irrelevant to its tier. In the [tier validator](../../../crates/molten-core/src/fabric/privilege.rs), both authorities require `SystemExtension`; the test `sandboxed_plugin_cannot_gain_system_authority_from_operation_shape` exercises this denial.
 
 Changing the request's tier is not enough. A system-extension request also needs the six declared evidence categories: manifest, policy pass, provenance pass, explicit port bindings, resource grants, and lifecycle admission. The validator checks category presence, bounds, duplicates, and tier compatibility, then sorts accepted authority and evidence vectors. Its in-memory result is not the canonical encoding of those facts, nor does enumeration presence independently verify the underlying receipts.
 
@@ -45,5 +45,5 @@ This article does not establish full crate extraction, backend durability, servi
 - [Distributed-system fabric ownership](../../distributed-system-fabric.md)
 - [Modularity boundary inventory](../../modularity-boundaries.md)
 - [Retention destructive admission](../../../crates/molten-retention-core/src/screen/gatekeeper.rs)
-- [Extension tier validator and negative tests](../../../crates/molten-core/src/fabric/tier.rs)
+- [Extension tier validator and negative tests](../../../crates/molten-core/src/fabric/privilege.rs)
 - [Current core dependency manifest](../../../crates/molten-core/Cargo.toml)

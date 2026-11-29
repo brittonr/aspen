@@ -30,13 +30,13 @@
     "revision": "9842cc6453a00ed943a866549bb4307c8502d575",
     "uncovered": 1930
   },
-  "referenced": 1204,
+  "referenced": 1208,
   "requirement_root": ".cairn/specs",
-  "requirements": 3177,
+  "requirements": 3181,
   "scanner": "tools/tracey/inherited_debt_guard.rs",
   "schema": "molten.inherited-tracey-debt-baseline.v2",
   "uncompiled_marker_files": 0,
-  "uncovered": 2459,
+  "uncovered": 2463,
   "uncovered_list": "evidence/tracey/inherited-debt-baseline.txt",
-  "uncovered_list_blake3": "68e7923e66e85f7c44ddf09629abf2e5322790748db5543159b53a2a43fd75db"
+  "uncovered_list_blake3": "efad5e6703836ac561f669880d804e74023b8ce944f094120235a4181daf3a2b"
 }

@@ -48,20 +48,20 @@ let metadata | ClassificationMetadata = {
   classification_base_revision = "bfb7a7f4a1d19bc81a11624d019e7c183d5fdadc",
   baseline = {
     path = "evidence/tracey/inherited-debt-baseline.txt",
-    blake3 = "68e7923e66e85f7c44ddf09629abf2e5322790748db5543159b53a2a43fd75db",
-    entries = 2459,
+    blake3 = "efad5e6703836ac561f669880d804e74023b8ce944f094120235a4181daf3a2b",
+    entries = 2463,
   },
   inventory = {
     path = "evidence/tracey/inherited-debt-classification.tsv",
-    blake3 = "31c68eb84b2da2a96795c6eb2e68d9558b192570e6c97ede7ae3df26bfff2c2e",
+    blake3 = "65cee3fa8c1ce95f18edf574f08aeb796a62bf22d0306b9a35e79d7ec6edc46c",
     summary_path = "evidence/tracey/inherited-debt-classification.md",
-    summary_blake3 = "35245c68d70ea0b10a8b52f944571aef7288e3c27b6bc2c38203619c6400cdf7",
-    entries = 2459,
+    summary_blake3 = "656211012388358f1c2209d5238c21b743a1701250c82815bdb02765df7cc8d8",
+    entries = 2463,
     specification_groups = 81,
-    source_area_groups = 201,
+    source_area_groups = 202,
   },
   classes = {
-    accepted_implementation_unestablished = 2459,
+    accepted_implementation_unestablished = 2463,
     implemented_missing_marker = 0,
     renamed_or_replaced = 0,
     obsolete_or_invalid = 0,
@@ -74,8 +74,8 @@ let metadata | ClassificationMetadata = {
     },
     {
       requirement_id = "molten.evidence.valence_stack_adapter.docs",
-      implementation_path = "crates/molten-core/src/stack.rs",
-      verification_path = "crates/molten-core/src/stack.rs",
+      implementation_path = "crates/molten-core/src/stack/mod.rs",
+      verification_path = "crates/molten-core/src/stack/tests.rs",
     },
     {
       requirement_id = "molten.testing.receipt_driven_traceability.coverage_derivation",

@@ -693,6 +693,7 @@ molten.evidence.valence_stack_adapter.validation
 molten.evidence_chain_state_machine_proof.checkpoint_anchor_preservation
 molten.evidence_chain_state_machine_proof.gap_fork_denial
 molten.evidence_chain_state_machine_proof.head_transition_continuity
+molten.evidence_gates.ci_octet_and_cairn_hermetic
 molten.external_live_pilot_soak.decision_receipt
 molten.external_live_pilot_soak.evidence_bundle
 molten.external_live_pilot_soak.negative_denials
@@ -2023,6 +2024,7 @@ molten.testing.capability_context.validation
 molten.testing.capability_context.validation.stale
 molten.testing.capability_context.validation.tampered_grant
 molten.testing.capability_qualification.diagnostic_output
+molten.testing.ci_workspace_member_coverage
 molten.testing.cli_surface
 molten.testing.cli_surface.local_run
 molten.testing.cluster_cli.fail_closed_negatives
@@ -2066,6 +2068,7 @@ molten.testing.distributed_simulation.generated_repro_seed
 molten.testing.distributed_simulation.property_invariants
 molten.testing.distributed_simulation.run_receipts
 molten.testing.distributed_simulation.simulator_core
+molten.testing.feature_and_ignore_ci_accounting
 molten.testing.first_divergence_reports
 molten.testing.first_divergence_reports.effect_response
 molten.testing.fixture_adapters
@@ -2131,6 +2134,7 @@ molten.testing.modularity.fixtures
 molten.testing.modularity.harness_layers
 molten.testing.modularity.pure_gate_decisions
 molten.testing.modularity.runtime_boundary
+molten.testing.molten_core_hegel_properties
 molten.testing.molten_core_no_std_ci_gate
 molten.testing.multinode.cross_node_reconciliation_gate
 molten.testing.multinode.declarative_scenario_fixtures

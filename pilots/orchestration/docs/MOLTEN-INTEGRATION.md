@@ -44,7 +44,7 @@ removing the guards. No GitHub write was performed for this delivery.
 
 Current mainline uses `DistributedSchedulerOperation::Complete::assignment_token`,
 derived from job, owner and lease epoch, and rejects a stale token before completing
-the job (`crates/molten-core/src/fabric_simulation/reference.rs`). Replacing that
+the job (`crates/molten-core/src/fabric_simulation/builtin/lease.rs`). Replacing that
 contract with the historical overlay's `lease_epoch` field would be a regression in
 API compatibility, not a required pilot dependency. The guarded installer remains
 unchanged in the source bundle. Its default mode is the dry-run check; the delivered

@@ -20,7 +20,7 @@ These are local evaluator rules. A syntactically valid shutdown evidence referen
 
 ## Fabric registration adds service and generation scope
 
-The fabric `ProtocolDescriptor` binds protocol/version, ALPN, extension/service identity, generation, framing, requested capabilities, listener limits, cleanup policy, registration authority, and profile. [Registration and transfer](../../../crates/molten-core/src/fabric_transport/transition.rs) reject duplicate ALPN ownership and conflicting protocol/version identity. A transfer retains protocol/version, extension, service, and registration authority while advancing generation and supplying cleanup evidence.
+The fabric `ProtocolDescriptor` binds protocol/version, ALPN, extension/service identity, generation, framing, requested capabilities, listener limits, cleanup policy, registration authority, and profile. [Registration and transfer](../../../crates/molten-core/src/fabric_transport/transition/registry.rs) reject duplicate ALPN ownership and conflicting protocol/version identity. A transfer retains protocol/version, extension, service, and registration authority while advancing generation and supplying cleanup evidence.
 
 This identity structure is stronger than checking that two peers present the same ALPN string, but it remains a transport contract. Matching ALPN does not establish application-level schema negotiation, semantic compatibility, durable processing, or permission to execute node-control operations. A descriptor's framing profile also describes admitted bounds; it is not a claim about Rust object layout or an invitation to serialize native memory.
 
@@ -48,5 +48,5 @@ An ALPN receipt is routing evidence only. It cannot stand in for provenance, sou
 - [Peer session transition relation](../../peer-session-transition-relation.md)
 - [Canonical registry entries and validation](../../../src/node/parts/iroh/p006/body.rs)
 - [Router admission and mutation](../../../src/node/parts/iroh/p001/body.rs)
-- [Fabric registration and transfer](../../../crates/molten-core/src/fabric_transport/transition.rs)
+- [Fabric registration and transfer](../../../crates/molten-core/src/fabric_transport/transition/registry.rs)
 - [Router behavioral tests](../../../src/node/parts/iroh/tests/m000/p000/body.rs)

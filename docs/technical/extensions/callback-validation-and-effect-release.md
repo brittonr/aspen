@@ -4,7 +4,7 @@ A successful executor return is an untrusted outcome to validate, not permission
 
 ## Admission precedes invocation
 
-The deterministic core receives a `CallbackEvent`, not an ambient execution context. Its fields include callback kind, generation, event and optional payload references, accounted bytes, logical tick, deadline, and cancellation. `plan_callback_dispatch` rejects undeclared or phase-inappropriate callbacks, stale generations, malformed references, missing or expired deadlines, deadlines beyond the manifest envelope, and cancellation before producing an invocation. Resource admission can instead return a non-scheduling decision with no invocation. These mechanics are explicit in [dispatch](../../../crates/molten-core/src/system_extension/dispatch.rs).
+The deterministic core receives a `CallbackEvent`, not an ambient execution context. Its fields include callback kind, generation, event and optional payload references, accounted bytes, logical tick, deadline, and cancellation. `plan_callback_dispatch` rejects undeclared or phase-inappropriate callbacks, stale generations, malformed references, missing or expired deadlines, deadlines beyond the manifest envelope, and cancellation before producing an invocation. Resource admission can instead return a non-scheduling decision with no invocation. These mechanics are explicit in [dispatch](../../../crates/molten-core/src/system_extension/callback/routing.rs).
 
 Logical deadline validation is not an operating-system timeout. For example, the inspected comparison treats a deadline strictly less than the supplied logical tick as expired. Whether process execution stops within a physical duration belongs to the execution adapter and profile. Conflating these clocks would overstate what the pure dispatch law establishes.
 
@@ -47,7 +47,7 @@ Canonical receipts bind observations and admitted values; they neither grant new
 - [System-extension runtime](../../system-extension-runtime.md)
 - [Native system-extension host](../../native-system-extension-host.md)
 - [Plugin lifecycle FSM](../../plugin-lifecycle-fsm.md)
-- [Core callback and effect validators](../../../crates/molten-core/src/system_extension/dispatch.rs)
+- [Core callback and effect validators](../../../crates/molten-core/src/system_extension/callback/)
 - [Host outcome admission ordering](../../../src/system_extension/parts/host/p001/body.rs)
 - [Approved-effect routing](../../../src/system_extension/parts/host/p002/body.rs)
 - [Core callback regression cases](../../../crates/molten-core/src/system_extension/tests.rs)

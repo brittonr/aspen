@@ -1,6 +1,6 @@
 //! Shell behavior: registry-backed install, the fixture, ledger and catalog classification,
 //! checked-in exports, and text round trips. Refs are pinned against the base-checkout capture
-//! (commit `493563368`, `src/parity_capture/plugin.rs`).
+//! (commit `493563368`, a throwaway `parity_capture/plugin.rs` module in that checkout).
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 
 use molten_catalog_upgrades_core::*;

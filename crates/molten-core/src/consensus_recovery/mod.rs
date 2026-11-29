@@ -14,17 +14,17 @@
     reason = "the pure core constructs bounded recovery decisions and local collections, never infrastructure adapters"
 )]
 
-mod admission;
-mod progress;
-mod receipt;
-mod reconcile;
-mod repair;
+mod campaign;
+mod liveness;
+mod resync;
+mod triage;
+mod vetting;
 
-pub use admission::*;
-pub use progress::*;
-pub use receipt::*;
-pub use reconcile::*;
-pub use repair::*;
+pub use campaign::*;
+pub use liveness::*;
+pub use resync::*;
+pub use triage::*;
+pub use vetting::*;
 
 #[cfg(test)]
 mod tests;

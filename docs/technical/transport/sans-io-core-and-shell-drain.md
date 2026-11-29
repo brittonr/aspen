@@ -20,7 +20,7 @@ As the [ALPN contract](../../iroh-alpn-routing-registry.md) emphasizes, routing 
 
 ## There are two drain levels
 
-In the [base transport relation](../../../crates/molten-core/src/fabric_transport/transition.rs), `BeginDrain` marks the registration draining and changes matching live sessions to the draining phase. Opening a new session then denies because the registration is no longer active. `CleanupListener` requires the correct scope, a cleanup evidence reference, draining registration state, and no nonterminal session in that ALPN/generation cohort. On success, it removes the registration.
+In the [base transport relation](../../../crates/molten-core/src/fabric_transport/transition/registry.rs), `BeginDrain` marks the registration draining and changes matching live sessions to the draining phase. Opening a new session then denies because the registration is no longer active. `CleanupListener` requires the correct scope, a cleanup evidence reference, draining registration state, and no nonterminal session in that ALPN/generation cohort. On success, it removes the registration.
 
 The cross-process listener has a separate lifecycle state and a real endpoint. Its `drain_and_close` method begins drain, checks that `active_sessions` is zero, applies the close command, awaits `endpoint.close()`, begins cleanup, constructs cleanup evidence, and completes cleanup. Importantly, this method rejects an active-session count rather than autonomously waiting for or cancelling all sessions. The runtime contract's requirement that active sessions reach terminal state is a precondition to successful closure here, not a hidden background draining scheduler.
 
@@ -36,7 +36,7 @@ At the shell level, calling `drain_and_close` while `active_sessions` remains no
 
 ## Verification and limits
 
-Suggested review follows ordering rather than just final flags: readiness before export; drain before refusal of new sessions; terminal session accounting before close; awaited endpoint close before cleanup completion. The existing [transport tests](../../../crates/molten-core/src/fabric_transport/tests.rs) exercise refusal of new sessions during drain and denial of premature cleanup. They were inspected, not run for this article.
+Suggested review follows ordering rather than just final flags: readiness before export; drain before refusal of new sessions; terminal session accounting before close; awaited endpoint close before cleanup completion. The existing [transport tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs) exercise refusal of new sessions during drain and denial of premature cleanup. They were inspected, not run for this article.
 
 For live evidence, the runtime document describes the distinct-process runner and offline verifier. A useful future exercise is to inspect both child terminal artifacts and parent-observed process evidence, rather than treating a same-process loopback as distributed proof. This is suggested verification, not an execution report.
 
@@ -48,7 +48,7 @@ No automatic retry, consensus, durable delivery, or exactly-once semantics emerg
 - [Fabric transport session runtime](../../fabric-transport-session-runtime.md)
 - [Iroh ALPN routing registry](../../iroh-alpn-routing-registry.md)
 - [Pure transport module boundary](../../../crates/molten-core/src/fabric_transport/mod.rs)
-- [Drain and cleanup transition laws](../../../crates/molten-core/src/fabric_transport/transition.rs)
+- [Drain and cleanup transition laws](../../../crates/molten-core/src/fabric_transport/transition/registry.rs)
 - [Deterministic adapter and fault observations](../../../src/fabric_transport/parts/adapters/p000/body.rs)
 - [Cross-process listener readiness and close](../../../src/fabric_transport/cross_process/iroh/parts/shell/p001/body.rs)
-- [Transport drain tests](../../../crates/molten-core/src/fabric_transport/tests.rs)
+- [Transport drain tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs)

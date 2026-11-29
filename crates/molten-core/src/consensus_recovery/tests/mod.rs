@@ -1,10 +1,8 @@
-use std::collections::BTreeSet;
-
 use super::*;
 
-mod progress;
-mod reconcile;
-mod repair;
+mod liveness;
+mod resync;
+mod triage;
 
 const INDEX: u64 = 7;
 const SELF: &str = "node-a";
@@ -16,7 +14,7 @@ fn entry(term: u64, label: &str) -> EntryIdentity {
     }
 }
 
-fn voters() -> BTreeSet<String> {
+fn voters() -> std::collections::BTreeSet<String> {
     ["node-a", "node-b", "node-c"].into_iter().map(ToString::to_string).collect()
 }
 

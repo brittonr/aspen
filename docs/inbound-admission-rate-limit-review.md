@@ -7,7 +7,7 @@ and Kiln consumer execution is still required for cross-host qualification.
 ## Admission boundary
 
 The pure gate lives in
-[`crates/molten-core/src/fabric_transport/receive.rs`](../crates/molten-core/src/fabric_transport/receive.rs).
+[`crates/molten-core/src/fabric_transport/intake/mod.rs`](../crates/molten-core/src/fabric_transport/intake/mod.rs).
 The direct shell must preserve this order:
 
 1. Capture the actual incoming IP address, not an endpoint descriptor's claimed
@@ -31,7 +31,7 @@ transport protections and deployment controls, not this application gate.
 ### Existing reference path is not a resolver
 
 The prior review found no Aspen per-source rate limit. Its existing
-[`PeerIdentityRefs::has_service_authority` and `validate_peer`](../crates/molten-core/src/fabric_transport/mod.rs)
+[`PeerIdentityRefs::has_service_authority`](../crates/molten-core/src/fabric_transport/model/ledger.rs) and [`validate_peer`](../crates/molten-core/src/fabric_transport/validation.rs)
 check presence and canonical syntax of separate refs; they do not fetch or
 verify the referenced membership, application principal, trust decision, or
 capability. The legacy loopback

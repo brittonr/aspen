@@ -43,44 +43,146 @@ mod no_std_prelude {
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+pub mod accumulate;
 pub mod addressable_actor;
+#[path = "fabric_time/mod.rs"]
+mod clockwork;
 #[path = "cluster/harness.rs"]
 pub mod cluster_harness;
-pub mod codec;
+// `codec` republishes the internal `intake` module.
+pub mod codec {
+    pub use super::intake::*;
+}
 #[path = "collaborationscope/mod.rs"]
-pub mod collaboration_scope;
+mod tenancy;
+// Internal module: tenancy.
+pub mod collaboration_scope {
+    pub use super::tenancy::*;
+}
 pub mod committed_stream;
-pub mod compute_capacity;
-pub mod consensus_recovery;
+#[path = "compute_capacity/mod.rs"]
+mod provisioning;
+// Internal module: `provisioning`.
+pub mod compute_capacity {
+    pub use super::provisioning::*;
+}
+#[path = "fabric_transport/mod.rs"]
+mod conduit;
+// `consensus_recovery` republishes the internal `salvage` mount.
+#[path = "consensus_recovery/mod.rs"]
+mod salvage;
+pub mod consensus_recovery {
+    pub use super::salvage::*;
+}
+#[path = "content_store_adapter/mod.rs"]
+mod blobgate;
 pub mod content_replication;
-pub mod content_store_adapter;
+// Internal module: blobgate.
+pub mod content_store_adapter {
+    pub use super::blobgate::*;
+}
 pub mod coordination_delivery;
 pub mod dag_sync;
+#[path = "stack/mod.rs"]
+mod ensemble;
 #[cfg(feature = "executable-extents")]
 pub mod executable_extent;
-pub mod fabric;
-pub mod fabric_crypto_identity;
-pub mod fabric_durability;
+#[path = "fabric/mod.rs"]
+mod loom;
+// `fabric` republishes the internal `loom` module.
+pub mod fabric {
+    pub use super::loom::*;
+}
+#[path = "fabric_crypto_identity/mod.rs"]
+mod notary;
+// Public facade over the internal `notary` module.
+pub mod fabric_crypto_identity {
+    pub use super::notary::*;
+}
+// `fabric_durability` republishes the internal `permanence` mount.
+#[path = "fabric_durability/mod.rs"]
+mod permanence;
+pub mod fabric_durability {
+    pub use super::permanence::*;
+}
 pub mod fabric_execution;
-pub mod fabric_membership;
-pub mod fabric_observability;
-pub mod fabric_simulation;
-pub mod fabric_time;
-pub mod fabric_transport;
+#[path = "fabric_membership/mod.rs"]
+mod roster;
+// Public facade over the internal `roster` module.
+pub mod fabric_membership {
+    pub use super::roster::*;
+}
+#[path = "fabric_observability/mod.rs"]
+mod monitoring;
+// Internal module: `monitoring`.
+pub mod fabric_observability {
+    pub use super::monitoring::*;
+}
+#[path = "fabric_simulation/mod.rs"]
+mod sandbox;
+// `fabric_simulation` republishes the internal `sandbox` module.
+pub mod fabric_simulation {
+    pub use super::sandbox::*;
+}
+// Facade for the internal `clockwork` mount.
+pub mod fabric_time {
+    pub use super::clockwork::*;
+}
+// Public facade for the internal `conduit` module.
+pub mod fabric_transport {
+    pub use super::conduit::*;
+}
 pub mod federation;
 #[cfg(feature = "std")]
-pub mod live_binding;
-pub mod marble_store;
+#[path = "live_binding/mod.rs"]
+mod hotswap;
+#[path = "codec.rs"]
+mod intake;
+// Facade for the internal `hotswap` mount.
+#[cfg(feature = "std")]
+pub mod live_binding {
+    pub use super::hotswap::*;
+}
+#[path = "startup_binding/mod.rs"]
+mod candidacy;
+#[path = "marble_store/mod.rs"]
+mod quarry;
+// Internal module: quarry.
+pub mod marble_store {
+    pub use super::quarry::*;
+}
 pub mod node_ingress;
 pub mod nominal;
 pub mod outside_in;
 pub mod planning;
 pub mod prolly_map;
-pub mod protocol_oracle;
-pub mod release_dependency;
-pub mod stack;
-pub mod startup_binding;
-pub mod system_extension;
+// `protocol_oracle` republishes the internal `arbiter` mount.
+#[path = "protocol_oracle/mod.rs"]
+mod arbiter;
+pub mod protocol_oracle {
+    pub use super::arbiter::*;
+}
+// `release_dependency` republishes the internal `provenance` module.
+mod provenance;
+pub mod release_dependency {
+    pub use super::provenance::*;
+}
+// `stack` republishes the internal `ensemble` module.
+pub mod stack {
+    pub use super::ensemble::*;
+}
+// Facade for the internal `candidacy` mount.
+pub mod startup_binding {
+    pub use super::candidacy::*;
+}
+// Internal module `sysext` holds the system-extension cores; `system_extension` republishes it.
+#[path = "system_extension/mod.rs"]
+mod sysext;
+pub mod system_extension {
+    pub use super::sysext::*;
+}
+#[path = "world_witness/mod.rs"]
+mod testimony;
 pub mod world_benchmark;
 #[cfg(feature = "std")]
 pub mod world_branch_authority;
@@ -96,7 +198,10 @@ pub mod world_promotion;
 pub mod world_replay;
 pub mod world_snapshot;
 pub mod world_state_oracle;
-pub mod world_witness;
+// Internal module: testimony.
+pub mod world_witness {
+    pub use super::testimony::*;
+}
 
 pub mod prelude {
     pub use crate::codec::CodecIssue;

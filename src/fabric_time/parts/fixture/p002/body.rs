@@ -145,16 +145,15 @@ pub(super) fn retry_events(
     policy: RetryPolicy,
     jitter: Option<u64>,
 ) -> crate::error::Result<[Event; RETRY_EVENT_COUNT]> {
-    let retry = plan_retry(
-        &profile.profile,
-        FIXTURE_GENERATION,
-        "fixture-retry",
-        FIXTURE_GENERATION,
+    let retry = plan_retry(&profile.profile, RetryInput {
+        active_generation: FIXTURE_GENERATION,
+        subject_id: "fixture-retry",
+        generation: FIXTURE_GENERATION,
         now,
         attempt,
         policy,
-        jitter,
-    )
+        entropy_jitter_ticks: jitter,
+    })
     .map_err(|error| core_error("plan fixture retry", error))?;
     let deadline = named_event(EventHeader {
         profile_ref: &profile.profile_ref,

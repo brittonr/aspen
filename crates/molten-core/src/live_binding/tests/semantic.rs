@@ -1,17 +1,10 @@
-use kamacite_core::CompatibilityContext;
-use kamacite_core::Identity;
-use kamacite_core::IdentityDomain;
-use kamacite_core::SEMANTIC_OPERATION_COMPATIBILITY_SCHEMA_VERSION;
-use kamacite_core::SemanticOperationCompatibility;
-use kamacite_core::compute_identity;
-
 use super::super::*;
 
-fn operation(value: &[u8]) -> Identity {
-    compute_identity(IdentityDomain::EffectOperation, value)
+fn operation(value: &[u8]) -> kamacite_core::Identity {
+    kamacite_core::compute_identity(kamacite_core::IdentityDomain::EffectOperation, value)
 }
 
-fn surfaces(identity: &Identity) -> SemanticSurfaceBindings {
+fn surfaces(identity: &kamacite_core::Identity) -> SemanticSurfaceBindings {
     SemanticSurfaceBindings {
         manifest: identity.clone(),
         handler_binding: identity.clone(),
@@ -30,23 +23,26 @@ fn surfaces(identity: &Identity) -> SemanticSurfaceBindings {
 }
 
 fn compatibility(
-    source: &Identity,
-    target: &Identity,
-    contexts: Vec<CompatibilityContext>,
-) -> SemanticOperationCompatibility {
-    SemanticOperationCompatibility {
-        schema_version: SEMANTIC_OPERATION_COMPATIBILITY_SCHEMA_VERSION,
+    source: &kamacite_core::Identity,
+    target: &kamacite_core::Identity,
+    contexts: Vec<kamacite_core::CompatibilityContext>,
+) -> kamacite_core::SemanticOperationCompatibility {
+    kamacite_core::SemanticOperationCompatibility {
+        schema_version: kamacite_core::SEMANTIC_OPERATION_COMPATIBILITY_SCHEMA_VERSION,
         source_operation_identity: source.clone(),
         target_operation_identity: target.clone(),
         allowed_contexts: contexts,
-        supporting_refs: vec![compute_identity(IdentityDomain::Source, b"reviewed-source")],
+        supporting_refs: vec![kamacite_core::compute_identity(
+            kamacite_core::IdentityDomain::Source,
+            b"reviewed-source",
+        )],
         diagnostics: Vec::new(),
         non_claims: vec!["directional compatibility is not semantic equivalence".to_string()],
     }
 }
 
 #[test]
-fn exact_semantic_identity_crosses_every_runtime_surface() {
+fn exact_operation_identity_crosses_every_runtime_surface() {
     let declared = operation(b"declared-operation");
     let all_surfaces = surfaces(&declared);
     assert!(validate_semantic_surfaces(&declared, &all_surfaces).is_ok());
@@ -72,7 +68,7 @@ fn behavior_drift_name_fallback_and_wrong_domain_fail_closed() {
         DeployDiagnostic::SemanticHandlerMismatch
     ]);
 
-    let name_only = compute_identity(IdentityDomain::CanonicalValue, b"display-name");
+    let name_only = kamacite_core::compute_identity(kamacite_core::IdentityDomain::CanonicalValue, b"display-name");
     assert!(validate_exact_handler(&declared, &name_only, &surfaces(&declared)).is_err());
 }
 
@@ -80,12 +76,12 @@ fn behavior_drift_name_fallback_and_wrong_domain_fail_closed() {
 fn replay_compatibility_is_directional_and_never_authorizes_live_use() {
     let source = operation(b"source-operation");
     let target = operation(b"target-operation");
-    let artifact = compatibility(&source, &target, vec![CompatibilityContext::Replay]);
+    let artifact = compatibility(&source, &target, vec![kamacite_core::CompatibilityContext::Replay]);
     let admitted = admit_directional_compatibility(&SemanticCompatibilityAdmissionInput {
         compatibility: artifact.clone(),
         source_operation: source.clone(),
         target_operation: target.clone(),
-        context: CompatibilityContext::Replay,
+        context: kamacite_core::CompatibilityContext::Replay,
         molten_policy_admitted: true,
         capability_admitted: true,
         provenance_admitted: true,
@@ -99,7 +95,7 @@ fn replay_compatibility_is_directional_and_never_authorizes_live_use() {
         compatibility: artifact.clone(),
         source_operation: target.clone(),
         target_operation: source.clone(),
-        context: CompatibilityContext::Replay,
+        context: kamacite_core::CompatibilityContext::Replay,
         molten_policy_admitted: true,
         capability_admitted: true,
         provenance_admitted: true,
@@ -111,7 +107,7 @@ fn replay_compatibility_is_directional_and_never_authorizes_live_use() {
         compatibility: artifact,
         source_operation: source,
         target_operation: target,
-        context: CompatibilityContext::LiveHostExecution,
+        context: kamacite_core::CompatibilityContext::LiveHostExecution,
         molten_policy_admitted: true,
         capability_admitted: true,
         provenance_admitted: true,
@@ -124,13 +120,13 @@ fn replay_compatibility_is_directional_and_never_authorizes_live_use() {
 fn compatibility_requires_molten_policy_capability_and_provenance() {
     let source = operation(b"source-operation");
     let target = operation(b"target-operation");
-    let artifact = compatibility(&source, &target, vec![CompatibilityContext::LiveHostExecution]);
+    let artifact = compatibility(&source, &target, vec![kamacite_core::CompatibilityContext::LiveHostExecution]);
     for denied_gate in ["policy", "capability", "provenance"] {
         let mut input = SemanticCompatibilityAdmissionInput {
             compatibility: artifact.clone(),
             source_operation: source.clone(),
             target_operation: target.clone(),
-            context: CompatibilityContext::LiveHostExecution,
+            context: kamacite_core::CompatibilityContext::LiveHostExecution,
             molten_policy_admitted: true,
             capability_admitted: true,
             provenance_admitted: true,
@@ -183,4 +179,31 @@ fn derived_identity_rejects_empty_subject_context() {
         dependency_closure_ref: "blake3:dependency-closure".to_string(),
     };
     assert!(derive_semantic_subject_identity(&input).is_err());
+}
+
+#[test]
+fn derived_identity_material_layout_is_pinned() {
+    let identity = operation(b"operation-v1");
+    let input = SemanticDerivedIdentityInput {
+        kind: SemanticDerivedKind::Replay,
+        operation: identity.clone(),
+        subject_ref: "blake3:subject".to_string(),
+        handler_profile_ref: "blake3:handler-profile".to_string(),
+        dependency_closure_ref: "blake3:dependency-closure".to_string(),
+    };
+    let domain = identity.domain.to_string();
+    let algorithm = identity.algorithm.as_str();
+    let hex = identity.hex.as_str();
+    let material = format!(
+        "4:kind:6;replay;16:operation-domain:{};{domain};19:operation-algorithm:{};{algorithm};13:operation-hex:{};{hex};\
+         11:subject-ref:14;blake3:subject;19:handler-profile-ref:22;blake3:handler-profile;\
+         22:dependency-closure-ref:25;blake3:dependency-closure;",
+        domain.len(),
+        algorithm.len(),
+        hex.len(),
+    );
+    assert_eq!(
+        derive_semantic_subject_identity(&input),
+        Ok(kamacite_core::compute_identity(kamacite_core::IdentityDomain::CanonicalValue, material.as_bytes()))
+    );
 }

@@ -186,9 +186,9 @@ those questions implicitly.
   open question for membership only, not for locators
   ([adapters](../src/fabric_membership/adapters.rs)). Peer locators come from a
   `CrossProcessEndpointDescriptor` with a locator cohort and a validity window
-  ([endpoint](../crates/molten-core/src/fabric_transport/cross_process/endpoint.rs)),
+  ([endpoint](../crates/molten-core/src/fabric_transport/interprocess/addressing/mod.rs)),
   the direct-LAN binding pins an authenticated endpoint id rather than an
-  address hint ([direct](../crates/molten-core/src/fabric_transport/direct.rs)),
+  address hint ([direct](../crates/molten-core/src/fabric_transport/lan.rs)),
   and the Iroh endpoints are built with `RelayMode::Disabled`. A changed address
   therefore needs a newly issued descriptor today.
 - *Host-layer trials reviewed.* The dots-onixos DNS/relay candidate declarations

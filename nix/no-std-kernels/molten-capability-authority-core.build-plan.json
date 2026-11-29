@@ -10,7 +10,7 @@
     "molten-preserves-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "ae8d6e1a77036ee0eeca8471e640f3686149de4fa9daa6945e30ec7cf3fe3d47",
-  "inputsHash": "addc99e300995a9089bf1635674c606d7939c2cb5ca18fcf96d853ca1644813b",
+  "inputsHash": "7ce9393e23519ab491e7485cf6c116b0f737248e8532496271b12bd75fc12b72",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",

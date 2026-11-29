@@ -1,0 +1,186 @@
+use super::*;
+
+// r[impl molten.content_store_adapter.port_contract]
+// r[impl molten.content_store_adapter.streaming_bounds]
+pub fn preflight_content_operation(
+    profile: &ContentAdapterProfile,
+    manifest: &ContentManifestDescriptor,
+    command: &ContentCommand,
+    active_operations: u64,
+    queued_bytes: u64,
+) -> ContentPreflight {
+    let mut issues = validate_content_profile(profile);
+    issues.extend(validate_manifest_descriptor(manifest));
+    validate_command_shape(command, &mut issues);
+    validate_binding(profile, manifest, command, &mut issues);
+    let backlog = Backlog {
+        active_operations,
+        queued_bytes,
+    };
+    validate_resources(profile, manifest, command, backlog, &mut issues);
+    let required_chunk_refs = required_chunks(manifest, command, &mut issues);
+    let terminal = if command.cancelled || command.operation == ContentOperation::Cancel {
+        issues.push(ContentIssue::Cancelled);
+        ContentTerminal::Cancelled
+    } else if issues.is_empty() {
+        ContentTerminal::Accepted
+    } else {
+        ContentTerminal::Denied
+    };
+    ContentPreflight {
+        terminal,
+        required_chunk_refs,
+        issues,
+    }
+}
+
+fn validate_command_shape(command: &ContentCommand, issues: &mut impl crate::accumulate::VecSink<ContentIssue>) {
+    if command.schema != CONTENT_COMMAND_SCHEMA {
+        issues.push_item(ContentIssue::SchemaMismatch("content-command"));
+    }
+    for (field, reference) in [
+        ("content-operation-ref", command.operation_ref.as_str()),
+        ("content-adapter-ref", command.adapter_ref.as_str()),
+        ("content-command-manifest-ref", command.manifest_ref.as_str()),
+    ] {
+        validate_ref(field, reference, issues);
+    }
+    validate_ref_list("content-command-policy-ref", &command.policy_refs, issues);
+    if command.expected_bytes == 0 {
+        issues.push_item(ContentIssue::ZeroBound("content-command-expected-bytes"));
+    }
+    if command.expected_chunks == 0 {
+        issues.push_item(ContentIssue::ZeroBound("content-command-expected-chunks"));
+    }
+    if command.deadline_tick < command.submitted_tick {
+        issues.push_item(ContentIssue::DeadlineExceeded);
+    }
+    if command.operation == ContentOperation::RangeRead && command.range.is_none() {
+        issues.push_item(ContentIssue::RangeExceeded);
+    }
+    if command.operation != ContentOperation::RangeRead && command.range.is_some() {
+        issues.push_item(ContentIssue::RangeExceeded);
+    }
+}
+
+pub fn required_chunks_for_range(
+    manifest: &ContentManifestDescriptor,
+    range: ContentRange,
+) -> Result<Vec<String>, ContentIssue> {
+    if range.length == 0 {
+        return Err(ContentIssue::RangeExceeded);
+    }
+    let end = range.offset.checked_add(range.length).ok_or(ContentIssue::ArithmeticOverflow)?;
+    if end > manifest.total_length {
+        return Err(ContentIssue::RangeExceeded);
+    }
+    let mut offset = 0_u64;
+    let mut required = Vec::with_capacity(manifest.chunks.len());
+    for chunk in &manifest.chunks {
+        let chunk_end = offset.checked_add(chunk.length).ok_or(ContentIssue::ArithmeticOverflow)?;
+        if ranges_overlap(range.offset, end, offset, chunk_end) {
+            required.push(chunk.chunk_ref.clone());
+        }
+        offset = chunk_end;
+    }
+    Ok(required)
+}
+
+fn validate_binding(
+    profile: &ContentAdapterProfile,
+    manifest: &ContentManifestDescriptor,
+    command: &ContentCommand,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
+    if command.adapter_ref != profile.profile_ref {
+        issues.push_item(ContentIssue::AdapterMismatch);
+    }
+    if command.manifest_ref != manifest.manifest_ref {
+        issues.push_item(ContentIssue::ManifestMismatch);
+    }
+    if let Some(capability) = command.operation.required_capability()
+        && !profile.capabilities.contains(&capability)
+    {
+        issues.push_item(ContentIssue::UnsupportedCapability);
+    }
+    for chunk in &manifest.chunks {
+        if !profile.supported_transforms.contains(&chunk.transform) {
+            issues.push_item(ContentIssue::UnsupportedTransform(chunk.transform.clone()));
+        }
+    }
+}
+
+/// The load already admitted when a command is preflighted.
+#[derive(Debug, Clone, Copy)]
+struct Backlog {
+    active_operations: u64,
+    queued_bytes: u64,
+}
+
+fn validate_resources(
+    profile: &ContentAdapterProfile,
+    manifest: &ContentManifestDescriptor,
+    command: &ContentCommand,
+    backlog: Backlog,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
+    if manifest.total_length > profile.bounds.max_total_bytes || command.expected_bytes > profile.bounds.max_total_bytes
+    {
+        issues.push_item(ContentIssue::TotalBytesExceeded);
+    }
+    if manifest.chunks.len() > profile.bounds.max_chunk_count
+        || command.expected_chunks > profile.bounds.max_chunk_count
+    {
+        issues.push_item(ContentIssue::ChunkCountExceeded);
+    }
+    if manifest.chunks.iter().any(|chunk| chunk.length > profile.bounds.max_chunk_bytes) {
+        issues.push_item(ContentIssue::ChunkBytesExceeded);
+    }
+    if usize::try_from(backlog.active_operations)
+        .map_or(true, |active| active >= profile.bounds.max_concurrent_operations)
+    {
+        issues.push_item(ContentIssue::ConcurrencyExceeded);
+    }
+    match backlog.queued_bytes.checked_add(command.expected_bytes) {
+        Some(total) if total > profile.bounds.max_queued_bytes => issues.push_item(ContentIssue::QueueExceeded),
+        Some(_) => {}
+        None => issues.push_item(ContentIssue::ArithmeticOverflow),
+    }
+    if command.expected_bytes > profile.bounds.max_memory_bytes {
+        issues.push_item(ContentIssue::MemoryExceeded);
+    }
+    match command.submitted_tick.checked_add(profile.bounds.max_deadline_ticks) {
+        Some(maximum) if command.deadline_tick > maximum => issues.push_item(ContentIssue::DeadlineExceeded),
+        Some(_) => {}
+        None => issues.push_item(ContentIssue::ArithmeticOverflow),
+    }
+    if command.retry_count > profile.bounds.max_retries {
+        issues.push_item(ContentIssue::RetryExceeded);
+    }
+    if let Some(range) = command.range
+        && range.length > profile.bounds.max_range_bytes
+    {
+        issues.push_item(ContentIssue::RangeExceeded);
+    }
+}
+
+fn required_chunks(
+    manifest: &ContentManifestDescriptor,
+    command: &ContentCommand,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) -> Vec<String> {
+    match command.range {
+        Some(range) => match required_chunks_for_range(manifest, range) {
+            Ok(required) => required,
+            Err(issue) => {
+                issues.push_item(issue);
+                Vec::new()
+            }
+        },
+        None => manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect(),
+    }
+}
+
+const fn ranges_overlap(left_start: u64, left_end: u64, right_start: u64, right_end: u64) -> bool {
+    left_start < right_end && right_start < left_end
+}

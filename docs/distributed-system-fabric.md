@@ -25,7 +25,7 @@ Aspen distinguishes three tiers:
 2. A **system extension** is an optional supervised service. Activation requires a canonical system-extension manifest, passing policy and provenance evidence, exact fabric-port bindings, resource grants, and lifecycle admission.
 3. An **application/workload** consumes admitted service APIs. It does not receive protocol ownership or direct durable-state, timer, membership, placement, consistency, or adapter authority.
 
-The pure tier validator in `crates/molten-core/src/fabric/tier.rs` rejects system authority outside the system-extension tier and rejects incomplete system-extension evidence. The Preserves projection in `src/fabric/mod.rs` emits canonical tier-admission evidence; the Rust structure itself is not canonical authority.
+The pure tier validator in `crates/molten-core/src/fabric/privilege.rs` rejects system authority outside the system-extension tier and rejects incomplete system-extension evidence. The Preserves projection in `src/fabric/mod.rs` emits canonical tier-admission evidence; the Rust structure itself is not canonical authority.
 
 ## Fabric-port registry
 

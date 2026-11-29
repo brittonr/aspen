@@ -4,11 +4,11 @@ A bounded transport distinguishes a valid operation that cannot progress yet fro
 
 ## Bounds belong to different resources
 
-`TransportLimits` includes listener and session counts, streams per session, frame and datagram sizes, queued-event and queued-byte limits, in-flight bytes, and an operation deadline window. The [contract types](../../../crates/molten-core/src/fabric_transport/mod.rs) keep these quantities separate because they constrain different resources. A legal frame can still exceed available credit; a session with spare credit can still be unable to admit another stream; an otherwise small operation can arrive after its deadline.
+`TransportLimits` includes listener and session counts, streams per session, frame and datagram sizes, queued-event and queued-byte limits, in-flight bytes, and an operation deadline window. The [contract types](../../../crates/molten-core/src/fabric_transport/model/contract.rs) keep these quantities separate because they constrain different resources. A legal frame can still exceed available credit; a session with spare credit can still be unable to admit another stream; an otherwise small operation can arrive after its deadline.
 
 For a stream frame, payload validation uses the smaller of the transport profile's frame bound and the registered protocol's framing bound. Empty payloads and malformed payload references deny. Deadline admission checks require the deadline to be after the observed tick and within the profile window; frame submission rejects observations at or after the session deadline. These checks consume explicit ticks. They do not read a clock inside molten-core.
 
-The [send transition](../../../crates/molten-core/src/fabric_transport/transition.rs) then computes prospective stream and session in-flight totals with checked arithmetic. It compares payload size with stream send credit and both prospective totals with the in-flight bound. Exhaustion returns a `Backpressured` event carrying `NotAttempted` delivery and a higher-level-policy retry disposition, with the transport state preserved. This is neither a successful submission nor evidence that a peer refused the payload.
+The [send transition](../../../crates/molten-core/src/fabric_transport/transition/traffic.rs) then computes prospective stream and session in-flight totals with checked arithmetic. It compares payload size with stream send credit and both prospective totals with the in-flight bound. Exhaustion returns a `Backpressured` event carrying `NotAttempted` delivery and a higher-level-policy retry disposition, with the transport state preserved. This is neither a successful submission nor evidence that a peer refused the payload.
 
 ## Progress is an accounting transition
 
@@ -36,7 +36,7 @@ The [cross-process frame reader](../../../src/fabric_transport/cross_process/iro
 
 ## Verification and limits
 
-Suggested review should test exact bounds as well as one byte above them, distinguish invalid acknowledgement from backpressure, and compare state before and after a blocked send. The existing [flow-control test](../../../crates/molten-core/src/fabric_transport/tests.rs) asserts preserved state under backpressure and progress through explicit credit and acknowledgement. No test or performance benchmark was run for this article.
+Suggested review should test exact bounds as well as one byte above them, distinguish invalid acknowledgement from backpressure, and compare state before and after a blocked send. The existing [flow-control test](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs) asserts preserved state under backpressure and progress through explicit credit and acknowledgement. No test or performance benchmark was run for this article.
 
 Finite bounds do not prove fairness, freedom from deadlock, application admission, or sufficient capacity for a workload. Queue accounting, protocol framing, kernel buffers, and canonical receipts remain different layers. The [ALPN registry contract](../../iroh-alpn-routing-registry.md) also requires resource evidence for router admission; negotiating the correct ALPN does not exempt a session from its transport limits.
 
@@ -45,8 +45,8 @@ Finite bounds do not prove fairness, freedom from deadlock, application admissio
 - [Technical companion](../README.md)
 - [Fabric transport session runtime](../../fabric-transport-session-runtime.md)
 - [Iroh ALPN routing registry](../../iroh-alpn-routing-registry.md)
-- [Transport limits and state types](../../../crates/molten-core/src/fabric_transport/mod.rs)
-- [Flow-control and deadline transitions](../../../crates/molten-core/src/fabric_transport/transition.rs)
+- [Transport limits and state types](../../../crates/molten-core/src/fabric_transport/model/)
+- [Flow-control and deadline transitions](../../../crates/molten-core/src/fabric_transport/transition/)
 - [Registered payload queue accounting](../../../src/fabric_transport/cross_process/effect/parts/port/p000/body.rs)
 - [Bounded cross-process frame I/O](../../../src/fabric_transport/cross_process/iroh/parts/shell/p002/body.rs)
-- [Transport behavioral tests](../../../crates/molten-core/src/fabric_transport/tests.rs)
+- [Transport behavioral tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs)

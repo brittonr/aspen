@@ -1,6 +1,5 @@
 use super::*;
-use crate::fabric::valid_blake3_ref;
-use crate::fabric::valid_fabric_token;
+use crate::accumulate::VecSink;
 
 // r[impl molten.crypto_identity.adapter_contract]
 // r[impl molten.crypto_identity.fixture_profile_boundary]
@@ -41,20 +40,20 @@ pub fn validate_crypto_profile(profile: &CryptoAdapterProfile) -> Vec<CryptoIden
     issues
 }
 
-fn validate_production_profile(profile: &CryptoAdapterProfile, issues: &mut Vec<CryptoIdentityIssue>) {
+fn validate_production_profile(profile: &CryptoAdapterProfile, issues: &mut impl VecSink<CryptoIdentityIssue>) {
     if profile.algorithm != CryptoAlgorithm::Ed25519Iroh {
-        issues.push(CryptoIdentityIssue::UnsupportedProductionAlgorithm);
+        issues.push_item(CryptoIdentityIssue::UnsupportedProductionAlgorithm);
     }
     if profile.backend_classes.iter().any(|backend| !backend.is_production_eligible()) {
-        issues.push(CryptoIdentityIssue::FixtureBackendDeniedInProduction);
+        issues.push_item(CryptoIdentityIssue::FixtureBackendDeniedInProduction);
     }
     match profile.entropy_profile_ref.as_deref() {
         Some(entropy_ref) => validate_ref("entropy-profile-ref", entropy_ref, issues),
-        None => issues.push(CryptoIdentityIssue::MissingEntropyProfile),
+        None => issues.push_item(CryptoIdentityIssue::MissingEntropyProfile),
     }
 }
 
-fn validate_fixture_profile(profile: &CryptoAdapterProfile, issues: &mut Vec<CryptoIdentityIssue>) {
+fn validate_fixture_profile(profile: &CryptoAdapterProfile, issues: &mut impl VecSink<CryptoIdentityIssue>) {
     if let Some(entropy_ref) = profile.entropy_profile_ref.as_deref() {
         validate_ref("fixture-entropy-profile-ref", entropy_ref, issues);
     }
@@ -173,9 +172,13 @@ pub fn plan_sign(profile: &CryptoAdapterProfile, request: &SignRequest) -> Resul
     })
 }
 
-fn validate_handle(profile: &CryptoAdapterProfile, handle: &OpaqueKeyHandle, issues: &mut Vec<CryptoIdentityIssue>) {
+fn validate_handle(
+    profile: &CryptoAdapterProfile,
+    handle: &OpaqueKeyHandle,
+    issues: &mut impl VecSink<CryptoIdentityIssue>,
+) {
     if handle.schema != OPAQUE_KEY_HANDLE_SCHEMA {
-        issues.push(CryptoIdentityIssue::SchemaMismatch("opaque-key-handle"));
+        issues.push_item(CryptoIdentityIssue::SchemaMismatch("opaque-key-handle"));
     }
     for (field, value) in [
         ("handle-ref", handle.handle_ref.as_str()),
@@ -187,77 +190,19 @@ fn validate_handle(profile: &CryptoAdapterProfile, handle: &OpaqueKeyHandle, iss
         validate_ref(field, value, issues);
     }
     if handle.generation == 0 {
-        issues.push(CryptoIdentityIssue::ZeroGeneration);
+        issues.push_item(CryptoIdentityIssue::ZeroGeneration);
     }
     if !profile.backend_classes.contains(&handle.backend_class) {
-        issues.push(CryptoIdentityIssue::UnsupportedBackend(handle.backend_class));
+        issues.push_item(CryptoIdentityIssue::UnsupportedBackend(handle.backend_class));
     }
     if !profile.allowed_purposes.contains(&handle.purpose) {
-        issues.push(CryptoIdentityIssue::UnsupportedPurpose(handle.purpose));
+        issues.push_item(CryptoIdentityIssue::UnsupportedPurpose(handle.purpose));
     }
     if handle.backend_class == KeyBackendClass::Tpm2Sealed && handle.purpose != KeyPurpose::TransportEndpoint {
-        issues.push(CryptoIdentityIssue::UnsupportedPurpose(handle.purpose));
+        issues.push_item(CryptoIdentityIssue::UnsupportedPurpose(handle.purpose));
     }
     if handle.secret_material_exposed {
-        issues.push(CryptoIdentityIssue::SecretMaterialExposed);
-    }
-}
-
-// r[impl molten.crypto_identity.canonical_signature_binding]
-pub fn evaluate_verification(profile: &CryptoAdapterProfile, request: &VerificationRequest) -> VerificationDecision {
-    let mut issues = validate_signature_domain(profile, &request.expected_domain);
-    validate_token("verify-operation-id", &request.operation_id, &mut issues);
-    validate_ref("verify-profile-ref", &request.profile_ref, &mut issues);
-    validate_ref("observed-domain-ref", &request.observed.domain_ref, &mut issues);
-    validate_ref("observed-signature-ref", &request.observed.signature_ref, &mut issues);
-    validate_ref("verify-policy-ref", &request.policy_ref, &mut issues);
-    if request.profile_ref != profile.profile_ref || request.observed.profile_ref != profile.profile_ref {
-        issues.push(CryptoIdentityIssue::ProfileMismatch);
-    }
-    if request.observed.algorithm != profile.algorithm {
-        issues.push(CryptoIdentityIssue::SignatureMalformed);
-    }
-    if request.observed.purpose != request.expected_domain.purpose {
-        issues.push(CryptoIdentityIssue::PurposeMismatch);
-    }
-    if request.observed.payload_ref != request.expected_domain.payload_ref {
-        issues.push(CryptoIdentityIssue::PayloadRefMismatch);
-    }
-    if request.observed.signer_public_ref != request.expected_domain.signer_public_ref {
-        issues.push(CryptoIdentityIssue::SignerPublicRefMismatch);
-    }
-    if request.observed.verifier_context_ref != request.expected_domain.verifier_context_ref {
-        issues.push(CryptoIdentityIssue::VerifierContextMismatch);
-    }
-    if request.observed.generation != request.signer_generation {
-        issues.push(CryptoIdentityIssue::HandleGenerationStale {
-            expected: request.signer_generation,
-            actual: request.observed.generation,
-        });
-    }
-    if !request.signer_currentness.permits_verification() {
-        issues.push(CryptoIdentityIssue::HandleNotCurrent(request.signer_currentness));
-    }
-    if request.observed.signature_bytes == 0 || request.observed.signature_bytes > profile.max_signature_bytes {
-        issues.push(CryptoIdentityIssue::SignatureTooLarge {
-            actual: request.observed.signature_bytes,
-            maximum: profile.max_signature_bytes,
-        });
-    }
-    if !request.cryptographic_verification_passed {
-        issues.push(CryptoIdentityIssue::CryptographicVerificationFailed);
-    }
-    VerificationDecision {
-        kind: if issues.is_empty() {
-            VerificationDecisionKind::Accept
-        } else {
-            VerificationDecisionKind::Deny
-        },
-        issues,
-        profile_ref: profile.profile_ref.clone(),
-        purpose: request.expected_domain.purpose,
-        payload_ref: request.expected_domain.payload_ref.clone(),
-        signature_ref: request.observed.signature_ref.clone(),
+        issues.push_item(CryptoIdentityIssue::SecretMaterialExposed);
     }
 }
 
@@ -273,67 +218,29 @@ pub fn admit_profile_for_production(profile: &CryptoAdapterProfile) -> Result<()
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
-// r[impl molten.crypto_identity.redaction]
-// r[impl molten.crypto_identity.status_handle_reference]
-pub fn redact_adapter_status(
-    input: &AdapterDiagnosticInput,
-) -> Result<RedactedAdapterStatus, Vec<CryptoIdentityIssue>> {
-    let mut issues = Vec::new();
-    validate_ref("status-profile-ref", &input.profile_ref, &mut issues);
-    if let Some(public_key_ref) = input.public_key_ref.as_deref() {
-        validate_ref("status-public-key-ref", public_key_ref, &mut issues);
-    }
-    if let Some(handle_ref) = input.handle_ref.as_deref() {
-        validate_ref("status-handle-ref", handle_ref, &mut issues);
-    }
-    if input.receipt_refs.len() > MAX_CRYPTO_COLLECTION_ITEMS {
-        issues.push(CryptoIdentityIssue::CollectionLimitExceeded("status-receipt-refs"));
-    }
-    for receipt_ref in &input.receipt_refs {
-        validate_ref("status-receipt-ref", receipt_ref, &mut issues);
-    }
-    if input.private_material_present {
-        issues.push(CryptoIdentityIssue::DiagnosticSecretLeak);
-    }
-    if !issues.is_empty() {
-        return Err(issues);
-    }
-    Ok(RedactedAdapterStatus {
-        profile_ref: input.profile_ref.clone(),
-        purpose: input.purpose,
-        generation: input.generation,
-        currentness: input.currentness,
-        permission_status: input.permission_status,
-        backend_class: input.backend_class,
-        public_key_ref: input.public_key_ref.clone(),
-        handle_ref: input.handle_ref.clone(),
-        receipt_refs: input.receipt_refs.clone(),
-        has_redacted_backend_locator: input.backend_locator.is_some(),
-        has_redacted_error: input.raw_error.is_some(),
-        has_redacted_bearer_token: input.bearer_token.is_some(),
-        denied_private_material: false,
-    })
-}
-
-fn validate_sorted_unique<T: Ord + Copy>(field: &'static str, values: &[T], issues: &mut Vec<CryptoIdentityIssue>) {
+pub(super) fn validate_sorted_unique<T: Ord + Copy>(
+    field: &'static str,
+    values: &[T],
+    issues: &mut impl VecSink<CryptoIdentityIssue>,
+) {
     if values.len() > MAX_CRYPTO_COLLECTION_ITEMS {
-        issues.push(CryptoIdentityIssue::CollectionLimitExceeded(field));
+        issues.push_item(CryptoIdentityIssue::CollectionLimitExceeded(field));
     }
     if values.windows(ADJACENT_PAIR_WIDTH).any(|pair| pair[0] >= pair[1]) {
-        issues.push(CryptoIdentityIssue::DuplicateValue(field));
+        issues.push_item(CryptoIdentityIssue::DuplicateValue(field));
     }
 }
 
-fn validate_token(field: &'static str, value: &str, issues: &mut Vec<CryptoIdentityIssue>) {
+pub(super) fn validate_token(field: &'static str, value: &str, issues: &mut impl VecSink<CryptoIdentityIssue>) {
     if value.is_empty() {
-        issues.push(CryptoIdentityIssue::EmptyField(field));
-    } else if value.len() > MAX_CRYPTO_TEXT_BYTES || !valid_fabric_token(value) {
-        issues.push(CryptoIdentityIssue::MalformedToken(field));
+        issues.push_item(CryptoIdentityIssue::EmptyField(field));
+    } else if value.len() > MAX_CRYPTO_TEXT_BYTES || !crate::fabric::valid_fabric_token(value) {
+        issues.push_item(CryptoIdentityIssue::MalformedToken(field));
     }
 }
 
-fn validate_ref(field: &'static str, value: &str, issues: &mut Vec<CryptoIdentityIssue>) {
-    if !valid_blake3_ref(value) {
-        issues.push(CryptoIdentityIssue::MalformedRef(field));
+pub(super) fn validate_ref(field: &'static str, value: &str, issues: &mut impl VecSink<CryptoIdentityIssue>) {
+    if !crate::fabric::valid_blake3_ref(value) {
+        issues.push_item(CryptoIdentityIssue::MalformedRef(field));
     }
 }

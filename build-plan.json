@@ -58,7 +58,7 @@
     "vm-cohort-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
   "cargoLockHash": "ae8d6e1a77036ee0eeca8471e640f3686149de4fa9daa6945e30ec7cf3fe3d47",
-  "inputsHash": "de54b224c03eff9fb543eac8fc859d5e909e18a1009552dc0e74ed4a4220253f",
+  "inputsHash": "28497e8acbf7783a7cf268a1bea7f97f7d66676f6e05ebf1bffa6bdcf3277a08",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",

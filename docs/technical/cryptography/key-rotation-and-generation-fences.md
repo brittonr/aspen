@@ -4,7 +4,7 @@ Key rotation changes which persisted private key may serve a purpose; it is not 
 
 ## The transition names both sides
 
-`KeyRotationRequest` identifies profile, purpose, backend class and reference, old handle and public-key references, old and new generations, policy, activation boundary, overlap choice, and optional revocation evidence. In [rotation planning](../../../crates/molten-core/src/fabric_crypto_identity/rotation.rs), the old-side fields are checked against the supplied current handle. A request with the right generation but the wrong public key or backend is not the same transition.
+`KeyRotationRequest` identifies profile, purpose, backend class and reference, old handle and public-key references, old and new generations, policy, activation boundary, overlap choice, and optional revocation evidence. In [rotation planning](../../../crates/molten-core/src/fabric_crypto_identity/succession.rs), the old-side fields are checked against the supplied current handle. A request with the right generation but the wrong public key or backend is not the same transition.
 
 The generation law is strictly increasing: `new_generation` must exceed `old_generation`. The code does not require consecutive generations. Consequently, a reviewer should reason about monotonic advancement rather than invent a hidden “exactly plus one” invariant. The old key must be `Current`, so a key already in overlap cannot start another rotation, and a no-overlap request requires a well-formed revocation-evidence reference.
 
@@ -20,7 +20,7 @@ Verification has a different information source. `VerificationInput` supplies si
 
 ## Overlap is verification-only
 
-The [governing document](../../fabric-cryptographic-identity.md) describes overlap as verification-only and bounded by explicit policy. The [core rotation enum](../../../crates/molten-core/src/fabric_crypto_identity/rotation.rs) offers only `None`, which revokes the old key, and `VerifyOnly`, which moves it to `KeyCurrentness::Overlap`. The [core model](../../../crates/molten-core/src/fabric_crypto_identity/model.rs) splits the two predicates: `permits_signing` accepts only `Current`, while `permits_verification` accepts `Current` and `Overlap`. `plan_sign` therefore denies an overlap key with the typed `HandleNotCurrent(Overlap)` diagnostic, and `evaluate_verification` still accepts a signature that key made before the rotation boundary.
+The [governing document](../../fabric-cryptographic-identity.md) describes overlap as verification-only and bounded by explicit policy. The [core rotation enum](../../../crates/molten-core/src/fabric_crypto_identity/succession.rs) offers only `None`, which revokes the old key, and `VerifyOnly`, which moves it to `KeyCurrentness::Overlap`. The [core model](../../../crates/molten-core/src/fabric_crypto_identity/model.rs) splits the two predicates: `permits_signing` accepts only `Current`, while `permits_verification` accepts `Current` and `Overlap`. `plan_sign` therefore denies an overlap key with the typed `HandleNotCurrent(Overlap)` diagnostic, and `evaluate_verification` still accepts a signature that key made before the rotation boundary.
 
 The current file adapter is narrower still: it rejects every overlap request, so it never produces an overlap key. A verify-only core state is not a working bounded-overlap service; no expiry mechanism or retention policy follows from the enum variant.
 
@@ -38,7 +38,7 @@ Resolved discrepancies (change `fix-authority-bypasses-and-sandbox-isolation`): 
 
 ## Review and verification guidance
 
-Suggested review traces old identity, new identity, generation, and policy across planner input, generated handle, persisted record, and restart resolution. The existing scenario `rotation_fences_stale_handle_and_restart_resolves_new_generation` is in [shell lifecycle tests](../../../src/fabric_crypto_identity/parts/tests/p000/body.rs). Core transition cases are in [pure tests](../../../crates/molten-core/src/fabric_crypto_identity/tests.rs). These are suggested verification targets, not tests executed for this article.
+Suggested review traces old identity, new identity, generation, and policy across planner input, generated handle, persisted record, and restart resolution. The existing scenario `rotation_fences_stale_handle_and_restart_resolves_new_generation` is in [shell lifecycle tests](../../../src/fabric_crypto_identity/parts/tests/p000/body.rs). Core transition cases are in [pure tests](../../../crates/molten-core/src/fabric_crypto_identity/tests/laws.rs). These are suggested verification targets, not tests executed for this article.
 
 Include stale signing and stale rotation requests as separate cases. Also distinguish permission failure before key use, durable revocation-marker refusal, and a verification decision denied by supplied currentness. They exercise different boundaries despite similar user-facing “key unavailable” consequences.
 
@@ -50,7 +50,7 @@ Generation fencing does not itself establish global ordering, exactly-once rotat
 
 - [Cryptographic identity contract](../../fabric-cryptographic-identity.md)
 - [Nominal authority references](../../nominal-authority-references.md)
-- [Core rotation planning and completion](../../../crates/molten-core/src/fabric_crypto_identity/rotation.rs)
+- [Core rotation planning and completion](../../../crates/molten-core/src/fabric_crypto_identity/succession.rs)
 - [Core currentness model](../../../crates/molten-core/src/fabric_crypto_identity/model.rs)
 - [File rotation and status](../../../src/fabric_crypto_identity/file/parts/adapter/p002/body.rs)
 - [Signing](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs)

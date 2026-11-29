@@ -8,7 +8,7 @@ A world binds nodes, active generations, extension identities, initial state, me
 
 The distinction matters even for apparently harmless details. A host timestamp used to break ties is a behavioral input, not diagnostic decoration. A temporary directory may locate shell artifacts without becoming an admissible determinant of modeled scheduling. The [distributed testing guide](../../distributed-testing.md) similarly excludes host paths, process identifiers, real sockets, wall-clock time, and ambient randomness from simulation fault-plan inputs.
 
-Admission is concrete rather than aspirational. `admit_simulated_world` collects identity, bounds, node, port, workload, fault, invariant, and claim issues before returning an admitted world. It rejects a nonempty `ambient_inputs` collection, validates required refs, and rejects zero bounds. Only after validation does it normalize collection order: nodes by identity, ports by class, workload by sequence, faults by identity, and invariants and non-claims by their defined ordering. See [admission.rs](../../../crates/molten-core/src/fabric_simulation/admission.rs). Normalization does not excuse ambiguous input; duplicate identities remain errors rather than being silently merged.
+Admission is concrete rather than aspirational. `admit_simulated_world` collects identity, bounds, node, port, workload, fault, invariant, and claim issues before returning an admitted world. It rejects a nonempty `ambient_inputs` collection, validates required refs, and rejects zero bounds. Only after validation does it normalize collection order: nodes by identity, ports by class, workload by sequence, faults by identity, and invariants and non-claims by their defined ordering. See [admission/mod.rs](../../../crates/molten-core/src/fabric_simulation/admission/mod.rs). Normalization does not excuse ambiguous input; duplicate identities remain errors rather than being silently merged.
 
 ## Identity is a contract comparison
 
@@ -18,11 +18,11 @@ The distinction between a well-formed reference and available evidence is equall
 
 ## Scheduling needs more than a seed
 
-The [scheduler implementation](../../../crates/molten-core/src/fabric_simulation/scheduler.rs) validates each eligible choice against the admitted node and generation. It rejects duplicate choice identifiers, stale generations, unknown nodes, an empty eligible set, and attempts to continue a terminal scheduler. Checked increments enforce choice and event bounds, while virtual time advances to at least the selected choice's readiness tick and remains within the world bound.
+The [scheduler implementation](../../../crates/molten-core/src/fabric_simulation/pacing.rs) validates each eligible choice against the admitted node and generation. It rejects duplicate choice identifiers, stale generations, unknown nodes, an empty eligible set, and attempts to continue a terminal scheduler. Checked increments enforce choice and event bounds, while virtual time advances to at least the selected choice's readiness tick and remains within the world bound.
 
 `select_simulation_choice` sorts eligible alternatives. Without a recorded identifier it selects the first ordered alternative; with a recorded identifier it requires that exact alternative to be present. A separate `seeded_selection_index` helper supplies deterministic seed/position indexing. Thus “seeded simulation” should not be paraphrased as “every scheduler call automatically samples the seed.” Review the actual selection path together with its input refs.
 
-Replay also compares more than final state. `compare_replay` checks ordered records for position, virtual tick, selected generation, choice identifier, semantic output reference, and eligible-choice identifiers, then checks trace length. The [replay implementation](../../../crates/molten-core/src/fabric_simulation/replay.rs) reports the first divergence rather than treating eventual convergence as equivalent execution.
+Replay also compares more than final state. `compare_replay` checks ordered records for position, virtual tick, selected generation, choice identifier, semantic output reference, and eligible-choice identifiers, then checks trace length. The [replay implementation](../../../crates/molten-core/src/fabric_simulation/triage.rs) reports the first divergence rather than treating eventual convergence as equivalent execution.
 
 ## Worked input-drift example
 
@@ -40,7 +40,7 @@ Check that finite bounds, same-core descriptors, and required non-claims survive
 
 - [Whole-system Fabric Simulation](../../fabric-whole-system-simulation.md)
 - [Distributed testing evidence](../../distributed-testing.md)
-- [World admission and identity checks](../../../crates/molten-core/src/fabric_simulation/admission.rs)
-- [Scheduler transitions](../../../crates/molten-core/src/fabric_simulation/scheduler.rs)
-- [Replay comparison and shrinking](../../../crates/molten-core/src/fabric_simulation/replay.rs)
+- [World admission and identity checks](../../../crates/molten-core/src/fabric_simulation/admission/mod.rs)
+- [Scheduler transitions](../../../crates/molten-core/src/fabric_simulation/pacing.rs)
+- [Replay comparison and shrinking](../../../crates/molten-core/src/fabric_simulation/triage.rs)
 - [Technical companion](../README.md)

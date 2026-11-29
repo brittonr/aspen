@@ -1,5 +1,3 @@
-use alloc::collections;
-
 use super::*;
 
 pub const MAX_SCOPES: usize = 128;
@@ -50,7 +48,7 @@ pub struct Membership {
     pub reference: MembershipRef,
     pub subject: SubjectRef,
     pub role: MembershipRole,
-    pub abilities: collections::BTreeSet<Ability>,
+    pub abilities: alloc::collections::BTreeSet<Ability>,
     pub start_epoch: u64,
     pub expires_at: Option<u64>,
     pub decision: DecisionRef,
@@ -66,7 +64,7 @@ pub struct CollaborationScope {
     pub membership_epoch: u64,
     pub policy: crate::nominal::PolicyRef,
     pub organization_floor: Option<crate::nominal::PolicyRef>,
-    pub members: collections::BTreeMap<SubjectRef, Membership>,
+    pub members: alloc::collections::BTreeMap<SubjectRef, Membership>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,7 +75,7 @@ pub struct ScopedResourceBinding {
     pub owner: SubjectRef,
     pub revision: u64,
     pub policy: crate::nominal::PolicyRef,
-    pub required_abilities: collections::BTreeSet<Ability>,
+    pub required_abilities: alloc::collections::BTreeSet<Ability>,
     pub operation: crate::nominal::OperationRef,
     pub decision: DecisionRef,
 }
@@ -100,7 +98,7 @@ pub struct AudienceRequest {
     pub membership_epoch: u64,
     pub binding: BindingRef,
     pub resource: crate::nominal::ResourceRef,
-    pub audience: collections::BTreeSet<SubjectRef>,
+    pub audience: alloc::collections::BTreeSet<SubjectRef>,
     pub ability: Ability,
     pub target: Option<ScopeRef>,
     pub target_revision: Option<u64>,
@@ -140,8 +138,8 @@ pub struct PriorOperation {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct State {
-    pub scopes: collections::BTreeMap<ScopeRef, CollaborationScope>,
-    pub bindings: collections::BTreeMap<crate::nominal::ResourceRef, ScopedResourceBinding>,
-    pub operations: collections::BTreeMap<crate::nominal::OperationRef, PriorOperation>,
+    pub scopes: alloc::collections::BTreeMap<ScopeRef, CollaborationScope>,
+    pub bindings: alloc::collections::BTreeMap<crate::nominal::ResourceRef, ScopedResourceBinding>,
+    pub operations: alloc::collections::BTreeMap<crate::nominal::OperationRef, PriorOperation>,
     pub currentness: Currentness,
 }

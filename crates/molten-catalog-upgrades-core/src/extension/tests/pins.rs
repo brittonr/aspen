@@ -1,6 +1,6 @@
 //! Canonical identities pinned against the pre-extraction root plugin host: the base checkout
 //! (commit `493563368`) built the same inputs through `molten::plugin_host` and printed each
-//! `canonical_hash` (`src/parity_capture/plugin.rs`).
+//! `canonical_hash` (a throwaway `parity_capture/plugin.rs` module in that checkout).
 // r[verify molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 
 use molten_preserves_core::build::*;

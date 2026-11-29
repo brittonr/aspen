@@ -4,7 +4,7 @@ A timer is deferred work owned by a particular lifecycle generation, not an inst
 
 ## Identity and admission precede expiry
 
-`TimerKey` combines `service_id`, `generation`, and `sequence`. The schedule request also binds a profile, domain, deadline, timer kind, ordering key, coalescing policy, lateness policy, overload policy, and resource charge. In `schedule_timer`, a zero generation is rejected, and the request generation must match the explicitly supplied active generation. The function checks profile equality, supported domain membership, nonzero resource charges, checked slot accounting, positive periodic intervals, and positive catch-up bounds ([timer implementation](../../../crates/molten-core/src/fabric_time/timer.rs)).
+`TimerKey` combines `service_id`, `generation`, and `sequence`. The schedule request also binds a profile, domain, deadline, timer kind, ordering key, coalescing policy, lateness policy, overload policy, and resource charge. In `schedule_timer`, a zero generation is rejected, and the request generation must match the explicitly supplied active generation. The function checks profile equality, supported domain membership, nonzero resource charges, checked slot accounting, positive periodic intervals, and positive catch-up bounds ([timer implementation](../../../crates/molten-core/src/fabric_time/alarm/mod.rs)).
 
 These checks have different responsibilities. The service identifier's shape is checked by the core, while correspondence with the actual hosting service is checked by `ExtensionTimeContext::schedule_timer`. That shell also requires a bound timer profile and checks the host's timer envelope before invoking the core ([extension time shell](../../../src/fabric_time/shell.rs)). A syntactically valid service name is consequently not sufficient admission authority.
 
@@ -16,7 +16,7 @@ The core accepts explicit state and counts. It does not discover a lifecycle tra
 
 For a current scheduled timer, a future deadline produces `NotDue`. Otherwise the core computes lateness and periods due, applies lateness policy, computes the delivery plan and queue charge, and finally applies overload policy if capacity is insufficient. The returned next state and action are a pure decision. They are not an operating-system callback or evidence that application work completed.
 
-Cancellation and cleanup have deliberately different interfaces. `cancel_timer` requires a matching active generation and a scheduled phase. `cleanup_generation` traverses supplied states and cancels scheduled timers belonging to the retired generation. A completed one-shot remains completed, and unrelated generations remain unchanged. `order_due_timers` excludes stale and terminal states, ordering eligible timers by deadline, ordering key, and full timer key before truncating to its explicit maximum ([timer implementation](../../../crates/molten-core/src/fabric_time/timer.rs)).
+Cancellation and cleanup have deliberately different interfaces. `cancel_timer` requires a matching active generation and a scheduled phase. `cleanup_generation` traverses supplied states and cancels scheduled timers belonging to the retired generation. A completed one-shot remains completed, and unrelated generations remain unchanged. `order_due_timers` excludes stale and terminal states, ordering eligible timers by deadline, ordering key, and full timer key before truncating to its explicit maximum ([timer implementation](../../../crates/molten-core/src/fabric_time/alarm/mod.rs)).
 
 ## Periodic time does not drift with polling
 
@@ -42,6 +42,7 @@ The governing fixture command can exercise live and simulated adapters against c
 
 - [Fabric-time timer and lifecycle contract](../../fabric-time-scheduler-runtime.md)
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
-- [Timer admission, polling, ordering, and cleanup](../../../crates/molten-core/src/fabric_time/timer.rs)
+- [Timer admission, ordering, and cleanup](../../../crates/molten-core/src/fabric_time/alarm/mod.rs)
+- [Timer polling and delivery](../../../crates/molten-core/src/fabric_time/alarm/progress.rs)
 - [System-extension timer admission](../../../src/fabric_time/shell.rs)
 - [Technical companion](../README.md)

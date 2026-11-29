@@ -1,6 +1,7 @@
 //! Parity pins against the pre-extraction root job DAG (`6c0716b44`, root test
-//! `job_dag_parity_capture`, kept with its output and regeneration command in the change's
-//! `evidence/job-dag-parity-capture/`) for the rows the kernel's parity tests cannot rebuild:
+//! `job_dag_parity_capture`, kept with its output and regeneration command in
+//! `.cairn/changes/extract-no-std-retention-evidence-job-and-catalog-kernels/evidence/
+//! job-dag-parity-capture/`) for the rows the kernel's parity tests cannot rebuild:
 //! selected-sequence values and analysis (their stage signatures hash the shell registry's source
 //! text), local runs and their memo keys and tool ref (stage execution and the eval cache), the
 //! sync, admission, execution and worker loopbacks (registry, provenance, authority and Octet-gate

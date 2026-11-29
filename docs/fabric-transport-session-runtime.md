@@ -29,7 +29,7 @@ The live rails hash and check the frame before socket I/O, parse the length pref
 
 ## Cross-process endpoint handoff
 
-The pure endpoint contract is in `crates/molten-core/src/fabric_transport/cross_process/`. A handoff is canonical Preserves that binds profile, protocol/ALPN, extension/service owner, generation, endpoint identity, listener identity, peer context, locator and validity cohorts, disclosure policy, framing/resources, and non-claims. Private keys, capabilities, runtime handles, and ambient paths are never serialized.
+The pure endpoint contract is in `crates/molten-core/src/fabric_transport/interprocess/`. A handoff is canonical Preserves that binds profile, protocol/ALPN, extension/service owner, generation, endpoint identity, listener identity, peer context, locator and validity cohorts, disclosure policy, framing/resources, and non-claims. Private keys, capabilities, runtime handles, and ambient paths are never serialized.
 
 The original conformance shell remains explicit-loopback-only. The separately
 selected `molten-iroh-direct-lan-stream-v1` profile permits fixed numeric direct

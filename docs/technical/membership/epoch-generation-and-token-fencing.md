@@ -12,7 +12,7 @@ This is why “newer” cannot be used as a universal admission rule. A successo
 
 ## Two checks with different jobs
 
-[`validate_assignment_authority`](../../../crates/molten-core/src/fabric_membership/transition.rs) compares the assignment with an `AssignmentAuthoritySnapshot`. It validates the fencing profile, requires profile and authority references to match, compares assignment epoch and token with the enforced values, and rejects an enforcement level weaker than the required level. The [assignment shell](../../../src/fabric_membership/shell.rs) performs this check before intent persistence or lifecycle effects.
+[`validate_assignment_authority`](../../../crates/molten-core/src/fabric_membership/tenure/guards.rs) compares the assignment with an `AssignmentAuthoritySnapshot`. It validates the fencing profile, requires profile and authority references to match, compares assignment epoch and token with the enforced values, and rejects an enforcement level weaker than the required level. The [assignment shell](../../../src/fabric_membership/shell.rs) performs this check before intent persistence or lifecycle effects.
 
 `validate_fenced_operation` addresses use of an assignment rather than a lifecycle command. It requires an active assignment; matching assignment identity and service generation; agreement among assignment, operation, and profile references; matching authority references; and agreement among operation, assignment, and enforced epoch/token values. It also checks that the profile's enforcement meets the operation's requirement.
 
@@ -28,7 +28,7 @@ A second independent defense concerns lifecycle resurrection. If A has reached `
 
 ## Replacement contract and a scoped implementation gap
 
-The [governing drain-and-replacement section](../../fabric-membership-placement.md#drain-and-replacement) describes failure replacement as requiring a successor assignment with an advanced epoch and token. The inspected [`AssignmentProposal` and `propose_assignment`](../../../crates/molten-core/src/fabric_membership/transition.rs) support a predecessor assignment reference and predecessor epoch, require the predecessor fields together, and reject an assignment epoch that does not advance beyond that predecessor epoch.
+The [governing drain-and-replacement section](../../fabric-membership-placement.md#drain-and-replacement) describes failure replacement as requiring a successor assignment with an advanced epoch and token. The inspected [`AssignmentProposal` and `propose_assignment`](../../../crates/molten-core/src/fabric_membership/tenure/lifecycle.rs) support a predecessor assignment reference and predecessor epoch, require the predecessor fields together, and reject an assignment epoch that does not advance beyond that predecessor epoch.
 
 However, the proposal has no predecessor-token field. This function checks that the supplied fencing token is nonzero, but cannot compare it with a predecessor token. The intended advanced-token contract is therefore broader than this constructor's local check. Authority and operation validators compare against supplied enforced tokens, but those comparisons are not evidence that the constructor independently guarantees monotonic successor tokens. This documentation does not resolve that gap, add a new protocol, or modify implementation.
 
@@ -48,7 +48,7 @@ Fencing metadata is not an external fence. Generation equality is not signature 
 
 - [Fabric membership and placement runtime](../../fabric-membership-placement.md)
 - [Fabric cryptographic identity adapters](../../fabric-cryptographic-identity.md)
-- [Assignment, fencing, and drain implementation](../../../crates/molten-core/src/fabric_membership/transition.rs)
+- [Assignment, fencing, and drain implementation](../../../crates/molten-core/src/fabric_membership/tenure/mod.rs)
 - [Assignment authority shell](../../../src/fabric_membership/shell.rs)
-- [Fencing and lifecycle regression cases](../../../crates/molten-core/src/fabric_membership/tests.rs)
+- [Fencing and lifecycle regression cases](../../../crates/molten-core/src/fabric_membership/tests/duties.rs)
 - [Declared membership and fencing profile](../../fabric-membership-placement/profile-template.ncl)

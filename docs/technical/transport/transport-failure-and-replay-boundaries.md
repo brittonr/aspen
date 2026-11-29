@@ -4,7 +4,7 @@ Failure classification is useful only if it preserves what is known about delive
 
 ## Delivery knowledge and session health are separate axes
 
-The [send transition](../../../crates/molten-core/src/fabric_transport/transition.rs) emits `Pending` when a frame is admitted for submission. A blocked send reports `NotAttempted` and preserves state. An explicit acknowledgement produces `Delivered`. These outcomes name particular transport boundaries, not a durable application transaction.
+The [send transition](../../../crates/molten-core/src/fabric_transport/transition/traffic.rs) emits `Pending` when a frame is admitted for submission. A blocked send reports `NotAttempted` and preserves state. An explicit acknowledgement produces `Delivered`. These outcomes name particular transport boundaries, not a durable application transaction.
 
 `fail_session` independently changes the session to `Failed` and resets nonterminal streams. Its delivery classification is conditional: definitive failure reports `NotDelivered`; a nondefinitive failure with bytes in flight reports `Uncertain`; a nondefinitive failure with no in-flight bytes reports `NotAttempted`. Uncertain delivery receives `UnsafeWithoutReconciliation`; the other failure outcomes require higher-level retry policy. There is no implicit retry in this relation.
 
@@ -36,7 +36,7 @@ If the request went through the cross-process registered port, trying the same r
 
 ## Verification and limits
 
-Suggested review should distinguish failure before submission, failure with outstanding bytes, acknowledgement, malformed response, and repeated request routing. The existing [uncertain-disconnect test](../../../crates/molten-core/src/fabric_transport/tests.rs) checks `Uncertain`, reconciliation-required retry disposition, and zero automatic retries. These are source observations; no runtime verification was executed for this article.
+Suggested review should distinguish failure before submission, failure with outstanding bytes, acknowledgement, malformed response, and repeated request routing. The existing [uncertain-disconnect test](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs) checks `Uncertain`, reconciliation-required retry disposition, and zero automatic retries. These are source observations; no runtime verification was executed for this article.
 
 The runtime document's parent-run and offline-verification artifacts provide bounded same-host, distinct-process evidence for exact inputs. Logs remain diagnostics, not passing receipts; parent failure artifacts remain non-pass. None of these artifacts proves durable delivery, global ordering, exactly-once behavior, membership, application authority, WAN reliability, or production readiness. The [peer session relation](../../peer-session-transition-relation.md) reinforces that connection facts remain evidence-only until independent gates pass.
 
@@ -45,9 +45,9 @@ The runtime document's parent-run and offline-verification artifacts provide bou
 - [Technical companion](../README.md)
 - [Fabric transport session runtime](../../fabric-transport-session-runtime.md)
 - [Peer session transition relation](../../peer-session-transition-relation.md)
-- [Delivery and failure transition laws](../../../crates/molten-core/src/fabric_transport/transition.rs)
+- [Delivery and failure transition laws](../../../crates/molten-core/src/fabric_transport/transition/)
 - [Live diagnostic loopback acknowledgement](../../../src/fabric_transport/parts/adapters/p001/body.rs)
 - [Cross-process bounded framing](../../../src/fabric_transport/cross_process/iroh/parts/shell/p002/body.rs)
 - [Cross-process replay and evidence checks](../../../src/fabric_transport/cross_process/effect/parts/port/p000/body.rs)
 - [Generic registered transport shell](../../../src/fabric_transport/shell.rs)
-- [Transport failure tests](../../../crates/molten-core/src/fabric_transport/tests.rs)
+- [Transport failure tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs)
