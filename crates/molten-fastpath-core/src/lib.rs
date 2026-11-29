@@ -10,9 +10,11 @@
 //! fault corpus, and the model-only evidence vocabulary. Its `acceleration` module owns typed
 //! acceleration descriptors (`blueprint`), composite admission against the running base engine
 //! (`compose`), the extension-owned conflict-classifier contract (`charter`), dual-path identity
-//! binding and normalized outcomes (`tether`), and the base production-admission input port
-//! (`warrant`). It
-//! has no filesystem, process, network, clock, Tokio, Iroh, Redb, Wasmtime, or Preserves
+//! binding and normalized outcomes (`tether`), the base production-admission input port
+//! (`warrant`), the replica's durable fast acceptance log (`accept`), the coordinator's
+//! fast-attempt collector (`muster`), and ordered view-change recovery with its
+//! recovery-before-new-view gate (`recover`). It has no filesystem, process, network, clock,
+//! Tokio, Iroh, Redb, Wasmtime, or Preserves
 //! dependency. The `molten` shell (`src/fabric_consistency/fastpath/`) re-exports the model at
 //! the historical facade path and maps each typed [`Rejection`] into a classified `Failure`.
 // r[impl molten.consensus.no_std_raft_and_reliability_kernels]
@@ -41,6 +43,8 @@ pub enum Rejection {
     Classifier(crate::acceleration::charter::ClassifierContractIssue),
     Conflict(crate::commute::ConflictContractIssue),
     DualPath(crate::acceleration::tether::DualPathIssue),
+    FastAcceptance(crate::acceleration::accept::AcceptanceIssue),
+    FastAttempt(crate::acceleration::muster::AttemptIssue),
     Fault(crate::hazard::FaultScenarioIssue),
     Ledger(crate::quorate::LedgerIssue),
     Profile(crate::envelope::ProfileIssue),
@@ -54,6 +58,8 @@ impl core::fmt::Display for Rejection {
             Self::Classifier(issue) => write!(formatter, "conflict-classifier:{issue}"),
             Self::Conflict(issue) => write!(formatter, "conflict-contract:{issue}"),
             Self::DualPath(issue) => write!(formatter, "dual-path:{issue}"),
+            Self::FastAcceptance(issue) => write!(formatter, "fast-acceptance:{issue}"),
+            Self::FastAttempt(issue) => write!(formatter, "fast-attempt:{issue}"),
             Self::Fault(issue) => write!(formatter, "fault-scenario:{issue}"),
             Self::Ledger(issue) => write!(formatter, "application-ledger:{issue}"),
             Self::Profile(issue) => write!(formatter, "model-profile:{issue}"),
@@ -69,6 +75,8 @@ impl core::error::Error for Rejection {
             Self::Classifier(issue) => Some(issue),
             Self::Conflict(issue) => Some(issue),
             Self::DualPath(issue) => Some(issue),
+            Self::FastAcceptance(issue) => Some(issue),
+            Self::FastAttempt(issue) => Some(issue),
             Self::Fault(issue) => Some(issue),
             Self::Ledger(issue) => Some(issue),
             Self::Profile(issue) => Some(issue),
@@ -86,6 +94,18 @@ impl From<crate::acceleration::compose::CompatibilityIssue> for Rejection {
 impl From<crate::acceleration::charter::ClassifierContractIssue> for Rejection {
     fn from(issue: crate::acceleration::charter::ClassifierContractIssue) -> Self {
         Self::Classifier(issue)
+    }
+}
+
+impl From<crate::acceleration::accept::AcceptanceIssue> for Rejection {
+    fn from(issue: crate::acceleration::accept::AcceptanceIssue) -> Self {
+        Self::FastAcceptance(issue)
+    }
+}
+
+impl From<crate::acceleration::muster::AttemptIssue> for Rejection {
+    fn from(issue: crate::acceleration::muster::AttemptIssue) -> Self {
+        Self::FastAttempt(issue)
     }
 }
 

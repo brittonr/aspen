@@ -37,6 +37,8 @@ pub enum RecoveryAction {
     },
 }
 
+/// A refused recovery transition. The variants after `ViewMismatch` come from the ordered recovery
+/// planner and gate in [`crate::acceleration::recover`], which drive this phase machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecoveryIssue {
     EmptyMarker,
@@ -46,6 +48,26 @@ pub enum RecoveryIssue {
     RecoveryNotPaused,
     ResumeBeforeMarker,
     ViewMismatch,
+    /// The quorums leave `2 * RecoveryThreshold <= QuorumSize`, so two orders could both be
+    /// supported.
+    AmbiguousRecoveryThreshold,
+    DuplicateRecoveryReport,
+    /// A fast commit was recorded while recovery was pausing normal work.
+    FastCommitOutsideNormalView,
+    InsufficientRecoveryReports,
+    /// The marker was offered before the base engine committed every recovered command.
+    MarkerBeforeRecoveredWork,
+    /// The marker does not seal exactly the agreed view and recovered length.
+    MarkerMismatch,
+    /// The base engine committed a command outside the agreed recovery before the view resumed.
+    NewViewWorkBeforeResume,
+    /// The base engine committed a recovered command ahead of its agreed position.
+    RecoveredOutOfOrder,
+    /// A further command is supported, so the agreed order stops short of the maximal extension.
+    RecoveryIncomplete,
+    /// A position of the agreed order lacks `RecoveryThreshold` supporting reports.
+    RecoveryOrderUnsupported,
+    UnknownRecoveryReporter,
 }
 
 impl core::fmt::Display for RecoveryIssue {
@@ -58,6 +80,17 @@ impl core::fmt::Display for RecoveryIssue {
             Self::RecoveryNotPaused => "recovery-not-paused",
             Self::ResumeBeforeMarker => "resume-before-marker",
             Self::ViewMismatch => "view-mismatch",
+            Self::AmbiguousRecoveryThreshold => "ambiguous-recovery-threshold",
+            Self::DuplicateRecoveryReport => "duplicate-recovery-report",
+            Self::FastCommitOutsideNormalView => "fast-commit-outside-normal-view",
+            Self::InsufficientRecoveryReports => "insufficient-recovery-reports",
+            Self::MarkerBeforeRecoveredWork => "marker-before-recovered-work",
+            Self::MarkerMismatch => "marker-mismatch",
+            Self::NewViewWorkBeforeResume => "new-view-work-before-resume",
+            Self::RecoveredOutOfOrder => "recovered-out-of-order",
+            Self::RecoveryIncomplete => "recovery-incomplete",
+            Self::RecoveryOrderUnsupported => "recovery-order-unsupported",
+            Self::UnknownRecoveryReporter => "unknown-recovery-reporter",
         })
     }
 }
