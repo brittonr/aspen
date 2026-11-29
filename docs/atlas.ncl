@@ -233,14 +233,17 @@
       link = "inbound-admission-rate-limit-review.md",
       tracking = [
         { label = "issue #7", link = "https://github.com/brittonr/aspen/issues/7" },
-        { label = "Cairn change admit-direct-lan-streams", link = "../.cairn/changes/admit-direct-lan-streams/proposal.md" },
+        { label = "Cairn change admit-direct-lan-streams", link = "../.cairn/archive/2026-11-29-admit-direct-lan-streams/proposal.md" },
       ],
     },
     {
       id = "q-cross-host",
       text = "Which cross-host transport profile has actual two-host evidence?",
-      status = "blocked",
-      link = "fabric-transport-session-runtime.md",
+      status = "answered",
+      link = "direct-lan-streaming.md",
+      tracking = [
+        { label = "Cairn change admit-direct-lan-streams", link = "../.cairn/archive/2026-11-29-admit-direct-lan-streams/tasks.md" },
+      ],
     },
     {
       id = "q-qualification",

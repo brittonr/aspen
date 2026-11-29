@@ -1,0 +1,8 @@
+[2026-11-29T19:28:58Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(ServerResponse(InternalServerError, Some("[\"Error from API\",\"API response receive error\",\"receiving on a closed channel\"]")))
+Error: ch-remote exited with the following chain of errors:
+  0: HTTP Client Error
+  1: Server responded with InternalServerError
+  2: Error from API
+  3: API response receive error
+  4: receiving on a closed channel
+info exit=1

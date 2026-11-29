@@ -1,0 +1,11 @@
+[2026-11-29T19:32:50Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(ServerResponse(InternalServerError, Some("[\"Error from API\",\"Error receiving migration\",\"Failed to receive migratable component snapshot\",\"Migration command Memory failed\",\"Failed to receive migratable component snapshot\",\"Connection closed while receiving memory: EOF\"]")))
+Error: ch-remote exited with the following chain of errors:
+  0: HTTP Client Error
+  1: Server responded with InternalServerError
+  2: Error from API
+  3: Error receiving migration
+  4: Failed to receive migratable component snapshot
+  5: Migration command Memory failed
+  6: Failed to receive migratable component snapshot
+  7: Connection closed while receiving memory: EOF
+receive-migration exit=1

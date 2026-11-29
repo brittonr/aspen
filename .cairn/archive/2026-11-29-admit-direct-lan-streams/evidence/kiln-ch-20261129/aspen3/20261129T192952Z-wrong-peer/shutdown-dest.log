@@ -1,0 +1,3 @@
+shutdown-vmm exit=124
+VMM 3306762 alive 10 s after shutdown-vmm; SIGKILL
+vmm wait exit=137

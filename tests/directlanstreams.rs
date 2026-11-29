@@ -136,6 +136,36 @@ async fn direct_stream_crossed_listener_context_denies_before_binding() -> TestR
     crossed_context(placement.listener_config("crossed-context", std::path::Path::new(""))).await
 }
 
+// Reproduces the 2026-11-29 two-host queue-saturation failure on loopback: the client's protected
+// socket path exceeds the Unix socket address limit, so the client exits before dialing while the
+// listener waits in accept until its 16 s total deadline. The parent must report the client's own
+// failure while the listener still waits, not the listener's later Timeout.
+#[test]
+fn direct_stream_saturation_reports_client_exit_before_listener_deadline() -> TestResult {
+    let workspace = test_support::process_workspace("direct-stream-saturation-client-exit")?;
+    let placement = Placement::same_host(std::net::Ipv4Addr::LOCALHOST.into());
+    let listener_config = placement.listener_config("queue-saturation", &workspace);
+    let mut listener = OwnedChild::spawn(&write_config(&listener_config)?, workspace.join("listener.log"), &workspace)?;
+    listener.await_file(&workspace.join("handoff.preserves"))?;
+    let mut client_root = workspace.join("client");
+    while std::os::unix::net::SocketAddr::from_pathname(role::socket_path(&client_root, true, 1)).is_ok() {
+        client_root.push("padding");
+    }
+    std::fs::create_dir_all(&client_root)?;
+    std::fs::copy(workspace.join("handoff.preserves"), client_root.join("handoff.preserves"))?;
+    let mut client_config = placement.client_config(&listener_config, client_root);
+    client_config.role = "client".to_owned();
+    let mut client = OwnedChild::spawn(&write_config(&client_config)?, workspace.join("client.log"), &workspace)?;
+    let error = match saturate(&workspace, &ClientSite::Local, &client_config, &mut listener, &mut client) {
+        Ok(()) => return Err("saturation proceeded without a client protected socket".into()),
+        Err(error) => error.to_string(),
+    };
+    assert!(error.starts_with("peer role exited before artifact"), "{error}");
+    assert!(error.contains("SUN_LEN"), "client did not fail on its protected socket address: {error}");
+    assert!(listener.child.try_wait()?.is_none(), "client exit was reported only after the listener deadline");
+    Ok(())
+}
+
 // Runs the sixteen cases between two real hosts and writes a run manifest. Without explicit
 // settings it fails rather than passing vacuously; it never falls back to same-host execution.
 // r[verify molten.fabric_transport.direct_lan]

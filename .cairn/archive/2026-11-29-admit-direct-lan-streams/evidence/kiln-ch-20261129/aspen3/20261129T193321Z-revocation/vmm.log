@@ -1,0 +1,2 @@
+cloud-hypervisor:  13.650222s: <vmm> WARN:vmm/src/lib.rs:1175 -- Failed to send migration error response: Socket error: Broken pipe (os error 32)
+cloud-hypervisor:  13.650277s: <vmm> ERROR:vmm/src/lib.rs:3410 -- Receiving migration failed: Failed to receive migratable component snapshot: Migration command Memory failed: Failed to receive migratable component snapshot: Connection closed while receiving memory: EOF

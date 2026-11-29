@@ -1,0 +1,2 @@
+migration bridge denied: bind source socket: Address already in use (os error 98)
+bridge exit=1

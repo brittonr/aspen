@@ -1,0 +1,983 @@
+{
+ "schema": "kiln.migration-bridge.two-host-run-manifest.v1",
+ "date": "2026-11-29",
+ "operator_approval": "operator approved the aspen1 -> aspen3 run (design 'Qualified cohort')",
+ "kiln": {
+  "base_rev": "e03ae5e058cfb8ad78fd9a88ad4f5647f5f0bc47",
+  "branch": "cairn/ch-qual-20261129",
+  "uncommitted_bridge_change": "runtime/kiln-migration-bridge/{Cargo.toml,Cargo.lock}: molten 6bda6255 -> 7d1cbbb9f (lock: 20 molten source lines only)",
+  "bridge_diff_b3": "42b7bdaef56308a30e1449e22f02a8b1dd4e077095ccb038b2b7cddab1537795",
+  "built_from": "path flake of the worktree; the package src is ./runtime/kiln-migration-bridge, so the committed rev evaluates to the same store path [INFERENCE]"
+ },
+ "molten_pin": "7d1cbbb9f08895742bd7b82598a4148010e99913",
+ "bridge": {
+  "out": "/nix/store/c233j5dhbfssdb8lpdv5zk6r7wa3zk9b-kiln-migration-bridge-0.1.0",
+  "nar_hash": "sha256-ENXTOBKazDk5JGNJmLQu29v1fnB/A9ME7B/kYwN3iJo=",
+  "closure_b3": "810f51a94a6f040bb8a61890eb3a0a76d4cb9bcc8f799b042caecf82a495be4e",
+  "closure_b3_method": "nix path-info -r OUT | sort | b3sum",
+  "closure_note": "closure is 2.33 GB because the binary references rust-default-1.98.0-nightly-2026-05-26"
+ },
+ "checks": {
+  "checks.x86_64-linux.kiln-migration-bridge-package": "built; 15 tests passed (12 + 3)",
+  "checks.x86_64-linux.kiln-migration-bridge-octet-deny-all": "built; Status clean, Findings 0",
+  "where": "<host> nix-daemon (requested leviathan via --builders, but the daemon could not open ssh to leviathan)"
+ },
+ "cloud_hypervisor": {
+  "path": "/nix/store/pn7pp97wzvnp2awss31j5gna11a89n8q-cloud-hypervisor-54.0/bin/cloud-hypervisor",
+  "version": "cloud-hypervisor v54.0.0",
+  "b3": "7993f3f7efe6c5bad3310867ac73ab41cf2a052d4412cae060b3e03844e13e8d",
+  "ch_remote_b3": "54041b5e5dae2e822f3c69203c202a5d146008564844f0ca04a01ce5ab99600c",
+  "seccomp": "default (true)"
+ },
+ "guest": {
+  "out": "/nix/store/pjs9qkhq8vagpfwhb4l0ybrjpms3gi9s-kiln-lattice-worker-guest",
+  "vmlinux_b3": "82b233c0997f2fa73413cc5a536b5380734e2225dc3adcf3fcb9bf1aa52d6ede",
+  "initrd": "/nix/store/wfzb8vxv3jxplkdz9jaa5rjq0cv750rl-kiln-lattice-worker-initrd/initrd",
+  "initrd_b3": "57e96922fa6737d813e68a9975e390e52398d8c23ffb1804ee681176f163ad34",
+  "vm": "1 vCPU, 768 MiB, no disk, vsock cid 3"
+ },
+ "hosts": {
+  "aspen1": {
+   "role": "source",
+   "ip": "<private-ip>",
+   "bind": "<private-ip>:0",
+   "kernel": "7.3.0",
+   "microcode": "0xb700037",
+   "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+   "cpuid_cpu0_raw_b3": "927c7f15eab4aeaa2f1a2a95b8fc6c57139dc2b9eae6edb3917d988f815fd0e9",
+   "cpuid_cpu0_decoded_b3": "3ab96f159225f050c264dd34599f426beeefd86ca3fe40a89ba65141ef8a3439",
+   "cpuinfo_flags_b3": "b7ab81b192f77f159356d9d307ef0e5f94d790b44c0a24048b5fa2429485b0ef",
+   "kvm_amd_avic": "Y",
+   "clock_offset_s": -7.3,
+   "ntp_synchronized": false
+  },
+  "aspen3": {
+   "role": "target",
+   "ip": "<private-ip>",
+   "bind": "<private-ip>:47923",
+   "kernel": "6.18.60",
+   "microcode": "0xb700037",
+   "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+   "cpuid_cpu0_raw_b3": "927c7f15eab4aeaa2f1a2a95b8fc6c57139dc2b9eae6edb3917d988f815fd0e9",
+   "cpuid_cpu0_decoded_b3": "3ab96f159225f050c264dd34599f426beeefd86ca3fe40a89ba65141ef8a3439",
+   "cpuinfo_flags_b3": "b7ab81b192f77f159356d9d307ef0e5f94d790b44c0a24048b5fa2429485b0ef",
+   "kvm_amd_avic": "Y",
+   "clock_offset_s": 0.1,
+   "ntp_synchronized": true
+  }
+ },
+ "cpuid_note": "host CPUID via `taskset -c 0 cpuid -1 -r` (cpuid 20260503) is byte-identical on both hosts; unpinned dumps differ only in APIC-ID fields. This is host CPUID, not KVM_GET_SUPPORTED_CPUID; the kernels differ, so no homogeneous-restore claim.",
+ "clock_note": "per-case timestamps use each host's clock; aspen1 is ~7.3 s behind <host> and aspen3 ~0.1 s ahead, so cross-host injection times are ~2 s after send-start once corrected",
+ "firewall": {
+  "rule": "onix-core declared, read-only via root nft list ruleset",
+  "aspen3_before": "counter packets 0 bytes 0",
+  "aspen3_after": "counter packets 6 bytes 7368",
+  "aspen1_before": "counter packets 0 bytes 0",
+  "aspen1_after": "counter packets 0 bytes 0",
+  "note": "one new-flow packet per run that reached the network (positive, cancellation, reset, revocation, backpressure, idle); replay, wrong-peer and wrong-vmm added none; per-case counters in preflight/nft-counters.txt",
+  "aspen3_after_reruns": "counter packets 8 bytes 9824 (backpressure-seccomp-log +1, replay +1)"
+ },
+ "shared_host_lock": "aspen3:/tmp/aspen-qual-lock taken 2026-11-29T19:28:34Z, released after the last case",
+ "cases": [
+  {
+   "case": "clean-eof / positive",
+   "run": "20261129T192834Z-positive",
+   "injection": "The positive run",
+   "expected": "Both bridges exit 0 verdict=delivered; clean/delivered/direct-ip, retry 0, cleanup, placement_committed false; bytes equal both directions; send-migration succeeds; destination Paused; evidence hashes to evidence_ref; distinct actual peers; both half-closes acknowledged",
+   "verdict": "MATCH. Both exit 0 delivered/clean/direct-ip, retry 0, cleanup true, placement_committed false; source sent 805347678 = target received, target sent 256 = source received (3691/16 frames); destination info-after Paused, never resumed; both evidence files hash to evidence_ref; actual peers distinct (source evidence names the target key d0d31658..., target evidence the source key 2a31652a...). send-migration returned 0 (CH v54 returns at request acceptance; the source VMM then exited on completion, so the source info-after call raced its exit and failed).",
+   "aspen1_source": {
+    "bridge_log": "source a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d verdict=delivered\nbridge exit=0",
+    "send": "send-migration exit=0",
+    "outcome": {
+     "verdict": "delivered",
+     "plan_identity": "a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:6b4f66664d1d3faff651d2704510f17cee76c31f11529a161d064ef74b996022",
+      "terminal": "clean",
+      "delivery": "delivered",
+      "path": "direct-ip",
+      "sent_bytes": 805347678,
+      "received_bytes": 256,
+      "sent_frames": 3691,
+      "received_frames": 16,
+      "local_consumed_bytes": 805347678,
+      "automatic_retry_count": 0,
+      "duration_ms": 16470,
+      "reset_observed": false,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "6b4f66664d1d3faff651d2704510f17cee76c31f11529a161d064ef74b996022",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-source-a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d",
+     "outcome-source-a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d.json"
+    ],
+    "vmm": {
+     "info-before.json": "Running",
+     "info-paused.json": "Paused",
+     "info-after.err": ",\\\"API response receive error\\\",\\\"receiving on a closed channel\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with InternalServerError\n  2: Error from API\n  3: API response receive error\n  4: receiving on a closed channel\ninfo exit=1",
+     "shutdown-src.log": "[2026-11-29T19:28:58Z ERROR ch_remote] Error opening HTTP socket: No such file or directory (os error 2)\nshutdown-vmm exit=1\nvmm wait exit=0"
+    },
+    "timestamps_host_clock": {
+     "send-start": "2026-11-29T19:28:41.994Z",
+     "send-end": "2026-11-29T19:28:41.996Z",
+     "source-bridge-end": "2026-11-29T19:28:58.369Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T192834Z-positive/handoff.preserves\ntarget a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d verdict=delivered\nbridge exit=0",
+    "receive": "receive-migration exit=0",
+    "outcome": {
+     "verdict": "delivered",
+     "plan_identity": "a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:a8b0106a8a6353e8b3a70125272b5bfe18f59f185f0ccc25a69f0670d2320016",
+      "terminal": "clean",
+      "delivery": "delivered",
+      "path": "direct-ip",
+      "sent_bytes": 256,
+      "received_bytes": 805347678,
+      "sent_frames": 16,
+      "received_frames": 3691,
+      "local_consumed_bytes": 256,
+      "automatic_retry_count": 0,
+      "duration_ms": 27498,
+      "reset_observed": false,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "a8b0106a8a6353e8b3a70125272b5bfe18f59f185f0ccc25a69f0670d2320016",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-target-a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d",
+     "outcome-target-a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d.json"
+    ],
+    "vmm": {
+     "info-after.json": "Paused",
+     "info-after.err": "info exit=0",
+     "shutdown-dest.log": "shutdown-vmm exit=0\nvmm wait exit=0"
+    },
+    "timestamps_host_clock": {
+     "target-ready": "2026-11-29T19:28:38.313Z",
+     "target-bridge-end": "2026-11-29T19:29:05.739Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3290919 (dest VMM 3290919)"
+    }
+   }
+  },
+  {
+   "case": "evidence-dir guard (first replay attempt; evidence-dir guard, not replay)",
+   "run": "20261129T192834Z-positive",
+   "injection": "Rerun steps 2-3 with the positive case's $Q, plan, state and evidence directory (log files prefixed replay-)",
+   "expected": "Source exit 1 (existing source.sock is not reused); target exit 2 (consumed marker); no bytes reach either VMM",
+   "verdict": "Superseded as a replay test. This attempt reused $Q/evidence and $Q/handoff.preserves, so it exercised the create-only evidence-directory guard: the target exited 1 with `create-only evidence directory ...: File exists`. The source exited 1 with `bind source socket: Address already in use`. No bytes reached either VMM. See the replay case.",
+   "aspen1_source": {
+    "bridge_log": "migration bridge denied: bind source socket: Address already in use (os error 98)\nbridge exit=1",
+    "send": "send-migration not started: source bridge exited before a live source.sock",
+    "state": [
+     "consumed-source-a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d",
+     "outcome-source-a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d.json"
+    ],
+    "vmm": {
+     "replay-info-after.json": "Paused",
+     "replay-info-before.json": "Running",
+     "replay-info-paused.json": "Paused",
+     "replay-info-after.err": "info exit=0",
+     "replay-shutdown-src.log": "shutdown-vmm exit=0\nvmm wait exit=0"
+    },
+    "timestamps_host_clock": {
+     "source-bridge-end": "2026-11-29T19:29:33.848Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "create-only evidence directory /tmp/kbq-20261129T192834Z-positive/evidence: File exists (os error 17)\nbridge exit=1",
+    "receive": "ud_hypervisor] Fatal error: HttpApiClient(ServerResponse(InternalServerError, Some(\"[\\\"Error from API\\\",\\\"Error receiving migration\\\",\\\"Failed to receive migratable component snapshot\\\",\\\"Error binding to UNIX socket\\\",\\\"Address already in use (os error 98)\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with InternalServerError\n  2: Error from API\n  3: Error receiving migration\n  4: Failed to receive migratable component snapshot\n  5: Error binding to UNIX socket\n  6: Address already in use (os error 98)\nreceive-migration exit=1",
+    "state": [
+     "consumed-target-a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d",
+     "outcome-target-a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d.json"
+    ],
+    "vmm": {
+     "replay-info-after.err": "ound, Some(\"[\\\"Error from API\\\",\\\"The VM info is not available\\\",\\\"VM is not created\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with NotFound\n  2: Error from API\n  3: The VM info is not available\n  4: VM is not created\ninfo exit=1",
+     "replay-shutdown-dest.log": "shutdown-vmm exit=0\nvmm wait exit=0"
+    },
+    "timestamps_host_clock": {
+     "target-bridge-end": "2026-11-29T19:29:30.376Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3300453 (dest VMM 3300453)"
+    }
+   }
+  },
+  {
+   "case": "wrong-peer",
+   "run": "20261129T192952Z-wrong-peer",
+   "injection": "Target plan/expectation name a third key as the source endpoint; target kill -TERM 5 s after the source finished",
+   "expected": "Source exit 2 (endpoint import refused); target refuses or is stopped with kill -TERM before consumption, exit 2; no consumed markers",
+   "verdict": "MATCH. Source exit 2 verdict=refused terminal=denied, 0 bytes; target stayed READY and exited 2 verdict=refused terminal=cancelled after kill -TERM; no consumed markers on either host. Destination VMM blocked in receive-migration, did not answer info/shutdown-vmm within 30 s and was SIGKILLed.",
+   "aspen1_source": {
+    "bridge_log": "source f60516d3eb9c6901827c150db9374411695e74da13973dae7ea19700ca6948fe verdict=refused\nbridge exit=2",
+    "send": "send-migration not started: source bridge exited before a live source.sock",
+    "outcome": {
+     "verdict": "refused",
+     "plan_identity": "f60516d3eb9c6901827c150db9374411695e74da13973dae7ea19700ca6948fe",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:45f9725976be349f4e91fbc20cf6c5e04679e8c0e5bd649187a1470670e6e873",
+      "terminal": "denied",
+      "delivery": "not-delivered",
+      "path": "unavailable",
+      "sent_bytes": 0,
+      "received_bytes": 0,
+      "sent_frames": 0,
+      "received_frames": 0,
+      "local_consumed_bytes": 0,
+      "automatic_retry_count": 0,
+      "duration_ms": 0,
+      "reset_observed": false,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "45f9725976be349f4e91fbc20cf6c5e04679e8c0e5bd649187a1470670e6e873",
+    "evidence_ref_matches": true,
+    "state": [],
+    "vmm": {
+     "info-after.json": "Paused",
+     "info-before.json": "Running",
+     "info-paused.json": "Paused",
+     "info-after.err": "info exit=0",
+     "shutdown-src.log": "shutdown-vmm exit=0\nvmm wait exit=0"
+    },
+    "timestamps_host_clock": {
+     "source-bridge-end": "2026-11-29T19:30:00.299Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T192952Z-wrong-peer/handoff.preserves\ntarget a52e6baf5b67b352c43952b271625b5367d162d7a12f5a6df693b1fcc3065cd2 verdict=refused\nbridge exit=2",
+    "receive": "[2026-11-29T19:31:55Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(MissingProtocol)\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: HTTP output is missing protocol statement",
+    "outcome": {
+     "verdict": "refused",
+     "plan_identity": "a52e6baf5b67b352c43952b271625b5367d162d7a12f5a6df693b1fcc3065cd2",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:2971305a36b52b2acd45a0f0a94fe5c63f1c6c52385ac4f17a4e8d439807cb5b",
+      "terminal": "cancelled",
+      "delivery": "not-delivered",
+      "path": "unavailable",
+      "sent_bytes": 0,
+      "received_bytes": 0,
+      "sent_frames": 0,
+      "received_frames": 0,
+      "local_consumed_bytes": 0,
+      "automatic_retry_count": 0,
+      "duration_ms": 18174,
+      "reset_observed": false,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "2971305a36b52b2acd45a0f0a94fe5c63f1c6c52385ac4f17a4e8d439807cb5b",
+    "evidence_ref_matches": true,
+    "state": [],
+    "vmm": {
+     "info-after.err": "info exit=124",
+     "shutdown-dest.log": "shutdown-vmm exit=124\nVMM 3306762 alive 10 s after shutdown-vmm; SIGKILL\nvmm wait exit=137"
+    },
+    "timestamps_host_clock": {
+     "injection.txt": "2026-11-29T19:30:14.726Z kill -TERM target bridge 3306838 (alive 5 s after source done)",
+     "target-ready": "2026-11-29T19:29:56.616Z",
+     "target-bridge-end": "2026-11-29T19:30:14.732Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3306762 (dest VMM 3306762)"
+    }
+   }
+  },
+  {
+   "case": "cancellation",
+   "run": "20261129T193205Z-cancel",
+   "injection": "kill -TERM source bridge 2 s after send-migration starts (in-script on aspen1)",
+   "expected": "Both exit 3, source terminal cancelled; send-migration fails; record source and destination VMM state",
+   "verdict": "MATCH. Both exit 3 reconcile-required; source terminal cancelled (153082221 bytes sent, 2102 ms), target terminal disconnected. ch-remote send-migration returned 0 at request acceptance; the source VMM logged `Migration failed ... Broken pipe` and stayed Paused; the destination logged `Receiving migration failed ... EOF` and has no VM.",
+   "aspen1_source": {
+    "bridge_log": "source f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4 verdict=reconcile-required\nbridge exit=3",
+    "send": "send-migration exit=0",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:6f656af87538fafa16c24c016328ea5d710e412fdf77d74d70f2124c692f8039",
+      "terminal": "cancelled",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 153082221,
+      "received_bytes": 64,
+      "sent_frames": 702,
+      "received_frames": 4,
+      "local_consumed_bytes": 153082221,
+      "automatic_retry_count": 0,
+      "duration_ms": 2102,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "6f656af87538fafa16c24c016328ea5d710e412fdf77d74d70f2124c692f8039",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-source-f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4",
+     "outcome-source-f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4.json"
+    ],
+    "vmm": {
+     "info-after.json": "Paused",
+     "info-before.json": "Running",
+     "info-paused.json": "Paused",
+     "info-after.err": "info exit=0",
+     "shutdown-src.log": "shutdown-vmm exit=0\nvmm wait exit=0",
+     "vmm.log errors": [
+      "cloud-hypervisor:  12.114656s: <vmm> ERROR:vmm/src/lib.rs:2241 -- Migration failed: Failed to send migratable component snapshot: Error transferring memory to socket: Guest memory error: Broken pipe (os error 32)"
+     ]
+    },
+    "timestamps_host_clock": {
+     "send-start": "2026-11-29T19:32:12.724Z",
+     "send-end": "2026-11-29T19:32:12.727Z",
+     "cancel-sent": "2026-11-29T19:32:14.728Z",
+     "source-bridge-end": "2026-11-29T19:32:14.731Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T193205Z-cancel/handoff.preserves\ntarget f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4 verdict=reconcile-required\nbridge exit=3",
+    "receive": "on\\\",\\\"Failed to receive migratable component snapshot\\\",\\\"Migration command Memory failed\\\",\\\"Failed to receive migratable component snapshot\\\",\\\"Connection closed while receiving memory: EOF\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with InternalServerError\n  2: Error from API\n  3: Error receiving migration\n  4: Failed to receive migratable component snapshot\n  5: Migration command Memory failed\n  6: Failed to receive migratable component snapshot\n  7: Connection closed while receiving memory: EOF\nreceive-migration exit=1",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:4b6b1e366862c0db14b9367927fd47f239f1834eba04d103a3b1e120df7c4a89",
+      "terminal": "disconnected",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 64,
+      "received_bytes": 153082221,
+      "sent_frames": 4,
+      "received_frames": 702,
+      "local_consumed_bytes": 64,
+      "automatic_retry_count": 0,
+      "duration_ms": 13025,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "4b6b1e366862c0db14b9367927fd47f239f1834eba04d103a3b1e120df7c4a89",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-target-f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4",
+     "outcome-target-f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4.json"
+    ],
+    "vmm": {
+     "info-after.err": "ound, Some(\"[\\\"Error from API\\\",\\\"The VM info is not available\\\",\\\"VM is not created\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with NotFound\n  2: Error from API\n  3: The VM info is not available\n  4: VM is not created\ninfo exit=1",
+     "shutdown-dest.log": "shutdown-vmm exit=0\nvmm wait exit=0",
+     "vmm.log errors": [
+      "cloud-hypervisor:  13.303650s: <vmm> WARN:vmm/src/lib.rs:1175 -- Failed to send migration error response: Socket error: Broken pipe (os error 32)"
+     ]
+    },
+    "timestamps_host_clock": {
+     "target-ready": "2026-11-29T19:32:09.135Z",
+     "target-bridge-end": "2026-11-29T19:32:22.103Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3333629 (dest VMM 3333629)"
+    }
+   }
+  },
+  {
+   "case": "reset",
+   "run": "20261129T193233Z-reset",
+   "injection": "kill -KILL target bridge ~2 s after send-migration starts",
+   "expected": "Source exit 3 (disconnected/reset); target leaves only its consumed marker (reconcile); destination receive fails",
+   "verdict": "MATCH. Target bridge killed (exit 137) leaving only its consumed marker (no outcome file); source exit 3 reconcile-required, terminal timeout after the 30 s idle bound (reset_observed true, 155932651 bytes); destination receive failed `Connection closed while receiving memory: EOF`; source VMM Paused.",
+   "aspen1_source": {
+    "bridge_log": "source dde7af8733cf15f97b434a9c72e48ef4218b7b519c44870061ba2550f1a79718 verdict=reconcile-required\nbridge exit=3",
+    "send": "send-migration exit=0",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "dde7af8733cf15f97b434a9c72e48ef4218b7b519c44870061ba2550f1a79718",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:a4da648d3ede65e296e78f22120480bb685f55ba6007f697ffb00bb9ea3d8959",
+      "terminal": "timeout",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 155932651,
+      "received_bytes": 64,
+      "sent_frames": 716,
+      "received_frames": 4,
+      "local_consumed_bytes": 155932651,
+      "automatic_retry_count": 0,
+      "duration_ms": 32349,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "a4da648d3ede65e296e78f22120480bb685f55ba6007f697ffb00bb9ea3d8959",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-source-dde7af8733cf15f97b434a9c72e48ef4218b7b519c44870061ba2550f1a79718",
+     "outcome-source-dde7af8733cf15f97b434a9c72e48ef4218b7b519c44870061ba2550f1a79718.json"
+    ],
+    "vmm": {
+     "info-after.json": "Paused",
+     "info-before.json": "Running",
+     "info-paused.json": "Paused",
+     "info-after.err": "info exit=0",
+     "shutdown-src.log": "shutdown-vmm exit=0\nvmm wait exit=0",
+     "vmm.log errors": [
+      "cloud-hypervisor:  42.360645s: <vmm> ERROR:vmm/src/lib.rs:2241 -- Migration failed: Failed to send migratable component snapshot: Error transferring memory to socket: Guest memory error: Broken pipe (os error 32)"
+     ]
+    },
+    "timestamps_host_clock": {
+     "send-start": "2026-11-29T19:32:41.491Z",
+     "send-end": "2026-11-29T19:32:41.716Z",
+     "source-bridge-end": "2026-11-29T19:33:13.258Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T193233Z-reset/handoff.preserves\nbridge exit=137",
+    "receive": "on\\\",\\\"Failed to receive migratable component snapshot\\\",\\\"Migration command Memory failed\\\",\\\"Failed to receive migratable component snapshot\\\",\\\"Connection closed while receiving memory: EOF\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with InternalServerError\n  2: Error from API\n  3: Error receiving migration\n  4: Failed to receive migratable component snapshot\n  5: Migration command Memory failed\n  6: Failed to receive migratable component snapshot\n  7: Connection closed while receiving memory: EOF\nreceive-migration exit=1",
+    "state": [
+     "consumed-target-dde7af8733cf15f97b434a9c72e48ef4218b7b519c44870061ba2550f1a79718"
+    ],
+    "vmm": {
+     "info-after.err": "ound, Some(\"[\\\"Error from API\\\",\\\"The VM info is not available\\\",\\\"VM is not created\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with NotFound\n  2: Error from API\n  3: The VM info is not available\n  4: VM is not created\ninfo exit=1",
+     "shutdown-dest.log": "shutdown-vmm exit=0\nvmm wait exit=0",
+     "vmm.log errors": [
+      "cloud-hypervisor:  13.739611s: <vmm> WARN:vmm/src/lib.rs:1175 -- Failed to send migration error response: Socket error: Broken pipe (os error 32)"
+     ]
+    },
+    "timestamps_host_clock": {
+     "injection.txt": "2026-11-29T19:32:50.623Z kill -KILL target bridge 3339551 rc=0",
+     "target-ready": "2026-11-29T19:32:37.231Z",
+     "target-bridge-end": "2026-11-29T19:32:50.626Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3339520 (dest VMM 3339520)"
+    }
+   }
+  },
+  {
+   "case": "revocation",
+   "run": "20261129T193321Z-revocation",
+   "injection": "touch $Q/state/revoked on aspen3 ~2 s after send-migration starts",
+   "expected": "Both exit 3; no later frames",
+   "verdict": "MATCH. Both exit 3 reconcile-required; target terminal denied (received 137331762), source terminal disconnected (sent 137551026); `revoked` present in target state; destination receive failed EOF, source VMM Paused.",
+   "aspen1_source": {
+    "bridge_log": "source bc280922cfb0c551cff59752d724de02555c733b6a1e853bfe54e1c81a017021 verdict=reconcile-required\nbridge exit=3",
+    "send": "send-migration exit=0",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "bc280922cfb0c551cff59752d724de02555c733b6a1e853bfe54e1c81a017021",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:cbb6d192313caedfda0350aa505eeff8b5493d0a9c35ea6041b59a1f58735543",
+      "terminal": "disconnected",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 137551026,
+      "received_bytes": 64,
+      "sent_frames": 633,
+      "received_frames": 4,
+      "local_consumed_bytes": 137551026,
+      "automatic_retry_count": 0,
+      "duration_ms": 2424,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "cbb6d192313caedfda0350aa505eeff8b5493d0a9c35ea6041b59a1f58735543",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-source-bc280922cfb0c551cff59752d724de02555c733b6a1e853bfe54e1c81a017021",
+     "outcome-source-bc280922cfb0c551cff59752d724de02555c733b6a1e853bfe54e1c81a017021.json"
+    ],
+    "vmm": {
+     "info-after.json": "Paused",
+     "info-before.json": "Running",
+     "info-paused.json": "Paused",
+     "info-after.err": "info exit=0",
+     "shutdown-src.log": "shutdown-vmm exit=0\nvmm wait exit=0",
+     "vmm.log errors": [
+      "cloud-hypervisor:  12.436245s: <vmm> ERROR:vmm/src/lib.rs:2241 -- Migration failed: Failed to send migratable component snapshot: Error transferring memory to socket: Guest memory error: Broken pipe (os error 32)"
+     ]
+    },
+    "timestamps_host_clock": {
+     "send-start": "2026-11-29T19:33:28.290Z",
+     "send-end": "2026-11-29T19:33:28.292Z",
+     "source-bridge-end": "2026-11-29T19:33:30.622Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T193321Z-revocation/handoff.preserves\ntarget bc280922cfb0c551cff59752d724de02555c733b6a1e853bfe54e1c81a017021 verdict=reconcile-required\nbridge exit=3",
+    "receive": "on\\\",\\\"Failed to receive migratable component snapshot\\\",\\\"Migration command Memory failed\\\",\\\"Failed to receive migratable component snapshot\\\",\\\"Connection closed while receiving memory: EOF\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with InternalServerError\n  2: Error from API\n  3: Error receiving migration\n  4: Failed to receive migratable component snapshot\n  5: Migration command Memory failed\n  6: Failed to receive migratable component snapshot\n  7: Connection closed while receiving memory: EOF\nreceive-migration exit=1",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "bc280922cfb0c551cff59752d724de02555c733b6a1e853bfe54e1c81a017021",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:165b5fd800b43517714007c717808d1f5a3d158be2ea676474cb08d41267093d",
+      "terminal": "denied",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 64,
+      "received_bytes": 137331762,
+      "sent_frames": 4,
+      "received_frames": 632,
+      "local_consumed_bytes": 64,
+      "automatic_retry_count": 0,
+      "duration_ms": 13382,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "165b5fd800b43517714007c717808d1f5a3d158be2ea676474cb08d41267093d",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-target-bc280922cfb0c551cff59752d724de02555c733b6a1e853bfe54e1c81a017021",
+     "outcome-target-bc280922cfb0c551cff59752d724de02555c733b6a1e853bfe54e1c81a017021.json",
+     "revoked"
+    ],
+    "vmm": {
+     "info-after.err": "ound, Some(\"[\\\"Error from API\\\",\\\"The VM info is not available\\\",\\\"VM is not created\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with NotFound\n  2: Error from API\n  3: The VM info is not available\n  4: VM is not created\ninfo exit=1",
+     "shutdown-dest.log": "shutdown-vmm exit=0\nvmm wait exit=0",
+     "vmm.log errors": [
+      "cloud-hypervisor:  13.650222s: <vmm> WARN:vmm/src/lib.rs:1175 -- Failed to send migration error response: Socket error: Broken pipe (os error 32)"
+     ]
+    },
+    "timestamps_host_clock": {
+     "injection.txt": "2026-11-29T19:33:37.983Z touch state/revoked rc=0",
+     "target-ready": "2026-11-29T19:33:24.680Z",
+     "target-bridge-end": "2026-11-29T19:33:37.989Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3348616 (dest VMM 3348616)"
+    }
+   }
+  },
+  {
+   "case": "backpressure (seccomp on; recorded CH v54 finding)",
+   "run": "20261129T193414Z-backpressure",
+   "injection": "kill -STOP destination VMM ~2 s after send-migration starts, for 10 s, then kill -CONT",
+   "expected": "Both exit 0; duration_ms >= 10,000; bytes equal; destination Paused",
+   "verdict": "CH v54 FINDING, kept on record. The destination ran with the default --seccomp true. Both bridges held through the 10 s SIGSTOP. On SIGCONT, CH's seccomp filter killed the VMM with SIGSYS: restart_syscall (syscall 219) in thread migrate-receive, recorded by systemd-coredump. A stopped seccomp-on VMM cannot resume, so both bridges exited 3 `disconnected` and the destination VM was lost. The idle-bound case shows the same death after kill -CONT. Superseded for the backpressure criterion by backpressure-seccomp-log.",
+   "aspen1_source": {
+    "bridge_log": "source eca82bae19b903480c33b80925a87ad48d259c8d5671a0e75c1970cfd242e59a verdict=reconcile-required\nbridge exit=3",
+    "send": "send-migration exit=0",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "eca82bae19b903480c33b80925a87ad48d259c8d5671a0e75c1970cfd242e59a",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:f5a7646a7f9fc5fd5ca3221ea94599d83fc213f20b6a0cd9d089ed9b54de2d38",
+      "terminal": "disconnected",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 146723576,
+      "received_bytes": 64,
+      "sent_frames": 673,
+      "received_frames": 4,
+      "local_consumed_bytes": 146723576,
+      "automatic_retry_count": 0,
+      "duration_ms": 13069,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "f5a7646a7f9fc5fd5ca3221ea94599d83fc213f20b6a0cd9d089ed9b54de2d38",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-source-eca82bae19b903480c33b80925a87ad48d259c8d5671a0e75c1970cfd242e59a",
+     "outcome-source-eca82bae19b903480c33b80925a87ad48d259c8d5671a0e75c1970cfd242e59a.json"
+    ],
+    "vmm": {
+     "info-after.json": "Paused",
+     "info-before.json": "Running",
+     "info-paused.json": "Paused",
+     "info-after.err": "info exit=0",
+     "shutdown-src.log": "shutdown-vmm exit=0\nvmm wait exit=0",
+     "vmm.log errors": [
+      "cloud-hypervisor:  23.082285s: <vmm> ERROR:vmm/src/lib.rs:2241 -- Migration failed: Failed to send migratable component snapshot: Error transferring memory to socket: Guest memory error: Broken pipe (os error 32)"
+     ]
+    },
+    "timestamps_host_clock": {
+     "send-start": "2026-11-29T19:34:21.260Z",
+     "send-end": "2026-11-29T19:34:21.264Z",
+     "source-bridge-end": "2026-11-29T19:34:34.235Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T193414Z-backpressure/handoff.preserves\ntarget eca82bae19b903480c33b80925a87ad48d259c8d5671a0e75c1970cfd242e59a verdict=reconcile-required\nbridge exit=3",
+    "receive": "[2026-11-29T19:34:41Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(MissingProtocol)\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: HTTP output is missing protocol statement\nreceive-migration exit=1",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "eca82bae19b903480c33b80925a87ad48d259c8d5671a0e75c1970cfd242e59a",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:18038c76ce16761a5fa0de38f7942a7cc8676b3f27fcd41831a486e1b5816477",
+      "terminal": "disconnected",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 64,
+      "received_bytes": 146723576,
+      "sent_frames": 4,
+      "received_frames": 673,
+      "local_consumed_bytes": 64,
+      "automatic_retry_count": 0,
+      "duration_ms": 23953,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "18038c76ce16761a5fa0de38f7942a7cc8676b3f27fcd41831a486e1b5816477",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-target-eca82bae19b903480c33b80925a87ad48d259c8d5671a0e75c1970cfd242e59a",
+     "outcome-target-eca82bae19b903480c33b80925a87ad48d259c8d5671a0e75c1970cfd242e59a.json"
+    ],
+    "vmm": {
+     "info-after.err": "[2026-11-29T19:34:41Z ERROR ch_remote] Error opening HTTP socket: Connection refused (os error 111)\ninfo exit=1",
+     "shutdown-dest.log": "[2026-11-29T19:34:41Z ERROR ch_remote] Error opening HTTP socket: Connection refused (os error 111)\nshutdown-vmm exit=1\nvmm wait exit=159",
+     "vmm.log errors": [
+      "Probable seccomp violation: si_syscall=219 si_arch=0xc000003e thread=migrate-receive"
+     ]
+    },
+    "timestamps_host_clock": {
+     "injection.txt": "2026-11-29T19:34:30.828Z kill -STOP dest VMM 3358485 rc=0\n2026-11-29T19:34:40.833Z kill -CONT dest VMM 3358485 rc=0",
+     "target-ready": "2026-11-29T19:34:17.726Z",
+     "target-bridge-end": "2026-11-29T19:34:41.612Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3358485 (dest VMM 3358485)"
+    }
+   }
+  },
+  {
+   "case": "idle-bound",
+   "run": "20261129T193458Z-idle",
+   "injection": "kill -STOP destination VMM ~2 s after send-migration starts, for 40 s, then kill -CONT",
+   "expected": "Both exit 3 (timeout); kill -CONT then record",
+   "verdict": "MATCH. Both exit 3 reconcile-required terminal timeout (source 32330 ms, 127268041 bytes). After kill -CONT at 40 s the destination VMM died with the same seccomp SIGSYS (syscall 219, migrate-receive).",
+   "aspen1_source": {
+    "bridge_log": "source a3fabf467c39b1789ce2735c107dda1bb875c4aae3b27c833d47731cb93028d5 verdict=reconcile-required\nbridge exit=3",
+    "send": "send-migration exit=0",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "a3fabf467c39b1789ce2735c107dda1bb875c4aae3b27c833d47731cb93028d5",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:8a38a1cc99f02c8ac84cd7336b91a21133b64c23f4d61f0e5dd8f24b47989097",
+      "terminal": "timeout",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 127268041,
+      "received_bytes": 48,
+      "sent_frames": 584,
+      "received_frames": 3,
+      "local_consumed_bytes": 127268041,
+      "automatic_retry_count": 0,
+      "duration_ms": 32330,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "8a38a1cc99f02c8ac84cd7336b91a21133b64c23f4d61f0e5dd8f24b47989097",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-source-a3fabf467c39b1789ce2735c107dda1bb875c4aae3b27c833d47731cb93028d5",
+     "outcome-source-a3fabf467c39b1789ce2735c107dda1bb875c4aae3b27c833d47731cb93028d5.json"
+    ],
+    "vmm": {
+     "info-after.json": "Paused",
+     "info-before.json": "Running",
+     "info-paused.json": "Paused",
+     "info-after.err": "info exit=0",
+     "shutdown-src.log": "shutdown-vmm exit=0\nvmm wait exit=0",
+     "vmm.log errors": [
+      "cloud-hypervisor:  42.342602s: <vmm> ERROR:vmm/src/lib.rs:2241 -- Migration failed: Failed to send migratable component snapshot: Error transferring memory to socket: Guest memory error: Broken pipe (os error 32)"
+     ]
+    },
+    "timestamps_host_clock": {
+     "send-start": "2026-11-29T19:35:07.429Z",
+     "send-end": "2026-11-29T19:35:07.432Z",
+     "source-bridge-end": "2026-11-29T19:35:39.665Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T193458Z-idle/handoff.preserves\ntarget a3fabf467c39b1789ce2735c107dda1bb875c4aae3b27c833d47731cb93028d5 verdict=reconcile-required\nbridge exit=3",
+    "receive": "[2026-11-29T19:35:57Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(MissingProtocol)\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: HTTP output is missing protocol statement\nreceive-migration exit=1",
+    "outcome": {
+     "verdict": "reconcile-required",
+     "plan_identity": "a3fabf467c39b1789ce2735c107dda1bb875c4aae3b27c833d47731cb93028d5",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:1b0d4a703eadc6b3456d4a8a33aa78b0969215095359a10315cf4a84ded7a1eb",
+      "terminal": "timeout",
+      "delivery": "uncertain",
+      "path": "direct-ip",
+      "sent_bytes": 48,
+      "received_bytes": 127268041,
+      "sent_frames": 3,
+      "received_frames": 584,
+      "local_consumed_bytes": 48,
+      "automatic_retry_count": 0,
+      "duration_ms": 44441,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "1b0d4a703eadc6b3456d4a8a33aa78b0969215095359a10315cf4a84ded7a1eb",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-target-a3fabf467c39b1789ce2735c107dda1bb875c4aae3b27c833d47731cb93028d5",
+     "outcome-target-a3fabf467c39b1789ce2735c107dda1bb875c4aae3b27c833d47731cb93028d5.json"
+    ],
+    "vmm": {
+     "info-after.err": "[2026-11-29T19:35:57Z ERROR ch_remote] Error opening HTTP socket: Connection refused (os error 111)\ninfo exit=1",
+     "shutdown-dest.log": "[2026-11-29T19:35:57Z ERROR ch_remote] Error opening HTTP socket: Connection refused (os error 111)\nshutdown-vmm exit=1\nvmm wait exit=159",
+     "vmm.log errors": [
+      "Probable seccomp violation: si_syscall=219 si_arch=0xc000003e thread=migrate-receive"
+     ]
+    },
+    "timestamps_host_clock": {
+     "injection.txt": "2026-11-29T19:35:17.254Z kill -STOP dest VMM 3368145 rc=0\n2026-11-29T19:35:57.285Z kill -CONT dest VMM 3368145 rc=0",
+     "target-ready": "2026-11-29T19:35:02.664Z",
+     "target-bridge-end": "2026-11-29T19:35:47.360Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3368145 (dest VMM 3368145)"
+    }
+   }
+  },
+  {
+   "case": "wrong-vmm",
+   "run": "20261129T193605Z-wrong-vmm",
+   "injection": "Target bridge started with --vmm-pid of `sleep 600 &`; source not started (no handoff)",
+   "expected": "Exit 1 with `KILN_MICROVM_REQUIRED=1: VMM process ... runs ...`; no socket, network or ledger effect",
+   "verdict": "MATCH. Target exit 1 `KILN_MICROVM_REQUIRED=1: VMM process 3380407 runs /nix/store/...-uutils-coreutils-0.12.0/bin/coreutils, not /nix/store/pn7pp97w...-cloud-hypervisor-54.0/bin/cloud-hypervisor`; no handoff, no evidence directory, empty state, aspen3 rule counter unchanged.",
+   "aspen1_source": {
+    "bridge_log": null,
+    "state": [],
+    "vmm": {}
+   },
+   "aspen3_target": {
+    "bridge_log": "KILN_MICROVM_REQUIRED=1: VMM process 3380407 runs /nix/store/khp7klnw72ax5qxhlf2g884cplvvg4w6-uutils-coreutils-0.12.0/bin/coreutils, not /nix/store/pn7pp97wzvnp2awss31j5gna11a89n8q-cloud-hypervisor-54.0/bin/cloud-hypervisor\nbridge exit=1",
+    "receive": "[2026-11-29T19:37:50Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(MissingProtocol)\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: HTTP output is missing protocol statement\nreceive-migration killed after VMM shutdown",
+    "state": [],
+    "vmm": {
+     "info-after.err": "info exit=124",
+     "shutdown-dest.log": "shutdown-vmm exit=124\nVMM 3380322 alive 10 s after shutdown-vmm; SIGKILL\nvmm wait exit=137"
+    },
+    "timestamps_host_clock": {
+     "target-bridge-end": "2026-11-29T19:36:09.273Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3380407 (dest VMM 3380322)"
+    }
+   }
+  },
+  {
+   "case": "backpressure-seccomp-log",
+   "run": "20261129T194541Z-backpressure-seccomp-log",
+   "injection": "destination VMM SIGSTOP ~2 s after send-migration starts, for 10 s, then SIGCONT. DEVIATION: the destination VMM alone runs with `--seccomp log` instead of the default `--seccomp true`, for this one case only; the source VMM keeps the default.",
+   "expected": "Both exit 0; duration_ms >= 10,000; bytes equal; destination Paused",
+   "verdict": "MATCH, with the seccomp deviation. Both bridges exited 0 `delivered`/`clean`/`direct-ip`, retry 0, cleanup true. 805347720 bytes went source to target and 256 back. duration_ms was 24493 at the source and 35491 at the target. The destination info-after reads Paused and was never resumed. The kernel logged one seccomp line (SECCOMP_RET_LOG): type=1326, comm=migrate-receive, syscall=219 (restart_syscall), code=0x7ffc0000; see aspen3/<run>/seccomp-audit.txt.",
+   "aspen1_source": {
+    "bridge_log": "source 461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630 verdict=delivered\nbridge exit=0",
+    "send": "send-migration exit=0",
+    "outcome": {
+     "verdict": "delivered",
+     "plan_identity": "461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:5a9667c2bf8562a49f1a30fd5daf3f169f3493e1e9011453406c4bea527d2dfe",
+      "terminal": "clean",
+      "delivery": "delivered",
+      "path": "direct-ip",
+      "sent_bytes": 805347720,
+      "received_bytes": 256,
+      "sent_frames": 3691,
+      "received_frames": 16,
+      "local_consumed_bytes": 805347720,
+      "automatic_retry_count": 0,
+      "duration_ms": 24493,
+      "reset_observed": false,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "5a9667c2bf8562a49f1a30fd5daf3f169f3493e1e9011453406c4bea527d2dfe",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-source-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630",
+     "outcome-source-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630.json"
+    ],
+    "vmm": {
+     "info-before.json": "Running",
+     "info-paused.json": "Paused",
+     "info-after.err": ",\\\"API response receive error\\\",\\\"receiving on a closed channel\\\"]\")))\nError: ch-remote exited with the following chain of errors:\n  0: HTTP Client Error\n  1: Server responded with InternalServerError\n  2: Error from API\n  3: API response receive error\n  4: receiving on a closed channel\ninfo exit=1",
+     "shutdown-src.log": "[2026-11-29T19:46:13Z ERROR ch_remote] Error opening HTTP socket: No such file or directory (os error 2)\nshutdown-vmm exit=1\nvmm wait exit=0"
+    },
+    "timestamps_host_clock": {
+     "send-start": "2026-11-29T19:45:48.838Z",
+     "send-end": "2026-11-29T19:45:48.841Z",
+     "source-bridge-end": "2026-11-29T19:46:13.238Z"
+    }
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T194541Z-backpressure-seccomp-log/handoff.preserves\ntarget 461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630 verdict=delivered\nbridge exit=0",
+    "receive": "receive-migration exit=0",
+    "outcome": {
+     "verdict": "delivered",
+     "plan_identity": "461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:9f1180aafebd64370b09b4bc33b9995dc879b9f74da150861ab2bb44eac08b61",
+      "terminal": "clean",
+      "delivery": "delivered",
+      "path": "direct-ip",
+      "sent_bytes": 256,
+      "received_bytes": 805347720,
+      "sent_frames": 16,
+      "received_frames": 3691,
+      "local_consumed_bytes": 256,
+      "automatic_retry_count": 0,
+      "duration_ms": 35491,
+      "reset_observed": false,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "9f1180aafebd64370b09b4bc33b9995dc879b9f74da150861ab2bb44eac08b61",
+    "evidence_ref_matches": true,
+    "state": [
+     "consumed-target-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630",
+     "outcome-target-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630.json"
+    ],
+    "vmm": {
+     "info-after.json": "Paused",
+     "info-after.err": "info exit=0",
+     "shutdown-dest.log": "shutdown-vmm exit=0\nvmm wait exit=0"
+    },
+    "timestamps_host_clock": {
+     "injection.txt": "2026-11-29T19:45:58.432Z kill -STOP dest VMM 3499534 rc=0\n2026-11-29T19:46:08.436Z kill -CONT dest VMM 3499534 rc=0",
+     "target-ready": "2026-11-29T19:45:45.182Z",
+     "target-bridge-end": "2026-11-29T19:46:20.616Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3499534 (dest VMM 3499534)"
+    }
+   }
+  },
+  {
+   "case": "replay",
+   "run": "20261129T194541Z-backpressure-seccomp-log",
+   "injection": "After backpressure-seccomp-log delivered, steps 2-3 were rerun with its plan, expectation, keys and consumed state/ on both hosts. The handoff path and evidence directory were fresh (replay-handoff.preserves, replay-evidence/). The stale VMM sockets from the delivered run (sock/source.sock on aspen1, sock/target.sock on aspen3) were removed first, so the only remaining guard is the consumed marker (replay-precondition.txt). New VMMs ran with default seccomp.",
+   "expected": "Refused by the consumed marker on both hosts: exit 2, no new ledger marker, no bytes to either VMM",
+   "verdict": "MATCH. Target printed `target 461a2bdb... verdict=refused`, exit 2, terminal denied, 0 bytes, after READY on a fresh handoff. Source printed `source 461a2bdb... verdict=refused`, exit 2, terminal denied, 0 bytes, duration 19 ms. Both evidence files carry `no-operation-authority`. state/ on each host still holds only the original consumed and outcome files (mtime 14:45-14:46 local), with no new marker. send-migration never started. The destination receive-migration was listening but received nothing. It was SIGKILLed after it did not answer info or shutdown within 30 s. The CLI prints no reason text. [INFERENCE from service.rs: prepare, peer and current checks all passed with the same plan and keys, so the create-only consume of `consumed-<side>-<plan>` is the refusing step.]",
+   "aspen1_source": {
+    "bridge_log": "source 461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630 verdict=refused\nbridge exit=2",
+    "send": "send-migration not started: source bridge exited before a live source.sock",
+    "state": [
+     "consumed-source-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630",
+     "outcome-source-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630.json"
+    ],
+    "vmm": {
+     "replay-info-after.json": "Paused",
+     "replay-info-before.json": "Running",
+     "replay-info-paused.json": "Paused",
+     "replay-info-after.err": "info exit=0",
+     "replay-shutdown-src.log": "shutdown-vmm exit=0\nvmm wait exit=0"
+    },
+    "timestamps_host_clock": {
+     "source-bridge-end": "2026-11-29T19:46:45.709Z"
+    },
+    "outcome": {
+     "verdict": "refused",
+     "plan_identity": "461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:fdc37897f83c963316397415752b39ad7e5407bc6a5f4372f970917358a2c3aa",
+      "terminal": "denied",
+      "delivery": "not-delivered",
+      "path": "direct-ip",
+      "sent_bytes": 0,
+      "received_bytes": 0,
+      "sent_frames": 0,
+      "received_frames": 0,
+      "local_consumed_bytes": 0,
+      "automatic_retry_count": 0,
+      "duration_ms": 19,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "fdc37897f83c963316397415752b39ad7e5407bc6a5f4372f970917358a2c3aa",
+    "evidence_ref_matches": true,
+    "precondition": "sock:\ntotal 0\nsrw------- 1 brittonr brittonr 0 Nov 29 14:45 source.sock\n\nstate:\ntotal 8\n-rw------- 1 brittonr brittonr  64 Nov 29 14:45 consumed-source-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630\n-rw------- 1 brittonr brittonr 422 Nov 29 14:46 outcome-source-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630.json\nremoved 'sock/source.sock'\n"
+   },
+   "aspen3_target": {
+    "bridge_log": "READY handoff=/tmp/kbq-20261129T194541Z-backpressure-seccomp-log/replay-handoff.preserves\ntarget 461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630 verdict=refused\nbridge exit=2",
+    "receive": "receive-migration still running 30 s after bridge exit\nreceive-migration killed after VMM shutdown",
+    "state": [
+     "consumed-target-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630",
+     "outcome-target-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630.json"
+    ],
+    "vmm": {
+     "replay-info-after.err": "info exit=124",
+     "replay-shutdown-dest.log": "shutdown-vmm exit=124\nVMM 3510582 alive 10 s after shutdown-vmm; SIGKILL\nvmm wait exit=137"
+    },
+    "timestamps_host_clock": {
+     "target-ready": "2026-11-29T19:46:42.288Z",
+     "target-bridge-end": "2026-11-29T19:46:53.895Z",
+     "target-cmd.txt": "target bridge --vmm-pid 3510582 (dest VMM 3510582)"
+    },
+    "outcome": {
+     "verdict": "refused",
+     "plan_identity": "461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630",
+     "listener_closed": true,
+     "placement_committed": false,
+     "receipt": {
+      "evidence_ref": "blake3:65bd5d77048fb8458bda53d416852e081a60cef509229ffaa11c6203c839168d",
+      "terminal": "denied",
+      "delivery": "not-delivered",
+      "path": "direct-ip",
+      "sent_bytes": 0,
+      "received_bytes": 0,
+      "sent_frames": 0,
+      "received_frames": 0,
+      "local_consumed_bytes": 0,
+      "automatic_retry_count": 0,
+      "duration_ms": 11042,
+      "reset_observed": true,
+      "cleanup_observed": true
+     }
+    },
+    "evidence_file_b3": "65bd5d77048fb8458bda53d416852e081a60cef509229ffaa11c6203c839168d",
+    "evidence_ref_matches": true,
+    "precondition": "sock:\ntotal 0\nsrwx------ 1 brittonr brittonr 0 Nov 29 14:45 target.sock\n\nstate:\ntotal 8\n-rw------- 1 brittonr brittonr  64 Nov 29 14:45 consumed-target-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630\n-rw------- 1 brittonr brittonr 422 Nov 29 14:46 outcome-target-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630.json\nremoved 'sock/target.sock'\n"
+   }
+  }
+ ],
+ "non_claims": [
+  "no placement or resource authority, volume fencing, destination resume, source retirement, downtime or live-migration claim",
+  "no guest network or TCP continuity; no relay, WAN or NAT claim; no pre-TLS DoS claim",
+  "CH #9208 lost final ack not injectable",
+  "same model, microcode and host CPUID with different kernels (7.3.0 vs 6.18.60) is not a qualified homogeneous restore; the destination was never resumed"
+ ],
+ "layout": {
+  "aspen1/<RUN>/, aspen3/<RUN>/": "each host's $Q=/tmp/kbq-<RUN> minus keys/*.key and sockets; replay files carry the replay- prefix inside the positive RUN",
+  "preflight/": "step 0b records, CPUID dumps, nft counters per case, clock offsets, lock record",
+  "scripts/": "the per-host scripts that executed runbook steps 1-4 (KILN_REV in env.sh names the base rev plus the bridge diff digest)",
+  "scripts-rerun/": "rerun scripts: destination --seccomp log only for CASE=backpressure-seccomp-log; handoff/evidence paths take the replay- prefix",
+  "preflight/rerun-*": "nft counters, clock offsets and lock record for the reruns"
+ },
+ "shared_host_lock_reruns": "aspen3:/tmp/aspen-qual-lock taken 2026-11-29T19:45:41Z for the reruns, released after the replay",
+ "runbook_caveats": [
+  "ch-remote send-migration returns 0 when CH accepts the request; a failed send appears only in the source vmm.log (`Migration failed ...`), with the source VMM left Paused.",
+  "CH v54 with --seccomp true kills a VMM with SIGSYS on restart_syscall after SIGSTOP/SIGCONT, so a stopped seccomp-on VMM cannot resume."
+ ]
+}

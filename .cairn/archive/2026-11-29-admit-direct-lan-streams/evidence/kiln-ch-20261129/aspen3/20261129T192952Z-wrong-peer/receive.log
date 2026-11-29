@@ -1,0 +1,4 @@
+[2026-11-29T19:31:55Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(MissingProtocol)
+Error: ch-remote exited with the following chain of errors:
+  0: HTTP Client Error
+  1: HTTP output is missing protocol statement

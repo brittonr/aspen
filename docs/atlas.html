@@ -67,8 +67,8 @@ summary{cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%
 <li class="edge" tabindex="0"><code>admission</code> → <code>effects</code>: admitted operation scope, never ambient authority<button type="button" class="pin" aria-pressed="false">pin</button><div class="payload" role="note"><strong>Payload</strong> <code>AdmittedOperation</code>: <code>request</code>, <code>peer</code>, <code>authority_ref</code> — <code>src/fabric_transport/cross_process/iroh/direct.rs</code></div></li>
 </ul>
 <h3>Questions</h3><ul>
-<li><strong>answered</strong> Is a per-source rate limit applied before inbound admission? <a href="inbound-admission-rate-limit-review.md">ref</a>; tracked by <a href="https://github.com/brittonr/aspen/issues/7">issue #7</a>, <a href="../.cairn/changes/admit-direct-lan-streams/proposal.md">Cairn change admit-direct-lan-streams</a></li>
-<li><strong>blocked</strong> Which cross-host transport profile has actual two-host evidence? <a href="fabric-transport-session-runtime.md">ref</a></li>
+<li><strong>answered</strong> Is a per-source rate limit applied before inbound admission? <a href="inbound-admission-rate-limit-review.md">ref</a>; tracked by <a href="https://github.com/brittonr/aspen/issues/7">issue #7</a>, <a href="../.cairn/archive/2026-11-29-admit-direct-lan-streams/proposal.md">Cairn change admit-direct-lan-streams</a></li>
+<li><strong>answered</strong> Which cross-host transport profile has actual two-host evidence? <a href="direct-lan-streaming.md">ref</a>; tracked by <a href="../.cairn/archive/2026-11-29-admit-direct-lan-streams/tasks.md">Cairn change admit-direct-lan-streams</a></li>
 </ul>
 </details>
 <details open>
@@ -115,8 +115,8 @@ summary{cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%
 <tr><td>open</td><td>How does the selected adapter classify an effect that may have happened?</td><td><a href="fabric-port-ownership.md"><code>fabric-port-ownership.md</code></a></td><td>—</td></tr>
 <tr><td>open</td><td>What work does an incremental Prolly edit bound actually avoid?</td><td><a href="prolly-semantic-state-map.md"><code>prolly-semantic-state-map.md</code></a></td><td>—</td></tr>
 <tr><td>blocked</td><td>Which logical restore profile has exact current-admission and restart qualification?</td><td><a href="world-execution-snapshots.md"><code>world-execution-snapshots.md</code></a></td><td>—</td></tr>
-<tr><td>answered</td><td>Is a per-source rate limit applied before inbound admission?</td><td><a href="inbound-admission-rate-limit-review.md"><code>inbound-admission-rate-limit-review.md</code></a></td><td><a href="https://github.com/brittonr/aspen/issues/7">issue #7</a>, <a href="../.cairn/changes/admit-direct-lan-streams/proposal.md">Cairn change admit-direct-lan-streams</a></td></tr>
-<tr><td>blocked</td><td>Which cross-host transport profile has actual two-host evidence?</td><td><a href="fabric-transport-session-runtime.md"><code>fabric-transport-session-runtime.md</code></a></td><td>—</td></tr>
+<tr><td>answered</td><td>Is a per-source rate limit applied before inbound admission?</td><td><a href="inbound-admission-rate-limit-review.md"><code>inbound-admission-rate-limit-review.md</code></a></td><td><a href="https://github.com/brittonr/aspen/issues/7">issue #7</a>, <a href="../.cairn/archive/2026-11-29-admit-direct-lan-streams/proposal.md">Cairn change admit-direct-lan-streams</a></td></tr>
+<tr><td>answered</td><td>Which cross-host transport profile has actual two-host evidence?</td><td><a href="direct-lan-streaming.md"><code>direct-lan-streaming.md</code></a></td><td><a href="../.cairn/archive/2026-11-29-admit-direct-lan-streams/tasks.md">Cairn change admit-direct-lan-streams</a></td></tr>
 <tr><td>open</td><td>Which capabilities have actual validated execution evidence for this exact build/profile? Use the diagnostic report, not handwritten status badges.</td><td><a href="capability-qualification-report.md"><code>capability-qualification-report.md</code></a></td><td>—</td></tr>
 </tbody></table>
 <script>document.addEventListener("click",event=>{const pin=event.target.closest("button.pin");if(!pin)return;const pinned=pin.closest(".edge").classList.toggle("pinned");pin.setAttribute("aria-pressed",String(pinned));});</script>

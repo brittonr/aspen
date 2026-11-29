@@ -1,0 +1,36 @@
+{
+  "schema": "kiln.migration-bridge.cli-outcome.v1",
+  "plan_identity": "dde7af8733cf15f97b434a9c72e48ef4218b7b519c44870061ba2550f1a79718",
+  "side": "source",
+  "verdict": "reconcile-required",
+  "listener_closed": true,
+  "placement_committed": false,
+  "receipt": {
+    "evidence_ref": "blake3:a4da648d3ede65e296e78f22120480bb685f55ba6007f697ffb00bb9ea3d8959",
+    "terminal": "timeout",
+    "delivery": "uncertain",
+    "path": "direct-ip",
+    "sent_bytes": 155932651,
+    "received_bytes": 64,
+    "sent_frames": 716,
+    "received_frames": 4,
+    "local_consumed_bytes": 155932651,
+    "automatic_retry_count": 0,
+    "duration_ms": 32349,
+    "reset_observed": true,
+    "cleanup_observed": true
+  },
+  "vmm": {
+    "binary": "/nix/store/pn7pp97wzvnp2awss31j5gna11a89n8q-cloud-hypervisor-54.0/bin/cloud-hypervisor",
+    "version": "cloud-hypervisor v54.0.0",
+    "pid": 1442480,
+    "uid": 1555
+  },
+  "non_claims": [
+    "operator qualification reservation, not placement or resource authority",
+    "byte-stream delivery does not commit placement, resume the destination or retire the source",
+    "no guest TCP continuity, downtime or live-migration qualification",
+    "no relay, WAN or NAT traversal",
+    "one host's record; two-host qualification needs both hosts' records and the run manifest"
+  ]
+}

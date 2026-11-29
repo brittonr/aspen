@@ -1,0 +1,8 @@
+[2026-11-29T19:29:30Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(ServerResponse(NotFound, Some("[\"Error from API\",\"The VM info is not available\",\"VM is not created\"]")))
+Error: ch-remote exited with the following chain of errors:
+  0: HTTP Client Error
+  1: Server responded with NotFound
+  2: Error from API
+  3: The VM info is not available
+  4: VM is not created
+info exit=1

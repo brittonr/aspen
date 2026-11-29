@@ -53,7 +53,10 @@ fn saturate(
     listener: &mut OwnedChild,
     client: &mut OwnedChild,
 ) -> TestResult {
-    listener.await_file(&workspace.join("receiver-paused"))?;
+    // The client must still be running: one that died before dialing leaves the listener waiting
+    // in accept until its total deadline, which would otherwise be misreported as a listener
+    // Timeout.
+    listener.await_file_watching(&workspace.join("receiver-paused"), client)?;
     site.await_file(client, workspace, "producer-blocked")?;
     assert!(
         !site.exists(workspace, "producer-finished")?,

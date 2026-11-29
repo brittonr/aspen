@@ -1,0 +1,9 @@
+sock:
+total 0
+srwx------ 1 brittonr brittonr 0 Nov 29 14:45 target.sock
+
+state:
+total 8
+-rw------- 1 brittonr brittonr  64 Nov 29 14:45 consumed-target-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630
+-rw------- 1 brittonr brittonr 422 Nov 29 14:46 outcome-target-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630.json
+removed 'sock/target.sock'

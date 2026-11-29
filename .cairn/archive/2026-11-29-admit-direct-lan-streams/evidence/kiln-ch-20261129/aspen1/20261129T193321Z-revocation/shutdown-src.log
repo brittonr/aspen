@@ -1,0 +1,3 @@
+
+shutdown-vmm exit=0
+vmm wait exit=0

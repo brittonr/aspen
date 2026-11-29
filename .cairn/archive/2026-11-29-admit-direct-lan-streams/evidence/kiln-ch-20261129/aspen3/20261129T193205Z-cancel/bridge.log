@@ -1,0 +1,3 @@
+READY handoff=/tmp/kbq-20261129T193205Z-cancel/handoff.preserves
+target f02f8c36e106dc8aeea13d771cbcf30adfed4c00dec92428ee2e4ff535b96cc4 verdict=reconcile-required
+bridge exit=3

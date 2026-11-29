@@ -1,0 +1,12 @@
+{
+  "schema": "kiln.migration-bridge.qualification-outcome.v1",
+  "plan_identity": "a9d20ea4fd89bdc7afcbf7a0a07cd64c8e42c23e9708f9c2389c8cd14678b17d",
+  "side": "source",
+  "verdict": "delivered",
+  "evidence_ref": "blake3:6b4f66664d1d3faff651d2704510f17cee76c31f11529a161d064ef74b996022",
+  "terminal": "clean",
+  "delivery": "delivered",
+  "path": "direct-ip",
+  "listener_closed": true,
+  "placement_committed": false
+}

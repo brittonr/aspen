@@ -18,7 +18,9 @@ const SSH_OPTIONS: [&str; 8] = [
 
 /// The client host of a two-host run. ssh only orchestrates: it copies handoffs/evidence and
 /// launches roles under one owned control connection. Every case directory lives under this run's
-/// private, create-only run root.
+/// private, create-only run root. ssh hands each script to the client user's login shell, which
+/// need not be POSIX (aspen3's is fish), so scripts use only what POSIX sh and fish parse alike:
+/// simple commands joined by `;`, `&&` and `||`, with words from `quote`.
 pub struct Remote {
     target: String,
     binary: std::path::PathBuf,
@@ -28,11 +30,15 @@ pub struct Remote {
 }
 
 impl Remote {
+    /// `run_dir` names this run's create-only directory under `remote_root`. It is kept short
+    /// because every client role's protected Unix socket lives below it.
     pub fn connect(
         settings: &twohost::settings::Settings,
         control_dir: &std::path::Path,
-        run_id: &str,
+        run_dir: &str,
     ) -> TestResult<Self> {
+        let run_root = settings.remote_root.join(run_dir);
+        check_socket_paths(&run_root)?;
         let control = control_dir.join("ssh");
         let master = std::process::Command::new("ssh")
             .args(SSH_OPTIONS)
@@ -46,7 +52,7 @@ impl Remote {
         let mut remote = Self {
             target: settings.remote_ssh_target.clone(),
             binary: settings.remote_binary.clone(),
-            run_root: settings.remote_root.join(run_id),
+            run_root,
             control,
             master,
         };
@@ -125,12 +131,7 @@ impl Remote {
 
     /// One round trip: the artifact when it is a regular file, `None` while it is absent.
     pub fn read_if_present(&self, path: &std::path::Path) -> TestResult<Option<Vec<u8>>> {
-        let path = quote(path)?;
-        let script = format!(
-            "if [ -f {path} ]; then head -c {} -- {path}; else exit {ABSENT_STATUS}; fi",
-            MAX_ARTIFACT_BYTES + 1
-        );
-        let output = self.output(&script, &[])?;
+        let output = self.output(&probe_script(path)?, &[])?;
         let code = output.status.code();
         if code == Some(0) {
             return Ok(Some(bounded(output.stdout)?));
@@ -180,6 +181,25 @@ impl Remote {
     }
 }
 
+/// Refuses, before any client-host effect, a run root under which some case's client role could
+/// not bind its protected Unix socket. Both hosts run the same test binary (the run compares their
+/// BLAKE3), so this host's Unix socket address limit is the one the client role meets.
+pub fn check_socket_paths(run_root: &std::path::Path) -> TestResult {
+    let too_long = twohost::PROCESS_CASES
+        .iter()
+        .flat_map(|case| [1, 2].map(|generation| (*case, role::socket_path(&run_root.join(case), true, generation))))
+        .find(|(_, path)| std::os::unix::net::SocketAddr::from_pathname(path).is_err());
+    match too_long {
+        None => Ok(()),
+        Some((case, path)) => Err(format!(
+            "two-host-socket-path-too-long: the {case} client socket path is {} bytes, over the Unix socket \
+             address limit; shorten remote_root",
+            path.as_os_str().len()
+        )
+        .into()),
+    }
+}
+
 impl Drop for Remote {
     fn drop(&mut self) {
         let _terminated = self.master.kill();
@@ -194,8 +214,19 @@ fn bounded(bytes: Vec<u8>) -> TestResult<Vec<u8>> {
     Ok(bytes)
 }
 
-/// POSIX single-quoted shell word for a UTF-8 path.
+/// Absent-or-artifact probe: exit `ABSENT_STATUS` while `path` is not a regular file, otherwise
+/// its bounded bytes. No `if`/`fi`, which fish rejects.
+pub fn probe_script(path: &std::path::Path) -> TestResult<String> {
+    let path = quote(path)?;
+    Ok(format!("test -f {path} || exit {ABSENT_STATUS}; head -c {} -- {path}", MAX_ARTIFACT_BYTES + 1))
+}
+
+/// Single-quoted shell word for a UTF-8 path that POSIX sh and fish read identically. A backslash
+/// is refused: fish treats `\\` and `\'` as escapes inside single quotes, POSIX sh does not.
 pub fn quote(path: &std::path::Path) -> TestResult<String> {
     let text = path.to_str().ok_or("two-host path is not UTF-8")?;
+    if text.contains('\\') {
+        return Err("two-host path contains a backslash".into());
+    }
     Ok(format!("'{}'", text.replace('\'', r"'\''")))
 }

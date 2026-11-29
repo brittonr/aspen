@@ -26,15 +26,17 @@ impl OwnedChild {
     }
 
     fn await_file(&mut self, artifact: &std::path::Path) -> TestResult<Vec<u8>> {
-        self.await_probe(|| match std::fs::metadata(artifact) {
-            Ok(metadata) => {
-                if !metadata.is_file() || metadata.len() > MAX_ARTIFACT_BYTES {
-                    return Err("invalid role artifact type or bound".into());
-                }
-                Ok(Some(std::fs::read(artifact)?))
+        self.await_probe(|| read_artifact(artifact))
+    }
+
+    /// Like `await_file`, but fails as soon as `peer` exits. A peer that dies before it connects
+    /// is reported with its own log, not later as this role's transport timeout.
+    fn await_file_watching(&mut self, artifact: &std::path::Path, peer: &mut OwnedChild) -> TestResult<Vec<u8>> {
+        self.await_probe(|| {
+            if let Some(status) = peer.child.try_wait()? {
+                return Err(format!("peer role exited before artifact: {status}; {}", peer.diagnostic()?).into());
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
+            read_artifact(artifact)
         })
     }
 
@@ -95,6 +97,20 @@ impl Drop for OwnedChild {
     fn drop(&mut self) {
         let _terminated = self.child.kill();
         let _reaped = self.child.wait();
+    }
+}
+
+/// One poll of a role artifact: its bytes when it is a bounded regular file, `None` while absent.
+fn read_artifact(artifact: &std::path::Path) -> TestResult<Option<Vec<u8>>> {
+    match std::fs::metadata(artifact) {
+        Ok(metadata) => {
+            if !metadata.is_file() || metadata.len() > MAX_ARTIFACT_BYTES {
+                return Err("invalid role artifact type or bound".into());
+            }
+            Ok(Some(std::fs::read(artifact)?))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
     }
 }
 

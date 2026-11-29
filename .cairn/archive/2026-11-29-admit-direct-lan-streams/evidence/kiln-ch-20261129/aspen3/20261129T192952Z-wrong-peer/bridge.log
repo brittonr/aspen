@@ -1,0 +1,3 @@
+READY handoff=/tmp/kbq-20261129T192952Z-wrong-peer/handoff.preserves
+target a52e6baf5b67b352c43952b271625b5367d162d7a12f5a6df693b1fcc3065cd2 verdict=refused
+bridge exit=2

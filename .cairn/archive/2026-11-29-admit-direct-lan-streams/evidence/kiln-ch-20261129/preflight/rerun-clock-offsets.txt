@@ -1,0 +1,2 @@
+20261129T194536Z offsets vs operator host (s): {'aspen1': -7.312, 'aspen3': 0.074}
+20261129T194900Z offsets vs operator host (s): {'aspen1': -7.207, 'aspen3': 0.103}

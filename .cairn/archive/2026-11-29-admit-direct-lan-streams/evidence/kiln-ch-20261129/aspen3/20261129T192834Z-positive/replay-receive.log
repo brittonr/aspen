@@ -1,0 +1,10 @@
+[2026-11-29T19:29:30Z ERROR cloud_hypervisor] Fatal error: HttpApiClient(ServerResponse(InternalServerError, Some("[\"Error from API\",\"Error receiving migration\",\"Failed to receive migratable component snapshot\",\"Error binding to UNIX socket\",\"Address already in use (os error 98)\"]")))
+Error: ch-remote exited with the following chain of errors:
+  0: HTTP Client Error
+  1: Server responded with InternalServerError
+  2: Error from API
+  3: Error receiving migration
+  4: Failed to receive migratable component snapshot
+  5: Error binding to UNIX socket
+  6: Address already in use (os error 98)
+receive-migration exit=1

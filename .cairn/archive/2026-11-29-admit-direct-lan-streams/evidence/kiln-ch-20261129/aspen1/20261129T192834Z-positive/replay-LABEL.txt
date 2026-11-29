@@ -1,0 +1,1 @@
+The replay-* files in this directory are the first replay attempt. It reused $Q/evidence and $Q/handoff.preserves, so the target hit the create-only evidence-directory guard and the source hit its existing source.sock: evidence-dir guard, not replay. The replay case is the replay-* files in 20261129T194541Z-backpressure-seccomp-log/.
