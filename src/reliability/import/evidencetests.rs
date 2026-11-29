@@ -5,6 +5,7 @@
 mod support;
 
 // r[verify molten.testing.live_reliability_evidence]
+// r[verify molten.testing.live_reliability_boundary]
 #[test]
 fn complete_valid_run_has_canonical_external_receipt_without_authority() {
     let (expected, evidence) = support::fixture();

@@ -48,6 +48,7 @@ fn public_read_preserves_tagged_integer() {
 }
 
 // r[verify molten.consensus.live_operation_history]
+// r[verify molten.consensus.live_public_adapter]
 #[test]
 fn lost_ack_is_uncertain_not_definite_failure() {
     let (endpoint, handle) = server(None);

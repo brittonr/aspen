@@ -42,14 +42,14 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3208,
-  referenced = 1235,
-  covered = 742,
-  uncovered = 2466,
+  requirements = 3227,
+  referenced = 1253,
+  covered = 759,
+  uncovered = 2468,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "18397edc6d1f64d26442456da35a3f4a5a8c7e6068c1d8e5079b6910fef37f61",
+  uncovered_list_blake3 = "d29be0e470a1d8d7b04c4d19d10fb6ee737a400426ac76410f7022828153634e",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -102,7 +102,15 @@ let metadata | BaselineMetadata = {
   # requirements (3,208). Each carries compiled `impl` and `verify` markers in the feature-gated
   # `src/spacewasm/` sources: the closeout marked the existing implementations and tests that discharge
   # them, including the configured replay smoke for `fixtures`, `materialization` and `validation`.
-  # So covered rose to 742, and the 2,466-entry baseline is unchanged.
+  # So covered rose to 742, and the 2,466-entry baseline is unchanged. Archiving
+  # `admit-live-service-unicast-binds` and `add-live-consensus-reliability-adapter` then accepted nineteen
+  # requirements (3,227). Seventeen carry compiled `impl` and `verify` markers, so covered rose to 759; the
+  # `verify` markers of `molten.consensus.live_public_adapter` and `molten.testing.live_reliability_boundary`
+  # were added at archive time to the existing public-client, public-fixture, importer and profile-admission tests
+  # that exercise them. Two entered the debt list (2,468) and are recorded as returned to debt in
+  # `evidence/tracey/2026-11-26-code-backed-coverage-corrections.ncl`: `molten.testing.live_reliability_validation`
+  # has only compiled `verify` markers, and `molten.testing.live_reliability_cohort` is implemented in Nix and
+  # proven only by the live campaigns.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",
