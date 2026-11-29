@@ -3,10 +3,11 @@
 # `molten.consensus.signed-operator-approval.v1` envelope whose raw ed25519 signature over the
 # approval's canonical packed Preserves bytes verifies against `public_key_hex` below.
 #
-# PLACEHOLDER: the key below was generated for this commit and its secret was discarded, so no
-# approval can verify against it. Before code freeze R the parent replaces `public_key_hex` with
-# the public key of onix-core's `aspen-production-approval-operator` clan var. That one line is the
-# pin; keep it on a single line, which the policy check and the shell both read.
+# The key is onix-core's `aspen-production-approval-operator-key` clan secret, encrypted to the
+# operator (brittonr) only and never deployed; its public half is onix-core
+# `modules/molten-cohort/keys/aspen-production-approval-operator.public-key-hex`, written by
+# `generate-operator-keys.sh` on 2026-11-29. This one line is the pin; keep it on a single
+# line, which the policy check and the shell both read. Rotating the key means a new pin here.
 let Prelude = import "../../docs/nickel-contract-prelude.ncl" in
 let Exact = fun expected => Prelude.contract (Prelude.is_exact_string expected) in
 let PublicKeyHex = Prelude.contract (fun value => std.is_string value && std.string.is_match "^[0-9a-f]{64}$" value) in
@@ -15,7 +16,7 @@ let PublicKeyHex = Prelude.contract (fun value => std.is_string value && std.str
   production_approval_operator = {
     operator_id = "aspen-production-approval-operator",
     algorithm = "ed25519",
-    public_key_hex = "f5192f9b9571c62b35d23c80940b44dc750737165068d62b7c3aedad6490a6c5",
+    public_key_hex = "13c157a173cc82a92b6d21f66ea51485d198768a0fdd8a02cf4faba55b2a938f",
   },
 }
   | {
