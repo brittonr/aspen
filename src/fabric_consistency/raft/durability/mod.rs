@@ -1,4 +1,5 @@
 mod flow;
+mod paging;
 mod recovery;
 
 use super::*;
@@ -160,23 +161,39 @@ impl RedbReplicaPort {
         value: preserves::IOValue,
         durability: crate::fabric_durability::DurabilityLevel,
     ) -> crate::error::Result<String> {
-        let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-        let value_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
-        let descriptor = &self.adapter.state().descriptor;
-        let expected_sequence = self.adapter.state().next_log_sequence().map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("live Raft durable sequence denied: {error:?}"))
-        })?;
-        let request = crate::fabric_durability::AppendRequest {
-            adapter_id: descriptor.adapter_id.clone(),
-            namespace_id: descriptor.namespace_id.clone(),
-            generation: descriptor.generation,
-            expected_sequence,
-            value: bytes,
-            value_ref,
-            durability,
-        };
+        self.append_bytes(crate::preserves_rail::canonical_bytes(&value)?, durability)
+    }
+
+    fn append_bytes(
+        &mut self,
+        bytes: Vec<u8>,
+        durability: crate::fabric_durability::DurabilityLevel,
+    ) -> crate::error::Result<String> {
+        let request = append_request(self.adapter.state(), bytes, durability)?;
         Ok(self.adapter.append(&request)?.transition_ref)
     }
+}
+
+/// The append of `bytes` as the next log record of `state`'s namespace.
+fn append_request(
+    state: &crate::fabric_durability::DurableState,
+    bytes: Vec<u8>,
+    durability: crate::fabric_durability::DurabilityLevel,
+) -> crate::error::Result<crate::fabric_durability::AppendRequest> {
+    let value_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let descriptor = &state.descriptor;
+    let expected_sequence = state.next_log_sequence().map_err(|error| {
+        crate::error::Failure::invalid_harness(format!("live Raft durable sequence denied: {error:?}"))
+    })?;
+    Ok(crate::fabric_durability::AppendRequest {
+        adapter_id: descriptor.adapter_id.clone(),
+        namespace_id: descriptor.namespace_id.clone(),
+        generation: descriptor.generation,
+        expected_sequence,
+        value: bytes,
+        value_ref,
+        durability,
+    })
 }
 
 impl ReplicaDurabilityEffects for RedbReplicaPort {
@@ -205,17 +222,9 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
         truncate_from: Option<u64>,
         entries: &[ReplicatedEntry],
     ) -> crate::error::Result<String> {
-        let truncate = truncate_from.map_or_else(
-            || crate::preserves_rail::record("none", Vec::new()),
-            |index| crate::preserves_rail::record("some", vec![crate::preserves_rail::u64_value(index)]),
-        );
-        self.append_value(
-            crate::preserves_rail::record("raft-log-mutation-v1", vec![
-                truncate,
-                crate::preserves_rail::sequence(entries.iter().map(super::canonical::entry_value).collect()),
-            ]),
-            crate::fabric_durability::DurabilityLevel::Buffered,
-        )
+        let max_bytes = self.adapter.profile().profile.max_operation_bytes;
+        let pages = paging::mutation_pages(truncate_from, entries, max_bytes)?;
+        self.append_pages(pages, crate::fabric_durability::DurabilityLevel::Buffered)
     }
 
     fn flush_log(&mut self, through_index: u64) -> crate::error::Result<String> {
