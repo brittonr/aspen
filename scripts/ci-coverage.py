@@ -62,6 +62,7 @@ CATEGORY_DISPOSITIONS = {
     "owner-approved-evidence": {"environment-blocked"},
     "external-artifact-cohort": {"environment-blocked"},
     "two-host-lan": {"environment-blocked"},
+    "routed-host-address": {"environment-blocked"},
     "diagnostic-only": {"reviewed-exclusion"},
     "role-entrypoint": {"reviewed-exclusion"},
 }
