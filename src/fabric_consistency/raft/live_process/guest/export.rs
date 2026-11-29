@@ -3,6 +3,7 @@
 //! inline projection bytes. Sequence numbers start at the launch's first sequence.
 
 use super::*;
+use crate::fabric_consistency::chaoscontrol::ChaosControlChainObservation;
 use crate::fabric_consistency::chaoscontrol::ChaosControlChainProjector;
 use crate::fabric_consistency::chaoscontrol::ChaosControlConformanceProfile;
 use crate::fabric_consistency::chaoscontrol::ChaosControlObservationMode;
@@ -18,6 +19,9 @@ pub(super) struct Exporter {
     next_sequence: u64,
     exported: u64,
     applied_seen: usize,
+    /// Commands earlier incarnations exported; recovery replays them through the projector's chain
+    /// without exporting them again.
+    exported_through: usize,
 }
 
 impl Exporter {
@@ -43,11 +47,25 @@ impl Exporter {
             next_sequence: launch.first_sequence,
             exported: 0,
             applied_seen: 0,
+            exported_through: 0,
         })
     }
 
     pub(super) const fn exported(&self) -> u64 {
         self.exported
+    }
+
+    /// On recover, resume export after the commands the reopened node replayed from its retained
+    /// state, but only as far as earlier incarnations exported them (`first_sequence - 1`
+    /// observations). Replaying a retained command is not a new commit, and exporting it again
+    /// would repeat an older command index after the replica's highest one, which ChaosControl's
+    /// chain oracle reports as rollback. A command an earlier incarnation applied but never
+    /// exported is still exported. A command the node applies again after its retained state lost
+    /// it (for example under a lying write cache) is exported again and is a real rollback.
+    // r[impl molten.testing.chaoscontrol_smr_profile]
+    pub(super) fn resume_after_recovery(&mut self, replayed: usize) {
+        let exported_before = usize::try_from(self.next_sequence.saturating_sub(1)).unwrap_or(usize::MAX);
+        self.exported_through = replayed.min(exported_before);
     }
 
     /// Records for every request the handler applied since the last call. `observations` are the
@@ -80,20 +98,24 @@ impl Exporter {
             })?;
             let position = self.applied_seen + offset + 1;
             let prefix = applied_request_refs.get(..position).unwrap_or_default();
-            records.push(self.project(request_ref, position, prefix, receipt, workload)?);
+            let (command_index, observation) = self.chain(request_ref, position, prefix, receipt, workload)?;
+            if position > self.exported_through {
+                records.push(self.bind(command_index, &observation)?);
+            }
         }
         self.applied_seen = applied_request_refs.len();
         Ok(records)
     }
 
-    fn project(
+    /// Extend the projector's chain by one applied command.
+    fn chain(
         &mut self,
         request_ref: &str,
         position: usize,
         applied_prefix: &[String],
         receipt_ref: String,
         workload: &Workload,
-    ) -> crate::error::Result<GuestRecord> {
+    ) -> crate::error::Result<(u64, ChaosControlChainObservation)> {
         let command_ref = workload.command_ref(request_ref)?.to_string();
         let command_index = u64::try_from(position).map_err(|_| guest_error("command index does not fit u64"))?;
         let committed = CommittedApplyObservation {
@@ -107,7 +129,15 @@ impl Exporter {
             lifecycle_generation: self.participant.generation,
             application_receipt_ref: receipt_ref,
         };
-        let observation = self.projector.project(&committed)?;
+        Ok((command_index, self.projector.project(&committed)?))
+    }
+
+    /// Bind one chain observation to the next source sequence as an observation record.
+    fn bind(
+        &mut self,
+        command_index: u64,
+        observation: &ChaosControlChainObservation,
+    ) -> crate::error::Result<GuestRecord> {
         let context = wire::ProjectionContext {
             group_ref: self.group_ref.clone(),
             source_sequence: self.next_sequence,
@@ -115,7 +145,7 @@ impl Exporter {
             scheduler_ref: labelled_ref("molten-chaoscontrol-guest-unbound-scheduler-v1", 0)?,
             transition_class_ref: labelled_ref("molten-chaoscontrol-guest-committed-apply-v1", 0)?,
         };
-        let bound = wire::project(&self.protocol, &self.plan, &context, &observation)
+        let bound = wire::project(&self.protocol, &self.plan, &context, observation)
             .map_err(|issue| guest_error(&format!("wire projection: {issue}")))?;
         let mut envelope = bound.envelope;
         // The ChaosControl VMM binds the scheduler position when it collects the envelope.
