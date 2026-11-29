@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-runtime-admission-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0"
+    "molten-runtime-admission-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0"
   },
   "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "e1e2fbf61ddcda02c97c35695eb59b45e016aacc03fba27165c0c6379d8474a2",
+  "inputsHash": "eba815973da23e8629b430bea968fb6210b15a318e651983a1a18d80a491a781",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-runtime-admission-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",
       "version": "0.1.0",
       "edition": "2024",

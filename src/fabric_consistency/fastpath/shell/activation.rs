@@ -1,0 +1,77 @@
+//! Whether a started service may run the live fast path, and the node it opens when it may.
+//!
+//! Only an admitted composite under the experimental loopback harness selection runs live. That
+//! selection exists only under `molten-fastpath-core/test-fixtures` (operator decision D1), so in
+//! every other build this check refuses every decision and no fast-path state or traffic can exist.
+
+type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
+type Composite = molten_fastpath_core::acceleration::compose::AdmittedComposite;
+type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
+type State = crate::fabric_consistency::raft::ReplicaState;
+
+/// Why a started service runs no fast path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InactiveReason {
+    /// Base-only, fallback-to-base, or denied: the decision admits no acceleration.
+    NotAdmitted,
+    /// Admitted under a model or simulation selection, which never runs live.
+    SelectionNotLiveHarness,
+    /// The composite names another acceleration, base, or membership than this replica runs.
+    CompositeMismatch,
+    /// The descriptor's fan-out bound cannot reach every replica.
+    FanoutBelowReplicas,
+}
+
+/// The composite a live shell may run beside `state`, or why it must stay inactive.
+// r[impl molten.consensus.fast_path_acceleration.production_admission]
+pub(super) fn activation<'a>(
+    decision: &'a Decision,
+    descriptor: &Descriptor,
+    state: &State,
+) -> Result<&'a Composite, InactiveReason> {
+    let Decision::Admitted(composite) = decision else {
+        return Err(InactiveReason::NotAdmitted);
+    };
+    if !molten_fastpath_core::is_loopback_harness(composite.selection) {
+        return Err(InactiveReason::SelectionNotLiveHarness);
+    }
+    let voters: std::collections::BTreeSet<String> = state.membership.voters.iter().cloned().collect();
+    let is_mismatch = composite.membership != voters
+        || composite.acceleration != descriptor.identity
+        || composite.base != descriptor.base;
+    if is_mismatch {
+        return Err(InactiveReason::CompositeMismatch);
+    }
+    if !usize::try_from(descriptor.resources.max_fanout_per_attempt).is_ok_and(|bound| voters.len() <= bound) {
+        return Err(InactiveReason::FanoutBelowReplicas);
+    }
+    Ok(composite)
+}
+
+/// Open the fast-acceptance table and restore the node's last view from it.
+pub(super) fn open_node(
+    composite: &Composite,
+    state: &State,
+    descriptor: &Descriptor,
+    storage: &molten_node_host::node_state::Scope,
+) -> crate::error::Result<(super::RedbAcceptance, super::NodeConfig, super::NodeOrigin)> {
+    let durability = super::RedbAcceptance::open(storage)?;
+    let (view, records) = durability.restore()?;
+    let config = super::NodeConfig {
+        node_id: state.node_id.clone(),
+        group_binding_ref: state.profile.group_binding_ref.clone(),
+        voters: composite.membership.clone(),
+        quorums: composite.quorums,
+        contract: descriptor.conflict_contract.clone(),
+        resources: descriptor.resources,
+        max_tracked_operations: super::MAX_TRACKED_OPERATIONS,
+    };
+    let origin = super::NodeOrigin {
+        view,
+        records,
+        observed_index: state.commit_index,
+        fencing_epoch: state.profile.fencing_epoch,
+        config_epoch: state.membership.config_epoch,
+    };
+    Ok((durability, config, origin))
+}

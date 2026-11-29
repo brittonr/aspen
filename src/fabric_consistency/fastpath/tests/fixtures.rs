@@ -126,10 +126,12 @@ pub(super) fn descriptor(implementation_ref: &str, selection: super::super::Sele
     }
 }
 
-fn group(implementation_ref: &str) -> Group {
+/// The running group `descriptor` describes: its base engine, replicas, and declared environment,
+/// so a descriptor moved to another environment or membership still meets a matching group.
+fn group(descriptor: &Blueprint) -> Group {
     Group {
         base: molten_fastpath_core::acceleration::compose::BaseEngineObservation {
-            identity: base_identity(implementation_ref),
+            identity: descriptor.base.clone(),
             live_engine: true,
             ordering: super::super::BaseOrderingPrerequisites {
                 receive_order_preserved: true,
@@ -139,16 +141,16 @@ fn group(implementation_ref: &str) -> Group {
             },
             ordering_evidence_ref: ORDERING_EVIDENCE.to_owned(),
         },
-        membership: replicas(),
+        membership: descriptor.topology.replicas.clone(),
         application_schema_ref: APPLICATION_SCHEMA.to_owned(),
         command_schema_ref: COMMAND_SCHEMA.to_owned(),
-        environment_ref: ENVIRONMENT.to_owned(),
+        environment_ref: descriptor.environment.environment_ref.clone(),
     }
 }
 
 /// Admit `descriptor`, explicitly selected, against its matching group through `production`.
 pub(super) fn admit<P: BaseProductionAdmissionPort>(descriptor: &Blueprint, production: &P) -> Decision {
-    let group = group(&descriptor.base.implementation_ref);
+    let group = group(descriptor);
     let catalog = [molten_fastpath_core::acceleration::compose::CatalogEntry {
         identity: identity(),
         current_generation: GENERATION,

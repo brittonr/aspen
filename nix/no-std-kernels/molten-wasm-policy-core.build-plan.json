@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-wasm-policy-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0"
+    "molten-wasm-policy-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0"
   },
   "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "2836939840202f7a93b37ec1111f165b732ae8a6cbc4c6b6e492ebf89a4f690e",
+  "inputsHash": "353bdc52ea486e5ee4e1431baff79cd1e7d149b9f67e8f6946b655f6032ec5e7",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-wasm-policy-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0": {
       "crateName": "molten-wasm-policy-core",
       "version": "0.1.0",
       "edition": "2024",

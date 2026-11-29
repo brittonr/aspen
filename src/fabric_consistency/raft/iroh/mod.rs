@@ -1,5 +1,8 @@
 mod egress;
+mod fastpath;
 mod pump;
+
+pub use fastpath::*;
 
 use super::*;
 
@@ -39,13 +42,13 @@ pub struct ReplicaIngressConfig {
     pub delivery_window: std::time::Duration,
 }
 
-/// One bounded payload poll: a decoded event, idle deadline, or a rejected connection. A rejected
+/// One bounded payload poll: a decoded frame, idle deadline, or a rejected connection. A rejected
 /// connection ends only that connection, without acknowledgement. The frame source's outer result
-/// separately carries fatal listener failures; the decoded event stays inline.
-pub type PolledReplicaFrame = std::result::Result<Option<ReceivedReplicaEvent>, RejectedReplicaFrame>;
+/// separately carries fatal listener failures; the decoded frame stays inline.
+pub type PolledReplicaFrame<T = ReceivedReplicaEvent> = std::result::Result<Option<T>, RejectedReplicaFrame>;
 
-pub type ReplicaFrameFuture<'a> =
-    std::pin::Pin<Box<dyn Future<Output = crate::error::Result<PolledReplicaFrame>> + Send + 'a>>;
+pub type ReplicaFrameFuture<'a, T = ReceivedReplicaEvent> =
+    std::pin::Pin<Box<dyn Future<Output = crate::error::Result<PolledReplicaFrame<T>>> + Send + 'a>>;
 
 /// Why ingress dropped one connection without delivering an event.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,9 +70,17 @@ impl RejectedReplicaFrame {
 }
 
 /// A source of peer frames for the ingress pump. An outer `Err` is a listener failure and ends
-/// ingress; an inner `Err` is one rejected connection that the pump drops and counts.
+/// ingress; an inner `Err` is one rejected connection that the pump drops and counts. The Raft
+/// listener yields Raft events; the fast-path listener of `fastpath` yields fast-path frames
+/// through the same authentication and delivery budget.
 pub trait ReplicaFrameSource: Send + 'static {
-    fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a>;
+    type Frame: Send + 'static;
+
+    fn poll_frame<'a>(
+        &'a mut self,
+        session_ref: &'a str,
+        timeout: std::time::Duration,
+    ) -> ReplicaFrameFuture<'a, Self::Frame>;
 
     /// Retire the one session a poll cancelled mid-session left counted (0 or 1), before the
     /// source is returned for drain. Any other counted session must stay counted.
@@ -79,6 +90,8 @@ pub trait ReplicaFrameSource: Send + 'static {
 }
 
 impl ReplicaFrameSource for crate::fabric_transport::Listener {
+    type Frame = ReceivedReplicaEvent;
+
     fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a> {
         Box::pin(poll_listener_frame(self, session_ref, timeout))
     }
@@ -106,7 +119,7 @@ impl ReplicaListenerSource for Option<crate::fabric_transport::Listener> {
 }
 
 pub struct ReplicaIngressPump<S: ReplicaFrameSource = crate::fabric_transport::Listener> {
-    events: tokio::sync::mpsc::Receiver<ReceivedReplicaEvent>,
+    events: tokio::sync::mpsc::Receiver<S::Frame>,
     cancel: Option<tokio::sync::oneshot::Sender<()>>,
     task: Option<tokio::task::JoinHandle<crate::error::Result<S>>>,
     dropped_frames: std::sync::Arc<std::sync::atomic::AtomicU64>,
@@ -213,19 +226,29 @@ async fn poll_listener_frame(
     Ok(match polled {
         crate::fabric_transport::ListenerPoll::Idle => Ok(None),
         crate::fabric_transport::ListenerPoll::Received(received) => received_event(received).map(Some),
-        crate::fabric_transport::ListenerPoll::Rejected(rejection) => Err(match rejection.kind {
-            crate::fabric_transport::ConnectionRejectionKind::UnadmittedPeer => {
-                RejectedReplicaFrame::Unauthenticated(rejection.failure)
-            }
-            crate::fabric_transport::ConnectionRejectionKind::Session if is_spoofed_sender => {
-                RejectedReplicaFrame::Unauthenticated(rejection.failure)
-            }
-            crate::fabric_transport::ConnectionRejectionKind::Handshake
-            | crate::fabric_transport::ConnectionRejectionKind::Session => {
-                RejectedReplicaFrame::Connection(rejection.failure)
-            }
-        }),
+        crate::fabric_transport::ListenerPoll::Rejected(rejection) => {
+            Err(rejected_frame(rejection.kind, rejection.failure, is_spoofed_sender))
+        }
     })
+}
+
+/// An unadmitted endpoint, or an admitted one speaking for another sender, is an authentication
+/// failure; any other rejected connection is a connection failure.
+fn rejected_frame(
+    kind: crate::fabric_transport::ConnectionRejectionKind,
+    failure: crate::error::Failure,
+    is_spoofed_sender: bool,
+) -> RejectedReplicaFrame {
+    match kind {
+        crate::fabric_transport::ConnectionRejectionKind::UnadmittedPeer => {
+            RejectedReplicaFrame::Unauthenticated(failure)
+        }
+        crate::fabric_transport::ConnectionRejectionKind::Session if is_spoofed_sender => {
+            RejectedReplicaFrame::Unauthenticated(failure)
+        }
+        crate::fabric_transport::ConnectionRejectionKind::Handshake
+        | crate::fabric_transport::ConnectionRejectionKind::Session => RejectedReplicaFrame::Connection(failure),
+    }
 }
 
 fn received_event(

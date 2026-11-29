@@ -5,6 +5,7 @@
 //! typed reason in the message. `warrant` binds the acceleration kernel's base production-admission
 //! port to the live Raft production-admission decision.
 
+pub mod shell;
 #[cfg(test)]
 mod tests;
 mod warrant;

@@ -192,17 +192,17 @@ struct ScriptedFrames {
 }
 
 impl ReplicaFrameSource for ScriptedFrames {
+    type Frame = ReceivedReplicaEvent;
+
     fn poll_frame<'a>(&'a mut self, _session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a> {
         self.polls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let next = self.frames.pop_front();
         Box::pin(async move {
-            match next {
-                Some(frame) => frame,
-                None => {
-                    tokio::time::sleep(timeout).await;
-                    Ok(Ok(None))
-                }
-            }
+            let Some(frame) = next else {
+                tokio::time::sleep(timeout).await;
+                return Ok(Ok(None));
+            };
+            frame
         })
     }
 }

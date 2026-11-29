@@ -85,11 +85,16 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
         })
     }
 
-    pub async fn next(&mut self) -> crate::error::Result<ReceivedReplicaEvent> {
+    pub async fn next(&mut self) -> crate::error::Result<S::Frame> {
         self.events
             .recv()
             .await
             .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft ingress pump terminated before delivery"))
+    }
+
+    /// The next delivered frame if one is already queued, without waiting.
+    pub fn try_next(&mut self) -> Option<S::Frame> {
+        self.events.try_recv().ok()
     }
 
     /// Rejected connections dropped since the pump started, authentication failures included.

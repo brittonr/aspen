@@ -399,7 +399,25 @@ builds two:
   dependency, so no binary links both copies. `molten-node-host`'s own tests reach
   the hook through `cfg(test)` and need neither.
 
-Regenerating the plans keeps this split; a new test-only feature on another crate
+The root crate's dev-dependency also turns on `molten-fastpath-core`'s
+`test-fixtures` feature, which compiles `SelectionMode::ExperimentalLoopbackHarness`,
+the experimental loopback harness selection of operator decision D1. It gets the
+same split: `workspaceCrateOverrides` strips `test-fixtures` from every
+`molten-fastpath-core` derivation, `moltenRootTestBinaries` links a second
+`molten-fastpath-core` that re-adds it, and the root crate is again the only
+reverse dependency. `molten-fastpath-core`'s own tests run without the feature.
+
+`checks.fastpath-loopback-release-guard` proves the release side from built
+artifacts. It takes the `molten-fastpath-core` derivation that `packages.molten`
+links and requires that its crate features omit `test-fixtures` and that its rlib
+contains neither the variant name `ExperimentalLoopbackHarness` nor the ledger label
+`experimental-loopback-harness`. As negative controls, the copy linked by the root
+test binaries must carry the feature and both strings, and the always-compiled
+sibling selection (`DeterministicSimulation`, `deterministic-simulation`) must
+appear in both rlibs, so the probe cannot pass by failing to read the rlib. The
+check builds only the two `molten-fastpath-core` libraries.
+
+Regenerating the plans keeps both splits; a new test-only feature on another crate
 needs the same treatment.
 
 ## AGPL distribution profile

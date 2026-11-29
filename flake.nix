@@ -839,6 +839,20 @@
               inherit features;
               CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
             };
+          # The root crate's dev-dependency also enables molten-fastpath-core's `test-fixtures`, the
+          # experimental loopback harness selection of operator decision D1. Strip it the same way;
+          # `moltenRootTestBinaries` re-adds it, and `checks.fastpath-loopback-release-guard` proves
+          # `packages.molten` links the fixture-free derivation. The crate's own tests run without it.
+          molten-fastpath-core =
+            attrs:
+            let
+              features = pkgs.lib.filter (feature: feature != "test-fixtures") (attrs.features or [ ]);
+            in
+            (overflowCheckedCrate attrs)
+            // {
+              inherit features;
+              CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+            };
           # nickel-lang-core's Nix FFI is disabled in this workspace.
           nickel-lang-core = attrs: { };
           # verus_prettyplease vendors its implementation; no native library is needed.
@@ -954,8 +968,8 @@
           src = fastpathQuint.mutateSource sourceForConfigChecks;
         };
         # Explicit root test derivations: retain Cargo's test-support features without enabling them in
-        # packages. workspaceCrateOverrides strips `test-fixtures` from molten and `test-seams` from
-        # molten-node-host; buildRustCrate's own `features` argument re-adds them here.
+        # packages. workspaceCrateOverrides strips `test-fixtures` from molten and molten-fastpath-core and
+        # `test-seams` from molten-node-host; buildRustCrate's own `features` argument re-adds them here.
         moltenRootTestBinaries =
           workspace:
           let
@@ -970,16 +984,33 @@
                 features = (old.features or [ ]) ++ [ "test-seams" ];
               })
             );
+            isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
+            fastpathCoreWithFixtures = withCargoFeatureEnv (
+              workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
+                features = (old.features or [ ]) ++ [ "test-fixtures" ];
+              })
+            );
           in
           withCargoFeatureEnv (
             (workspace.test.workspaceMembers."molten".build).override (old: {
               buildTests = true;
               features = (old.features or [ ]) ++ [ "test-fixtures" ];
-              # molten is molten-node-host's only reverse dependency, so no second copy is linked.
+              # molten is the only reverse dependency of molten-node-host and of molten-fastpath-core, so
+              # no second copy of either is linked.
               dependencies =
                 assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
                   "molten root tests must depend on molten-node-host";
-                map (dependency: if isNodeHost dependency then nodeHostWithSeams else dependency) old.dependencies;
+                assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
+                  "molten root tests must depend on molten-fastpath-core";
+                map (
+                  dependency:
+                  if isNodeHost dependency then
+                    nodeHostWithSeams
+                  else if isFastpathCore dependency then
+                    fastpathCoreWithFixtures
+                  else
+                    dependency
+                ) old.dependencies;
             })
           );
         fastpathMutantTests = moltenRootTestBinaries fastpathMutantWs;
@@ -2209,6 +2240,83 @@
                     echo "test-fixture caller guard missed a planted non-test caller" >&2
                     exit 1
                   fi
+                  touch "$out"
+                '';
+            # r[verify molten.consensus.fast_path_acceleration.production_admission]
+            # The experimental loopback harness selection (operator decision D1) compiles only under
+            # molten-fastpath-core's `test-fixtures`. The molten-fastpath-core that packages.molten links
+            # must lack the feature and the selection's variant name and ledger label in its built rlib.
+            # The copy linked by the root test binaries is the negative control: it must carry both, and
+            # an always-compiled sibling selection must appear in both rlibs, so the probe is not vacuous.
+            fastpathLoopbackReleaseGuardCheck =
+              let
+                fastpathCoreLinkedBy =
+                  drv:
+                  let
+                    linked = builtins.filter (
+                      dependency: dependency.crateName == "molten-fastpath-core"
+                    ) drv.dependencies;
+                  in
+                  assert pkgs.lib.assertMsg (
+                    builtins.length linked == 1
+                  ) "${drv.name} must link exactly one molten-fastpath-core";
+                  builtins.head linked;
+                releaseCore = fastpathCoreLinkedBy moltenPkg;
+                fixturesCore = fastpathCoreLinkedBy moltenTestBinaries;
+              in
+              pkgs.runCommand "molten-fastpath-loopback-release-guard"
+                {
+                  releaseFeatures = pkgs.lib.concatStringsSep "," releaseCore.crateFeatures;
+                  fixturesFeatures = pkgs.lib.concatStringsSep "," fixturesCore.crateFeatures;
+                  releaseLibrary = releaseCore.lib;
+                  fixturesLibrary = fixturesCore.lib;
+                }
+                ''
+                  set -euo pipefail
+                  case ",$releaseFeatures," in
+                    *,test-fixtures,*)
+                      echo "packages.molten links molten-fastpath-core with test-fixtures" >&2
+                      exit 1
+                      ;;
+                  esac
+                  case ",$fixturesFeatures," in
+                    *,test-fixtures,*) ;;
+                    *)
+                      echo "root tests link molten-fastpath-core without test-fixtures; the negative control is gone" >&2
+                      exit 1
+                      ;;
+                  esac
+                  rlib_in() {
+                    local rlibs=("$1"/lib/libmolten_fastpath_core-*.rlib)
+                    if [ "''${#rlibs[@]}" -ne 1 ] || [ ! -f "''${rlibs[0]}" ]; then
+                      echo "expected exactly one molten-fastpath-core rlib in $1" >&2
+                      exit 1
+                    fi
+                    printf '%s\n' "''${rlibs[0]}"
+                  }
+                  release_rlib=$(rlib_in "$releaseLibrary")
+                  fixtures_rlib=$(rlib_in "$fixturesLibrary")
+                  # Variant name (crate metadata) and canonical ledger label (code): gated marker, then the
+                  # always-compiled sibling selection that proves the same channel is readable.
+                  for pair in ExperimentalLoopbackHarness:DeterministicSimulation \
+                    experimental-loopback-harness:deterministic-simulation; do
+                    gated="''${pair%%:*}"
+                    sibling="''${pair#*:}"
+                    for rlib in "$release_rlib" "$fixtures_rlib"; do
+                      if ! grep -aqF "$sibling" "$rlib"; then
+                        echo "probe cannot read $sibling from $rlib; the release check would be vacuous" >&2
+                        exit 1
+                      fi
+                    done
+                    if grep -aqF "$gated" "$release_rlib"; then
+                      echo "packages.molten's molten-fastpath-core rlib contains $gated" >&2
+                      exit 1
+                    fi
+                    if ! grep -aqF "$gated" "$fixtures_rlib"; then
+                      echo "negative control: the root-test molten-fastpath-core rlib lacks $gated" >&2
+                      exit 1
+                    fi
+                  done
                   touch "$out"
                 '';
             nodeStateAuthorityCheck =
@@ -4464,6 +4572,7 @@
             linux-ebpf-observation-boundary = linuxEbpfObservationBoundaryCheck;
             node-state-authority = nodeStateAuthorityCheck;
             test-fixture-callers = testFixtureCallersCheck;
+            fastpath-loopback-release-guard = fastpathLoopbackReleaseGuardCheck;
             materialization-authority = materializationAuthorityCheck;
             wasm-component-profile = wasmComponentProfileCheck;
             wasm-component-performance-profile = wasmComponentPerformanceProfileCheck;

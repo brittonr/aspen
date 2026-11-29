@@ -1,0 +1,155 @@
+//! The durable fast-acceptance table of the default-off consensus fast path.
+//!
+//! One Redb file in the replica's storage namespace, opened only by a started fast-path shell: a
+//! base-only, fallback, or denied acceleration never creates it. The table holds the opaque
+//! canonical acceptance records of one acceleration view, each committed durably before the replica
+//! may acknowledge it, plus the view they belong to. Installing the next view clears the previous
+//! view's records, so the table never holds more than one view's bounded record set.
+
+#![allow(
+    tigerstyle::path_segment_repetition,
+    reason = "the fast-acceptance table names stay explicit beside the base Raft durable log"
+)]
+
+use redb::ReadableDatabase;
+use redb::ReadableTable;
+
+/// The table's file in the replica's storage namespace.
+pub const FAST_ACCEPTANCE_DATABASE_FILE: &str = "fastpath-acceptance.redb";
+/// The most acceptance records one view may hold.
+pub const MAX_FAST_ACCEPTANCE_RECORDS: u64 = 4_096;
+/// The largest canonical acceptance record the table stores.
+pub const MAX_FAST_ACCEPTANCE_RECORD_BYTES: usize = 65_536;
+
+const RECORD_TABLE: redb::TableDefinition<u64, &[u8]> = redb::TableDefinition::new("fastpath_acceptance_records_v1");
+const VIEW_TABLE: redb::TableDefinition<&str, u64> = redb::TableDefinition::new("fastpath_acceptance_view_v1");
+const VIEW_KEY: &str = "acceleration-view";
+const FIRST_SEQUENCE: u64 = 1;
+
+/// The durable records of one acceleration view, in append order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FastAcceptanceRecords {
+    pub view: u64,
+    /// `(sequence, durability ref, canonical record bytes)` in append order.
+    pub records: Vec<(u64, String, Vec<u8>)>,
+}
+
+pub struct FastAcceptanceTable {
+    database: redb::Database,
+}
+
+impl std::fmt::Debug for FastAcceptanceTable {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("FastAcceptanceTable").finish_non_exhaustive()
+    }
+}
+
+fn storage_failure(context: &str, error: impl std::fmt::Display) -> crate::error::Failure {
+    crate::error::Failure::classified(
+        crate::error::FailureClass::StorageFailure,
+        format!("fast-acceptance table {context}: {error}"),
+    )
+}
+
+fn database_path() -> crate::error::Result<molten_node_host::node_state::RelativePath> {
+    molten_node_host::node_state::RelativePath::parse(FAST_ACCEPTANCE_DATABASE_FILE)
+}
+
+/// The durability ref of one committed record: its view, sequence, and content.
+fn durability_ref(view: u64, sequence: u64, bytes: &[u8]) -> crate::error::Result<String> {
+    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fastpath-acceptance-durable-v1", vec![
+        crate::preserves_rail::u64_value(view),
+        crate::preserves_rail::u64_value(sequence),
+        crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(bytes)),
+    ]))
+}
+
+impl FastAcceptanceTable {
+    /// Open or create the table in the replica's storage namespace.
+    // r[impl molten.consensus.fast_path_acceleration.recovery]
+    pub fn open(storage: &molten_node_host::node_state::Scope) -> crate::error::Result<Self> {
+        if storage.kind() != molten_node_host::node_state::NamespaceKind::Storage {
+            return Err(crate::error::Failure::invalid_harness("fast-acceptance table requires the storage namespace"));
+        }
+        let file = storage.open_database_file(&database_path()?)?;
+        let database = redb::Database::builder().create_file(file).map_err(|error| storage_failure("open", error))?;
+        let write = database.begin_write().map_err(|error| storage_failure("begin", error))?;
+        {
+            write.open_table(RECORD_TABLE).map_err(|error| storage_failure("records", error))?;
+            let mut view = write.open_table(VIEW_TABLE).map_err(|error| storage_failure("view", error))?;
+            let is_fresh = view.get(VIEW_KEY).map_err(|error| storage_failure("view read", error))?.is_none();
+            if is_fresh {
+                view.insert(VIEW_KEY, 0).map_err(|error| storage_failure("view init", error))?;
+            }
+        }
+        write.commit().map_err(|error| storage_failure("commit", error))?;
+        Ok(Self { database })
+    }
+
+    /// Whether the table's file exists in `storage`: false until a started fast path opens it.
+    pub fn exists(storage: &molten_node_host::node_state::Scope) -> crate::error::Result<bool> {
+        storage.try_exists(&database_path()?)
+    }
+
+    /// The view and its durable records, in append order.
+    pub fn load(&self) -> crate::error::Result<FastAcceptanceRecords> {
+        let read = self.database.begin_read().map_err(|error| storage_failure("begin read", error))?;
+        let view_table = read.open_table(VIEW_TABLE).map_err(|error| storage_failure("view", error))?;
+        let view = view_table
+            .get(VIEW_KEY)
+            .map_err(|error| storage_failure("view read", error))?
+            .map_or(0, |guard| guard.value());
+        let table = read.open_table(RECORD_TABLE).map_err(|error| storage_failure("records", error))?;
+        let records = table
+            .iter()
+            .map_err(|error| storage_failure("iterate", error))?
+            .map(|entry| {
+                let (sequence, bytes) = entry.map_err(|error| storage_failure("record read", error))?;
+                let bytes = bytes.value().to_vec();
+                Ok((sequence.value(), durability_ref(view, sequence.value(), &bytes)?, bytes))
+            })
+            .collect::<crate::error::Result<_>>()?;
+        Ok(FastAcceptanceRecords { view, records })
+    }
+
+    /// Commit one record of `view` durably and return its durability ref. A record of another view,
+    /// an oversized record, or one past the view's record bound is refused and nothing is written.
+    // r[impl molten.consensus.fast_path_acceleration.recovery]
+    pub fn append(&mut self, view: u64, bytes: &[u8]) -> crate::error::Result<String> {
+        if bytes.is_empty() || bytes.len() > MAX_FAST_ACCEPTANCE_RECORD_BYTES {
+            return Err(crate::error::Failure::invalid_harness("fast-acceptance record is empty or oversized"));
+        }
+        let write = self.database.begin_write().map_err(|error| storage_failure("begin", error))?;
+        let sequence = {
+            let view_table = write.open_table(VIEW_TABLE).map_err(|error| storage_failure("view", error))?;
+            let stored = view_table.get(VIEW_KEY).map_err(|error| storage_failure("view read", error))?;
+            if stored.map(|guard| guard.value()) != Some(view) {
+                return Err(crate::error::Failure::invalid_harness(
+                    "fast-acceptance record names a view the table has not installed",
+                ));
+            }
+            let mut table = write.open_table(RECORD_TABLE).map_err(|error| storage_failure("records", error))?;
+            let last = table.last().map_err(|error| storage_failure("last", error))?.map(|(key, _)| key.value());
+            let sequence = last.map_or(FIRST_SEQUENCE, |last| last.saturating_add(1));
+            if sequence > MAX_FAST_ACCEPTANCE_RECORDS {
+                return Err(crate::error::Failure::invalid_harness("fast-acceptance table is at its record bound"));
+            }
+            table.insert(sequence, bytes).map_err(|error| storage_failure("insert", error))?;
+            sequence
+        };
+        write.commit().map_err(|error| storage_failure("commit", error))?;
+        durability_ref(view, sequence, bytes)
+    }
+
+    /// Install `view`: clear the previous view's records and record the new view, in one commit.
+    pub fn install(&mut self, view: u64) -> crate::error::Result<()> {
+        let write = self.database.begin_write().map_err(|error| storage_failure("begin", error))?;
+        write.delete_table(RECORD_TABLE).map_err(|error| storage_failure("clear", error))?;
+        {
+            write.open_table(RECORD_TABLE).map_err(|error| storage_failure("records", error))?;
+            let mut view_table = write.open_table(VIEW_TABLE).map_err(|error| storage_failure("view", error))?;
+            view_table.insert(VIEW_KEY, view).map_err(|error| storage_failure("view write", error))?;
+        }
+        write.commit().map_err(|error| storage_failure("commit", error))
+    }
+}
