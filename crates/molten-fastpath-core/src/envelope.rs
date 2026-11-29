@@ -25,6 +25,11 @@ pub enum SelectionMode {
     PureModel,
     DeterministicSimulation,
     Live,
+    /// Operator decision D1 (2026-11-29): an experimental live selection for distinct-process test
+    /// harnesses, bound to the loopback experimental environment only. It is compiled only under
+    /// `test-fixtures`, so no production build can name it.
+    #[cfg(feature = "test-fixtures")]
+    ExperimentalLoopbackHarness,
     Production,
 }
 
@@ -212,6 +217,8 @@ pub(crate) fn ordering_issues(ordering: &BaseOrderingPrerequisites) -> [Option<P
 fn selection_issue(selection: SelectionMode) -> Option<ProfileIssue> {
     match selection {
         SelectionMode::Live => Some(ProfileIssue::LiveSelectionDenied),
+        #[cfg(feature = "test-fixtures")]
+        SelectionMode::ExperimentalLoopbackHarness => Some(ProfileIssue::LiveSelectionDenied),
         SelectionMode::Production => Some(ProfileIssue::ProductionSelectionDenied),
         SelectionMode::PureModel | SelectionMode::DeterministicSimulation => None,
     }
