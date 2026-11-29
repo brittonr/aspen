@@ -2027,6 +2027,7 @@ molten.testing.capability_context.validation
 molten.testing.capability_context.validation.stale
 molten.testing.capability_context.validation.tampered_grant
 molten.testing.capability_qualification.diagnostic_output
+molten.testing.chaoscontrol_smr_validation
 molten.testing.ci_workspace_member_coverage
 molten.testing.cli_surface
 molten.testing.cli_surface.local_run

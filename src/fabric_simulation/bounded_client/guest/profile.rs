@@ -163,7 +163,7 @@ pub fn guest_source_bindings() -> crate::error::Result<GuestSourceBindings> {
         adapter_ref: source_ref(include_str!("../../../fabric_consistency/raft/live_process/guest/node.rs"))?,
         oracle_ref: source_ref(ORACLE_SOURCE)?,
         workload_schema_ref: source_ref(include_str!(
-            "../../../fabric_consistency/chaoscontrol/conformance/guest/input.rs"
+            "../../../fabric_consistency/chaoscontrol/conformance/cohort/membership.rs"
         ))?,
         property_catalog_ref: source_ref(PROPERTY_CATALOG_SOURCE)?,
         generator_ref: source_ref(include_str!("../../../fabric_consistency/raft/live_process/guest/workload.rs"))?,

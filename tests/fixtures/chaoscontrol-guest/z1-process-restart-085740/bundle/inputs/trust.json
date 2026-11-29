@@ -1,0 +1,14 @@
+{
+  "schema": "chaoscontrol.campaign-experimental-trust.v1",
+  "campaign_id": "molten-cohort-z1-process-restart",
+  "key_class": "disposable-experimental",
+  "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPJCRhGZCC0Yvk5ml9qVkMKTloao+csXdxIro4Y6FYWs",
+  "signature_namespace": "chaoscontrol-guest-execution-v1",
+  "sources_ref": "blake3:3544fe900c457cb39d5bb48f796007c5f2622ca6c692355b9e7420b6998a0041",
+  "non_claims": [
+    "production-trust",
+    "operator-identity",
+    "release-signing",
+    "long-term-key-custody"
+  ]
+}

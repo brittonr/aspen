@@ -42,14 +42,14 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3229,
-  referenced = 1255,
-  covered = 761,
-  uncovered = 2468,
+  requirements = 3245,
+  referenced = 1271,
+  covered = 776,
+  uncovered = 2469,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "d29be0e470a1d8d7b04c4d19d10fb6ee737a400426ac76410f7022828153634e",
+  uncovered_list_blake3 = "69dbb96f88668b1dd26a430b40796c0ea206c61494470791ababa32ed7638425",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -120,6 +120,13 @@ let metadata | BaselineMetadata = {
   # `evidence/tracey/2026-11-26-code-backed-coverage-corrections.ncl`: `molten.testing.live_reliability_validation`
   # has only compiled `verify` markers, and `molten.testing.live_reliability_cohort` is implemented in Nix and
   # proven only by the live campaigns.
+  # Archiving `add-bounded-chaoscontrol-client` and `add-chaoscontrol-consensus-conformance` then accepted
+  # sixteen requirements (3,245). Fifteen carry compiled `impl` and `verify` markers, so covered rose to 776: at
+  # archive time `molten.chaoscontrol_client.verification` gained an `impl` marker on the native client's
+  # build-binding record that its repeat test compares, and `molten.testing.chaoscontrol_smr_boundary` a `verify`
+  # marker on the in-memory guest-bundle import test that re-imports the retained inputs to the same receipt.
+  # `molten.testing.chaoscontrol_smr_validation` has only compiled `verify` markers, so it entered the debt list
+  # (2,469) and is recorded as returned to debt in the same corrections file.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

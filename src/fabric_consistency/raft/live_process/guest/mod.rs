@@ -4,7 +4,7 @@
 //! run directory with other guests and never uses the same-VM file-signal protocol.
 
 use super::*;
-use crate::fabric_consistency::chaoscontrol::conformance::guest::*;
+use crate::fabric_consistency::chaoscontrol::conformance::cohort::*;
 
 mod export;
 mod node;

@@ -1,0 +1,116 @@
+{
+  "schema": "chaoscontrol.guest-execution-bundle.v1",
+  "evidence_class": "guest-execution",
+  "claim": "bounded-guest-observations",
+  "profile_ref": "blake3:f844bee14872b39a1921ea962352526f1ce6c8dbb8c50e144ba361e391c3393d",
+  "workload_profile_ref": "blake3:4f3544409d61119ace9054d86dc409157446ccbd9c1a284ca0437d5d62d52541",
+  "boundary_ref": "blake3:74398674ddbe062837edc9caa15d0009349ff67c56fd5d486d8ae3211381c8f4",
+  "sources_ref": "blake3:3544fe900c457cb39d5bb48f796007c5f2622ca6c692355b9e7420b6998a0041",
+  "execution_ref": "blake3:d1ce16359a41ac520722d768dc9edac1affbaed8e1b40010c10ac20d106157ab",
+  "cohort_ref": "blake3:f00ac4255b0146edd8e65ddbad18a195d3e84ecf638deef2fd9dbaeccea7c022",
+  "oracle_ref": "blake3:3f3c40761613a303e1791b3b8d7fd9b89c63078e555a287d39e1ce4280463016",
+  "history_ref": "blake3:b0e79d13f44e7b252b6888336bd7ff3a4d714f0f47b079425a14463dfea3e337",
+  "verdict": "pass",
+  "trust_ref": "blake3:a1a58450d645492e0831fa71ded48f9291d6ef05403383d17640251c840b4a1a",
+  "artifacts": [
+    {
+      "role": "disk-image",
+      "name": "disk-image",
+      "digest": "blake3:9cffe3d3b8a2ff83e1fd375a2c9d11b4acc41cc6204bb6c2a9c0446437e2a5ed",
+      "bytes": 268435456,
+      "location": "/nix/store/89vx4wylknxsxnphb81x9c2ik1954ir0-molten-cohort-disk-image"
+    },
+    {
+      "role": "drains",
+      "name": "drains.json",
+      "digest": "blake3:8e1b00f83c3be7b3fff26cd43a03c852d0d15f6a142e896fdadae328a738b697",
+      "bytes": 870,
+      "location": "run/drains.json"
+    },
+    {
+      "role": "fault-outcomes",
+      "name": "fault-outcomes.json",
+      "digest": "blake3:c35fcc6c2b41787ca3ed875fbc5fa244a72de6238da2b8299c3d64d35f4a0edf",
+      "bytes": 206,
+      "location": "run/fault-outcomes.json"
+    },
+    {
+      "role": "fault-schedule",
+      "name": "fault-schedule.json",
+      "digest": "blake3:480bf7d7863e82f73d23c3475405d29db67dc386da77c0fb41c18da56abadcc8",
+      "bytes": 246,
+      "location": "run/fault-schedule.json"
+    },
+    {
+      "role": "initrd",
+      "name": "initrd",
+      "digest": "blake3:2de7a30d60d8dbe0e74de5a24a82fe6cdb18feb03da8303988cc8af749345afa",
+      "bytes": 212457094,
+      "location": "/home/brittonr/aspen-swarm/chaos-cohort-runs/z1-process-restart-085740/initrd"
+    },
+    {
+      "role": "observations",
+      "name": "observations.json",
+      "digest": "blake3:8942aa5f330f3daf7ed411f414851db0681c917d18b2d30377b92ac46b99404d",
+      "bytes": 35717,
+      "location": "run/observations.json"
+    },
+    {
+      "role": "run-config",
+      "name": "run-config.json",
+      "digest": "blake3:4131982b3e3c65c876f8d24b5ad8126b0f0dd05211d120e2a4fa0ed0bfa471f3",
+      "bytes": 1528,
+      "location": "run/run-config.json"
+    },
+    {
+      "role": "serial",
+      "name": "serial-vm-0.log",
+      "digest": "blake3:2436ce04aa2de9dfceed49b3fcc55ee2ab8f58357c14bf017850db8cd00e01f6",
+      "bytes": 18924,
+      "location": "run/serial/vm-0.log"
+    },
+    {
+      "role": "serial",
+      "name": "serial-vm-1.log",
+      "digest": "blake3:3b40f66cf293ea417fcf3d1f0e3ddbbba414c11343e1b5198db181ca45b01e65",
+      "bytes": 23199,
+      "location": "run/serial/vm-1.log"
+    },
+    {
+      "role": "serial",
+      "name": "serial-vm-2.log",
+      "digest": "blake3:92774c76056d63ed854ac400ed84c937744d5b531f7752557cf05dc80eeb7775",
+      "bytes": 23278,
+      "location": "run/serial/vm-2.log"
+    },
+    {
+      "role": "setup-snapshot",
+      "name": "setup-snapshot",
+      "digest": "blake3:09a43f21cb2042d2dd121ce26962620f28985bf7c903d5d5509469e274517b55",
+      "bytes": 276312387,
+      "location": "run/snapshots/c146012b874c1e2ece5b5db245cdcbb79a7d3375d4a38bf569a46980236d37a4.snapshot.bin"
+    },
+    {
+      "role": "kernel",
+      "name": "vmlinux",
+      "digest": "blake3:0541ff0ebd3529045c63bd108cacb6af9b06b721caae5228331a31c2281d07ca",
+      "bytes": 410793888,
+      "location": "/nix/store/d1gy1wcxcdh198bnnx2g6bvnwygggibs-chaoscontrol-vmlinux/vmlinux"
+    }
+  ],
+  "non_claims": [
+    "cross-participant-total-order",
+    "exactly-once-delivery",
+    "linearizability",
+    "long-term-key-custody",
+    "operator-identity",
+    "physical-power-loss-durability",
+    "production-readiness",
+    "production-trust",
+    "release-eligibility",
+    "release-signing",
+    "smp-determinism",
+    "snapshot-backed-replay",
+    "universal-protocol-correctness"
+  ]
+}

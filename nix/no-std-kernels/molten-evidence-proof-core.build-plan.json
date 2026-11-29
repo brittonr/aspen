@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-ext-iroh11",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-evidence-proof-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-evidence-proof-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-evidence-proof-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-evidence-proof-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0"
+    "molten-evidence-proof-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-evidence-proof-core#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "968e2bee00ec3642a348fea3fd446a45263ef891074db1660317f3512f895dfd",
+  "inputsHash": "4f1d923bbb3b61de8cbe9c33f41aff34bd41555bea0084df504640e7113fc23f",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-evidence-proof-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-evidence-proof-core#0.1.0": {
       "crateName": "molten-evidence-proof-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -23,7 +23,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -40,7 +40,7 @@
       "description": "no_std evidence chains, signed receipts, provenance, proof composition, traceability and drift kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",

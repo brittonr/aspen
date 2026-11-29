@@ -1,20 +1,20 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-ext-iroh11",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-catalog-upgrades-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-catalog-upgrades-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-catalog-upgrades-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-catalog-upgrades-core#0.1.0",
-    "molten-evidence-proof-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-evidence-proof-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0",
-    "molten-protocol-session-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-protocol-session-core#0.1.0",
-    "molten-retention-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-retention-core#0.1.0"
+    "molten-catalog-upgrades-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-catalog-upgrades-core#0.1.0",
+    "molten-evidence-proof-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-evidence-proof-core#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
+    "molten-protocol-session-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-protocol-session-core#0.1.0",
+    "molten-retention-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-retention-core#0.1.0"
   },
   "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "6de62b2614fd279995b6ddd6f27a7a2aea967cc6052795438a7c96d17e8be634",
+  "inputsHash": "d6c4d9341da790bfe8478d8436b2588c567d81b4e1d9ad2a671f52974b41ba49",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-catalog-upgrades-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-catalog-upgrades-core#0.1.0": {
       "crateName": "molten-catalog-upgrades-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -26,19 +26,19 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-evidence-proof-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-evidence-proof-core#0.1.0",
           "externCrateName": "molten_evidence_proof_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-protocol-session-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-protocol-session-core#0.1.0",
           "externCrateName": "molten_protocol_session_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-retention-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-retention-core#0.1.0",
           "externCrateName": "molten_retention_core"
         }
       ],
@@ -55,7 +55,7 @@
       "description": "no_std catalog query, upgrade planning, plugin admission, secret policy, and peer bootstrap kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-evidence-proof-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-evidence-proof-core#0.1.0": {
       "crateName": "molten-evidence-proof-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -67,7 +67,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -84,7 +84,7 @@
       "description": "no_std evidence chains, signed receipts, provenance, proof composition, traceability and drift kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -113,7 +113,7 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-protocol-session-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-protocol-session-core#0.1.0": {
       "crateName": "molten-protocol-session-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -125,7 +125,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -142,7 +142,7 @@
       "description": "no_std protocol session projection, endpoint transitions, and sans-I/O protocol core for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-retention-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-retention-core#0.1.0": {
       "crateName": "molten-retention-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -154,7 +154,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],

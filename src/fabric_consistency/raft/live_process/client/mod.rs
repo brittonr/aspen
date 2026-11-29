@@ -72,6 +72,7 @@ fn run(
     result
 }
 
+// r[impl molten.chaoscontrol_client.verification]
 fn persist_build_bindings(
     directory: &std::path::Path,
     input: &crate::fabric_simulation::bounded_client::Input,

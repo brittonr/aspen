@@ -116,6 +116,11 @@ fn typed_artifact<T: serde::Serialize>(label: &'static str, value: &T) -> Result
     Ok(crate::preserves_rail::record(label, vec![crate::preserves_rail::string(json)]))
 }
 
+/// The same bounded, tree-free JSON scan, shared with the guest-execution importer.
+pub(super) fn decode_bounded<T: serde::de::DeserializeOwned>(bytes: &[u8], maximum: u64) -> Result<T, ImportIssue> {
+    bounds::decode(bytes, maximum)
+}
+
 pub fn operation_ref(client_session: &str, sequence: u64) -> Result<String, ImportIssue> {
     if client_session.is_empty() || client_session.len() > 256 || sequence == 0 {
         return Err(ImportIssue::Policy);

@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-ext-iroh11",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0"
+    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "75b651123780cdb6092b6e3d2c0e966746b8bd7cf4f50aac24c20f2c904b1f12",
+  "inputsHash": "716fff6e03a5cd47f6ef45ac19198f26abd919879e321adfc1afb605a5ac80e6",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",

@@ -428,7 +428,7 @@ d394dff2a06b5e15b3f752ddcb90cf584756b17cb45f3d490086022615cc88d5	.cairn/archive/
 9268c8a9a2c3b3c0d3a66ae4a5d6e921199d77705eea17d1b347a998d96dee65	.cairn/archive/2026-11-16-guard-reads-after-leader-change/evidence/tla-2026-11-16/RaftReadIndex_GuardException_Log3.txt
 0d494c2de27fcedf468804f9aa5f4673d0d2982294422e4dce505a0fdfc92586	.cairn/archive/2026-11-16-guard-reads-after-leader-change/evidence/tla-2026-11-16/RaftReadIndex_GuardException_Witness.txt
 d3418b00bf31f394e2bd3696f51b3f3349171e946faa767a67c99c5841b01f92	.cairn/archive/2026-11-16-guard-reads-after-leader-change/evidence/tla-2026-11-16/RaftReadIndex_GuardOnly.txt
-e770b8610ee2c2f4533d9b015cb755562af4fc04a204fa6dc3057ed37a77e11d	.cairn/changes/add-bounded-chaoscontrol-client/evidence/native-2026-11-15/invocation.json
+e770b8610ee2c2f4533d9b015cb755562af4fc04a204fa6dc3057ed37a77e11d	.cairn/archive/2026-11-29-add-bounded-chaoscontrol-client/evidence/native-2026-11-15/invocation.json
 113508b88f193d5e16169720f7a8a2411c59de7f94a86a137c5266ab157c1a1c	docs/dependency-advisory-audit.md
 4f4b457ab63015fe98293f637b23da952c342f9d72e831378a923d6b2d8bc3d8	docs/development-function-profiling.md
 4ad85826059482a60443c27e20fbed8414703cfd949a2e14c17a6433ec20a546	docs/octet-burndown-handoff.md

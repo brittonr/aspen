@@ -1,0 +1,13 @@
+{
+  "attempts": [],
+  "control_events": [],
+  "counters": {
+    "applicable": 0,
+    "application_failed": 0,
+    "applied": 0,
+    "observed": 0,
+    "rejected": 0,
+    "selected": 0
+  },
+  "events": []
+}

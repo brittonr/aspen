@@ -111,6 +111,10 @@ let corrections | Corrections = {
       requirement_id = "molten.testing.live_reliability_validation",
       reason = "accepted when add-live-consensus-reliability-adapter was archived; it requires the positive and negative test suite itself, so the public-client, fixture and importer tests carry compiled verify markers, but no compiled source carries an impl marker for it",
     },
+    {
+      requirement_id = "molten.testing.chaoscontrol_smr_validation",
+      reason = "accepted when add-chaoscontrol-consensus-conformance was archived; it requires the positive and negative test suite itself, so the fault and guest-bundle tests carry compiled verify markers, but no compiled source carries an impl marker for it",
+    },
   ],
   non_claims = [
     "original-manifests-rewritten",

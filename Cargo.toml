@@ -47,7 +47,7 @@ default-run = "molten"
 path = "src/lib.rs"
 
 [features]
-chaoscontrol-conformance = ["dep:chaoscontrol-smr"]
+chaoscontrol-conformance = ["dep:chaoscontrol-smr", "dep:data-encoding", "dep:sha2"]
 doltlite-oracle = []
 component-rpc = [
   "dep:anyhow",

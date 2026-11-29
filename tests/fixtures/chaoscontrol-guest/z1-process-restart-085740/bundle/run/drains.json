@@ -1,0 +1,26 @@
+[
+  {
+    "participant_ref": "blake3:0aadb28ed728c09216c4a6c21ac5d8d47331499787d2e8e1c8d769c5a01c2688",
+    "producer_ref": "blake3:0217f2dcda263b0c16d6b68f4166b40873e0dde44d0caeda52183811a7583099",
+    "generation": 1,
+    "last_sequence": 2,
+    "dropped": 0,
+    "final_drain": true
+  },
+  {
+    "participant_ref": "blake3:649c7ee0c11f3b5b3f917b2ff14c8008009d794c27b66d6ece8ffc7bded0d037",
+    "producer_ref": "blake3:af5c92ccbe482da39dcd40e61f9c5d0197d4ede6215545f8d9b5fcab6dc2aaf6",
+    "generation": 1,
+    "last_sequence": 2,
+    "dropped": 0,
+    "final_drain": true
+  },
+  {
+    "participant_ref": "blake3:d7f5df4d3a7f3e96afb407aeabc79f04e00a3d80b4bc39f9a8501e9acf50976b",
+    "producer_ref": "blake3:12f7e143c43843c22e6b4d6d0cc68f237e1f3a09dc1aad281334c7ffdd7b6dd8",
+    "generation": 1,
+    "last_sequence": 2,
+    "dropped": 0,
+    "final_drain": true
+  }
+]

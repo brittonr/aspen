@@ -1,0 +1,92 @@
+{
+  "schema": "molten.chaoscontrol-expected-guest-execution.v1",
+  "producer": {
+    "revision": "2fc7bb080911c0c3704cf2db8a517418a993514b",
+    "tool": "guest-execution-bundle",
+    "tool_revision": "4e5421ea93c843a65682ef2b3c1af5a13d8e0c36"
+  },
+  "campaign_id": "molten-cohort-f1-lie",
+  "campaign_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBsv9IobSPfKsg++X/TdELX+VJFkSjyKNKXi5gXMh+0V",
+  "claim": "bounded-guest-observations",
+  "protocol": {
+    "schema": "chaoscontrol.protocol-observation-profile.v1",
+    "protocol_ref": "blake3:33996c13cf871061ec42773b3334f0d438e3fceafaf2af2ae3ad5206f1474774",
+    "projection_schema_ref": "blake3:43f484e3490b7b3986bac6db731f901109fc6a601555a3e55233a2f81acb9d3b",
+    "boundary_schema_ref": "blake3:f9313bca328e6f57a3653cbfe9b7e3e3d7f0053b4427fb6be5bb7068fbf376f4",
+    "oracle_adapter_ref": "blake3:15d40333b81a94020aa661ffbc3c76b16947cda7df95b7beaf702c01b683069d",
+    "independent_oracle_ref": "blake3:3f3c40761613a303e1791b3b8d7fd9b89c63078e555a287d39e1ce4280463016",
+    "novelty_selection_ref": "blake3:0e916b793728e955b8fd82fe302bc807da903537a19ab2a901b7438f6eeb38e2",
+    "participants": [
+      {
+        "participant_ref": "blake3:0aadb28ed728c09216c4a6c21ac5d8d47331499787d2e8e1c8d769c5a01c2688",
+        "producer_ref": "blake3:0217f2dcda263b0c16d6b68f4166b40873e0dde44d0caeda52183811a7583099",
+        "guest_id": 0,
+        "generation": 1
+      },
+      {
+        "participant_ref": "blake3:649c7ee0c11f3b5b3f917b2ff14c8008009d794c27b66d6ece8ffc7bded0d037",
+        "producer_ref": "blake3:af5c92ccbe482da39dcd40e61f9c5d0197d4ede6215545f8d9b5fcab6dc2aaf6",
+        "guest_id": 1,
+        "generation": 1
+      },
+      {
+        "participant_ref": "blake3:d7f5df4d3a7f3e96afb407aeabc79f04e00a3d80b4bc39f9a8501e9acf50976b",
+        "producer_ref": "blake3:12f7e143c43843c22e6b4d6d0cc68f237e1f3a09dc1aad281334c7ffdd7b6dd8",
+        "guest_id": 2,
+        "generation": 1
+      }
+    ],
+    "bounds": {
+      "records": 64,
+      "record_bytes": 4096,
+      "total_bytes": 262144,
+      "boundaries": 16,
+      "cohort_backlog": 8,
+      "oracle_work": 64
+    },
+    "marker_policy": "disabled",
+    "non_claims": [
+      "universal-protocol-correctness",
+      "production-readiness",
+      "release-eligibility",
+      "snapshot-backed-replay",
+      "cross-participant-total-order"
+    ]
+  },
+  "workload": {
+    "schema": "chaoscontrol.smr-workload-profile.v1",
+    "profile_id": "molten-cohort-raft-v1",
+    "initial_state_ref": "blake3:e366ddf33bf6423ee57e11893397f96519de2f0095c85e39f683f494d7ef31fc",
+    "observation_mode": "lossless",
+    "bounds": {
+      "maximum_commands": 8,
+      "maximum_command_bytes": 2048,
+      "maximum_clients": 3,
+      "maximum_concurrency": 3,
+      "maximum_virtual_progress": 100,
+      "maximum_trace_events": 64,
+      "maximum_fault_actions": 8,
+      "maximum_replay_events": 64,
+      "maximum_evidence_bytes": 1048576,
+      "maximum_reduction_attempts": 8
+    },
+    "liveness": {
+      "profile_id": "molten-cohort-progress",
+      "required_progress": 1,
+      "virtual_progress_horizon": 16
+    }
+  },
+  "boundary_ref": "blake3:74398674ddbe062837edc9caa15d0009349ff67c56fd5d486d8ae3211381c8f4",
+  "closure": {
+    "manifest_ref": "blake3:26cf96726431ad2f340c770476a516606ade8e8ee1dad95e018d3511b8ce44db",
+    "executable_ref": "blake3:0631e5f572bc29ddec31eb467b848b4ae1add18c0de48e6060fc22b86381f416"
+  },
+  "adapter_ref": "blake3:5d0bfc531c416ccd07476565f51ec543a57e1082ce8249d4c2f5e2a19d83640e",
+  "launch_contract_ref": "blake3:83ea155c1636493a52dd69a56ce45db9586857a8f7bfd728591f0bb15a53c4fb",
+  "seed": 42,
+  "fault_schedule_ref": "blake3:d119add177e0835f080adc50a80ae38a95e606f9e497dd7ea719cdc8885915b4",
+  "verdict": "fail",
+  "replay": {
+    "class": "not-replayed"
+  }
+}

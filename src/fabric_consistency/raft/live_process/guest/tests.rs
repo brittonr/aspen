@@ -4,7 +4,7 @@
 //! proves nothing about cross-VM transport or injected faults.
 
 use super::*;
-use crate::fabric_consistency::chaoscontrol::conformance::guest::tests::fixture_input;
+use crate::fabric_consistency::chaoscontrol::conformance::cohort::tests::fixture_input;
 
 const ENTRY: &str = "fabric_consistency::raft::live_process::guest::chaoscontrol_guest_node";
 const EXIT_SLACK: std::time::Duration = std::time::Duration::from_secs(45);
