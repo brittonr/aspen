@@ -15,7 +15,7 @@ pub fn validate_produced_octet_gate_receipt(value: &IoValue) -> Result<String> {
 pub fn validate_octet_source_gate(input: &OctetSourceGateValidationInput) -> Result<OctetSourceGateValidation> {
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
-    let setup = prepare_source_validation(input, &capture_workspace(), &mut checks, &mut diagnostics)?;
+    let setup = prepare_source_validation(input, &Ok(built_workspace()), &mut checks, &mut diagnostics)?;
     let requirement_value = octet_source_gate_requirement_value(
         &input.consumer,
         &input.subject_ref,

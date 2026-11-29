@@ -2049,6 +2049,8 @@
           default = moltenPkg;
           molten = moltenPkg;
           molten-startup-source-binding = startupSourceBinding;
+          # Runtime-only guest profile of the same binding, for VM nodes that cannot carry the full build closure.
+          molten-guest-runtime-binding = guestRuntimeBinding;
           onixos-molten-readiness-verifier = moltenReadinessVerifier;
           molten-node-host = moltenNodeHostPkg;
           molten-release-policy = releasePolicyPkg;

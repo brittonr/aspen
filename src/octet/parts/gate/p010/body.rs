@@ -61,8 +61,9 @@ mod tests {
 
 /// Test-only workspace for one thread. The clean Octet gate fixture and source-gate validation
 /// hash the root `Cargo.toml` and `dylint.toml`, so a parity pin captured against an earlier
-/// manifest installs that manifest's bytes here instead of reading the working directory; every
-/// other test keeps observing the live files, and production builds never compile this.
+/// manifest installs that manifest's bytes here in place of both the working directory's files and
+/// the files the executable was built from; every other test keeps observing those, and production
+/// builds never compile this.
 #[cfg(test)]
 pub(crate) mod manifest_override {
     /// Root `Cargo.toml` and `dylint.toml` bytes that stand in for the working directory's.
@@ -97,19 +98,37 @@ pub(crate) mod manifest_override {
     }
 }
 
-/// The pinned root files, with the hash entries `capture_workspace` derives from the live files.
-#[cfg(test)]
-fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
-    let pinned = manifest_override::current()?;
+/// Root `Cargo.toml` and `dylint.toml` of the workspace this executable was compiled from.
+const BUILT_CARGO_MANIFEST: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+const BUILT_DYLINT_POLICY: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/dylint.toml"));
+
+/// The Octet configuration of the workspace this executable was compiled from.
+///
+/// Source-gate consumers (node startup and control, remote job admission, upgrade planning and
+/// release promotion) validate gate receipts against it. A packaged node runs with no repository
+/// in its working directory, so these consumers never read workspace files at run time.
+// r[impl molten.octet_source_gate_receipt_validation.spec.built_workspace_identity]
+fn built_workspace() -> WorkspaceSnapshot {
+    pinned_workspace_snapshot().unwrap_or_else(|| root_files_snapshot(BUILT_CARGO_MANIFEST, BUILT_DYLINT_POLICY))
+}
+
+/// The hash entries `capture_workspace` derives from live root files, over the given bytes.
+fn root_files_snapshot(cargo: &str, dylint: &str) -> WorkspaceSnapshot {
     let entry = |path: &str, bytes: &str| OctetFileHashEntry {
         hash: b3_ref_from_bytes(bytes.as_bytes()).ok(),
         path: path.to_string(),
     };
-    Some(WorkspaceSnapshot {
+    WorkspaceSnapshot {
         manifest_path: PathBuf::from("Cargo.toml"),
-        manifest: pinned.cargo.to_string(),
-        files: vec![entry("Cargo.toml", pinned.cargo), entry("dylint.toml", pinned.dylint)],
-    })
+        manifest: cargo.to_string(),
+        files: vec![entry("Cargo.toml", cargo), entry("dylint.toml", dylint)],
+    }
+}
+
+/// The pinned root files, which stand in for both the live and the built workspace.
+#[cfg(test)]
+fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
+    manifest_override::current().map(|pinned| root_files_snapshot(pinned.cargo, pinned.dylint))
 }
 
 #[cfg(not(test))]

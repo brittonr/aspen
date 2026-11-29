@@ -187,8 +187,10 @@ struct WorkspaceSnapshot {
     files: Vec<OctetFileHashEntry>,
 }
 
-// The public gate adapters capture one capability-scoped workspace observation; metadata
-// validation consumes these bytes and never consults process environment or the filesystem.
+// Workspace-evaluation adapters (gate, baseline and remediation over a local Octet run) capture one
+// capability-scoped observation of the working directory; metadata validation consumes these bytes
+// and never consults process environment or the filesystem. Source-gate consumers use
+// `built_workspace` instead and never read the working directory.
 fn capture_workspace() -> std::result::Result<WorkspaceSnapshot, String> {
     if let Some(snapshot) = pinned_workspace_snapshot() {
         return Ok(snapshot);
