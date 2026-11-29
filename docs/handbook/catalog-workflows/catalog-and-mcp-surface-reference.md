@@ -8,8 +8,8 @@ This is a source-checked map for selecting a discovery surface and interpreting 
 
 | Surface | Owner | Boundary |
 | --- | --- | --- |
-| Catalog library | [Catalog entry file](../../../src/catalog/mod.rs) and its included parts | Reads supplied registry/ledger roots and constructs canonical query artifacts |
-| MCP-style library | [MCP entry file](../../../src/catalog/mcp.rs) and included dispatch | Parses Preserves requests, checks a tool allow-list, wraps catalog results |
+| Catalog library | [Catalog entry file](../../../src/catalog/mod.rs), its submodules, and the [catalog kernel](../../../crates/molten-catalog-upgrades-core/src/inventory/mod.rs) | Reads supplied registry/ledger roots and constructs canonical query artifacts |
+| MCP-style library | [MCP entry file](../../../src/catalog/mcp.rs), its [dispatch module](../../../src/catalog/dispatch.rs), and the [kernel console](../../../crates/molten-catalog-upgrades-core/src/inventory/console/mod.rs) | Parses Preserves requests, checks a tool allow-list, wraps catalog results |
 | CLI | [Catalog arguments](../../../src/cli/core/catalog/command.rs) and [handlers](../../../src/cli/core/catalog/ops.rs) | Reads files, passes roots, prints values, optionally writes response/receipt files |
 | Export routing | [Library](../../../src/lib.rs) and [main](../../../src/main.rs) | Physical catalog files are also reached through inventory-named module aliases |
 | Root spelling | [Included root declarations](../../../src/main/root/parts/command/p000/body.rs) | Catalog belongs under `molten test catalog` |
@@ -35,7 +35,7 @@ Query commands provide `--receipt-out`; `show` does not. Output files are shell 
 
 ## MCP tool families
 
-The exact allow-list is owned by [MCP dispatch](../../../src/catalog/parts/mcp/p000/body.rs). These groups retain the declared names rather than presenting invented aliases.
+The exact allow-list is owned by [MCP dispatch](../../../crates/molten-catalog-upgrades-core/src/inventory/console/mod.rs). These groups retain the declared names rather than presenting invented aliases.
 
 | Family | Allowed names | Main arguments or routing |
 | --- | --- | --- |
@@ -49,18 +49,18 @@ The exact allow-list is owned by [MCP dispatch](../../../src/catalog/parts/mcp/p
 | Chunk discovery | `catalog.chunk_store`, `search_chunk_store` | Caller must separately supply chunk root |
 | Short identifiers | `catalog.short_id`, `short_id_resolve` | `prefix`, optional `min-length` |
 
-[Search adapters](../../../src/catalog/parts/mcp/p001/body.rs) implement the specialized mappings. Without explicit filters, transcript search selects status `pass`, while upgrade-session search selects `planned`. Those are query defaults, not a complete history. Search roots use repeated `root` argument records. Visibility uses `hidden-ref`, whereas the CLI flag is spelled `--hide-ref`.
+[Search adapters](../../../crates/molten-catalog-upgrades-core/src/inventory/console/steer.rs) implement the specialized mappings. Without explicit filters, transcript search selects status `pass`, while upgrade-session search selects `planned`. Those are query defaults, not a complete history. Search roots use repeated `root` argument records. Visibility uses `hidden-ref`, whereas the CLI flag is spelled `--hide-ref`.
 
 ## Canonical artifacts and fields
 
 | Record | Important fields | Owner |
 | --- | --- | --- |
-| `catalog-query-v1` | `operation`, `scope`, `filters`, `visibility`, `render`, `checks` | [Query builder](../../../src/catalog/parts/mod/p007/body.rs) |
-| `catalog-summary-v1` | `artifact` triple, `names`, `schemas`, `dependencies`, `dependents`, `effects`, `policy`, `evidence`, `classifications`, `visibility` | [Summary builder](../../../src/catalog/parts/mod/p006/body.rs) |
+| `catalog-query-v1` | `operation`, `scope`, `filters`, `visibility`, `render`, `checks` | [Query builder](../../../crates/molten-catalog-upgrades-core/src/inventory/records/frames.rs) |
+| `catalog-summary-v1` | `artifact` triple, `names`, `schemas`, `dependencies`, `dependents`, `effects`, `policy`, `evidence`, `classifications`, `visibility` | [Summary builder](../../../crates/molten-catalog-upgrades-core/src/inventory/records/cards.rs) |
 | `catalog-result-v1` | `query`, `decision`, `results`, `diagnostics`, `checks` | Query builder |
 | `catalog-receipt-v1` | `operation`, `decision`, `query`, optional `result`, `refs`, `diagnostics`, `checks` | Query builder |
 | `catalog-mcp-request-v1` | `tool`, `args`, `checks` | MCP dispatch |
-| `catalog-mcp-response-v1` | `tool`, `decision`, `request`, optional `result`, `payload`, optional `catalog-receipt`, `diagnostics`, `checks` | [MCP envelope builder](../../../src/catalog/parts/mcp/p001/body.rs) |
+| `catalog-mcp-response-v1` | `tool`, `decision`, `request`, optional `result`, `payload`, optional `catalog-receipt`, `diagnostics`, `checks` | [MCP envelope builder](../../../crates/molten-catalog-upgrades-core/src/inventory/console/reply.rs) |
 | `catalog-mcp-receipt-v1` | `tool`, `decision`, `request`, `response`, optional `catalog-receipt`, `refs`, `diagnostics`, `checks` | MCP envelope builder |
 
 Each record also carries its schema identifier. Canonical Preserves plus BLAKE3 define identity; these tables do not define identity through Rust layout or rendered text.
@@ -76,7 +76,7 @@ The catalog declares 100,000-item and 4,096-reference bounds; MCP declares 512 a
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Technical companion: evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
-- [Catalog types and limits](../../../src/catalog/parts/mod/p000/body.rs)
-- [MCP allow-list, parsing, and limits](../../../src/catalog/parts/mcp/p000/body.rs)
-- [MCP argument readers](../../../src/catalog/parts/mcp/p002/body.rs)
-- [MCP filter mapping](../../../src/catalog/parts/mcp/p004/body.rs)
+- [Catalog input types](../../../crates/molten-catalog-upgrades-core/src/inventory/scope.rs), [result types](../../../crates/molten-catalog-upgrades-core/src/inventory/records/outcome.rs), and [limits](../../../crates/molten-catalog-upgrades-core/src/inventory/mod.rs)
+- [MCP allow-list and limits](../../../crates/molten-catalog-upgrades-core/src/inventory/console/mod.rs) and [parsing](../../../crates/molten-catalog-upgrades-core/src/inventory/console/intake.rs)
+- [MCP argument readers](../../../crates/molten-catalog-upgrades-core/src/inventory/console/argv.rs)
+- [MCP filter mapping](../../../crates/molten-catalog-upgrades-core/src/inventory/console/argv.rs)

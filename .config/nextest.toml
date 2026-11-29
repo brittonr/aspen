@@ -59,7 +59,7 @@ junit = { path = "junit.xml", report-name = "molten-exploratory", store-failure-
 # Extracted no_std + alloc kernels: every unit and Hegel property test of the pure crates.
 [profile.no-std-kernels]
 inherits = "deterministic"
-default-filter = 'package(molten-capability-authority-core) | package(molten-composition-core) | package(molten-coordination-core) | package(molten-dataspace-core) | package(molten-evidence-proof-core) | package(molten-fastpath-core) | package(molten-job-dag-core) | package(molten-preserves-core) | package(molten-protocol-session-core) | package(molten-raft-core) | package(molten-reliability-model-core) | package(molten-resources-core) | package(molten-retention-core) | package(molten-runtime-admission-core) | package(molten-service-fsm-core) | package(molten-wasm-policy-core)'
+default-filter = 'package(molten-capability-authority-core) | package(molten-catalog-upgrades-core) | package(molten-composition-core) | package(molten-coordination-core) | package(molten-dataspace-core) | package(molten-evidence-proof-core) | package(molten-fastpath-core) | package(molten-job-dag-core) | package(molten-preserves-core) | package(molten-protocol-session-core) | package(molten-raft-core) | package(molten-reliability-model-core) | package(molten-resources-core) | package(molten-retention-core) | package(molten-runtime-admission-core) | package(molten-service-fsm-core) | package(molten-wasm-policy-core)'
 junit = { path = "junit.xml", report-name = "molten-no-std-kernels", store-failure-output = true, store-success-output = false }
 
 [profile.fast-core]

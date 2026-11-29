@@ -56,20 +56,6 @@ where S: VecSink<T>
     }
 }
 
-pub(crate) struct DiagnosticSink<'a, S>(molten_preserves_core::bounded::DiagnosticSink<'a, S, usize>);
-
-impl<'a, S> DiagnosticSink<'a, S>
-where S: VecSink<String>
-{
-    pub(crate) fn new(sink: &'a mut S, maximum: usize, label: &'a str) -> Self {
-        Self(molten_preserves_core::bounded::DiagnosticSink::new(sink, maximum, label))
-    }
-
-    pub(crate) fn push(&mut self, diagnostic: impl Into<String>) -> crate::error::Result<()> {
-        Ok(self.0.push(diagnostic)?)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     const TEST_LIMIT: usize = 2;
@@ -89,11 +75,6 @@ mod tests {
 
     #[test]
     fn shell_sinks_delegate_to_the_kernel_bounds() {
-        let mut diagnostics: Vec<String> = Vec::new();
-        let mut sink = super::DiagnosticSink::new(&mut diagnostics, 1, "diagnostics");
-        sink.push("first").expect("first diagnostic");
-        let error = sink.push("second").expect_err("past the limit");
-        assert_eq!(error.to_string(), "invalid harness artifact: diagnostics count 2 exceeds maximum 1");
         let mut values = vec![1_u8];
         super::PushLimited::push_limited(&mut values, 2, TEST_LIMIT, "values").expect("within limit");
         assert!(super::extend(&mut values, &[3], TEST_LIMIT, "values").is_err());

@@ -8,7 +8,7 @@ The fabric transport core operates on a `TransportState`, with protocol registra
 
 The peer relation instead models discovery and bootstrap progress. Its reviewed path is `Discovered → Invited → Handshaking → Negotiated → Admitted → Connected`, with explicit events between states. The relation also admits expiry, revocation, quarantine, and selected recovery transitions. These states are not aliases for fabric session phases. In particular, obtaining a transport `SessionEstablished` event does not mechanically justify moving a peer record to `Connected`.
 
-That separation is visible in the [peer guards](../../../src/fsm/parts/p002/body.rs): `Connect` requires an authority reference, and the specified reference must occur in the prior record's authority references. Topic equality and the reviewed transition tuple are independent checks. Correct authority evidence for a different topic does not repair a wrong-topic transition.
+That separation is visible in the [peer guards](../../../crates/molten-catalog-upgrades-core/src/peering/lifecycle/gate.rs): `Connect` requires an authority reference, and the specified reference must occur in the prior record's authority references. Topic equality and the reviewed transition tuple are independent checks. Correct authority evidence for a different topic does not repair a wrong-topic transition.
 
 ## Evidence presence is not authority creation
 
@@ -28,7 +28,7 @@ Finally, replace the registration with generation 13 and retain an old generatio
 
 ## Reading a denial correctly
 
-The [decision construction](../../../src/fsm/parts/p001/body.rs) preserves the prior state enum on denial but replaces the record's diagnostics. It hashes both the prior record and the resulting record. Therefore, “deny preserves state” does not necessarily mean the entire serialized record, or its hash, is unchanged. Reviewers should compare the transition decision and state fields while accounting for diagnostic changes. A receipt binds an evaluated relation; its existence alone is not a passing result.
+The [decision construction](../../../crates/molten-catalog-upgrades-core/src/peering/lifecycle/receipt.rs) preserves the prior state enum on denial but replaces the record's diagnostics. It hashes both the prior record and the resulting record. Therefore, “deny preserves state” does not necessarily mean the entire serialized record, or its hash, is unchanged. Reviewers should compare the transition decision and state fields while accounting for diagnostic changes. A receipt binds an evaluated relation; its existence alone is not a passing result.
 
 ## Verification and limits
 
@@ -43,6 +43,6 @@ Neither state machine proves application success, durable messaging, consensus, 
 - [Peer session transition relation](../../peer-session-transition-relation.md)
 - [Transport contract types](../../../crates/molten-core/src/fabric_transport/mod.rs)
 - [Transport transition laws](../../../crates/molten-core/src/fabric_transport/transition.rs)
-- [Peer decision construction](../../../src/fsm/parts/p001/body.rs)
-- [Peer transition guards and receipt encoding](../../../src/fsm/parts/p002/body.rs)
+- [Peer decision construction and receipt encoding](../../../crates/molten-catalog-upgrades-core/src/peering/lifecycle/receipt.rs)
+- [Peer transition guards](../../../crates/molten-catalog-upgrades-core/src/peering/lifecycle/gate.rs)
 - [Transport behavioral tests](../../../crates/molten-core/src/fabric_transport/tests.rs)

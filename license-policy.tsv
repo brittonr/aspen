@@ -2,6 +2,7 @@
 workspace-package-set	Cargo.toml	strict
 package	Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-capability-authority-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-catalog-upgrades-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-composition-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-coordination-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-core/Cargo.toml	AGPL-3.0-or-later

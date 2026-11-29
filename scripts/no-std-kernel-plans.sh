@@ -18,6 +18,7 @@ root="${MOLTEN_ROOT:-$(git rev-parse --show-toplevel)}"
 plans="nix/no-std-kernels"
 kernels=(
   molten-capability-authority-core
+  molten-catalog-upgrades-core
   molten-composition-core
   molten-coordination-core
   molten-dataspace-core

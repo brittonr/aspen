@@ -21,6 +21,13 @@ const NODE_CONTROL_SCAN_SCOPES: &[&str] = &[
     "crates/molten-service-fsm-core/src/**/*.rs",
 ];
 
+/// The plugin host shell and the kernel that owns its manifest admission and lifecycle decisions.
+const PLUGIN_HOST_GLOBS: &[&str] = &[
+    "src/plugin/**/*.rs",
+    "crates/molten-catalog-upgrades-core/src/**/*.rs",
+    "docs/plugin-extension-contracts/**/*.ncl",
+];
+
 fn required_surfaces() -> Vec<AuditSurface> {
     vec![
         surface("core-runtime", CORE_RUNTIME_SCAN_SCOPES),
@@ -31,7 +38,7 @@ fn required_surfaces() -> Vec<AuditSurface> {
             "crates/molten-capability-authority-core/src/**/*.rs",
             "crates/molten-resources-core/src/**/*.rs",
         ]),
-        surface("plugin-host", &["src/plugin/**/*.rs", "docs/plugin-extension-contracts/**/*.ncl"]),
+        surface("plugin-host", PLUGIN_HOST_GLOBS),
         surface("sealed-repro", &["src/harness/**/*.rs", "src/cli/runtime/repro/**/*.rs"]),
         surface("iroh-transport", &["src/iroh/**/*.rs", "src/node/iroh.rs"]),
         surface("policy-evidence-gates", &[

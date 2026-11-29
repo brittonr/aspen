@@ -5,7 +5,8 @@ pub(super) fn install(
 ) -> molten::error::Result<()> {
     let manifest_value = super::io::read_preserves_file(&manifest)?;
     let receipt = molten::plugin_host::install_plugin(&registry, &manifest_value)?;
-    super::io::write_file(&out, &molten::preserves_rail::to_text(&receipt.value)?)?;
+    let receipt_value = molten::preserves_rail::iovalue_from_packed(&receipt.value)?;
+    super::io::write_file(&out, &molten::preserves_rail::to_text(&receipt_value)?)?;
     println!(
         "plugin install decision={} receipt={} manifest={} out={}",
         receipt.decision,

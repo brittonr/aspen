@@ -1,12 +1,17 @@
 pub(super) fn write_indexed_values(
     out: &std::path::Path,
     prefix: &str,
-    values: &[preserves::IOValue],
+    values: &[molten_preserves_core::model::PackedValue],
 ) -> molten::error::Result<()> {
     for (index, value) in values.iter().enumerate() {
-        write_file(&out.join(format!("{prefix}-{index}.preserves")), &molten::preserves_rail::to_text(value)?)?;
+        write_file(&out.join(format!("{prefix}-{index}.preserves")), &packed_text(value)?)?;
     }
     Ok(())
+}
+
+/// The Preserves text of a kernel value.
+pub(super) fn packed_text(value: &molten_preserves_core::model::PackedValue) -> molten::error::Result<String> {
+    molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(value)?)
 }
 
 pub(super) fn read_preserves_file(path: &std::path::Path) -> molten::error::Result<preserves::IOValue> {

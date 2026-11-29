@@ -8,8 +8,8 @@
     "molten-job-dag-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-job-dag-core#0.1.0",
     "molten-preserves-core": "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "fd01c7d8a02b035a15dcd17f11734f0513c3c325c83d50457e035611b7f6b826",
-  "inputsHash": "444d5afb6b4d1dafdb095798cf4c4dc0d5aeddce40036508c2fc646d0d0e68a8",
+  "cargoLockHash": "ae8d6e1a77036ee0eeca8471e640f3686149de4fa9daa6945e30ec7cf3fe3d47",
+  "inputsHash": "b494386dbd13dc4d09a8f105ac93061b34a35a2651b128bc10c0aec6c4b4f697",
   "crates": {
     "path+file:///home/brittonr/git/OnixResearch/.worktrees/aspen-swarm-kernel-merge/crates/molten-job-dag-core#0.1.0": {
       "crateName": "molten-job-dag-core",
