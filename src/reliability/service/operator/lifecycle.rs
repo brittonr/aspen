@@ -1,6 +1,6 @@
 pub fn command(operation: &str, root: &crate::node_state::DirectoryRoot) -> crate::error::Result<serde_json::Value> {
     let authorization = super::access::Authorization::load(root)?;
-    authorization.require(operation)?;
+    authorization.require(grant_operation(operation))?;
     let source = crate::node_daemon::admit_startup_source_gate_with_root(root)?;
     let (configuration, group) = super::decoder::Configuration::load(&authorization, &source)?;
     match operation {
@@ -24,6 +24,12 @@ pub fn command(operation: &str, root: &crate::node_state::DirectoryRoot) -> crat
         "stop" => super::control::stop(&authorization),
         _ => Err(crate::error::Failure::invalid_harness("unsupported coordination lifecycle command")),
     }
+}
+
+/// The grant operation a lifecycle command needs. `status` is a signed readiness probe, which a
+/// grant names `probe`; every other command is named after itself.
+pub(super) fn grant_operation(operation: &str) -> &str {
+    if operation == "status" { "probe" } else { operation }
 }
 
 fn status(

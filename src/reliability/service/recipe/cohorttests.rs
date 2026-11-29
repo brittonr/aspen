@@ -158,6 +158,19 @@ fn independent_lowerings_share_configuration_and_differ_only_in_validity() {
 }
 
 #[test]
+fn lowered_grant_admits_every_lifecycle_command_and_status_only_as_a_probe() {
+    let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
+    let lowered = super::cohort::lower(&cohort(), &keys(), now).unwrap();
+    let (_workspace, root) = provisioned("cohort-lifecycle", &lowered, "node-a");
+    let authorization = super::super::Authorization::load(&root).unwrap();
+    for operation in ["init", "serve", "status", "stop"] {
+        authorization.require(super::super::lifecycle::grant_operation(operation)).unwrap();
+    }
+    assert!(authorization.require("status").is_err(), "a cohort grant names the status probe `probe`");
+    assert!(authorization.require(super::super::lifecycle::grant_operation("delete")).is_err());
+}
+
+#[test]
 fn transport_key_reusing_a_signing_purpose_is_denied() {
     let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
     let lowered = super::cohort::lower(&cohort(), &keys(), now).unwrap();
