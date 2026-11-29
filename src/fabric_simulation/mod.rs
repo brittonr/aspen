@@ -1,6 +1,7 @@
 pub mod bounded_client;
 mod canonical;
 mod composition;
+pub mod fastpath;
 mod installed;
 mod reference;
 

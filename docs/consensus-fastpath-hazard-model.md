@@ -121,6 +121,28 @@ The open change `add-consensus-fast-path-acceleration` adds pure kernels for a f
 - **Conflict contract.** `charter` binds a closed, pure classifier (`point-key-v1`) to exact application and command schemas. Schema drift, unresolved shapes, an invalid contract, and an over-bound in-flight set all fall back. Independence only permits a fast attempt; it never grants a commit. The fixture verifier reports false non-conflicts.
 - **Dual paths.** `tether` binds the fast and original paths to one canonical operation, which includes the fencing epoch, and names any field that differs. It delivers one normalized outcome per session operation and keeps the winning path, proposer, and views engine-private.
 
+## Deterministic simulation
+
+`molten::fabric_simulation::fastpath` is a dedicated simulated world for the acceleration kernels (task 13 of `add-consensus-fast-path-acceleration`). Each replica steps `molten-raft-core` through the shell's canonical kernel binding, admitted as a static three- or five-voter group. Beside Raft, the fast path runs the `accept` acceptance log, the `muster` attempt collector, the `recover` planner and `RecoveryGate`, and `tether` path convergence.
+
+- **View mapping.** The acceleration view is the Raft term, and the term's leader is its only active proposer. The leader proposes every command it accepts, acknowledged or withheld, in acceptance order. A new leader waits for its election no-op to commit and for a quorum of reports. It then plans recovery over the committed command projection, proposes the recovered commands and the marker, and resumes the view only after the marker commits.
+- **Durability.** A replica stages a command, persists it, and only then accepts and acknowledges it, each as a separate scheduler choice. A crash loses every volatile field. A restart rebuilds the Raft follower and the acceptance log from durable state alone.
+- **Scheduler.** Seeded (`seeded_selection_index`), scripted, or replayed choices cover:
+  - delivery in any order, drop, and duplicate;
+  - a partition of one replica;
+  - crash and restart;
+  - election and heartbeat timers;
+  - storage completion and exhaustion;
+  - client submission and cancellation;
+  - drain.
+
+  Faults are eligible on every `fault_stride`-th choice. Replay compares traces with `compare_replay`. `shrink_run` removes chunks of a failing schedule while the same oracles keep failing.
+- **Oracles.** After every choice the world judges the TLA invariants `CommittedOrderAgreement` and `Recoverability`, at-most-once application and reply through the session ledgers, and no new-view command before the view's marker. The judged state is the fast decisions plus every replica's committed command projection; positions count commands, so no-ops and markers take none.
+- **Hazards and defects.** Every `default_fault_corpus` scenario is an executed schedule. Each unsafe scenario is paired with a `FastPathDefect` that removes the guard it depends on: the proposer acknowledgement, pausing on a view change, resume after the marker, or persist before acknowledgement. Without the defect the schedule passes; with it an oracle fails. Defects exist only in the simulation.
+- **Exploration and its limit.** The focused tests run 48 seeds on three and on five replicas, under a heavy fault budget and under a light one: 192 seeded runs and 66,360 choices, all safe. They also run 16 seeds for each planted defect on each replica count. Random seeds catch only resume-before-marker, in 15 of 16 seeds on three replicas and 16 of 16 on five. The other three defects (missing proposer acknowledgement, view-straddled acknowledgement, acknowledge before persist) are caught only by their scripted schedules; no seed caught them, so their seeded runs show only that no other oracle fails. Seeded exploration alone is therefore not evidence that those defects would be found.
+
+The world models the shell contract, not the live shell. It proves nothing about live transport, disk, clocks, or performance, and it admits nothing to production.
+
 ## Evidence and non-claims
 
 Canonical readback records the profile, source revision, finite coverage, first divergence, invariant results, and unexplored alternatives.
