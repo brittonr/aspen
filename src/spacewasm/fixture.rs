@@ -78,6 +78,7 @@ pub struct Report {
 
 /// Every context resolves live admission, and every host interaction uses Start's
 /// supplied HostPort. This diagnostic runner supplies neither authority nor replies.
+// r[impl molten.spacewasm_core.fixtures]
 pub fn run(mut request: Request<'_>) -> Result<Report, String> {
     if !NAMES.contains(&request.name) {
         return Err("unknown exact Mantle fixture family member".into());

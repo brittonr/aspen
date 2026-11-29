@@ -4,6 +4,9 @@ use std::path;
 
 use super::super::status;
 
+// r[verify molten.spacewasm_core.validation]
+// r[verify molten.spacewasm_core.fixtures]
+// r[verify molten.spacewasm_core.materialization]
 #[test]
 #[ignore = "requires real independently pinned Mantle/Octet/ChaosControl artifacts"]
 fn configured_replay_smoke() {

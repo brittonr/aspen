@@ -26,6 +26,7 @@ fn rejects_unbounded_memory_growth_and_start_before_execution() {
     }
 }
 
+// r[verify molten.spacewasm_core.execution]
 #[test]
 fn resolves_signatures_and_denies_ambient_or_wrong_hostcalls() {
     let profile = super::super::profile::Profile::default();
@@ -41,6 +42,7 @@ fn resolves_signatures_and_denies_ambient_or_wrong_hostcalls() {
     }
 }
 
+// r[verify molten.spacewasm_core.abi]
 #[test]
 fn denies_wrong_run_abi_post_mvp_and_promotion() {
     let mut profile = super::super::profile::Profile::default();

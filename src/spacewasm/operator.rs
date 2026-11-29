@@ -225,6 +225,7 @@ pub fn run_configuration(
     run(configuration(root, configuration_path)?.request(root, output))
 }
 
+// r[impl molten.spacewasm_core.validation]
 /// Independently verifies and admits both real executions; never compares supplied receipts.
 pub fn replay_configuration(
     root: &cap_std::fs::Dir,

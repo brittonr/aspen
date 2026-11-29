@@ -150,6 +150,7 @@ impl Default for Profile {
 }
 
 impl Profile {
+    // r[impl molten.spacewasm_core.profile]
     pub fn validate(&self) -> Result<(), String> {
         if self.name != ID || self.source_revision != REVISION || self.abi != ABI {
             return Err("profile identity or source cohort mismatch".into());

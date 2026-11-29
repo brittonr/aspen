@@ -30,6 +30,8 @@ The profile will separately cap SpaceWasm interpreter/code/stack allocation and 
 
 The shell will run a declared instruction segment and return finish, trap, out-of-fuel yield, host pause, or harness failure. A continuation remains generation-, actor-, artifact-, profile-, input-, authority-, resource-, and effect-log-bound. Resume under stale or mismatched facts is denied.
 
+An out-of-fuel yield is offered only when the turn still has fuel left. When the interpreter exhausts a grant that was the turn's whole remaining `total_fuel`, no continuation could ever resume, so the shell ends the turn with the typed `total-instruction-bound` failure instead of yielding. A whole-turn (uninterrupted) grant therefore never yields for fuel, and a segmented turn yields before reaching the same terminal bound. This was found and changed during the 2026-11-29 external conformance run: the engine had yielded once more and failed on the following resume, so the uninterrupted side of the real `molten-abi-out-of-fuel` replay always showed a fuel yield.
+
 ### 7. Replay compares normalized observations
 
 For exact artifacts, input, recorded effects, segment plan, and configuration, replay will compare terminal class, canonical output, ordered hostcalls, resource class, and selected final state identity. Raw instruction counters remain runtime facts. An uninterrupted-versus-segmented match is required for promoted fixtures.
@@ -71,3 +73,5 @@ The source-side pilot and its bounded negative controls can be checked locally. 
 - ChaosControl [`a2b85741`](https://github.com/brittonr/chaoscontrol/commit/a2b85741c341863798850fa3c82d19a22e4912b3) implements the opt-in full-ABI hostcall model and Wasmtime 49.0.5 reference runner. Its synthetic fixtures do not run the SpaceWasm side or emit the required `chaoscontrol.spacewasm-molten-abi-differential.v1` report for the exact published members.
 
 The expected bundle/cohort/profile/probe identities and Nix-store verifier executable hashes must be selected through their actual publication/admission boundary, never copied from a candidate's self-consistent reports. Do not substitute hostless receipts, the Wasmtime reference run alone, local fixture grants or silent module lowering for the missing two-engine report. Local checks do not close these evidence-bearing acceptance tasks.
+
+Resolved 2026-11-29. Mantle published `9dd3f5fc10bd2777df7b6ff7b5036f35e4a7d490` with tag `spacewasm-molten-abi-bundle-7121cbbbc2d7` (bundle `7121cbbb…3d84`, cohort `fb2c9e84…c103`). Octet `3ddd21ef` produced passing static receipts for all eight exact members, and ChaosControl `a29eb5e0` published the `chaoscontrol.spacewasm-molten-abi-differential.v1` differential and probe. Their pins and the configured replay results are in [the external conformance evidence](evidence/external-conformance-2026-11-29.md).
