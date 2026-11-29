@@ -93,3 +93,27 @@ fn a_three_voter_peer_message_never_reaches_a_five_voter_replica() {
     .expect_err("a vote request from the three-voter group must deny");
     assert!(error.to_string().contains("substituted group binding"));
 }
+
+// r[verify molten.consensus.live_raft_static_voter_counts]
+// r[verify molten.fabric_consistency.production_admission_consumers]
+#[test]
+fn a_pinned_three_voter_admission_never_binds_a_five_voter_plan() {
+    let pinned = super::source::tests::fixtures::pinned();
+    let group = five_voter_group();
+    let mut plan = start_with(&group, &membership(&group).voters.iter().map(String::as_str).collect::<Vec<_>>())
+        .expect("five-voter start plan");
+    assert!(is_plan_production_accepted(&plan, Some(&pinned)).expect("the five-voter denial stays accepted"));
+    let error = pinned.stamp(&mut plan).expect_err("a five-voter plan must refuse the pin");
+    assert!(error.to_string().contains("binds only a three-voter plan"), "{error}");
+    assert!(!plan.production_admitted);
+
+    let mut promoted = plan.clone();
+    promoted.production_admitted = true;
+    promoted.production_admission_ref = pinned.decision().receipt_ref.clone();
+    assert!(!is_plan_production_accepted(&promoted, Some(&pinned)).expect("a five-voter plan bound to the pin"));
+    assert!(!is_plan_production_accepted(&promoted, None).expect("an unpinned five-voter consumer"));
+
+    let mut three = start_with(&active_group(), &[NODE_C, NODE_A, NODE_B]).expect("three-voter start plan");
+    pinned.stamp(&mut three).expect("a three-voter plan takes the pin");
+    assert!(is_plan_production_accepted(&three, Some(&pinned)).expect("pinned three-voter plan"));
+}

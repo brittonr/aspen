@@ -110,8 +110,12 @@ impl PinnedProductionAdmission {
         Ok(admitted && decision_ref == self.decision.receipt_ref)
     }
 
-    /// Bind `plan` to this pinned admission.
+    /// Bind `plan` to this pinned admission. The pin admits only the declared three-voter engine,
+    /// so a plan of any other static voter count keeps its own denial and is refused.
     pub fn stamp(&self, plan: &mut super::super::ReplicaStartPlan) -> crate::error::Result<()> {
+        if super::super::plan_voter_count(plan)? != super::super::StaticVoterCount::Three {
+            return Err(denied("the pinned admission binds only a three-voter plan"));
+        }
         self.reverify()?;
         plan.production_admitted = true;
         plan.production_admission_ref = self.decision.receipt_ref.clone();

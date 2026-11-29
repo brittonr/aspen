@@ -6,7 +6,8 @@
 //! every consumer accepts only that bound denial. A service whose operator selected a declared
 //! environment loads a verified source ([`super::source`]), decides once for that environment
 //! with an admitted clock, and pins the receipt; production consumers then also accept exactly
-//! that pinned, re-verified receipt.
+//! that pinned, re-verified receipt. The pin binds only a plan of the declared three static
+//! voters; a five-voter plan accepts only its own denial.
 
 use molten_coordination_core::registry as kernel;
 
@@ -93,10 +94,18 @@ pub fn is_production_accepted(
     pinned.map_or(Ok(false), |pinned| pinned.admits(admitted, decision_ref))
 }
 
-/// [`is_production_accepted`] for a start plan's production fields.
+/// [`is_production_accepted`] for a start plan's production fields: the denial of the plan's own
+/// static voter count, or the pinned admission, which binds only a three-voter plan.
+// r[impl molten.fabric_consistency.production_admission_consumers]
 pub fn is_plan_production_accepted(
     plan: &super::ReplicaStartPlan,
     pinned: Option<&super::source::PinnedProductionAdmission>,
 ) -> crate::error::Result<bool> {
-    is_production_accepted(plan.production_admitted, &plan.production_admission_ref, pinned)
+    if is_plan_production_denial(plan)? {
+        return Ok(true);
+    }
+    if super::plan_voter_count(plan)? != super::StaticVoterCount::Three {
+        return Ok(false);
+    }
+    pinned.map_or(Ok(false), |pinned| pinned.admits(plan.production_admitted, &plan.production_admission_ref))
 }
