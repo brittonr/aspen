@@ -1,0 +1,154 @@
+//! The scoped leader's in-memory effect ports for `cluster`, and the recorded fast-path wire.
+
+use crate::fabric_consistency::raft::ReplicaApplicationEffects;
+use crate::fabric_consistency::raft::ReplicaControlEffects;
+use crate::fabric_consistency::raft::ReplicaDurabilityEffects;
+use crate::fabric_consistency::raft::ReplicaTimeEffects;
+use crate::fabric_consistency::raft::ReplicaTransportEffects;
+
+type Envelope = crate::fabric_consistency::raft::ReplicaMessageEnvelope;
+type Entry = crate::fabric_consistency::raft::ReplicatedEntry;
+
+fn effect_ref(label: &str) -> crate::error::Result<String> {
+    Ok(super::super::test_ref(label))
+}
+
+/// The durability, time, application, and control ports: every effect succeeds with a fixed ref.
+pub(in super::super) struct Quiet;
+
+impl ReplicaDurabilityEffects for Quiet {
+    fn persist_hard_state(
+        &mut self,
+        _term: u64,
+        _voted: Option<&str>,
+        _recovery: bool,
+    ) -> crate::error::Result<String> {
+        effect_ref("cluster-hard-state")
+    }
+
+    fn persist_entries(&mut self, _truncate: Option<u64>, _entries: &[Entry]) -> crate::error::Result<String> {
+        effect_ref("cluster-entries")
+    }
+
+    fn flush_log(&mut self, _through_index: u64) -> crate::error::Result<String> {
+        effect_ref("cluster-flush")
+    }
+
+    fn persist_commit(&mut self, _through_index: u64) -> crate::error::Result<String> {
+        effect_ref("cluster-commit")
+    }
+
+    fn persist_snapshot(
+        &mut self,
+        _snapshot: &crate::fabric_consistency::raft::ReplicaSnapshot,
+        _is_suffix_retained: bool,
+        _retained: &crate::fabric_consistency::raft::ReplicaRetainedState<'_>,
+    ) -> crate::error::Result<String> {
+        effect_ref("cluster-snapshot")
+    }
+}
+
+impl ReplicaTimeEffects for Quiet {
+    fn arm_election_timer(
+        &mut self,
+        _timer_ref: &str,
+        _arm: crate::fabric_consistency::raft::ElectionArm,
+    ) -> crate::error::Result<String> {
+        effect_ref("cluster-election-timer")
+    }
+
+    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {
+        effect_ref("cluster-heartbeat-timer")
+    }
+}
+
+impl ReplicaApplicationEffects for Quiet {
+    fn restore_snapshot(
+        &mut self,
+        _snapshot: &crate::fabric_consistency::raft::ReplicaSnapshot,
+    ) -> crate::error::Result<String> {
+        effect_ref("cluster-restore")
+    }
+
+    fn apply_committed(&mut self, _entries: &[Entry]) -> crate::error::Result<String> {
+        effect_ref("cluster-apply")
+    }
+}
+
+impl ReplicaControlEffects for Quiet {
+    fn proposal_outcome(
+        &mut self,
+        _request_ref: &str,
+        _disposition: crate::fabric_consistency::raft::ProposalDisposition,
+        _committed_index: Option<u64>,
+    ) -> crate::error::Result<String> {
+        effect_ref("cluster-proposal-outcome")
+    }
+
+    fn read_outcome(
+        &mut self,
+        _request_ref: &str,
+        _mode: crate::fabric_consistency::ReadMode,
+        _disposition: crate::fabric_consistency::raft::ReadDisposition,
+        _observed_index: u64,
+    ) -> crate::error::Result<String> {
+        effect_ref("cluster-read-outcome")
+    }
+
+    fn lifecycle_changed(
+        &mut self,
+        _lifecycle: crate::fabric_consistency::raft::ReplicaLifecycle,
+    ) -> crate::error::Result<String> {
+        effect_ref("cluster-lifecycle")
+    }
+}
+
+/// The Raft transport: every envelope is accepted and held until the test routes it.
+#[derive(Default)]
+pub(in super::super) struct Outbox {
+    pub(super) held: Vec<Envelope>,
+}
+
+impl ReplicaTransportEffects for Outbox {
+    fn send_round<'a>(
+        &'a mut self,
+        envelopes: &'a [&'a Envelope],
+    ) -> crate::fabric_consistency::raft::ReplicaSendRoundFuture<'a> {
+        self.held.extend(envelopes.iter().map(|envelope| (*envelope).clone()));
+        let results: Vec<crate::error::Result<String>> = envelopes.iter().map(|_| effect_ref("cluster-send")).collect();
+        Box::pin(async move { results })
+    }
+}
+
+/// The fast-path wire of a service under test. Its counters are shared, so they still read back
+/// after an inactive service dropped the transport it was handed.
+#[derive(Debug, Clone, Default)]
+pub(in super::super) struct Recording {
+    sent: std::rc::Rc<std::cell::Cell<usize>>,
+    polled: std::rc::Rc<std::cell::Cell<usize>>,
+}
+
+impl Recording {
+    pub(in super::super) fn sent(&self) -> usize {
+        self.sent.get()
+    }
+
+    pub(in super::super) fn polled(&self) -> usize {
+        self.polled.get()
+    }
+}
+
+impl crate::fabric_consistency::fastpath::shell::FastPathTransport for Recording {
+    fn send_frame<'a>(
+        &'a mut self,
+        _frame: &'a crate::fabric_consistency::fastpath::shell::FastPathFrame,
+    ) -> crate::fabric_consistency::fastpath::shell::FastPathSendFuture<'a> {
+        self.sent.set(self.sent.get().saturating_add(1));
+        Box::pin(async { Ok(()) })
+    }
+
+    fn receive_frame(&mut self) -> Option<crate::fabric_consistency::fastpath::shell::FastPathFrame> {
+        self.polled.set(self.polled.get().saturating_add(1));
+        None
+    }
+}
