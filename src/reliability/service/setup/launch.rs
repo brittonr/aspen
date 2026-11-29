@@ -51,7 +51,7 @@ pub async fn start(input: Startup) -> crate::error::Result<super::runtime::Host>
             profile: input.profile,
             port_bindings: replica_bindings(input.bindings),
         })?;
-    if plan.production_admitted {
+    if !crate::fabric_consistency::raft::is_plan_production_denial(&plan)? {
         return Err(crate::error::Failure::invalid_harness("live registry is nonproduction only"));
     }
     let durability = input.durability.reconcile_repaired_storage()?;

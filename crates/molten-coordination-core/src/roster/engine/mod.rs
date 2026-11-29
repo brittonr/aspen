@@ -1,18 +1,26 @@
 //! The consensus engine registry: engine descriptors, fail-closed admission, normalized engine
-//! receipts, switchover receipts, engine-epoch fencing, and conformance receipts.
+//! receipts, switchover receipts, engine-epoch fencing, conformance receipts, and the
+//! environment-scoped production-admission decision.
 
-// The fail-closed gates (admission, engine-epoch fencing, switchover) live under `gate/`. Each
-// module is mounted under a name its items do not repeat.
+// The fail-closed gates (admission, engine-epoch fencing, switchover, production admission) live
+// under `gate/`; the live engine's registration and the production policy and approval parsers
+// live under `production/`. Each module is mounted under a name its items do not repeat.
 #[path = "descriptor.rs"]
 mod catalog;
 #[path = "conformance.rs"]
 mod certification;
+#[path = "gate/production.rs"]
+mod clearance;
+#[path = "production/live.rs"]
+mod cohort;
 #[path = "gate/epoch.rs"]
 mod fencing;
 #[path = "gate/switchover.rs"]
 mod handover;
 #[path = "gate/admission.rs"]
 mod intake;
+#[path = "production/warrant.rs"]
+mod sanction;
 mod traits;
 mod types;
 #[path = "normalized.rs"]
@@ -25,6 +33,8 @@ pub use catalog::parse_consensus_engine_registry;
 pub use certification::consensus_engine_conformance_receipt;
 pub use certification::parse_consensus_engine_conformance_receipt;
 pub use certification::required_conformance_cases;
+pub use clearance::decide_consensus_engine_production_admission;
+pub use cohort::live_raft_engine_descriptor;
 pub use fencing::consensus_engine_epoch_gate;
 pub use fencing::parse_consensus_engine_epoch_gate;
 pub use handover::consensus_engine_model_switchover_receipt;
@@ -35,6 +45,8 @@ pub use intake::consensus_engine_readback_summary;
 pub use intake::parse_consensus_engine_admission_receipt;
 pub use intake::resolve_control_registry_engine;
 pub use intake::resolve_control_registry_model_engine;
+pub use sanction::parse_consensus_engine_operator_approval;
+pub use sanction::parse_consensus_engine_production_policy;
 pub use traits::ConsensusEngineProposal;
 pub use traits::ConsensusEngineRead;
 pub use traits::ConsensusEngineReadback;
@@ -50,6 +62,10 @@ pub use types::ConsensusEngineConformanceReceipt;
 pub use types::ConsensusEngineDescriptor;
 pub use types::ConsensusEngineEpochGateInput;
 pub use types::ConsensusEngineEpochGateReceipt;
+pub use types::ConsensusEngineOperatorApproval;
+pub use types::ConsensusEngineProductionAdmissionDecision;
+pub use types::ConsensusEngineProductionAdmissionInput;
+pub use types::ConsensusEngineProductionPolicy;
 pub use types::ConsensusEngineReceipt;
 pub use types::ConsensusEngineRegistry;
 pub use types::ConsensusEngineSwitchoverInput;
@@ -65,6 +81,9 @@ const CONSENSUS_ENGINE_RECEIPT_SCHEMA: &str = "molten.consensus.engine-receipt.v
 const CONSENSUS_ENGINE_SWITCHOVER_RECEIPT_SCHEMA: &str = "molten.consensus.engine-switchover-receipt.v1";
 const CONSENSUS_ENGINE_EPOCH_GATE_SCHEMA: &str = "molten.consensus.engine-epoch-gate.v1";
 const CONSENSUS_ENGINE_CONFORMANCE_RECEIPT_SCHEMA: &str = "molten.consensus.engine-conformance-receipt.v1";
+const CONSENSUS_ENGINE_PRODUCTION_POLICY_SCHEMA: &str = "molten.consensus.engine-production-policy.v1";
+const CONSENSUS_ENGINE_OPERATOR_APPROVAL_SCHEMA: &str = "molten.consensus.engine-operator-approval.v1";
+const CONSENSUS_ENGINE_PRODUCTION_DECISION_SCHEMA: &str = "molten.consensus.engine-production-admission-decision.v1";
 
 const CONSENSUS_ENGINE_REGISTRY_FIELD_COUNT: u64 = 3;
 const CONSENSUS_ENGINE_DESCRIPTOR_FIELD_COUNT: u64 = 13;
@@ -73,7 +92,28 @@ const CONSENSUS_ENGINE_RECEIPT_FIELD_COUNT: u64 = 13;
 const CONSENSUS_ENGINE_SWITCHOVER_FIELD_COUNT: u64 = 16;
 const CONSENSUS_ENGINE_EPOCH_GATE_FIELD_COUNT: u64 = 10;
 const CONSENSUS_ENGINE_CONFORMANCE_FIELD_COUNT: u64 = 11;
-pub const DEFAULT_CONSENSUS_ENGINE_REGISTRY_LEN: usize = 3;
+const CONSENSUS_ENGINE_PRODUCTION_POLICY_FIELD_COUNT: u64 = 10;
+const CONSENSUS_ENGINE_OPERATOR_APPROVAL_FIELD_COUNT: u64 = 9;
+pub const DEFAULT_CONSENSUS_ENGINE_REGISTRY_LEN: usize = 4;
+
+/// The distributed evidence classes production admission requires of a live engine; an
+/// environment policy binds one accepted evidence ref to each.
+pub const PRODUCTION_EVIDENCE_CLASSES: [&str; 14] = [
+    "separate-process-identity",
+    "separate-durable-namespaces",
+    "admitted-live-transport",
+    "quorum-formation-and-loss",
+    "elections",
+    "commit",
+    "read-currentness",
+    "crash-and-restart",
+    "durable-recovery",
+    "snapshot-catch-up",
+    "stale-epoch-fencing",
+    "placement-and-membership",
+    "bounded-resources",
+    "operator-recovery",
+];
 
 pub const INITIAL_CONSENSUS_ENGINE_EPOCH: u64 = 1;
 pub const NEXT_CONSENSUS_ENGINE_EPOCH_STEP: u64 = 1;

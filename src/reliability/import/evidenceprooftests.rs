@@ -40,6 +40,9 @@ pub(crate) fn fixture(endpoint: &str) -> (super::ExpectedReadiness, super::Readi
         signed_probe,
         experimental_ready: true,
         production_admitted: false,
+        production_admission_ref: crate::fabric_consistency::raft::production_admission_decision()
+            .expect("production decision")
+            .receipt_ref,
     };
     (expected, proof)
 }
@@ -106,6 +109,19 @@ fn wrapper_endpoint_probe_identity_and_production_promotion_cannot_replace_signe
     let mut changed = proof;
     changed.production_admitted = true;
     assert!(verify(expected, changed).is_err());
+}
+
+// r[verify molten.fabric_consistency.production_admission_consumers]
+#[test]
+fn readiness_proof_must_carry_exactly_the_production_denial() {
+    let (expected, proof) = fixture("127.0.0.1:9000");
+    let mut rebound = proof.clone();
+    rebound.production_admission_ref = reference("substituted-production-decision");
+    assert!(verify(expected.clone(), rebound).is_err());
+    let mut promoted = proof.clone();
+    promoted.production_admitted = true;
+    assert!(verify(expected.clone(), promoted).is_err());
+    assert_eq!(verify(expected, proof), Ok(()));
 }
 
 #[test]

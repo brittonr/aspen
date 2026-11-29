@@ -1,25 +1,26 @@
-//! Engine descriptors and the default engine registry: the in-process raft engine, the leaderless
-//! diagnostic engine, and a disabled fixture engine.
+//! Engine descriptors and the default engine registry: the in-process raft engine, the live
+//! replicated raft engine, the leaderless diagnostic engine, and a disabled fixture engine.
 
-struct ConsensusEngineDescriptorInput<'a> {
-    profile_id: &'a str,
-    profile_version: &'a str,
-    implementation_id: &'a str,
-    enabled: bool,
-    supported_read_consistency_modes: &'a [&'a str],
-    capabilities: &'a [&'a str],
-    currentness_evidence_classes: &'a [&'a str],
-    membership_capabilities: &'a [&'a str],
-    production_admission_status: &'a str,
-    required_evidence_refs: Vec<String>,
-    conformance_receipt_refs: Vec<String>,
-    caveats: Vec<String>,
+pub(super) struct ConsensusEngineDescriptorInput<'a> {
+    pub(super) profile_id: &'a str,
+    pub(super) profile_version: &'a str,
+    pub(super) implementation_id: &'a str,
+    pub(super) enabled: bool,
+    pub(super) supported_read_consistency_modes: &'a [&'a str],
+    pub(super) capabilities: &'a [&'a str],
+    pub(super) currentness_evidence_classes: &'a [&'a str],
+    pub(super) membership_capabilities: &'a [&'a str],
+    pub(super) production_admission_status: &'a str,
+    pub(super) required_evidence_refs: Vec<String>,
+    pub(super) conformance_receipt_refs: Vec<String>,
+    pub(super) caveats: Vec<String>,
 }
 
 // r[impl molten.consensus.engine_registry]
 pub fn default_consensus_engine_registry() -> crate::roster::denial::Result<super::types::ConsensusEngineRegistry> {
     let entries = [
         default_raft_engine_descriptor()?,
+        super::cohort::live_raft_engine_descriptor()?,
         leaderless_experimental_engine_descriptor()?,
         disabled_fixture_engine_descriptor()?,
     ];
@@ -108,7 +109,7 @@ fn disabled_fixture_engine_descriptor() -> crate::roster::denial::Result<super::
     })
 }
 
-fn descriptor(
+pub(super) fn descriptor(
     input: &ConsensusEngineDescriptorInput<'_>,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineDescriptor> {
     parse_consensus_engine_descriptor(&consensus_engine_descriptor_value(input)?)

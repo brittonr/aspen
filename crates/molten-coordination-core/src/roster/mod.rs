@@ -96,11 +96,18 @@ pub const CONSENSUS_PROFILE_RAFT: &str = "raft";
 pub const CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL: &str = "leaderless-quorum-experimental";
 pub const CONSENSUS_PROFILE_VERSION_RAFT: &str = "raft-production-v1";
 pub const CONSENSUS_PROFILE_VERSION_LEADERLESS_EXPERIMENTAL: &str = "leaderless-quorum-experimental-v1";
+/// The profile version and implementation identity of the live replicated Raft engine
+/// (`fabric_consistency::raft`), which consistency groups name as their engine implementation.
+pub const CONSENSUS_PROFILE_VERSION_LIVE_RAFT: &str = "live-raft-static-v1";
+pub const LIVE_RAFT_IMPLEMENTATION_ID: &str = "live-raft-static-v1";
 pub const QUORUM_RULE_MAJORITY_READ_INDEX: &str = "majority-read-index";
 pub const QUORUM_RULE_LEADERLESS_MAJORITY: &str = "leaderless-majority";
 pub const PRODUCTION_STATUS_ADMITTED: &str = "admitted-production";
 pub const PRODUCTION_STATUS_MODEL_ONLY: &str = "model-only-denied-production";
 pub const PRODUCTION_STATUS_EXPERIMENTAL: &str = "experimental-denied-production";
+/// Denied production unless an environment-scoped policy and a matching operator approval admit
+/// it, for that environment alone.
+pub const PRODUCTION_STATUS_POLICY_GATED: &str = "policy-gated-denied-production";
 /// The state machine a control-registry group manifest must name.
 pub const CONTROL_REGISTRY_STATE_MACHINE: &str = "control-registry-v1";
 pub const READ_MODE_READ_INDEX: &str = "read-index";

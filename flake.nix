@@ -5895,6 +5895,10 @@
             inherit pkgs;
             src = sourceForConfigChecks;
           }
+          // import ./nix/consensus-production-admission.nix {
+            inherit pkgs;
+            src = sourceForConfigChecks;
+          }
           // import ./nix/production-raft-model.nix { inherit pkgs; }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
             dev-function-profiling = fluxProfilerCli;

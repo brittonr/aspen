@@ -225,5 +225,8 @@ fn assembly_start_plan(
         ],
         port_binding_refs,
         production_admitted: false,
+        production_admission_ref: crate::fabric_consistency::raft::production_admission_decision()
+            .expect("production decision")
+            .receipt_ref,
     }
 }

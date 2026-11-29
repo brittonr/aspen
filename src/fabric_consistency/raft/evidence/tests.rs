@@ -178,6 +178,7 @@ fn start_plan() -> (ReplicaStartPlan, ReplicaState) {
             initial_effects: Vec::new(),
             port_binding_refs: Vec::new(),
             production_admitted: false,
+            production_admission_ref: super::production_admission_decision().expect("production decision").receipt_ref,
         },
         state,
     )

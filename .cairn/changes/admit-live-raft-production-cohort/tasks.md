@@ -1,0 +1,61 @@
+## Phase 1: Typed policy and pure decision (P1)
+
+- [x] [serial] Register `raft` / `live-raft-static-v1` in the consensus engine registry (`roster/engine/production/live.rs`, `descriptor.rs`) with the status `policy-gated-denied-production`, loopback-only evidence refs, and no conformance receipt. Alias the shell's live Raft profile constants to the kernel's. r[molten.fabric_consistency.production_admission_decision]
+- [x] [serial] Add the typed `ConsensusEngineProductionPolicy`, `ConsensusEngineOperatorApproval`, `ConsensusEngineProductionAdmissionInput` and `ConsensusEngineProductionAdmissionDecision`, the parse-only `parse_consensus_engine_production_policy` and `parse_consensus_engine_operator_approval` (`roster/engine/production/warrant.rs`), and the pure, fail-closed `decide_consensus_engine_production_admission` (`roster/engine/gate/production.rs`). r[molten.fabric_consistency.production_admission_decision]
+- [x] [parallel] Author the Nickel registration and contracts (`config/consensus-production-admission/`) with no declared environment and a `deny` default, one synthetic contract-positive fixture, and negative fixtures for an admitting default, an admitted status, missing evidence, the model engine, an embedded approval, the reserved `production` scope, and a duplicate environment. Wire `checks.consensus-production-admission-policy` (`nix/consensus-production-admission.nix`). r[molten.fabric_consistency.production_admission_decision]
+- [x] [parallel] Add the pure-core tests listed below. r[molten.fabric_consistency.production_admission_decision]
+  - a synthetic policy and approval admit only their exact environment;
+  - missing, mismatched (policy, descriptor, environment, failure model, evidence, window bound) and expired, not-yet-valid or unevaluable approvals deny;
+  - model-engine and partial-evidence policies deny;
+  - malformed policies and approvals are refused at parse;
+  - a bounded Hegel property admits exactly inside the approval window.
+
+## Phase 2: Shell consumption of the decision receipt (P2)
+
+- [x] [serial] Add `ReplicaStartPlan.production_admission_ref`. Replace the hard-coded `production_admitted: false` in `plan_live_replica_start` and in `plan_replica` recovery with values read from `production_admission_decision()` (`src/fabric_consistency/raft/clearance.rs`), and carry the ref in `ScopedLiveReplica`. r[molten.fabric_consistency.production_admission_consumers]
+- [x] [serial] Make the six consumers below accept only the bound denial through `is_production_denial` / `is_plan_production_denial`. r[molten.fabric_consistency.production_admission_consumers]
+  - `reliability/service/setup/launch.rs`;
+  - `reliability/service/recipe/validation.rs`;
+  - `collaborationscope/native/runtime/config/validation.rs`;
+  - `collaborationscope/process/child.rs`;
+  - `reliability/readiness/mod.rs`, which now reports `production_admission_ref`;
+  - `reliability/import/evidenceproof.rs`, which requires the bound denial.
+- [x] [parallel] Add the shell tests below, and update every test plan fixture to bind the denial receipt. r[molten.fabric_consistency.production_admission_consumers]
+  - start plans carry the denial receipt;
+  - recovery re-derives a substituted plan's production fields;
+  - the consumer check refuses promoted and rebound claims;
+  - readiness import refuses a promoted or rebound proof.
+- [x] [parallel] Document the decision, the registration and the derived status in `docs/distributed-system-fabric.md` and `docs/fabric-port-ownership.md`. r[molten.fabric_consistency.production_admission_consumers]
+
+## Phase 3: Operator admission (blocked on H1)
+
+- [ ] [serial] [depends:H1] The operator declares the target environment (hosts, topology, LAN/WAN/RTT, failure model) and authors its environment policy in `config/consensus-production-admission/registration.ncl`, binding accepted evidence for each required class. r[molten.fabric_consistency.production_admission]
+- [ ] [serial] [depends:H1] Run the cross-host three-node live Raft evidence (reliability harness or live rail) in the declared environment, and record the evidence refs the policy binds. Loopback and single-host evidence do not qualify. r[molten.fabric_consistency.production_admission]
+- [ ] [serial] [depends:H1] Authenticate operator approval receipts to a reviewed operator signing identity. Then load the exported environment policy and an authenticated approval into `production_admission_decision`, with its evaluation time taken from an admitted clock. Until this lands, the shell has no policy or approval source. r[molten.fabric_consistency.production_admission_decision] r[molten.fabric_consistency.production_admission_consumers]
+- [ ] [serial] [depends:H1] Decide how a production-admitted plan reaches its consumers. Today launch, recipe validation and the collaboration runtime refuse anything except the denial by design. Add positive production-admission evidence for the declared environment, scoped to it alone. r[molten.fabric_consistency.production_admission]
+
+## Phase 4: Validation
+
+- [ ] [serial] [depends:H1] Run focused tests, Clippy, Octet, `checks.consensus-production-admission-policy`, Tracey and strict Cairn validation with the environment admitted, then sync and archive. r[molten.fabric_consistency.production_admission] r[molten.fabric_consistency.production_admission_decision] r[molten.fabric_consistency.production_admission_consumers]
+
+## Blocker
+
+Operator decision 1 (2026-11-29) authorized this change to build production admission as a typed, fail-closed policy that stays default-off and production-denied. The same decision forbids any artifact from claiming production admission. Phases 1 and 2 implement that decision, and every path still denies.
+
+The change stays open for these explicit inputs:
+
+- **H1:** only the operator can declare the target environment (hosts, topology, LAN/WAN/RTT, failure model) and approve `live-raft-static-v1` for production in that scope. The approval requires cross-host evidence on real hosts first. Phases 3 and 4 are blocked on H1.
+- **H3:** the operator must accept the fast-path benchmark thresholds and approve the acceleration rollout. `add-consensus-fast-path-acceleration` consumes this decision receipt for its production gate, and its positive admission also needs H1.
+
+Do not substitute synthetic approvals, loopback evidence, or an in-process model for H1.
+
+## Verification (2026-11-29, P1 and P2)
+
+- `aremote 'cargo test -p molten-coordination-core -p molten-raft-core'`: 49 and 59 passed. This includes the 6 new `roster::tests::clearances` tests, among them `hegel_approval_admits_exactly_inside_its_window`.
+- `aremote 'cargo test -p molten --lib -- fabric_consistency raft reliability collaboration quorum'`: 279 passed, 1 ignored (pre-existing opt-in diagnostic). The run includes `start_and_recovery_plans_carry_the_production_denial_receipt`, `nonproduction_consumers_accept_only_the_bound_production_denial`, `readiness_proof_must_carry_exactly_the_production_denial`, and the recaptured `quorum::golden::control_registry_refs_match_the_pre_extraction_encoding`.
+- `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean.
+- `aremote 'cargo octet check --artifact-dir target/octet'`: clean, with zero findings, after repairing the earlier runs' findings (`engine/` file count, `launch.rs` `start` length, `raft`/`live` name repetition). The three renamed shell tests pass.
+- `aremote 'MOLTEN_ROOT=$PWD scripts/no-std-kernel-plans.sh --check'`: exit 0.
+- `anix build .#checks.x86_64-linux.{consensus-production-admission-policy,inherited-tracey-debt,molten-coordination-core-no-std,molten-raft-core-no-std}`: all built.
+- `cairn gate proposal|design|tasks admit-live-raft-production-cohort` passed, and `cairn validate --strict` passed.
+- `cargo fmt --all` and `nickel format` were run locally.

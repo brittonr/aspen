@@ -218,6 +218,8 @@ fn control_registry_refs_match_the_pre_extraction_encoding() {
     assert_eq!(registry_digest, GOLDEN_REGISTRY_DIGEST);
 }
 
-// Captured from the pre-extraction `IOValue` implementation (commit 524d3e08a).
+// Captured from the pre-extraction `IOValue` implementation (commit 524d3e08a). The digest was
+// recaptured when `admit-live-raft-production-cohort` registered the live Raft engine, which adds
+// a descriptor ref and changes the registry ref; the state ref is unchanged.
 const GOLDEN_REGISTRY_STATE_REF: &str = "blake3:dd153ee3c0203d69d11bcc06e24eb39f24d7c87494f63ac98147ac8b3c14cc5f";
-const GOLDEN_REGISTRY_DIGEST: &str = "blake3:8608142d48961cb6e9ce265f6d45047659648a690f6945459fa15e451ddb912d";
+const GOLDEN_REGISTRY_DIGEST: &str = "blake3:e1f938613bc075900f7f036e3501d47d72cfe7bdceb5cfdd45d4533dde106bfc";
