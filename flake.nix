@@ -4538,6 +4538,11 @@
               pkgs.runCommand "molten-module-eval" { } ''
                 touch "$out"
               '';
+            molten-coordination-module-eval = import ./nix/molten-coordination-module-eval.nix {
+              inherit pkgs nixpkgs system moltenPkg;
+              moltenModule = self.nixosModules.molten;
+              coordinationModule = self.nixosModules.molten-coordination;
+            };
             atlas-current =
               pkgs.runCommand "molten-atlas-current"
                 {
@@ -5778,6 +5783,15 @@
             # Real execution: two independently signed, source-admitted Aspen nodes (see the file).
             nixos-vm-multinode = vmMultinodeCheck;
 
+            # Real execution: three source-admitted members of one fixture cohort reach coordination quorum.
+            nixos-vm-molten-coordination = import ./nix/vm-molten-coordination.nix {
+              inherit pkgs sourceForConfigChecks;
+              binding = guestRuntimeBinding;
+              nickel = nickelPackage;
+              moltenModule = self.nixosModules.molten;
+              coordinationModule = self.nixosModules.molten-coordination;
+            };
+
             nextest-config =
               pkgs.runCommand "molten-nextest-config-check"
                 {
@@ -6128,5 +6142,6 @@
     )
     // {
       nixosModules.molten = import ./nix/modules/molten.nix;
+      nixosModules.molten-coordination = import ./nix/modules/molten-coordination.nix;
     };
 }
