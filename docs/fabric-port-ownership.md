@@ -196,7 +196,7 @@ The terminal history event must be a `teardown` lifecycle observation as well as
 fault mechanism, time source, checker, finite verdict, and non-claims for every profile without merging them.
 
 The OnixOS disposable runner is `nix/live-reliability.nix` (`lib.x86_64-linux.moltenLiveReliability`) in OnixOS
-`71870f36`. OnixOS is private, so it is not an Aspen flake input and no `checks` output needs it
+`448841e1`. OnixOS is private, so it is not an Aspen flake input and no `checks` output needs it
 ([boundary](reproducible-dependencies.md#onixos-live-reliability-rail)).
 [`nix/live-reliability/campaign.nix`](../nix/live-reliability/campaign.nix) binds it as the function
 `legacyPackages.x86_64-linux.moltenLiveReliability { onixosSource, onixosRevision, onixosNarHash, moltenRevision }`:

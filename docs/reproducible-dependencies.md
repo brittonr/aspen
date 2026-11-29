@@ -329,8 +329,8 @@ explicitly instead:
   pins, including other Cairn, Octet and ChaosControl revisions, stay outside Aspen's root lock and governance pin
   set, like the frozen pilot above.
 - [`scripts/live-reliability-campaign.sh`](../scripts/live-reliability-campaign.sh) is the only caller. It pins
-  commit `71870f366ad5f7001e0143672b64e40fc95e94d0` and NAR hash
-  `sha256-DS7QPbtHzRhP3uM6KSDHOxL6Qh44spwp+T41z1bm8SM=`. It fetches
+  commit `448841e14638b1f4e7c554c06a20dddca5c71032` and NAR hash
+  `sha256-jufDE/eqd58sluKN3HZhZ0186MJyV+Ph2+CCZu4vEkg=`. It fetches
   `git+ssh://git@github.com/onixcomputer/OnixOS.git` at that commit, or reads `--onixos-source PATH` (a local
   checkout at that commit, or a store path a builder without GitHub access received by `nix copy`), and refuses
   any source whose NAR hash differs before building. The revision and NAR hash are recorded in the evidence's

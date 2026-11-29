@@ -25,8 +25,8 @@
 set -euo pipefail
 
 ONIXOS_REPOSITORY="git+ssh://git@github.com/onixcomputer/OnixOS.git"
-ONIXOS_REVISION="71870f366ad5f7001e0143672b64e40fc95e94d0"
-ONIXOS_NAR_HASH="sha256-DS7QPbtHzRhP3uM6KSDHOxL6Qh44spwp+T41z1bm8SM="
+ONIXOS_REVISION="448841e14638b1f4e7c554c06a20dddca5c71032"
+ONIXOS_NAR_HASH="sha256-jufDE/eqd58sluKN3HZhZ0186MJyV+Ph2+CCZu4vEkg="
 
 usage() {
   echo "usage: $0 --out DIR [--onixos-source PATH]" >&2
