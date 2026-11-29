@@ -1,0 +1,37 @@
+use crate::*;
+
+/// Client-host run directory of the failed 2026-11-29 run, with its home renamed to one of the
+/// same length: only the queue-saturation client socket exceeded the Unix socket address limit.
+const FAILED_RUN_ROOT: &str = "/home/operator/aspen-two-host/runs/two-host-1795977673845-2144595";
+const RUNBOOK_REMOTE_ROOT: &str = "/home/operator/aspen-two-host/runs";
+
+#[test]
+fn two_host_socket_preflight_refuses_the_failed_run_layout() {
+    let error = match twohost::remote::check_socket_paths(std::path::Path::new(FAILED_RUN_ROOT)) {
+        Ok(()) => panic!("a run root whose queue-saturation client socket cannot bind passed the preflight"),
+        Err(error) => error.to_string(),
+    };
+    assert!(error.starts_with("two-host-socket-path-too-long"), "{error}");
+    assert!(error.contains("the queue-saturation client socket path is 111 bytes"), "{error}");
+    let socket = role::socket_path(&std::path::Path::new(FAILED_RUN_ROOT).join("wrong-peer"), true, 1);
+    assert!(
+        std::os::unix::net::SocketAddr::from_pathname(socket).is_ok(),
+        "the longest passing socket-owning case of that run must still fit"
+    );
+}
+
+#[test]
+fn two_host_socket_preflight_admits_the_compact_runbook_layout() -> TestResult {
+    // The parent names its client-side run directory `run-<pid>`; Linux pids stay below 2^22.
+    for run_dir in ["run-1", "run-2144595", "run-4194304"] {
+        twohost::remote::check_socket_paths(&std::path::Path::new(RUNBOOK_REMOTE_ROOT).join(run_dir))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn two_host_socket_preflight_refuses_an_overlong_remote_root() {
+    let root = std::path::Path::new("/").join("r".repeat(64)).join("run-2144595");
+    let error = twohost::remote::check_socket_paths(&root).err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(error.starts_with("two-host-socket-path-too-long: the positive client socket path"), "{error}");
+}

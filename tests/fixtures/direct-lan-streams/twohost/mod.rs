@@ -12,6 +12,8 @@ pub mod manifest;
 pub mod remote;
 #[path = "settings.rs"]
 pub mod settings;
+#[path = "socket_tests.rs"]
+mod socket_tests;
 #[path = "tests.rs"]
 mod tests;
 
@@ -57,7 +59,9 @@ pub fn run(settings_path: &std::path::Path, shell: &Shell) -> TestResult {
     let started_ms = unix_ms((shell.wall)())?;
     let run_id = format!("two-host-{started_ms}-{}", std::process::id());
     let control = test_support::process_workspace("direct-stream-two-host")?;
-    let remote = remote::Remote::connect(&settings, &control, &run_id)?;
+    // The client-side run directory carries only this parent's pid, not the full run id, so the
+    // protected sockets below it keep room under the Unix socket address limit.
+    let remote = remote::Remote::connect(&settings, &control, &format!("run-{}", std::process::id()))?;
     let outcome = qualify(&settings, &remote, &control, shell).and_then(|qualified| {
         manifest::write(&manifest::Run {
             settings: &settings,

@@ -28,11 +28,15 @@ pub struct Remote {
 }
 
 impl Remote {
+    /// `run_dir` names this run's create-only directory under `remote_root`. It is kept short
+    /// because every client role's protected Unix socket lives below it.
     pub fn connect(
         settings: &twohost::settings::Settings,
         control_dir: &std::path::Path,
-        run_id: &str,
+        run_dir: &str,
     ) -> TestResult<Self> {
+        let run_root = settings.remote_root.join(run_dir);
+        check_socket_paths(&run_root)?;
         let control = control_dir.join("ssh");
         let master = std::process::Command::new("ssh")
             .args(SSH_OPTIONS)
@@ -46,7 +50,7 @@ impl Remote {
         let mut remote = Self {
             target: settings.remote_ssh_target.clone(),
             binary: settings.remote_binary.clone(),
-            run_root: settings.remote_root.join(run_id),
+            run_root,
             control,
             master,
         };
@@ -177,6 +181,25 @@ impl Remote {
     pub fn remove_run_root(&self) -> TestResult {
         self.exec(&format!("rm -r -- {}", quote(&self.run_root)?))?;
         Ok(())
+    }
+}
+
+/// Refuses, before any client-host effect, a run root under which some case's client role could
+/// not bind its protected Unix socket. Both hosts run the same test binary (the run compares their
+/// BLAKE3), so this host's Unix socket address limit is the one the client role meets.
+pub fn check_socket_paths(run_root: &std::path::Path) -> TestResult {
+    let too_long = twohost::PROCESS_CASES
+        .iter()
+        .flat_map(|case| [1, 2].map(|generation| (*case, role::socket_path(&run_root.join(case), true, generation))))
+        .find(|(_, path)| std::os::unix::net::SocketAddr::from_pathname(path).is_err());
+    match too_long {
+        None => Ok(()),
+        Some((case, path)) => Err(format!(
+            "two-host-socket-path-too-long: the {case} client socket path is {} bytes, over the Unix socket \
+             address limit; shorten remote_root",
+            path.as_os_str().len()
+        )
+        .into()),
     }
 }
 

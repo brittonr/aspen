@@ -10,12 +10,8 @@ pub async fn run(config: config::RoleConfig) -> TestResult {
         }))?;
         return tokio::time::timeout(std::time::Duration::from_secs(12), raw::run(&config, endpoint)).await?;
     }
-    let socket_dir =
-        config
-            .root
-            .join(format!("{}-socket-{}", if is_client { "client" } else { "server" }, config.generation,));
-    private_directory(&socket_dir)?;
-    let socket_path = socket_dir.join("service.sock");
+    let socket_path = socket_path(&config.root, is_client, config.generation);
+    private_directory(socket_path.parent().ok_or("protected socket path has no directory")?)?;
     let local_listener = protected_socket(&socket_path)?;
     let revoked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let mut service = service::SocketService {
@@ -50,6 +46,13 @@ pub async fn run(config: config::RoleConfig) -> TestResult {
         &evidence,
     )?;
     Ok(())
+}
+
+/// Where a client or listener role binds its protected Unix socket under its role root. The
+/// two-host preflight checks every client path against the Unix socket address limit before a run.
+pub fn socket_path(root: &std::path::Path, is_client: bool, generation: u64) -> std::path::PathBuf {
+    root.join(format!("{}-socket-{generation}", if is_client { "client" } else { "server" }))
+        .join("service.sock")
 }
 
 fn spawn_application(
