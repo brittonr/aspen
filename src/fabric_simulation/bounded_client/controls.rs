@@ -89,3 +89,5 @@ pub fn guest_dependency_blockers(dependencies: &GuestDependencies) -> Vec<String
     }
     blockers
 }
+
+include!("guest/profile.rs");

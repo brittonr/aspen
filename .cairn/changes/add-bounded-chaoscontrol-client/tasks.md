@@ -44,3 +44,11 @@ The guest-closure and independent ChaosControl campaign/replay task remains
 unchecked. Native process-crash evidence cannot satisfy that boundary; the
 change remains active rather than archived.
 
+
+## Aspen guest prerequisites (2026-11-29)
+
+- [x] [serial] Add the guest-mode node entry `live_process::guest::chaoscontrol_guest_node`: one admitted node per guest, membership/addresses/disposable keys from an explicit cohort input or `molten.guest.*` kernel command line, no shared run directory or same-VM signal files, faults left to the ChaosControl schedule. r[molten.chaoscontrol_client.guest_boundary]
+- [x] [serial] Add the versioned guest profile `chaoscontrol-three-guest-raft-v1` (signed closure manifest, ChaosControl kernel binding, source bindings, `guest_dependencies`) with positive and negative tests. r[molten.chaoscontrol_client.guest_boundary]
+- [x] [serial] Package the runtime-only guest closure as `.#molten-chaoscontrol-guest` (BLAKE3-measured executable, closure and newc image; per-build disposable ed25519 signature; non-claims) with `checks.chaoscontrol-guest-closure`, and document the contract in `docs/chaoscontrol-guest-node.md`. r[molten.chaoscontrol_client.guest_boundary]
+
+These prerequisites do not complete the unchecked cohort task above: no guest has executed under ChaosControl, and campaign/replay qualification still depends on ChaosControl #19.

@@ -108,3 +108,149 @@ fn guest_handoff_rejects_smp_and_unavailable_dependency_identities() {
     };
     assert!(guest_dependency_blockers(&complete).is_empty());
 }
+
+const SIGNING_SEED: [u8; 32] = [7; 32];
+const KERNEL_REVISION: &str = "df559e43f8493c0103591417be5120400ebfbd7e";
+
+fn artifact(path: &str, label: &str) -> GuestArtifact {
+    GuestArtifact {
+        path: path.to_string(),
+        blake3: reference(label),
+        bytes: 4_096,
+    }
+}
+
+fn manifest() -> GuestClosureManifest {
+    GuestClosureManifest {
+        schema: GUEST_CLOSURE_SCHEMA.to_string(),
+        profile: GUEST_PROFILE.to_string(),
+        vcpus_per_guest: GUEST_VCPUS,
+        source_revision: "a".repeat(40),
+        source_ref: reference("source"),
+        entry_test: GUEST_ENTRY_TEST.to_string(),
+        binary: artifact("bin/molten-guest-node", "binary"),
+        image: artifact("image/molten-guest.cpio", "image"),
+        closure: artifact("closure/store-paths.json", "closure"),
+        closure_paths: 4,
+        signing_profile: GUEST_SIGNING_PROFILE.to_string(),
+        non_claims: GUEST_NON_CLAIMS.iter().map(|claim| (*claim).to_string()).collect(),
+    }
+}
+
+/// Sign `manifest` with the fixture key: (manifest bytes, public key hex, signature hex).
+fn signed(manifest: &GuestClosureManifest) -> (Vec<u8>, String, String) {
+    use ed25519_dalek::Signer;
+    let key = ed25519_dalek::SigningKey::from_bytes(&SIGNING_SEED);
+    let bytes = serde_json::to_vec(manifest).expect("manifest JSON");
+    let signature = key.sign(&bytes);
+    (bytes, hex::encode(key.verifying_key().to_bytes()), hex::encode(signature.to_bytes()))
+}
+
+fn kernel() -> GuestKernelBinding {
+    GuestKernelBinding {
+        schema: GUEST_KERNEL_SCHEMA.to_string(),
+        chaoscontrol_revision: KERNEL_REVISION.to_string(),
+        attribute: GUEST_KERNEL_ATTRIBUTE.to_string(),
+        kernel: artifact("vmlinux", "kernel"),
+    }
+}
+
+fn verify_error(manifest: &GuestClosureManifest) -> String {
+    let (bytes, public_key, signature) = signed(manifest);
+    verify_guest_closure(&bytes, &public_key, &signature).expect_err("manifest must deny").to_string()
+}
+
+// r[verify molten.chaoscontrol_client.guest_boundary]
+#[test]
+fn signed_guest_profile_fills_every_dependency_identity() {
+    let (bytes, public_key, signature) = signed(&manifest());
+    let verified = verify_guest_closure(&bytes, &public_key, &signature).expect("verified manifest");
+    let kernel_bytes = serde_json::to_vec(&kernel()).expect("kernel JSON");
+    let kernel = decode_guest_kernel(&kernel_bytes).expect("kernel binding");
+    let dependencies = guest_dependencies(&verified, &kernel, guest_source_bindings().expect("source bindings"));
+    assert_eq!(dependencies.binary_ref.as_deref(), Some(reference("binary").as_str()));
+    assert_eq!(dependencies.kernel_ref.as_deref(), Some(reference("kernel").as_str()));
+    assert!(guest_dependency_blockers(&dependencies).is_empty());
+    let unavailable = GuestDependencies {
+        source_revision: "unavailable".to_string(),
+        ..dependencies
+    };
+    assert_eq!(guest_dependency_blockers(&unavailable), vec!["immutable source revision unavailable".to_string()]);
+}
+
+// r[verify molten.chaoscontrol_client.guest_boundary]
+#[test]
+fn guest_manifest_signature_denies_tamper_wrong_key_and_malformed_encodings() {
+    let (bytes, public_key, signature) = signed(&manifest());
+    let mut tampered = bytes.clone();
+    let position = tampered.iter().position(|byte| *byte == b'4').expect("a digit in the manifest");
+    tampered[position] = b'5';
+    let denied = verify_guest_closure(&tampered, &public_key, &signature).expect_err("tampered manifest");
+    assert!(denied.to_string().contains("does not verify"));
+    let other = hex::encode(ed25519_dalek::SigningKey::from_bytes(&[9; 32]).verifying_key().to_bytes());
+    assert!(verify_guest_closure(&bytes, &other, &signature).is_err());
+    assert!(verify_guest_closure(&bytes, "zz", &signature).expect_err("hex").to_string().contains("hexadecimal"));
+    assert!(verify_guest_closure(&bytes, &public_key, &signature[2..]).is_err());
+    let oversize = vec![b' '; MAX_GUEST_MANIFEST_BYTES + 1];
+    assert!(verify_guest_closure(&oversize, &public_key, &signature).is_err());
+}
+
+// r[verify molten.chaoscontrol_client.guest_boundary]
+#[test]
+fn signed_guest_manifest_still_denies_unsupported_profiles_and_artifacts() {
+    let mut changed = manifest();
+    changed.profile = "chaoscontrol-smp-guest-v1".to_string();
+    assert!(verify_error(&changed).contains("unsupported"));
+    changed = manifest();
+    changed.entry_test = "fabric_consistency::raft::live_process::distinct_replica_child".to_string();
+    assert!(verify_error(&changed).contains("unsupported"));
+    changed = manifest();
+    changed.non_claims.retain(|claim| claim != "production-trust");
+    assert!(verify_error(&changed).contains("non-claim"));
+    changed = manifest();
+    changed.closure_paths = 0;
+    assert!(verify_error(&changed).contains("empty"));
+    for path in ["/nix/store/binary", "bin/../molten", "", "bin//molten"] {
+        changed = manifest();
+        changed.binary.path = path.to_string();
+        assert!(verify_error(&changed).contains("package-relative"), "{path}");
+    }
+    changed = manifest();
+    changed.image.blake3 = "sha256:00".to_string();
+    let error = verify_error(&changed);
+    assert!(
+        !error.contains("does not verify"),
+        "a signed manifest with a non-BLAKE3 ref denies by content: {error}"
+    );
+}
+
+// r[verify molten.chaoscontrol_client.guest_boundary]
+#[test]
+fn guest_kernel_binding_requires_the_chaoscontrol_artifact_and_revision() {
+    let mut binding = kernel();
+    binding.chaoscontrol_revision = "main".to_string();
+    let bytes = serde_json::to_vec(&binding).expect("kernel JSON");
+    assert!(decode_guest_kernel(&bytes).expect_err("mutable revision").to_string().contains("immutable"));
+    binding = kernel();
+    binding.attribute = "vmlinux".to_string();
+    let bytes = serde_json::to_vec(&binding).expect("kernel JSON");
+    assert!(decode_guest_kernel(&bytes).expect_err("attribute").to_string().contains("attribute"));
+    assert!(decode_guest_kernel(b"{\"schema\":1}").is_err());
+}
+
+#[test]
+fn guest_source_bindings_are_distinct_content_identities() {
+    let bindings = guest_source_bindings().expect("source bindings");
+    let references = [
+        &bindings.adapter_ref,
+        &bindings.oracle_ref,
+        &bindings.workload_schema_ref,
+        &bindings.property_catalog_ref,
+        &bindings.generator_ref,
+    ];
+    for reference in references {
+        crate::preserves_rail::validate_content_ref(reference).expect("content ref");
+    }
+    let distinct = references.into_iter().collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(distinct.len(), 5);
+}

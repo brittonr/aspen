@@ -1634,6 +1634,14 @@
             fastpathQuint.quint
           ];
         };
+        # Runtime-only single-vCPU ChaosControl guest closure: guest node executable, measured
+        # closure, closure image and disposable-key manifest signature (docs/chaoscontrol-guest-node.md).
+        chaosControlGuest = import ./nix/chaoscontrol-guest.nix {
+          inherit pkgs rustToolchain;
+          source = sourceForConfigChecks;
+          vendor = workspaceOctetFindings.vendor;
+          sourceRevision = self.rev or "unavailable";
+        };
         moltenReadinessVerifier = pkgs.writeShellScriptBin "onixos-molten-readiness-verifier" ''
           exec ${startupSourceBinding}/bin/molten reliability verify-readiness "$@"
         '';
@@ -2061,6 +2069,7 @@
         }
         // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           flux-profiler-cli = fluxProfilerCli;
+          molten-chaoscontrol-guest = chaosControlGuest.package;
         };
 
         checks =
@@ -5930,6 +5939,7 @@
           // import ./nix/production-raft-model.nix { inherit pkgs; }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
             dev-function-profiling = fluxProfilerCli;
+            chaoscontrol-guest-closure = chaosControlGuest.check;
             tpm2-sealed-identity = import ./nix/tpm2-identity.nix {
               inherit pkgs rustLibDir;
               testBinaries = moltenTestBinaries;

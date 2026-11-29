@@ -6,6 +6,8 @@ async fn bind_explicit_endpoint(
 ) -> crate::error::Result<iroh::Endpoint> {
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
+        // Explicit binds (loopback or one admitted unicast IP) never request router port mappings.
+        .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
         .clear_ip_transports()
         .bind_addr(bind_addr)
         .map_err(error)?
