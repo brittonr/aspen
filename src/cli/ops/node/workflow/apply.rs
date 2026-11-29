@@ -83,6 +83,7 @@ fn execute(
             transport_profile: transport_profile.as_ref(),
             max_attempts: input.max_attempts,
             join_timeout_ms: input.join_timeout_ms,
+            live_bind_addr: input.live_bind,
         },
     ))
 }

@@ -59,6 +59,8 @@ pub struct ControlLiveSendInput<'a> {
     pub resource_refs: &'a [String],
     pub evidence_refs: &'a [String],
     pub join_timeout_ms: u64,
+    /// Explicit routable sender address; `None` keeps the loopback-only default.
+    pub bind_addr: Option<std::net::SocketAddr>,
 }
 
 #[derive(Debug, Clone, Copy)]

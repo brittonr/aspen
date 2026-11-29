@@ -235,7 +235,8 @@ fn revoked_key_denial(dir: &std::path::Path, keys: &Keys, bundles: &BundleChecks
 
 fn revoked_promotion_denial(dir: &std::path::Path, keys: &Keys, bundles: &BundleChecks) -> CliResult<()> {
     let receipt_path = dir.join("release-promotion-gate-revoked.preserves");
-    let revoked_promotion = molten_cmd()
+    let mut command = molten_cmd();
+    command
         .args(["dogfood", "release-promote", "--output-path"])
         .arg(dir)
         .args(["--bundle-verify"])
@@ -253,12 +254,9 @@ fn revoked_promotion_denial(dir: &std::path::Path, keys: &Keys, bundles: &Bundle
             "release-root",
             "--source-evidence",
             "source:cli-dogfood-fixture",
-            "--octet-evidence",
-            "octet:clean-fixture",
-            "--cairn-evidence",
-            "cairn:strict-fixture",
-        ])
-        .output()?;
+        ]);
+    release_receipt_args(&mut command, &write_release_receipts(dir)?);
+    let revoked_promotion = command.output()?;
     assert_success(&revoked_promotion, "dogfood release-promote revoked key emits deny receipt");
     let receipt = molten::operator_dogfood::parse_release_promotion_gate_receipt(&read_preserves(&receipt_path)?)?;
     assert_eq!(receipt.decision, "deny");

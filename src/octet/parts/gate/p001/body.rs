@@ -135,6 +135,8 @@ struct EvidenceInput<'a> {
     summary: Option<&'a GateFile>,
     object_corpus_receipt: Option<&'a ObjectCorpusReceipt>,
     object_corpus: Option<&'a GateFile>,
+    /// Source closure of the gated workspace over the object corpus paths.
+    source_closure_ref: Option<&'a str>,
 }
 
 struct OutcomeFacts<'a> {

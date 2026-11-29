@@ -44,18 +44,6 @@ where
     Ok(molten_preserves_core::bounded::extend(values, incoming, maximum, label)?)
 }
 
-pub(crate) trait PushLimited<T>: VecSink<T> {
-    fn push_limited(&mut self, value: T, maximum: usize, label: &str) -> crate::error::Result<()>;
-}
-
-impl<T, S> PushLimited<T> for S
-where S: VecSink<T>
-{
-    fn push_limited(&mut self, value: T, maximum: usize, label: &str) -> crate::error::Result<()> {
-        push(self, value, maximum, label)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     const TEST_LIMIT: usize = 2;
@@ -76,7 +64,7 @@ mod tests {
     #[test]
     fn shell_sinks_delegate_to_the_kernel_bounds() {
         let mut values = vec![1_u8];
-        super::PushLimited::push_limited(&mut values, 2, TEST_LIMIT, "values").expect("within limit");
+        super::push(&mut values, 2, TEST_LIMIT, "values").expect("within limit");
         assert!(super::extend(&mut values, &[3], TEST_LIMIT, "values").is_err());
         assert_eq!(super::ensure_count_at_most(TEST_LIMIT, TEST_LIMIT, "values"), Ok(()));
     }

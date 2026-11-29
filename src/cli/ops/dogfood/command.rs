@@ -77,10 +77,29 @@ pub(crate) enum Command {
         signed_signer: Option<String>,
         #[arg(long)]
         source_evidence: String,
+        /// Text Preserves Octet gate receipt (`molten test octet gate --receipt-out`) for this
+        /// candidate.
         #[arg(long)]
-        octet_evidence: String,
+        octet_gate_receipt: std::path::PathBuf,
+        /// The `object-corpus-receipt.json` the gate receipt binds; its sources are re-read from
+        /// this candidate to recompute the receipt's source fingerprint.
         #[arg(long)]
-        cairn_evidence: String,
+        octet_object_corpus: std::path::PathBuf,
+        /// `release-cairn-validation-v1` binding written by `molten dogfood cairn-validate` in this
+        /// candidate's source root.
+        #[arg(long)]
+        cairn_validation_receipt: std::path::PathBuf,
+    },
+    /// Run `cairn validate --root . --policy POLICY --strict` in this source root and bind its
+    /// receipt to the policy and to a digest of every validated document.
+    CairnValidate {
+        /// The Cairn executable.
+        #[arg(long)]
+        cairn: std::path::PathBuf,
+        #[arg(long)]
+        policy: std::path::PathBuf,
+        #[arg(long)]
+        out: std::path::PathBuf,
     },
     ReleasePromotionSummary {
         #[arg(long)]
@@ -114,5 +133,11 @@ pub(crate) enum Command {
     },
     Show {
         artifact: std::path::PathBuf,
+    },
+    /// Exit non-zero unless the canonical receipt itself records the expected decision.
+    VerifyDecision {
+        artifact: std::path::PathBuf,
+        #[arg(long, default_value = "pass")]
+        expect: String,
     },
 }

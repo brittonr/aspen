@@ -235,7 +235,9 @@ fn add_member_args(command: &mut std::process::Command, members: &MemberFiles) {
 
 fn promotion_summary(dir: &std::path::Path, keys: &Keys, bundles: &BundleChecks) -> CliResult<PromotionSummary> {
     let promotion_receipt_path = dir.join("release-promotion-gate.preserves");
-    let promotion = molten_cmd()
+    placeholder_promotion_denial(dir, keys, bundles)?;
+    let mut command = molten_cmd();
+    command
         .args(["dogfood", "release-promote", "--output-path"])
         .arg(dir)
         .args(["--bundle-verify"])
@@ -253,12 +255,9 @@ fn promotion_summary(dir: &std::path::Path, keys: &Keys, bundles: &BundleChecks)
             "release-root",
             "--source-evidence",
             "source:cli-dogfood-fixture",
-            "--octet-evidence",
-            "octet:clean-fixture",
-            "--cairn-evidence",
-            "cairn:strict-fixture",
-        ])
-        .output()?;
+        ]);
+    release_receipt_args(&mut command, &write_release_receipts(dir)?);
+    let promotion = command.output()?;
     assert_success(&promotion, "dogfood release-promote");
     assert!(stdout(&promotion).contains("decision=pass"));
     std::fs::write(dir.join("release-promotion-gate.txt"), stdout(&promotion))?;

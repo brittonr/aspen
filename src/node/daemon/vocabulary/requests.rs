@@ -143,6 +143,8 @@ pub struct ControlLiveServeInput<'a> {
     pub event_timeout_ms: u64,
     pub max_requests_per_tick: u64,
     pub supervisor_policy_value: Option<&'a preserves::IOValue>,
+    /// Explicit routable listener address; `None` keeps the loopback-only default.
+    pub bind_addr: Option<std::net::SocketAddr>,
 }
 
 #[derive(Debug, Clone, Copy)]

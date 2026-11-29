@@ -101,12 +101,11 @@ fn add_fingerprint_value(
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<()> {
-    if let Some((object_corpus_receipt, object_corpus)) =
-        validate_object_corpus(files.object_corpus.as_ref(), checks, diagnostics)
-            .as_ref()
-            .zip(files.object_corpus.as_ref())
+    let object_corpus_receipt = validate_object_corpus(files.object_corpus.as_ref(), checks, diagnostics);
+    if let Some((object_corpus_receipt, object_corpus)) = object_corpus_receipt.as_ref().zip(files.object_corpus.as_ref())
+        && let Some(source_closure_ref) = ambient_source_closure_ref(object_corpus_receipt)?
     {
-        values.push_item(octet_fingerprint_evidence_value(object_corpus, object_corpus_receipt)?);
+        values.push_item(octet_fingerprint_evidence_value(object_corpus, object_corpus_receipt, &source_closure_ref)?);
     }
     Ok(())
 }

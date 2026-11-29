@@ -43,6 +43,9 @@ pub(crate) enum TraceabilityCommand {
         root: FilePath,
         #[arg(long)]
         changed_only: bool,
+        /// Restrict the scan to these requirement IDs; each must exist in the scanned spec tree.
+        #[arg(long = "requirement")]
+        requirements: Vec<String>,
         #[arg(long = "coverage")]
         coverage: Vec<String>,
         #[arg(long = "exemption")]
@@ -96,6 +99,7 @@ pub(crate) fn run_traceability_command(command: TraceabilityCommand) -> Outcome<
         TraceabilityCommand::Scan {
             root,
             changed_only,
+            requirements,
             coverage,
             exemptions,
             receipts,
@@ -106,6 +110,7 @@ pub(crate) fn run_traceability_command(command: TraceabilityCommand) -> Outcome<
         } => run_scan(ScanInput {
             root,
             changed_only,
+            requirements,
             coverage,
             exemptions,
             receipts,
@@ -148,6 +153,7 @@ pub(crate) fn run_traceability_command(command: TraceabilityCommand) -> Outcome<
 struct ScanInput {
     root: FilePath,
     changed_only: bool,
+    requirements: Vec<String>,
     coverage: Vec<String>,
     exemptions: Vec<String>,
     receipts: Vec<FilePath>,

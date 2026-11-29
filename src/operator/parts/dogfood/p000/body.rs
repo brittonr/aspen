@@ -255,13 +255,20 @@ pub struct ReleaseEvidenceBundleVerifyReceipt {
     pub value: IoValue,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct ReleasePromotionGateInput<'a> {
     pub output_path: &'a Path,
     pub bundle_verify_value: &'a IoValue,
     pub source_evidence: &'a str,
-    pub octet_evidence: &'a str,
-    pub cairn_evidence: &'a str,
+    /// Text Preserves `octet-gate-receipt-v1` bytes; validated for the `release-promotion` consumer.
+    pub octet_gate_receipt: &'a [u8],
+    /// The exact Octet object corpus JSON the gate receipt binds; its sources are re-read from the
+    /// candidate to recompute the receipt's source fingerprint.
+    pub octet_object_corpus: &'a [u8],
+    /// Text Preserves `release-cairn-validation-v1` binding of a strict `cairn validate` run.
+    pub cairn_validation_receipt: &'a [u8],
+    /// The candidate source both receipts must bind.
+    pub candidate: ReleasePromotionCandidate<'a>,
     pub signed_keys: &'a [SignedReceiptKey],
     pub signed_key_revocations: &'a [SignedReceiptKeyRevocation],
     pub signed_trust_root: &'a str,

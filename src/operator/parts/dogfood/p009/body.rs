@@ -226,6 +226,8 @@ pub fn operator_dogfood_summary(value: &IoValue) -> Result<String> {
     Err(MoltenError::invalid_harness("unsupported operator dogfood artifact for summary"))
 }
 
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p009/decision.rs"));
+
 fn base_summary(value: &IoValue) -> Option<String> {
     if let Ok(report) = parse_dogfood_report(value) {
         return Some(format!(

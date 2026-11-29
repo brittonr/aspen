@@ -1,0 +1,155 @@
+/// Workspace manifests every source closure covers in addition to the object corpus sources.
+const SOURCE_CLOSURE_MANIFESTS: [&str; 3] = ["Cargo.lock", "Cargo.toml", "dylint.toml"];
+const MAX_SOURCE_CLOSURE_FILES: usize = 65_536;
+const MAX_SOURCE_CLOSURE_FILE_BYTES: u64 = 64 * 1024 * 1024;
+const SOURCE_CLOSURE_PRESENT: u8 = 1;
+const SOURCE_CLOSURE_ABSENT: u8 = 0;
+
+/// Release-promotion view of one Octet receipt's source closure over a candidate workspace.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OctetSourceClosureVerification {
+    pub decision: String,
+    /// Closure ref recomputed over the candidate, when the object corpus could be read.
+    pub source_closure_ref: Option<String>,
+    pub diagnostics: Vec<String>,
+}
+
+// r[impl molten.evidence_gates.release_promote_requires_canonical_receipts]
+/// BLAKE3 over every covered path's length-prefixed name and its length-prefixed bytes, read from
+/// `root`; an absent path contributes a distinct marker so deleting a source also changes the ref.
+fn octet_source_closure_ref(root: &cap_std::fs::Dir, coverage_paths: &[String]) -> Result<String> {
+    let mut paths = coverage_paths.iter().map(String::as_str).chain(SOURCE_CLOSURE_MANIFESTS).collect::<Vec<_>>();
+    paths.sort_unstable();
+    paths.dedup();
+    if paths.len() > MAX_SOURCE_CLOSURE_FILES {
+        return Err(MoltenError::invalid_harness("Octet source closure exceeds its file bound"));
+    }
+    let mut hasher = blake3::Hasher::new();
+    for path in paths {
+        hasher.update(&(path.len() as u64).to_le_bytes());
+        hasher.update(path.as_bytes());
+        match read_closure_file(root, path)? {
+            Some(bytes) => {
+                hasher.update(&[SOURCE_CLOSURE_PRESENT]);
+                hasher.update(&(bytes.len() as u64).to_le_bytes());
+                hasher.update(&bytes);
+            }
+            None => {
+                hasher.update(&[SOURCE_CLOSURE_ABSENT]);
+            }
+        }
+    }
+    Ok(crate::preserves_rail::content_ref_from_blake3_hash(hasher.finalize()))
+}
+
+fn read_closure_file(root: &cap_std::fs::Dir, path: &str) -> Result<Option<Vec<u8>>> {
+    let Ok(metadata) = root.metadata(path) else {
+        return Ok(None);
+    };
+    if !metadata.is_file() {
+        return Ok(None);
+    }
+    if metadata.len() > MAX_SOURCE_CLOSURE_FILE_BYTES {
+        return Err(MoltenError::invalid_harness(format!("Octet source closure file {path} exceeds its byte bound")));
+    }
+    root.read(path).map(Some).map_err(MoltenError::from)
+}
+
+/// The closure of the current workspace, which every gate adapter runs in.
+fn ambient_source_closure_ref(receipt: &ObjectCorpusReceipt) -> Result<Option<String>> {
+    let Some(paths) = object_corpus_coverage_paths(receipt) else {
+        return Ok(None);
+    };
+    let Ok(root) = cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority()) else {
+        return Ok(None);
+    };
+    octet_source_closure_ref(&root, &paths).map(Some)
+}
+
+// r[impl molten.evidence_gates.release_promote_requires_canonical_receipts]
+/// Recomputes a gate receipt's fingerprint evidence over `candidate_root`.
+///
+/// `object_corpus_bytes` must be the exact object corpus the receipt binds; its source paths and
+/// the workspace manifests are re-read from the candidate, so any changed, added-to-corpus or
+/// deleted source makes an earlier passing receipt inadmissible.
+pub fn verify_octet_source_closure(
+    receipt_value: &IoValue,
+    object_corpus_bytes: &[u8],
+    candidate_root: &cap_std::fs::Dir,
+) -> Result<OctetSourceClosureVerification> {
+    let mut diagnostics = Vec::new();
+    let source_closure_ref = source_closure_diagnostics(receipt_value, object_corpus_bytes, candidate_root, &mut diagnostics)?;
+    let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    Ok(OctetSourceClosureVerification {
+        decision: decision.to_string(),
+        source_closure_ref,
+        diagnostics,
+    })
+}
+
+fn source_closure_diagnostics(
+    receipt_value: &IoValue,
+    object_corpus_bytes: &[u8],
+    candidate_root: &cap_std::fs::Dir,
+    diagnostics: &mut impl crate::bounded::VecSink<String>,
+) -> Result<Option<String>> {
+    let Ok(receipt) = parse_octet_gate_receipt(receipt_value) else {
+        push_diagnostic(diagnostics, "octet-source-closure-receipt-undecodable".to_string());
+        return Ok(None);
+    };
+    let corpus_ref = bytes_ref(object_corpus_bytes);
+    if receipt.object_corpus_ref.as_deref() != Some(corpus_ref.as_str()) {
+        push_diagnostic(
+            diagnostics,
+            format!("octet-object-corpus-mismatch: receipt binds {:?}, supplied {corpus_ref}", receipt.object_corpus_ref),
+        );
+        return Ok(None);
+    }
+    let corpus_text = std::str::from_utf8(object_corpus_bytes).ok();
+    let Some((text, corpus)) =
+        corpus_text.and_then(|text| serde_json::from_str::<ObjectCorpusReceipt>(text).ok().map(|corpus| (text, corpus)))
+    else {
+        push_diagnostic(diagnostics, "octet-object-corpus-undecodable".to_string());
+        return Ok(None);
+    };
+    let Some(paths) = object_corpus_coverage_paths(&corpus) else {
+        push_diagnostic(diagnostics, "octet-object-corpus-undecodable: missing source_paths".to_string());
+        return Ok(None);
+    };
+    let closure_ref = octet_source_closure_ref(candidate_root, &paths)?;
+    let file = GateFile {
+        artifact_ref: corpus_ref,
+        text: text.to_string(),
+    };
+    let fingerprint = canonical_hash(&octet_fingerprint_evidence_value(&file, &corpus, &closure_ref)?)?;
+    if receipt.fingerprint_ref.as_deref() != Some(fingerprint.as_str()) {
+        push_diagnostic(
+            diagnostics,
+            format!("octet-source-closure-mismatch: candidate source closure {closure_ref} is not the gated closure"),
+        );
+    }
+    Ok(Some(closure_ref))
+}
+
+/// Fabricated passing receipt whose object corpus and source fingerprint bind `candidate_root`, for
+/// tests only; like [`synthetic_clean_octet_gate_receipt_for_tests`] it is not Octet output.
+#[cfg(any(test, feature = "test-fixtures"))]
+#[doc(hidden)]
+pub fn synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
+    object_corpus_bytes: &[u8],
+    candidate_root: &cap_std::fs::Dir,
+) -> Result<IoValue> {
+    let text = std::str::from_utf8(object_corpus_bytes)
+        .map_err(|error| MoltenError::invalid_harness(format!("object corpus fixture: {error}")))?;
+    let corpus = serde_json::from_str::<ObjectCorpusReceipt>(text)
+        .map_err(|error| MoltenError::invalid_harness(format!("object corpus fixture: {error}")))?;
+    let paths = object_corpus_coverage_paths(&corpus)
+        .ok_or_else(|| MoltenError::invalid_harness("object corpus fixture lacks source_paths"))?;
+    let file = GateFile {
+        artifact_ref: bytes_ref(object_corpus_bytes),
+        text: text.to_string(),
+    };
+    let closure_ref = octet_source_closure_ref(candidate_root, &paths)?;
+    let fingerprint_ref = canonical_hash(&octet_fingerprint_evidence_value(&file, &corpus, &closure_ref)?)?;
+    synthetic_clean_octet_gate_receipt_with_refs(&file.artifact_ref, &fingerprint_ref)
+}

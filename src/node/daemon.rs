@@ -196,6 +196,8 @@ pub use self::bootstrapping::*;
 pub use self::bundling::*;
 pub use self::chronicle::*;
 pub use self::delivery::*;
+pub use self::endpoints::parse_live_bind_address;
+pub use self::endpoints::validate_live_bind_address;
 pub use self::entitlements::*;
 pub use self::exporting::*;
 pub use self::handshake::*;

@@ -108,6 +108,7 @@ const SOURCE_GATE_CONSUMERS: &[&str] = &[
     "job-remote-admission",
     "upgrade-plan",
     "node-control-gate",
+    "release-promotion",
 ];
 
 const CRITICAL_LINTS: &[&str] = &[

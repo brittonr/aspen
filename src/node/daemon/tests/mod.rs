@@ -10,6 +10,8 @@ mod denycases;
 mod dispatches;
 #[path = "lifecycle/enqueue.rs"]
 mod enqueue;
+#[path = "flows/explicitbind.rs"]
+mod explicitbind;
 #[path = "services/fixtures.rs"]
 mod fixtures;
 #[path = "flows/forgeries.rs"]

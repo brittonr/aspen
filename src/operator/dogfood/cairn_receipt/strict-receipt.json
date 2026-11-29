@@ -1,0 +1,38 @@
+{
+  "change_issues": [],
+  "changes": 0,
+  "cross_repo_dependencies": [],
+  "cross_repo_evidence_issues": [],
+  "findings": [],
+  "issues": [],
+  "layout": "cairn",
+  "policy": "cairn-default",
+  "policy_selection": {
+    "blake3": "968e24d995c5cec4a564f05bfb67e136ce30fe446fa9a3b4c4604def2898ceac",
+    "installation_receipt": false,
+    "locator": "policy.json",
+    "source": "explicit"
+  },
+  "receipt_hash": "04d5a883466052fe946472dcf1e6590a91ae0d62c58820ae17c22148e0541249",
+  "resolution": {
+    "diagnostics": [],
+    "locator_consulted": false,
+    "registry_lookup": "local_locator_only",
+    "selected": {
+      "project_identity": null,
+      "root": ".",
+      "source": "explicit_root",
+      "store_id": null,
+      "store_identity": null
+    },
+    "valid": true
+  },
+  "spec_findings": [],
+  "spec_issues": [],
+  "spec_substance": [],
+  "specs_validated": 0,
+  "substance": [],
+  "substance_findings": [],
+  "substance_issues": [],
+  "valid": true
+}

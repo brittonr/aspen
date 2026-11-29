@@ -1,25 +1,33 @@
 
 fn run_shard_run(input: super::command::ShardRunInput) -> Outcome<()> {
+    let topology = super::io::read_preserves_file(&input.topology)?;
+    let node_evidence = read_preserves_files(&input.node_evidence)?;
+    let node_receipts = read_preserves_files(&input.node_receipts)?;
+    let transport_receipts = read_preserves_files(&input.transport_receipts)?;
+    let test_run = super::io::read_preserves_file(&input.test_run)?;
+    let child_artifacts = read_preserves_files(&input.child_artifacts)?;
+    let log_refs = super::io::raw_file_refs(&input.logs)?;
     let shard = molten::nixos_vm::evaluate_vm_shard_run(&molten::nixos_vm::NixosVmShardRunInput {
         shard_id: &input.shard_id,
-        scenario_fixture_ref: &input.scenario_fixture_ref,
-        topology_ref: &input.topology_ref,
-        package_ref: &input.package_ref,
-        evidence_scope: &input.evidence_scope,
-        node_evidence_refs: &input.node_evidence_refs,
-        child_receipt_refs: &input.child_receipt_refs,
-        diagnostic_log_refs: &input.diagnostic_log_refs,
+        topology_value: &topology,
+        node_evidence_values: &node_evidence,
+        node_receipt_values: &node_receipts,
+        transport_values: &transport_receipts,
+        test_run_value: &test_run,
+        child_artifact_values: &child_artifacts,
+        expected_nodes: &input.expected_nodes,
+        diagnostic_log_refs: &log_refs,
         unavailable: input.unavailable,
-        claimed_decision: &input.claimed_decision,
         caveats: &input.caveats,
     })?;
     let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &shard.value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
         &format!(
-            "nixos-vm shard-run ref={} decision={} diagnostics={}",
+            "nixos-vm shard-run ref={} decision={} scope={} diagnostics={}",
             shard.shard_ref,
             shard.decision,
+            shard.evidence_scope,
             shard.diagnostics.len()
         ),
     );
@@ -34,24 +42,13 @@ fn run_shard_run(input: super::command::ShardRunInput) -> Outcome<()> {
 }
 
 fn run_aggregate(input: super::command::AggregateInput) -> Outcome<()> {
-    let default_shard_scopes;
-    let shard_scopes = if input.shard_scopes.is_empty() {
-        default_shard_scopes = vec![molten::nixos_vm::NIXOS_VM_SCOPE_EXECUTABLE_VM.to_string(); input.shard_refs.len()];
-        &default_shard_scopes
-    } else {
-        &input.shard_scopes
-    };
+    let shards = read_preserves_files(&input.shards)?;
     let aggregate = molten::nixos_vm::evaluate_vm_aggregate(&molten::nixos_vm::NixosVmAggregateInput {
         topology_ref: &input.topology_ref,
         package_ref: &input.package_ref,
         manifest_ref: &input.manifest_ref,
         required_shard_ids: &input.required_shard_ids,
-        shard_refs: &input.shard_refs,
-        shard_scopes,
-        denied_shard_ids: &input.denied_shard_ids,
-        unavailable_as_pass_shard_ids: &input.unavailable_as_pass_shard_ids,
-        stale_child_refs: &input.stale_child_refs,
-        log_only_child_refs: &input.log_only_child_refs,
+        shard_values: &shards,
         caveats: &input.caveats,
     })?;
     let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &aggregate.value)?;

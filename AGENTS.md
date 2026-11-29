@@ -67,9 +67,12 @@ cargo octet check -p molten --artifact-dir target/octet-lib -- --lib
 
 nix build .#checks.x86_64-linux.nextest             # hermetic test check, every workspace member
 nix build .#checks.x86_64-linux.molten-core         # one member: also molten-node-host, molten-release-policy
-nix build .#checks.x86_64-linux.nixos-vm-multinode  # actual VM integration
+nix build .#checks.x86_64-linux.nixos-vm-multinode  # two signed nodes: real VM execution, live A-to-B send, derived shard receipt
+nix build .#checks.x86_64-linux.nixos-vm-unsigned-startup-denial  # unsigned build fails closed; no node logic
 nix flake check                                  # full CI rail
 ```
+
+Live Iroh control transport binds `127.0.0.1` with relays disabled by default. Cross-host runs opt in with an explicit `IP:PORT`: `molten node serve --live-iroh --live-bind` for the listener and `molten node live-workflow-bundle-apply --send --live-bind` for the sender. The ticket advertises exactly the bound address. Wildcard (`0.0.0.0`, `::`), multicast and port-0 addresses are refused, and peer admission is unchanged.
 
 `nix run .#nextest-ci` wraps local `cargo nextest run --profile ci`; it is not the hermetic test check. `nextest-config` is the flake check for profile readback; it also denies a `ci`/`deterministic` filter that drops a workspace member.
 

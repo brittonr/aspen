@@ -8,7 +8,9 @@ const NIXOS_VM_TOPOLOGY_SCHEMA: &str = crate::preserves_rail::NIXOS_VM_TOPOLOGY_
 const NIXOS_VM_FAULT_DESCRIPTOR_SCHEMA: &str = "molten.testing.nixos-vm.fault-descriptor.v1";
 const NIXOS_VM_FAULT_RECEIPT_SCHEMA: &str = "molten.testing.nixos-vm.fault-receipt.v1";
 const NIXOS_VM_NETWORK_CONTROL_PROBE_SCHEMA: &str = "molten.testing.nixos-vm.network-control-probe.v1";
-const NIXOS_VM_SHARD_RUN_SCHEMA: &str = "molten.testing.nixos-vm.shard-run.v1";
+/// Derived-provenance shard layout. `shard-run.v1` was the claimed-decision fixture layout.
+const NIXOS_VM_SHARD_RUN_SCHEMA: &str = "molten.testing.nixos-vm.shard-run.v2";
+const NIXOS_VM_LEGACY_SHARD_RUN_SCHEMA: &str = "molten.testing.nixos-vm.shard-run.v1";
 const NIXOS_VM_MULTINODE_AGGREGATE_SCHEMA: &str = "molten.testing.nixos-vm.multinode-aggregate.v1";
 pub const NIXOS_VM_SCOPE_FIXTURE_METADATA: &str = "fixture-metadata";
 pub const NIXOS_VM_SCOPE_EXECUTABLE_VM: &str = "executable-vm";
@@ -110,50 +112,6 @@ pub struct NixosVmNetworkControlProbeInput<'a> {
     pub cleanup_strategy: &'a str,
     pub diagnostics: &'a [String],
     pub caveats: &'a [String],
-}
-
-pub struct NixosVmShardRunInput<'a> {
-    pub shard_id: &'a str,
-    pub scenario_fixture_ref: &'a str,
-    pub topology_ref: &'a str,
-    pub package_ref: &'a str,
-    pub evidence_scope: &'a str,
-    pub node_evidence_refs: &'a [String],
-    pub child_receipt_refs: &'a [String],
-    pub diagnostic_log_refs: &'a [String],
-    pub unavailable: bool,
-    pub claimed_decision: &'a str,
-    pub caveats: &'a [String],
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NixosVmShardRunReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub shard_ref: String,
-    pub value: IoValue,
-}
-
-pub struct NixosVmAggregateInput<'a> {
-    pub topology_ref: &'a str,
-    pub package_ref: &'a str,
-    pub manifest_ref: &'a str,
-    pub required_shard_ids: &'a [String],
-    pub shard_refs: &'a [String],
-    pub shard_scopes: &'a [String],
-    pub denied_shard_ids: &'a [String],
-    pub unavailable_as_pass_shard_ids: &'a [String],
-    pub stale_child_refs: &'a [String],
-    pub log_only_child_refs: &'a [String],
-    pub caveats: &'a [String],
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NixosVmAggregateReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub aggregate_ref: String,
-    pub value: IoValue,
 }
 
 pub fn topology_value(input: &NixosVmTopologyInput<'_>) -> Result<IoValue> {

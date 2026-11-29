@@ -26,7 +26,11 @@ pub fn octet_evidence_labels(value: &PackedValue) -> Labels {
             format!("octet-findings-critical:{}", record_u64(&count_fields[3], "critical")?),
         ]));
     }
-    let Some(fields) = value.symbol_record_fields("octet-fingerprint-evidence-v1", 7) else {
+    // Eight fields since the fingerprint binds the gated source closure; archived evidence has seven.
+    let fingerprint = value
+        .symbol_record_fields("octet-fingerprint-evidence-v1", 8)
+        .or_else(|| value.symbol_record_fields("octet-fingerprint-evidence-v1", 7));
+    let Some(fields) = fingerprint else {
         return Ok(None);
     };
     let source_paths = record_sequence_len(&fields[3], "source-paths")?;

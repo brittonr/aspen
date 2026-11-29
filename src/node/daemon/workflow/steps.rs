@@ -107,6 +107,7 @@ pub(super) async fn apply_transfer_step(
         resource_refs: input.resource_refs,
         evidence_refs: input.evidence_refs,
         join_timeout_ms: input.join_timeout_ms,
+        bind_addr: input.live_bind_addr,
     };
     if input.should_send {
         let sent = super::sending::send_control_live_ingress_with_root(&send_input, Some(state_root)).await?;

@@ -208,6 +208,7 @@ fn send_live(
         resource_refs: &input.resource_refs,
         evidence_refs: &input.evidence_refs,
         join_timeout_ms: input.join_timeout_ms,
+        bind_addr: None,
     }))
 }
 

@@ -214,34 +214,41 @@ pub(crate) struct StateObserveInput {
     pub(super) out: FilePath,
 }
 
+/// Derives a shard decision and scope from observed VM artifacts; no decision or scope flag exists.
 #[derive(Debug, clap::Args)]
 pub(crate) struct ShardRunInput {
     #[arg(long = "shard-id")]
     pub(super) shard_id: String,
-    #[arg(long = "scenario-fixture-ref")]
-    pub(super) scenario_fixture_ref: String,
-    #[arg(long = "topology-ref")]
-    pub(super) topology_ref: String,
-    #[arg(long = "package-ref")]
-    pub(super) package_ref: String,
-    #[arg(long = "evidence-scope", default_value = "executable-vm")]
-    pub(super) evidence_scope: String,
-    #[arg(long = "node-evidence-ref")]
-    pub(super) node_evidence_refs: Vec<String>,
-    #[arg(long = "child-receipt-ref")]
-    pub(super) child_receipt_refs: Vec<String>,
-    #[arg(long = "diagnostic-log-ref")]
-    pub(super) diagnostic_log_refs: Vec<String>,
+    #[arg(long)]
+    pub(super) topology: FilePath,
+    #[arg(long = "node-evidence")]
+    pub(super) node_evidence: Vec<FilePath>,
+    /// Canonical identity, startup, health, control-loop and heartbeat receipts named by the node
+    /// evidence.
+    #[arg(long = "node-receipt")]
+    pub(super) node_receipts: Vec<FilePath>,
+    /// The sender's live send receipt and the receiver's live receive transport receipt; a
+    /// multi-node shard passes only with a verified send between two of its observed nodes.
+    #[arg(long = "transport-receipt")]
+    pub(super) transport_receipts: Vec<FilePath>,
+    #[arg(long = "test-run")]
+    pub(super) test_run: FilePath,
+    /// Canonical child receipts; every child workflow ref of the test run must be supplied.
+    #[arg(long = "child-artifact")]
+    pub(super) child_artifacts: Vec<FilePath>,
+    #[arg(long = "expected-node")]
+    pub(super) expected_nodes: Vec<String>,
+    #[arg(long = "log")]
+    pub(super) logs: Vec<FilePath>,
     #[arg(long)]
     pub(super) unavailable: bool,
-    #[arg(long = "claimed-decision", default_value = "pass")]
-    pub(super) claimed_decision: String,
     #[arg(long = "caveat")]
     pub(super) caveats: Vec<String>,
     #[arg(long)]
     pub(super) out: Option<FilePath>,
 }
 
+/// Indexes canonical shard receipts; decisions and scopes are read from the receipts themselves.
 #[derive(Debug, clap::Args)]
 pub(crate) struct AggregateInput {
     #[arg(long = "topology-ref")]
@@ -252,18 +259,8 @@ pub(crate) struct AggregateInput {
     pub(super) manifest_ref: String,
     #[arg(long = "required-shard-id")]
     pub(super) required_shard_ids: Vec<String>,
-    #[arg(long = "shard-ref")]
-    pub(super) shard_refs: Vec<String>,
-    #[arg(long = "shard-scope")]
-    pub(super) shard_scopes: Vec<String>,
-    #[arg(long = "denied-shard-id")]
-    pub(super) denied_shard_ids: Vec<String>,
-    #[arg(long = "unavailable-as-pass-shard-id")]
-    pub(super) unavailable_as_pass_shard_ids: Vec<String>,
-    #[arg(long = "stale-child-ref")]
-    pub(super) stale_child_refs: Vec<String>,
-    #[arg(long = "log-only-child-ref")]
-    pub(super) log_only_child_refs: Vec<String>,
+    #[arg(long = "shard")]
+    pub(super) shards: Vec<FilePath>,
     #[arg(long = "caveat")]
     pub(super) caveats: Vec<String>,
     #[arg(long)]

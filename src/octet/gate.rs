@@ -10,3 +10,4 @@ include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/gate/p011/body.rs
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/gate/p008/body.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/gate/p009/body.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/gate/p010/body.rs"));
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/gate/p012/body.rs"));

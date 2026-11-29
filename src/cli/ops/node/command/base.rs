@@ -89,6 +89,10 @@ pub(crate) struct Serve {
     pub(crate) live_max_events: u64,
     #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_LIVE_LISTENER_TIMEOUT_MS)]
     pub(crate) live_event_timeout_ms: u64,
+    /// Explicit routable `IP:PORT` for the live listener (for example a VM's LAN address); the
+    /// default stays `127.0.0.1` with an ephemeral port. Wildcards and port 0 are refused.
+    #[arg(long, requires = "live_iroh", value_parser = parse_live_bind)]
+    pub(crate) live_bind: Option<std::net::SocketAddr>,
     #[arg(long)]
     pub(crate) service_receipt_out: Option<std::path::PathBuf>,
     #[arg(long)]
@@ -133,4 +137,9 @@ pub(crate) struct Stop {
 #[derive(Debug, clap::Args)]
 pub(crate) struct Show {
     pub(crate) artifact: std::path::PathBuf,
+}
+
+/// `--live-bind` parser: one explicit unicast `IP:PORT`, never a wildcard or port 0.
+pub(crate) fn parse_live_bind(text: &str) -> Result<std::net::SocketAddr, String> {
+    molten::node_daemon::parse_live_bind_address(text).map_err(|error| error.to_string())
 }

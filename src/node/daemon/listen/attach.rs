@@ -88,6 +88,7 @@ pub async fn bind_control_live_listener<'a>(
     let endpoint = super::endpoints::live_gossip_endpoint(
         &lookup,
         Some(super::endpoints::stable_live_endpoint_secret(&state_root, &identity)?),
+        input.bind_addr,
     )
     .await?;
     let bound_endpoint_id = format!("iroh:{}", endpoint.id());

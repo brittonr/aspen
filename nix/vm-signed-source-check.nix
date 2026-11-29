@@ -10,11 +10,11 @@ pkgs.testers.runNixOSTest {
   globalTimeout = 4 * 60 * 60;
   nodes = {
     node_a = {
-      imports = [ (moltenVmNodeModule true "node-a") ];
+      imports = [ (moltenVmNodeModule startupSourceBinding "node-a") ];
       virtualisation = { cores = 8; memorySize = 8192; useNixStoreImage = true; writableStore = true; };
     };
     node_b = {
-      imports = [ (moltenVmNodeModule true "node-b") ];
+      imports = [ (moltenVmNodeModule startupSourceBinding "node-b") ];
       virtualisation = { cores = 8; memorySize = 8192; useNixStoreImage = true; writableStore = true; };
     };
   };
