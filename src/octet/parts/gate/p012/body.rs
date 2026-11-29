@@ -132,7 +132,7 @@ fn source_closure_diagnostics(
 }
 
 /// Fabricated passing receipt whose object corpus and source fingerprint bind `candidate_root`, for
-/// tests only; like [`synthetic_clean_octet_gate_receipt_for_tests`] it is not Octet output.
+/// tests only; like the plain synthetic clean gate receipt fixture, it is not Octet output.
 #[cfg(any(test, feature = "test-fixtures"))]
 #[doc(hidden)]
 pub fn synthetic_clean_octet_gate_receipt_for_candidate_for_tests(

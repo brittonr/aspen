@@ -27,13 +27,13 @@ const MAX_SPEC_INVENTORY_ENTRIES: usize = 100_000;
 
 /// `spec.md` paths, relative to `root`, that a strict Cairn validation of `root` must cover:
 /// accepted specs under `.cairn/specs` and change deltas under `.cairn/changes/<change>/specs`.
-pub(super) fn cairn_spec_inventory(root: &std::path::Path) -> molten::error::Result<Vec<String>> {
+pub(super) fn cairn_spec_inventory(root: &cap_std::fs::Dir) -> molten::error::Result<Vec<String>> {
     let mut pending = vec![std::path::PathBuf::from(".cairn/specs")];
-    let changes = root.join(".cairn/changes");
-    if changes.is_dir() {
-        for entry in std::fs::read_dir(&changes).map_err(molten::error::Failure::from)? {
+    let changes = std::path::Path::new(".cairn/changes");
+    if root.is_dir(changes) {
+        for entry in root.read_dir(changes).map_err(molten::error::Failure::from)? {
             let entry = entry.map_err(molten::error::Failure::from)?;
-            pending.push(std::path::Path::new(".cairn/changes").join(entry.file_name()).join("specs"));
+            pending.push(changes.join(entry.file_name()).join("specs"));
         }
     }
     let mut paths = Vec::new();
@@ -43,9 +43,8 @@ pub(super) fn cairn_spec_inventory(root: &std::path::Path) -> molten::error::Res
         if visited > MAX_SPEC_INVENTORY_ENTRIES {
             return Err(molten::error::Failure::invalid_harness("Cairn spec inventory exceeds its entry bound"));
         }
-        let absolute = root.join(&relative);
-        if absolute.is_dir() {
-            for entry in std::fs::read_dir(&absolute).map_err(molten::error::Failure::from)? {
+        if root.is_dir(&relative) {
+            for entry in root.read_dir(&relative).map_err(molten::error::Failure::from)? {
                 let entry = entry.map_err(molten::error::Failure::from)?;
                 pending.push(relative.join(entry.file_name()));
             }

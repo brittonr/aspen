@@ -5111,11 +5111,11 @@
                     echo "maintained fabric port returns a raw string failure" >&2
                     exit 1
                   fi
-                  if rg -n --glob '!**/tests.rs' --glob '!**/*_tests.rs' 'std::fs::|std::env::|std::process::|SystemTime::now|Instant::now|std::thread::sleep|iroh::Endpoint|redb::Database' crates/molten-core/src; then
+                  if rg -n --glob '!**/tests.rs' --glob '!**/*_tests.rs' --glob '!**/tests/**' 'std::fs::|std::env::|std::process::|SystemTime::now|Instant::now|std::thread::sleep|iroh::Endpoint|redb::Database' crates/molten-core/src; then
                     echo "pure fabric core contains a host effect" >&2
                     exit 1
                   fi
-                  if rg -n --glob '!**/tests.rs' --glob '!**/*_tests.rs' 'LiveClockAdapter::new|OperatingSystemEntropySource::default|IrohTransportAdapter::new|RedbDurableStateAdapter::' crates/molten-core/src; then
+                  if rg -n --glob '!**/tests.rs' --glob '!**/*_tests.rs' --glob '!**/tests/**' 'LiveClockAdapter::new|OperatingSystemEntropySource::default|IrohTransportAdapter::new|RedbDurableStateAdapter::' crates/molten-core/src; then
                     echo "pure fabric core constructs a concrete adapter" >&2
                     exit 1
                   fi

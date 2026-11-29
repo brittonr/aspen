@@ -98,7 +98,7 @@ pub(super) fn promote(command: super::Command) -> super::Outcome<()> {
     // Octet sources and the Cairn documents both bind to the candidate source root, the cwd.
     let candidate_root =
         cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority()).map_err(molten::error::Failure::from)?;
-    let candidate_spec_paths = super::super::io::cairn_spec_inventory(std::path::Path::new("."))?;
+    let candidate_spec_paths = super::super::io::cairn_spec_inventory(&candidate_root)?;
     let receipt = molten::operator_dogfood::release_promotion_gate_receipt_value(
         &molten::operator_dogfood::ReleasePromotionGateInput {
             output_path: &output_path,
