@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3208,
-  referenced = 1235,
-  covered = 742,
+  requirements = 3210,
+  referenced = 1237,
+  covered = 744,
   uncovered = 2466,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -102,7 +102,16 @@ let metadata | BaselineMetadata = {
   # requirements (3,208). Each carries compiled `impl` and `verify` markers in the feature-gated
   # `src/spacewasm/` sources: the closeout marked the existing implementations and tests that discharge
   # them, including the configured replay smoke for `fixtures`, `materialization` and `validation`.
-  # So covered rose to 742, and the 2,466-entry baseline is unchanged.
+  # So covered rose to 742, and the 2,466-entry baseline is unchanged. Archiving
+  # `bind-source-gates-to-built-workspace` then accepted
+  # `molten.octet_source_gate_receipt_validation.spec.built_workspace_identity` and
+  # `molten.octet_source_gate_receipt_validation.spec.candidate_workspace_identity` (3,210) and modified
+  # `molten.local_rewrite.upgrade_hook_authority`, which was already covered. Both new requirements carry compiled
+  # `impl` markers (`src/octet/parts/gate/p010/body.rs`; `src/octet/parts/gate/p004/body.rs` and
+  # `src/operator/parts/dogfood/p004/receipts.rs`) and compiled `verify` markers (the packaged CLI regressions in
+  # `tests/parts/cliharness/p030/body.rs`; the dogfood release-promotion tests in
+  # `src/operator/parts/dogfood/tests/m000/`), so referenced rose to 1,237, covered rose to 744, and the
+  # 2,466-entry baseline is unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",
