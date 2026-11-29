@@ -66,9 +66,9 @@ fn validate_listener_input(input: &ListenerInput) -> crate::error::Result<()> {
     crate::preserves_rail::validate_content_ref(&input.listener_identity_ref)?;
     crate::preserves_rail::validate_content_ref(&input.expected_peer_context_ref)?;
     crate::preserves_rail::validate_content_ref(&input.locator_cohort_ref)?;
-    if !input.bind_addr.ip().is_loopback() {
+    if !input.capability.permits_listener_bind(input.bind_addr) {
         return Err(crate::error::Failure::invalid_harness(
-            "initial cross-process Iroh profile requires an explicit loopback bind address",
+            "cross-process Iroh listener requires an explicit loopback bind or its admitted unicast bind",
         ));
     }
     if !input.admission.registration_active
@@ -148,9 +148,9 @@ fn validate_client_input(input: &ClientInput, payload: &[u8]) -> crate::error::R
     if payload.is_empty() {
         return Err(crate::error::Failure::invalid_harness("cross-process payload must not be empty"));
     }
-    if !input.bind_addr.ip().is_loopback() {
+    if !input.capability.permits_client_bind(input.bind_addr) {
         return Err(crate::error::Failure::invalid_harness(
-            "initial cross-process Iroh client profile requires an explicit loopback bind address",
+            "cross-process Iroh client requires an explicit loopback bind or its admitted unicast bind",
         ));
     }
     Ok(())

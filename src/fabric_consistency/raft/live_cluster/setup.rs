@@ -1,3 +1,8 @@
+#[path = "setup/explicit.rs"]
+mod member;
+
+pub(in crate::fabric_consistency::raft) use member::*;
+
 use super::*;
 
 /// A live node publishes at most one observation per client Propose/Read event plus one per
@@ -16,6 +21,22 @@ enum NodeStartupMode {
     Recover,
 }
 
+struct NodeStart<'a> {
+    workspace: Option<crate::test_support::ProcessWorkspace>,
+    mode: NodeStartupMode,
+    explicit: Option<&'a ExplicitNodeTransport>,
+}
+
+impl NodeStart<'_> {
+    const fn at_root(mode: NodeStartupMode) -> Self {
+        Self {
+            workspace: None,
+            mode,
+            explicit: None,
+        }
+    }
+}
+
 pub(in crate::fabric_consistency::raft) async fn build_node(
     group: &crate::fabric_consistency::Group,
     node_id: &str,
@@ -23,8 +44,11 @@ pub(in crate::fabric_consistency::raft) async fn build_node(
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
 ) -> crate::error::Result<Node> {
     let root = crate::test_support::process_workspace(&format!("live-cluster-{node_id}"))?;
-    let root_owner = root.clone();
-    build_node_with_root(group, node_id, listener, endpoints, &root, Some(root_owner), NodeStartupMode::Fresh).await
+    let start = NodeStart {
+        workspace: Some(root.clone()),
+        ..NodeStart::at_root(NodeStartupMode::Fresh)
+    };
+    build_node_with_root(group, node_id, listener, endpoints, &root, start).await
 }
 
 pub(in crate::fabric_consistency::raft) async fn build_node_at_root(
@@ -34,7 +58,8 @@ pub(in crate::fabric_consistency::raft) async fn build_node_at_root(
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     durability_root: &std::path::Path,
 ) -> crate::error::Result<Node> {
-    build_node_with_root(group, node_id, listener, endpoints, durability_root, None, NodeStartupMode::Fresh).await
+    let start = NodeStart::at_root(NodeStartupMode::Fresh);
+    build_node_with_root(group, node_id, listener, endpoints, durability_root, start).await
 }
 
 pub(in crate::fabric_consistency::raft) async fn recover_node_at_root(
@@ -44,7 +69,8 @@ pub(in crate::fabric_consistency::raft) async fn recover_node_at_root(
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     durability_root: &std::path::Path,
 ) -> crate::error::Result<Node> {
-    build_node_with_root(group, node_id, listener, endpoints, durability_root, None, NodeStartupMode::Recover).await
+    let start = NodeStart::at_root(NodeStartupMode::Recover);
+    build_node_with_root(group, node_id, listener, endpoints, durability_root, start).await
 }
 
 async fn build_node_with_root(
@@ -53,9 +79,9 @@ async fn build_node_with_root(
     listener: crate::fabric_transport::Listener,
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     durability_root: &std::path::Path,
-    workspace: Option<crate::test_support::ProcessWorkspace>,
-    startup_mode: NodeStartupMode,
+    start: NodeStart<'_>,
 ) -> crate::error::Result<Node> {
+    let startup_mode = start.mode;
     let protocol_ref = super::super::tests::test_ref("live-cluster-protocol");
     let timer = crate::fabric_time::tests::live_profile().profile;
     let timer_profile_ref = timer.profile_ref.clone();
@@ -78,7 +104,7 @@ async fn build_node_with_root(
     );
     let identity = super::plan::runtime_identity(group, &state, fabric_binding_refs.clone());
     let mut plan = super::plan::startup(group, state, fabric_binding_refs);
-    let (transport, session_ref) = transport_for(node_id, endpoints, protocol_ref)?;
+    let (transport, session_ref) = transport_for(node_id, endpoints, protocol_ref, start.explicit)?;
     let mut durability = durability_for_root(node_id, durable_log_ref, snapshot_store_ref, durability_root)?;
     let recovery_ref = if startup_mode == NodeStartupMode::Recover {
         durability = durability.reconcile_repaired_storage()?;
@@ -88,7 +114,8 @@ async fn build_node_with_root(
     } else {
         None
     };
-    let (time, inbox) = time_for(group, node_id, timer, entropy_profile_ref)?;
+    let tick = start.explicit.map_or(std::time::Duration::from_secs(LIVE_TICK_SECONDS), |explicit| explicit.tick);
+    let (time, inbox) = time_for(group, node_id, timer, entropy_profile_ref, tick)?;
     let application = application_for(group, durability_root, startup_mode)?;
     let (control, control_receiver) = control_for(group, supervision_ref)?;
     let adapters = ReplicaAdapterSet {
@@ -105,7 +132,7 @@ async fn build_node_with_root(
         listener: Some(listener),
         session_ref,
         recovery_ref,
-        _workspace: workspace,
+        _workspace: start.workspace,
         _control_receiver: control_receiver,
     })
 }
@@ -114,24 +141,30 @@ fn transport_for(
     node_id: &str,
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     protocol_ref: String,
+    explicit: Option<&ExplicitNodeTransport>,
 ) -> crate::error::Result<(ReplicaTransportPort, String)> {
-    // Each node dials as its own admitted test peer, so listeners bind its envelopes to `node_id`.
+    // Each node dials as its own admitted peer (the deterministic test peer, or the explicit cohort
+    // member's own dialing key), so listeners bind its envelopes to `node_id`.
+    let client_input = |endpoint: &crate::fabric_transport::Endpoint| match explicit {
+        Some(explicit) => crate::fabric_transport::cross_process::tests::client_input_with(
+            endpoint.clone(),
+            explicit.capability.clone(),
+            explicit.bind_addr,
+        ),
+        None => crate::fabric_transport::cross_process::tests::client_input_for(endpoint.clone(), node_id),
+    };
     let peers = endpoints
         .iter()
         .filter(|(peer_id, _endpoint)| peer_id.as_str() != node_id)
-        .map(|(peer_id, endpoint)| {
-            (
-                peer_id.clone(),
-                crate::fabric_transport::cross_process::tests::client_input_for(endpoint.clone(), node_id),
-            )
-        })
+        .map(|(peer_id, endpoint)| (peer_id.clone(), client_input(endpoint)))
         .collect::<std::collections::BTreeMap<_, _>>();
     let session_ref = peers
         .values()
         .next()
         .map(|input| input.session_ref.clone())
         .ok_or_else(|| crate::error::Failure::invalid_harness("live test node has no peers"))?;
-    Ok((ReplicaTransportPort::new(protocol_ref, peers, timeout())?, session_ref))
+    let send_timeout = explicit.map_or_else(timeout, |explicit| explicit.send_timeout);
+    Ok((ReplicaTransportPort::new(protocol_ref, peers, send_timeout)?, session_ref))
 }
 
 fn durability_for_root(
@@ -158,6 +191,7 @@ fn time_for(
     node_id: &str,
     time_profile: crate::fabric_time::AdmittedTimeProfile,
     entropy_binding_ref: String,
+    tick_duration: std::time::Duration,
 ) -> crate::error::Result<(
     TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource>,
     tokio::sync::mpsc::Receiver<ReplicaEvent>,
@@ -178,7 +212,7 @@ fn time_for(
         service_id: format!("{}-{node_id}", group.service_id),
         capability_ref: super::super::tests::test_ref(&format!("live-cluster-{node_id}-time-capability")),
         entropy_binding_ref,
-        tick_duration: std::time::Duration::from_secs(LIVE_TICK_SECONDS),
+        tick_duration,
         heartbeat_ticks: LIVE_HEARTBEAT_TICKS,
         election_min_ticks: LIVE_ELECTION_MIN_TICKS,
         election_max_ticks: LIVE_ELECTION_MAX_TICKS,

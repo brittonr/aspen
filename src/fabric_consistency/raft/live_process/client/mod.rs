@@ -90,15 +90,13 @@ fn persist_build_bindings(
             ),
             crate::preserves_rail::string(binary_ref),
             crate::preserves_rail::string(source_ref(include_str!("executor.rs"))?),
-            crate::preserves_rail::string(source_ref(include_str!(
-                "../../../../fabric_simulation/bounded_client/oracle.rs"
-            ))?),
+            crate::preserves_rail::string(source_ref(crate::fabric_simulation::bounded_client::ORACLE_SOURCE)?),
             crate::preserves_rail::string(source_ref(include_str!(
                 "../../../../fabric_simulation/bounded_client/protocol/input.rs"
             ))?),
-            crate::preserves_rail::string(source_ref(include_str!(
-                "../../../../fabric_simulation/bounded_client/controls.rs"
-            ))?),
+            crate::preserves_rail::string(source_ref(
+                crate::fabric_simulation::bounded_client::PROPERTY_CATALOG_SOURCE,
+            )?),
             crate::preserves_rail::string(crate::fabric_simulation::bounded_client::input_ref(input)?),
             crate::preserves_rail::string("native-process-crash-only; no guest or replay qualification"),
         ]),

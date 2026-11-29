@@ -103,6 +103,16 @@ snapshot-backed claims reject rather than inheriting trust from coherent data.
 This completes a bounded instrumentation consumer, not the remaining guest,
 execution-attestation, campaign or physical replay requirements.
 
+The Aspen guest prerequisites (2026-11-29) follow [docs/chaoscontrol-guest-node.md](../../../docs/chaoscontrol-guest-node.md).
+A running guest-mode node exports every request the actual application handler applied as
+`conformance::guest` `observation` records: a producer `ProtocolObservation` with inline
+`ChainObservation` bytes, sequenced from the launch's first sequence, plus the `ApplyBinding`
+sidecar. The VMM binds `scheduler_ref`. The cohort input carries the ChaosControl protocol and
+SMR workload profiles every guest and the intake share. `molten-chaoscontrol-guest` is the
+runtime-only measured closure. Distinct-guest transport is an `EndpointCapability` admitted for
+exactly one explicit unicast IP; the default cross-process profile stays loopback-only. The
+importer still admits only bounded instrumentation until ChaosControl's guest intake lands.
+
 ## Risks / Trade-offs
 
 - Observer defects can hide application defects. Observer-path identity and direct state-ref comparison remain required.

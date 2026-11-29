@@ -12,10 +12,14 @@ const UNADMITTED_PEER_CLOSE_REASON: &[u8] = b"cross-process-peer-not-admitted";
 const FRAME_DOMAIN: &str = "molten.fabric.transport.cross-process-frame.v1";
 const CLEANUP_DOMAIN: &str = "molten.fabric.transport.cross-process-cleanup.v1";
 
+/// Authority to bind one Iroh endpoint. Every capability may bind explicit loopback addresses;
+/// only a capability constructed with [`EndpointCapability::with_unicast_bind`] may also bind its
+/// one admitted unicast IP, so the default cross-process profile stays loopback-only.
 #[derive(Clone)]
 pub struct EndpointCapability {
     secret_key: iroh::SecretKey,
     capability_ref: String,
+    unicast_bind: Option<std::net::IpAddr>,
 }
 
 impl EndpointCapability {
@@ -27,11 +31,40 @@ impl EndpointCapability {
         Ok(Self {
             secret_key: iroh::SecretKey::from_bytes(&secret_bytes),
             capability_ref,
+            unicast_bind: None,
         })
     }
 
     pub fn capability_ref(&self) -> &str {
         &self.capability_ref
+    }
+
+    /// Extend this capability to one explicit, non-loopback unicast IP from an admitted cohort
+    /// mapping (for example one ChaosControl guest's `eth0` address). Unspecified, multicast,
+    /// scoped or link-local addresses deny, and a capability admits at most one such IP.
+    // r[impl molten.testing.chaoscontrol_smr_profile]
+    pub fn with_unicast_bind(mut self, ip: std::net::IpAddr) -> crate::error::Result<Self> {
+        if ip.is_loopback() {
+            return Err(crate::error::Failure::invalid_harness("loopback binds need no unicast bind admission"));
+        }
+        crate::fabric_transport::admit_ip_hint(&std::net::SocketAddr::new(ip, 1)).map_err(|issue| {
+            crate::error::Failure::invalid_harness(format!("unicast bind IP is not admitted: {}", issue.as_str()))
+        })?;
+        if self.unicast_bind.is_some() {
+            return Err(crate::error::Failure::invalid_harness("endpoint capability already admits a unicast bind"));
+        }
+        self.unicast_bind = Some(ip);
+        Ok(self)
+    }
+
+    /// A listener binds explicit loopback, or this capability's admitted unicast IP on a fixed port.
+    pub fn permits_listener_bind(&self, address: std::net::SocketAddr) -> bool {
+        address.ip().is_loopback() || (self.unicast_bind == Some(address.ip()) && address.port() != 0)
+    }
+
+    /// A client binds explicit loopback, or this capability's admitted unicast IP on any port.
+    pub fn permits_client_bind(&self, address: std::net::SocketAddr) -> bool {
+        address.ip().is_loopback() || self.unicast_bind == Some(address.ip())
     }
 }
 
@@ -41,6 +74,7 @@ impl std::fmt::Debug for EndpointCapability {
             .debug_struct("IrohEndpointCapability")
             .field("capability_ref", &self.capability_ref)
             .field("secret_key", &"redacted")
+            .field("unicast_bind", &self.unicast_bind)
             .finish()
     }
 }
