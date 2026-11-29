@@ -168,6 +168,7 @@ async fn bind_client_endpoint_once(
 ) -> crate::error::Result<iroh::Endpoint> {
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
+        .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
         .clear_ip_transports()
         .bind_addr(bind_addr)
         .map_err(error)?

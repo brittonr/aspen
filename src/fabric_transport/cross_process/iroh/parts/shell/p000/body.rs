@@ -40,16 +40,16 @@ impl EndpointCapability {
     }
 
     /// Extend this capability to one explicit, non-loopback unicast IP from an admitted cohort
-    /// mapping (for example one ChaosControl guest's `eth0` address). Unspecified, multicast,
-    /// scoped or link-local addresses deny, and a capability admits at most one such IP.
+    /// mapping (for example one ChaosControl guest's `eth0` address). Only the test-built guest
+    /// node constructs it, so production builds stay loopback-only. Unspecified, multicast,
+    /// broadcast, link-local, scoped and IPv4-mapped addresses deny, and a capability admits at
+    /// most one such IP.
     // r[impl molten.testing.chaoscontrol_smr_profile]
+    #[cfg(test)]
     pub fn with_unicast_bind(mut self, ip: std::net::IpAddr) -> crate::error::Result<Self> {
-        if ip.is_loopback() {
-            return Err(crate::error::Failure::invalid_harness("loopback binds need no unicast bind admission"));
+        if let Some(issue) = unicast_bind_issue(ip) {
+            return Err(crate::error::Failure::invalid_harness(format!("unicast bind IP is not admitted: {issue}")));
         }
-        crate::fabric_transport::admit_ip_hint(&std::net::SocketAddr::new(ip, 1)).map_err(|issue| {
-            crate::error::Failure::invalid_harness(format!("unicast bind IP is not admitted: {}", issue.as_str()))
-        })?;
         if self.unicast_bind.is_some() {
             return Err(crate::error::Failure::invalid_harness("endpoint capability already admits a unicast bind"));
         }
@@ -66,6 +66,23 @@ impl EndpointCapability {
     pub fn permits_client_bind(&self, address: std::net::SocketAddr) -> bool {
         address.ip().is_loopback() || self.unicast_bind == Some(address.ip())
     }
+}
+
+/// Why `ip` cannot be one explicit unicast bind, if it cannot.
+#[cfg(test)]
+fn unicast_bind_issue(ip: std::net::IpAddr) -> Option<&'static str> {
+    if ip.to_canonical() != ip {
+        return Some("IPv4-mapped IPv6 address");
+    }
+    if ip.is_loopback() {
+        return Some("loopback binds need no unicast bind admission");
+    }
+    if let std::net::IpAddr::V4(v4) = ip
+        && (v4.is_broadcast() || v4.is_link_local())
+    {
+        return Some("IPv4 broadcast or link-local address");
+    }
+    crate::fabric_transport::admit_ip_hint(&std::net::SocketAddr::new(ip, 1)).err().map(|issue| issue.as_str())
 }
 
 impl std::fmt::Debug for EndpointCapability {

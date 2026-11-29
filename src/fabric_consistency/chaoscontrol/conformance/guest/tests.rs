@@ -163,6 +163,7 @@ fn cohort_input_denies_workload_timing_and_profile_violations() {
     assert_denied(|input| input.run_millis = input.tick_millis * MIN_GUEST_RUN_TICKS - 1, "run duration");
     assert_denied(|input| input.run_millis = MAX_GUEST_RUN_MILLIS + 1, "run duration");
     assert_denied(|input| input.protocol.participants[2].guest_id = 9, "member guest ids");
+    assert_denied(|input| input.protocol.participants[2].guest_id = 1, "member guest ids");
     assert_denied(|input| input.protocol.participants.truncate(2), "member guest ids");
     assert_denied(|input| input.protocol.participants[0].generation = 2, "service generation");
     assert_denied(|input| input.protocol.non_claims.clear(), "protocol profile");

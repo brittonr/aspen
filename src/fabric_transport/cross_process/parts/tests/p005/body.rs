@@ -117,8 +117,15 @@ fn unicast_bind_admission_denies_ambient_and_scoped_addresses() {
         std::net::IpAddr::from([0, 0, 0, 0]),
         std::net::IpAddr::from([127, 0, 0, 1]),
         std::net::IpAddr::from([224, 0, 0, 1]),
+        std::net::IpAddr::from([255, 255, 255, 255]),
+        std::net::IpAddr::from([169, 254, 1, 1]),
         std::net::IpAddr::from(std::net::Ipv6Addr::UNSPECIFIED),
+        std::net::IpAddr::from(std::net::Ipv6Addr::LOCALHOST),
         std::net::IpAddr::from(std::net::Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1)),
+        std::net::IpAddr::from(std::net::Ipv6Addr::new(0xff02, 0, 0, 0, 0, 0, 0, 1)),
+        std::net::IpAddr::from(std::net::Ipv4Addr::UNSPECIFIED.to_ipv6_mapped()),
+        std::net::IpAddr::from(std::net::Ipv4Addr::LOCALHOST.to_ipv6_mapped()),
+        std::net::IpAddr::from(std::net::Ipv4Addr::new(10, 0, 0, 2).to_ipv6_mapped()),
     ] {
         let admitted = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF).with_unicast_bind(ip);
         assert!(admitted.is_err(), "{ip} must not become a unicast bind");
@@ -135,6 +142,34 @@ async fn unadmitted_unicast_listener_and_client_deny_before_binding() {
     assert!(error.contains("admitted unicast bind"), "{error}");
     let client = ClientEndpoint::new(unicast([10, 0, 0, 2], 0), capability);
     assert!(client.expect_err("unadmitted unicast client").to_string().contains("admitted unicast bind"));
+}
+
+// r[verify molten.testing.chaoscontrol_smr_profile]
+#[tokio::test]
+async fn unicast_capability_denies_a_different_unicast_ip_at_bind() {
+    let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF)
+        .with_unicast_bind(std::net::IpAddr::from([10, 0, 0, 2]))
+        .expect("admitted unicast bind");
+    let denied = listener_bound(capability.clone(), unicast([10, 0, 0, 3], 7_400), Default::default()).await;
+    let error = denied.expect_err("mismatched unicast listener").to_string();
+    assert!(error.contains("admitted unicast bind"), "{error}");
+    let client = ClientEndpoint::new(unicast([10, 0, 0, 3], 0), capability);
+    assert!(client.expect_err("mismatched unicast client").to_string().contains("admitted unicast bind"));
+}
+
+// r[verify molten.testing.chaoscontrol_smr_profile]
+#[test]
+fn client_endpoint_recognizes_only_inputs_bound_to_its_address_and_capability() {
+    let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF);
+    let address = fixed_client_addr();
+    let client = ClientEndpoint::new(address, capability.clone()).expect("client endpoint");
+    let endpoint = derived_endpoint(&capability.public_endpoint_identity(), unicast([127, 0, 0, 1], 7_400))
+        .expect("derived endpoint");
+    assert!(client.is_bound_input(&client_input_with(endpoint.clone(), capability.clone(), address)));
+    let elsewhere = unicast([127, 0, 0, 1], address.port().wrapping_add(1).max(1));
+    assert!(!client.is_bound_input(&client_input_with(endpoint.clone(), capability, elsewhere)));
+    let other = self::capability(CLIENT_SECRET_BYTE, CLIENT_CAPABILITY_REF);
+    assert!(!client.is_bound_input(&client_input_with(endpoint, other, address)));
 }
 
 // r[verify molten.testing.chaoscontrol_smr_profile]

@@ -129,10 +129,14 @@ impl GuestInput {
 
     fn validate_profiles(&self) -> crate::error::Result<()> {
         self.protocol.admit().map_err(|error| deny(&format!("protocol profile: {error}")))?;
-        let participant_ids =
-            self.protocol.participants.iter().map(|participant| participant.guest_id).collect::<Vec<_>>();
+        let participant_ids = self
+            .protocol
+            .participants
+            .iter()
+            .map(|participant| participant.guest_id)
+            .collect::<std::collections::BTreeSet<_>>();
         let member_ids = self.members.iter().map(|member| member.guest_id).collect::<std::collections::BTreeSet<_>>();
-        if participant_ids.len() != self.members.len() || !participant_ids.iter().all(|id| member_ids.contains(id)) {
+        if participant_ids.len() != self.protocol.participants.len() || participant_ids != member_ids {
             return Err(deny("protocol participants must be exactly the member guest ids"));
         }
         if self.protocol.participants.iter().any(|participant| participant.generation != GUEST_GENERATION) {

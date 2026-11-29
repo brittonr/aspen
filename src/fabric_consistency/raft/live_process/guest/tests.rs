@@ -161,6 +161,24 @@ fn has_record(runs: &[(i32, Vec<GuestRecord>)], matches: fn(&GuestRecord) -> boo
     runs.iter().any(|(_status, records)| records.iter().any(matches))
 }
 
+// r[verify molten.testing.chaoscontrol_smr_profile]
+#[test]
+fn unicast_members_get_capabilities_admitted_for_exactly_their_own_address() {
+    let unicast = |host: u8, port: u16| std::net::SocketAddr::from(([10, 0, 0, host], port));
+    let input = fixture_input([unicast(1, 7_400), unicast(2, 7_400), unicast(3, 7_400)]);
+    let member = &input.members[1];
+    let listener = listener_capability(member).expect("listener capability");
+    let dialer = dialer_capability(member).expect("dialer capability");
+    assert!(listener.permits_listener_bind(unicast(2, 7_400)));
+    assert!(!listener.permits_listener_bind(unicast(3, 7_400)));
+    assert!(dialer.permits_client_bind(unicast(2, 0)));
+    assert!(!dialer.permits_client_bind(unicast(1, 0)));
+    assert_ne!(listener.public_endpoint_identity(), dialer.public_endpoint_identity());
+    let loopback = fixture_input([1_u16, 2, 3].map(|port| std::net::SocketAddr::from(([127, 0, 0, 1], 7_400 + port))));
+    let loopback_listener = listener_capability(&loopback.members[1]).expect("loopback listener capability");
+    assert!(!loopback_listener.permits_listener_bind(unicast(2, 7_400)), "loopback members stay loopback-only");
+}
+
 #[test]
 fn empty_handler_state_is_the_admitted_initial_state() {
     let handler = crate::fabric_consistency::raft::live_cluster::ApplicationHandler::default();

@@ -48,11 +48,15 @@ fn member_capability(
     }
 }
 
-fn listener_capability(member: &GuestMember) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+pub(super) fn listener_capability(
+    member: &GuestMember,
+) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
     member_capability(member, member_secret(member)?, "molten-chaoscontrol-guest-listener-v1")
 }
 
-fn dialer_capability(member: &GuestMember) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+pub(super) fn dialer_capability(
+    member: &GuestMember,
+) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
     member_capability(member, member_dialer_secret(member)?, "molten-chaoscontrol-guest-dialer-v1")
 }
 
