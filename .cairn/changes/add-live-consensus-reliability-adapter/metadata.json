@@ -1,6 +1,7 @@
 {
   "depends_on": [
-    "fabric-consistency-service-runtime"
+    "fabric-consistency-service-runtime",
+    "admit-live-service-unicast-binds"
   ],
   "groups": ["current"],
   "status": "blocked"
