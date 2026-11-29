@@ -7,8 +7,10 @@ let Faults = import "faults.ncl" in
 # provider permission.
 fun inputs =>
   let product = mk inputs.identities inputs.endpoints in
+  # The OnixOS rail emits `heal` after the fault-phase workload, so apply-to-heal spans the 5 s hold
+  # plus the fault waves; the bound is the rail's own fault phase (`phases.fault_ticks`, 120 s).
   let bounds = {
-    heal_deadline_ms = 30000,
+    heal_deadline_ms = 120000,
     recovery_deadline_ms = 60000,
     stable_membership_ms = 500,
     final_read_deadline_ms = 30000,
