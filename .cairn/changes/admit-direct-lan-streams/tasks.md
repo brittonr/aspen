@@ -60,3 +60,48 @@ What remains for task 10:
 
 - Diagnose and fix the cross-host queue-saturation timeout, then rerun the two-host qualification at a fixed REV.
 - Run the Kiln bridge and Cloud Hypervisor precopy qualification.
+
+## Verification (2026-11-29, queue-saturation diagnosis and two-host rerun)
+
+The queue-saturation failure was a two-host harness bug, not a network deadline that needed a bump or a stall in pause and backpressure signalling. Neither the 16000 ms `total_timeout_ms` nor any transport bound changed.
+
+Cause:
+
+- Each client role binds its protected Unix socket at `<remote_root>/<run dir>/<case>/client-socket-1/service.sock`. With the runbook's `remote_root` and the old run directory (the full run id), the queue-saturation path was 111 bytes. A Linux Unix socket address holds at most 107 path bytes: Rust's `SocketAddr::from_pathname`, which Tokio's `UnixListener::bind` uses through mio, refuses 108 or more with `path must be shorter than SUN_LEN`. Every other socket-owning case fit (wrong-peer 105, positive 103). The case name is the longest one, so this was the only case that failed.
+- The client therefore exited before dialing. The listener waited in `accept` (no idle bound applies before a connection exists) until its 16 s total deadline and returned `Timeout`, and the parent watched only the listener for `receiver-paused`. The firewall counter agrees: the run's +13 new-flow packets match the 13 client flows of the other cases (concurrent opens two), and queue-saturation opened none.
+- Loopback reproduction: `direct_stream_saturation_reports_client_exit_before_listener_deadline` gives a same-host client an over-long socket path. With the old `saturate` wait, it failed exactly like the two-host run: the listener panicked at `role.rs` (`Timeout`, expected `Clean`) after 16.24 s, reported as "role exited before artifact: exit status: 101". With the fix, it reports the client's own exit while the listener is still waiting.
+
+Fixes, in commit `4d4422c8b13f8cf857ed53b6df1d0615d13fb088`:
+
+- `role::socket_path` is the one definition of a role's socket path.
+- `twohost::remote::check_socket_paths` refuses, before ssh opens, a `remote_root` under which any case's client socket path exceeds the limit (`two-host-socket-path-too-long`).
+- The client-side run directory is `run-<pid>` rather than the full run id, which leaves 49 bytes for `remote_root`.
+- `saturate` waits for `receiver-paused` with `await_file_watching`, which fails as soon as the client exits and attaches the client's log.
+
+Attempt b at that commit ([two-host-20261129b](evidence/two-host-20261129b/), run `two-host-1795979842105-2898168`, BLAKE3 `ac1001c6f4a6ac58dd8c7ee0bce4d561eeb0ab386062e51138df110f05753d8a`) confirmed the socket fix: the listener accepted the queue-saturation stream. The case then failed after 601 ms with "client-host artifact probe failed: exit status: 127". That exposed a second harness bug on a path the first run never reached: the `producer-blocked` probe used `if [ -f … ]; then …; fi`, and ssh runs it in aspen3's login shell, fish, which rejects it ("Missing end to balance this if statement", status 127). The other 15 cases passed. The run kept 34 evidence files, and the publication guard rejected none of them.
+
+Commit `595645f0e39c611da9c6504e40b707b74e94b650` changes the probe to `test -f P || exit 3; head -c N -- P`, which was checked under fish on aspen3 and under POSIX sh. `quote` now refuses a backslash, because fish and POSIX sh read one differently inside single quotes. The runbook documents both limits.
+
+Tests added: `direct_stream_saturation_reports_client_exit_before_listener_deadline`, `twohost::socket_tests::{two_host_socket_preflight_refuses_the_failed_run_layout, two_host_socket_preflight_admits_the_compact_runbook_layout, two_host_socket_preflight_refuses_an_overlong_remote_root, two_host_artifact_probe_reports_present_and_absent_without_compound_syntax}`, and a backslash refusal in `two_host_shell_quoting_keeps_paths_single_words`.
+
+Rerun at the fixed commit: 16 of 16 passed. It followed the [runbook](../../../docs/direct-lan-streaming.md#two-host-mode-and-runbook) with britton-desktop as listener and parent and aspen3 as client, using the declared onix-core `aspen-direct-stream` rule; no `nft` rules were added. aspen3's eth0 still held the address in the settings, and the run held the shared `/tmp/aspen-qual-lock` on aspen3 from 19:39:19Z until it finished, then released it.
+
+- Source: REV `595645f0e39c611da9c6504e40b707b74e94b650`. The test binary was built once on leviathan (`directlanstreams-0e171ab665b17040`) and has BLAKE3 `ebc483f3650bcd82fe4cbd1e86071b1077773cbed8af82e5add5e65fc49fd6c7`. The copies on leviathan, britton-desktop and aspen3 hash the same.
+- Run id: `two-host-1795981160083-3249225`. Transport: `molten-iroh-direct-lan-stream-v1`, `direct-ip`, relay disabled, discovery disabled, explicit unicast bind, listener port 47923. Fresh keys were generated on each host.
+- Listener (britton-desktop): EndpointId `e2dbe43645c7cd859a4010e9e7ea15847e8f07f29b7edc033d52876871fb4737`; host name, machine id, kernel and address digests are the same as in the first run.
+- Client (aspen3): EndpointId `b1baa2a838f21b048cb843a878b85246cd4f15b2d54423b580e84d7f46315ad5`; host name, machine id, kernel and address digests are the same as in the first run.
+- Cases (wall time in ms), all passed: positive (695), wrong-peer (414), stale (429), revoked (428), alpn (264), scope (342), over-bound (371), slow (677), disconnect (345), ack-loss (1205), restart (403), cancel (144), drain (173), concurrent (253), queue-saturation (724), crossed-context (0).
+- queue-saturation: both sides ended `delivered`/`clean` on `direct-ip`. The client sent 4194304 bytes and received 492; the listener received 4194304 bytes and sent 492, in 469 ms on the listener side. Pause, the control probe's refusal and release all ran inside the unchanged 3000 ms idle and 16000 ms total bounds.
+- Firewall counter: the declared rule went from 27 packets / 33156 bytes to 42 / 51576, a delta of +15 new-flow packets. That is the 13 flows of the first run plus the queue-saturation client and its control probe. Attempt b had raised the counter from 13 to 27.
+- Evidence: [two-host-20261129c](evidence/two-host-20261129c/) holds 37 files (both manifests and every case, including queue-saturation). The publication guard scanned these files together with attempt b's, 71 in all, and rejected none.
+- Cleanup: `~/aspen-two-host` (keys, settings, log, binary, closure list) was removed from both hosts, and the evidence stays only in the worktree.
+
+Checks run on leviathan through `aremote` at the final source:
+
+- `cargo test -p molten --test directlanstreams -- --test-threads=1`: 61 passed, 2 ignored.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo octet check --artifact-dir $CARGO_TARGET_DIR/octet-qs-<ts>`: Status clean, 0 findings. The worktree's synced `target` is a dangling symlink on leviathan, so `--artifact-dir target/octet` fails with `create artifact root … File exists` even though it reports 0 findings.
+
+Locally: `cargo fmt --all -- --check`, `python3 scripts/ci-coverage.py --root . ignored-tests` (exit 0; no `#[ignore]` added), `scripts/check-doc-links.py` and `scripts/evidence-publication-guard.py` on the edited doc and the new evidence.
+
+What remains for task 10: the two-host qualification now passes, and the Kiln bridge and Cloud Hypervisor precopy qualification is still to run. Task 10 stays unchecked until both are done.
