@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-wave3-closeout",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-ext-iroh11",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-wave3-closeout/crates/molten-release-policy#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-release-policy#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-wave3-closeout/crates/molten-core#0.1.0",
-    "molten-release-policy": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-wave3-closeout/crates/molten-release-policy#0.1.0"
+    "molten-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-core#0.1.0",
+    "molten-release-policy": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-release-policy#0.1.0"
   },
-  "cargoLockHash": "ae8d6e1a77036ee0eeca8471e640f3686149de4fa9daa6945e30ec7cf3fe3d47",
-  "inputsHash": "bb2268511013dacdec0878c918a003a6be7ba15e77cd76fd13c7bfd156f2b4ad",
+  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
+  "inputsHash": "e718cf2103732f4180e3b56545888d6c0e0e84f23e9148363074d38babfcc2c1",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -790,7 +790,7 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-wave3-closeout/crates/molten-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -866,7 +866,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-wave3-closeout/crates/molten-release-policy#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-release-policy#0.1.0": {
       "crateName": "molten-release-policy",
       "version": "0.1.0",
       "edition": "2024",
@@ -882,7 +882,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-wave3-closeout/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-ext-iroh11/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
@@ -3986,6 +3986,34 @@
       "description": "A Rust port of Google's SwissTable hash map",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/hashbrown"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#heck@0.4.1": {
+      "crateName": "heck",
+      "version": "0.4.1",
+      "edition": "2018",
+      "sha256": "95505c38b4572b2d910cecb0281560f54b440a19336cbbcb27bf6ce6adc6f5a8",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "Without Boats <woboats@gmail.com>"
+      ],
+      "description": "heck is a case conversion library.",
+      "homepage": "https://github.com/withoutboats/heck",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/withoutboats/heck"
     },
     "registry+https://github.com/rust-lang/crates.io-index#heck@0.5.0": {
       "crateName": "heck",
@@ -8169,7 +8197,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#heck@0.5.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#heck@0.4.1",
           "externCrateName": "heck"
         },
         {

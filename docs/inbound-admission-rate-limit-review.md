@@ -115,38 +115,41 @@ evidence until the main verification owner runs them.
 
 ## Selected Iroh/QUIC source review
 
-The selected dependency path is the root `iroh = "1.0.0"` manifest requirement
+The selected dependency path is the root `iroh = "1.1.0"` manifest requirement
 through the crates.io entry in [`Cargo.lock`](../Cargo.lock), **not** the old
 `vendor/iroh/Cargo.toml.orig`. The lock selects:
 
 | Crate | Version | Registry checksum |
 | --- | --- | --- |
-| iroh | 1.0.0 | `6435544bb3a5c4e6ff7affaa0c0aa0d1bca45bd700226329d5059d3eb54f9dff` |
-| noq | 1.0.0 | `11f0c73794bfde94db01379c46990b9a773993fca2b61a66184ce148b7c7a187` |
-| noq-proto | 1.0.0 | `775be06b8d66c2c64db60140bf54dee8410f67b73c81cc1e1e32f11dfdaae501` |
-| noq-udp | 1.0.0 | `cd5a37756f168cf350d68a97c4f0158bdf3c76f10175123941569b09ab51f011` |
+| iroh | 1.1.0 | `329552fad4e46b5ccb4439d5635216f6289eec2c46f3fde4bc732d762694b9e5` |
+| noq | 1.2.0 | `f1e6c57353d26be91a242f0ec96073066c4481a03f6be874daafb18902394515` |
+| noq-proto | 1.2.0 | `9a46813e306c29c4f86357b6ffa39a8e1c97bb274b9a296a19a56d62e4111225` |
+| noq-udp | 1.2.0 | `b56d621ed2c1773b5356ab39cc68c819f8d0103f7493d8661c4a5f5f8ea55f40` |
 
-Iroh 1.0.0 uses NOQ for this path; the separate Quinn packages in the workspace
+Iroh 1.1.0 uses NOQ for this path; the separate Quinn packages in the workspace
 lock are not the selected Iroh transport implementation. Registry package
 `.cargo_vcs_info.json` maps Iroh to commit
-`6520cd6c9bacea15823c53a38267c40d754980fe` (`iroh/`) and noq-proto to
-`88b05460ce23985aa34f271c03f1b6c9db29a909` (`noq-proto/`). The following
+`fddf1a4ce29f92c6651eccff68fb366007b9be7d` (`iroh/`) and noq-proto to
+`a62dafd56ad9f90e759e0c3917176a5969871b2c` (`noq-proto/`). The following
 permalinks bind the reviewed source, rather than moving branch documentation:
 
-- [Iroh Incoming address, refusal, ignore, retry, and address-validation API](https://github.com/n0-computer/iroh/blob/6520cd6c9bacea15823c53a38267c40d754980fe/iroh/src/endpoint/connection.rs#L129-L215).
+- [Iroh Incoming address, refusal, ignore, retry, and address-validation API](https://github.com/n0-computer/iroh/blob/fddf1a4ce29f92c6651eccff68fb366007b9be7d/iroh/src/endpoint/connection.rs#L129-L215).
   `retry()` asks the client to retry with address validation; availability of this
   API does not establish that every caller enables retries or an application
   admission rate limit.
-- [Authenticated remote identity and negotiated ALPN after handshake](https://github.com/n0-computer/iroh/blob/6520cd6c9bacea15823c53a38267c40d754980fe/iroh/src/endpoint/connection.rs#L1064-L1080).
+- [Authenticated remote identity and negotiated ALPN after handshake](https://github.com/n0-computer/iroh/blob/fddf1a4ce29f92c6651eccff68fb366007b9be7d/iroh/src/endpoint/connection.rs#L1113-L1129).
   Remote identity comes from the TLS certificate, not the endpoint handoff.
-- [Iroh pending-incoming and byte-buffer configuration](https://github.com/n0-computer/iroh/blob/6520cd6c9bacea15823c53a38267c40d754980fe/iroh/src/endpoint/quic.rs#L650-L703).
-- [NOQ default pending/byte limits](https://github.com/n0-computer/noq/blob/88b05460ce23985aa34f271c03f1b6c9db29a909/noq-proto/src/config/mod.rs#L234-L259):
+- [Iroh pending-incoming and byte-buffer configuration](https://github.com/n0-computer/iroh/blob/fddf1a4ce29f92c6651eccff68fb366007b9be7d/iroh/src/endpoint/quic.rs#L650-L703).
+- [NOQ default pending/byte limits](https://github.com/n0-computer/noq/blob/a62dafd56ad9f90e759e0c3917176a5969871b2c/noq-proto/src/config/mod.rs#L234-L259):
   65,536 pending incoming attempts, 10 MiB per incoming buffer, and 100 MiB
   collectively. These are upstream defaults, not proof of Aspen-specific
   configured limits or a per-source rate.
-- [NOQ checked buffer bounds](https://github.com/n0-computer/noq/blob/88b05460ce23985aa34f271c03f1b6c9db29a909/noq-proto/src/endpoint.rs#L221-L237)
-  and [pending-attempt refusal](https://github.com/n0-computer/noq/blob/88b05460ce23985aa34f271c03f1b6c9db29a909/noq-proto/src/endpoint.rs#L698-L706).
-- [NOQ anti-amplification budget](https://github.com/n0-computer/noq/blob/88b05460ce23985aa34f271c03f1b6c9db29a909/noq-proto/src/connection/paths.rs#L420-L426)
+- [NOQ checked buffer bounds](https://github.com/n0-computer/noq/blob/a62dafd56ad9f90e759e0c3917176a5969871b2c/noq-proto/src/endpoint.rs#L221-L237)
+  and [saturated pending-attempt drop](https://github.com/n0-computer/noq/blob/a62dafd56ad9f90e759e0c3917176a5969871b2c/noq-proto/src/endpoint.rs#L457-L465).
+  Since NOQ 1.1.0 a saturated endpoint silently ignores a new Initial instead of
+  answering `CONNECTION_REFUSED`, so the remote sees a handshake timeout rather
+  than a refusal.
+- [NOQ anti-amplification budget](https://github.com/n0-computer/noq/blob/a62dafd56ad9f90e759e0c3917176a5969871b2c/noq-proto/src/connection/paths.rs#L406-L410)
   limits sending on an unvalidated path relative to received bytes. It does not
   meter repeated application authority resolution after authenticated connects.
 
