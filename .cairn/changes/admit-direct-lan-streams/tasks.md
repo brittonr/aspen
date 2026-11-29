@@ -15,7 +15,7 @@ The cancellation review on issue #15 reproduced a false `NotDelivered` after a p
 
 ## Verification (2026-11-29, two-host harness)
 
-Task 10 stays open: the two-host harness exists, but no two-host run has executed and the Kiln bridge and Cloud Hypervisor run are not started. The harness is the ignored `direct_stream_two_host_qualification` in `tests/directlanstreams.rs` (inventory category `two-host-lan`, environment-blocked), selected only by `MOLTEN_DIRECT_STREAM_TWO_HOST` settings; same-host cases are unchanged. It writes `run-manifest.preserves`/`.txt` into `evidence/two-host-<date>/`. The runbook for britton-desktop and aspen3 is in [docs/direct-lan-streaming.md](../../../docs/direct-lan-streaming.md#two-host-mode-and-runbook), which also replaces the stale Kiln Iroh 0.95.1 text (Kiln now pins 1.1.0; Aspen still locks 1.0.0).
+Task 10 stays open: the two-host harness exists, but no two-host run has executed and the Kiln bridge and Cloud Hypervisor run are not started. The harness is the ignored `direct_stream_two_host_qualification` in `tests/directlanstreams.rs` (inventory category `two-host-lan`, environment-blocked), selected only by `MOLTEN_DIRECT_STREAM_TWO_HOST` settings; same-host cases are unchanged. It writes `run-manifest.preserves`/`.txt` into `evidence/two-host-<date>/`. The runbook for britton-desktop and aspen3 is in [docs/direct-lan-streaming.md](../../../docs/direct-lan-streaming.md#two-host-mode-and-runbook), which also replaces the stale Kiln Iroh 0.95.1 text (Kiln now pins 1.1.0, and Aspen's lock is also Iroh 1.1.0).
 
 Checks run on leviathan through `aremote`/`anix`:
 
@@ -27,3 +27,36 @@ Checks run on leviathan through `aremote`/`anix`:
 - `nix build .#checks.x86_64-linux.ci-coverage-audit`: passed (41 script tests, ignored-test audit clean).
 
 Locally: `cargo fmt --all -- --check`, `python3 scripts/test_ci_coverage.py` (41 OK), `python3 scripts/ci-coverage.py --root . ignored-tests`, `scripts/evidence-publication-guard.py` and `scripts/check-doc-links.py` on the edited docs, and strict `cairn validate`.
+
+## Verification (2026-11-29, two-host run)
+
+Task 10 stays open. The two-host run executed and failed one of 16 cases, and the Kiln bridge and Cloud Hypervisor precopy run has not started.
+
+The run followed the [runbook](../../../docs/direct-lan-streaming.md#two-host-mode-and-runbook), with britton-desktop as listener and parent and aspen3 as client. It used the declared onix-core `aspen-direct-stream` firewall rule (onix-core `ad87c338`) and added no `nft` rules. Before the run, aspen3's eth0 still held the address in the settings.
+
+- Source: REV `7d1cbbb9f08895742bd7b82598a4148010e99913`. The test binary was built once on leviathan with `cargo test -p molten --test directlanstreams --no-run` and has BLAKE3 `df39b9b3c5f8082994a4367abd72e49cd41df68bb6c6e824072265f1cd5e5e39`. The copies on leviathan, britton-desktop and aspen3 hash the same.
+- Run id: `two-host-1795977673845-2144595`. Transport: `molten-iroh-direct-lan-stream-v1`, `direct-ip`, relay disabled, discovery disabled, explicit unicast bind, listener port 47923.
+- Listener (britton-desktop), as recorded in the manifest:
+  - EndpointId `972af07147638b380723794b5d2ff4a3ca75b7ab3339dc76860d39482724a9c3`
+  - host name `blake3:9c63ce5fbca93a49fa618f4285832968bff6d673669ff7706122dc6958edf270`
+  - machine id `blake3:69566f7b553e54f4ab6d8b7958f64bf88db42cf9a1904fddcb87c77ef00b6bd9`
+  - kernel 6.18.60
+  - address: `private-ipv4`, `blake3:b3364a1ade9adb76ac2d25c407bc3fb0bad6015fc4895497786215b8e035ac21`, port 47923
+- Client (aspen3), as recorded in the manifest:
+  - EndpointId `9d9548bc6ba7aecf2bdb90da7f9a203c93a1791ba14d3517cb025f12ea3e0222`
+  - host name `blake3:73f1a73140cd982e21d124f97e0089f920336076da56411d4f43cc7c8a65cffb`
+  - machine id `blake3:5ebaccf4dba4bb4918bfb5c6359575195fa1ad7b16ca9c8735dd6f5a33ec47bd`
+  - kernel 6.18.60
+  - address: `private-ipv4`, `blake3:4bbe4584006ec5e869d1ffe4fb4b6011f87e52edc742c3bac30aec623aaf5474`, ephemeral port
+- Cases (wall time in ms): 15 passed, 1 failed.
+  - Passed: positive (563), wrong-peer (707), stale (502), revoked (332), alpn (291), scope (377), over-bound (332), slow (669), disconnect (367), ack-loss (1052), restart (307), cancel (109), drain (89), concurrent (285), crossed-context (1).
+  - Failed: queue-saturation (16086). The listener role on britton-desktop exited 101 before writing its artifact. It panicked at `tests/fixtures/direct-lan-streams/role.rs:149` because its terminal was `Timeout` where `Clean` was expected. The 16086 ms wall time matches the case's 16000 ms `total_timeout_ms`. The parent was still waiting for the listener's `receiver-paused` marker (`placement/case.rs` `saturate`), so the listener's protected application never accepted the stream before the timeout. The parent never reached the producer-blocked check or the control probe. The manifest records the panic, and the case retains no evidence.
+  - The cause was not investigated further, and the case was not rerun.
+- Firewall counter: the declared rule (`iifname "enp13s0" ip saddr 192.168.1.0/24 udp dport 47923`) went from 0 packets / 0 bytes before the run to 13 packets / 15964 bytes after it, a delta of +13 packets / +15964 bytes. `nixos-fw` accepts established and related traffic before it jumps to `input-allow`, so the counter counts only packets that open new flows, not stream bytes.
+- Evidence: [two-host-20261129](evidence/two-host-20261129/) holds `run-manifest.preserves`, `run-manifest.txt` and each retained case's artifact index and native outputs, 34 files in all. `python3 scripts/evidence-publication-guard.py` on those 34 files scanned them with 0 rejected, so no redaction was needed.
+- Cleanup: the runtime keys, settings, log and binaries in `~/aspen-two-host` were removed from both hosts after the run.
+
+What remains for task 10:
+
+- Diagnose and fix the cross-host queue-saturation timeout, then rerun the two-host qualification at a fixed REV.
+- Run the Kiln bridge and Cloud Hypervisor precopy qualification.
