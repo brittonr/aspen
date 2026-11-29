@@ -42,7 +42,6 @@ const GOLDENS: &[(&str, &str)] = &[
     ("facet-stop.event3", "blake3:005a586c9a90822eabd9fc9a8cd08ecee5439748158ed44109334d6c64aa90a5"),
     ("facet-stop.receipt", "blake3:0d839941929ceb97caa0cdb27f3ada7ecda859e3b77aa253d428a99ccce6139c"),
     ("snapshot", "blake3:1fea5fa3d3a540c499dc447c796b32e72704c460d1f54365e4b9899d2ba6503d"),
-    ("snapshot-bytes", "blake3:1fea5fa3d3a540c499dc447c796b32e72704c460d1f54365e4b9899d2ba6503d"),
     ("exhausted.event0", "blake3:bd9c706ccd5e2cf26261077f248e44abc369fe3383357a21d354566b3875df54"),
     (
         "exhausted.reason",

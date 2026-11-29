@@ -62,7 +62,7 @@ pub struct DynamicOperationRecord<V = PackedValue> {
     pub value: V,
 }
 
-crate::value_carrier!(CompoundHandlerProfile {
+value_carrier!(CompoundHandlerProfile {
     profile_ref,
     profile,
     scope,
@@ -76,7 +76,7 @@ crate::value_carrier!(CompoundHandlerProfile {
     checks,
 });
 
-crate::value_carrier!(DynamicOperationRecord {
+value_carrier!(DynamicOperationRecord {
     record_ref,
     operation,
     adapter_ref,

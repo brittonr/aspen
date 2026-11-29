@@ -45,14 +45,3 @@ fn vat_fixture_refs_match_the_pre_extraction_capture() {
     let expected = PRE_EXTRACTION_REFS.map(|(label, reference)| (label, reference.to_owned()));
     assert_eq!(observed, expected);
 }
-
-// r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
-#[test]
-fn vat_fixture_refs_are_distinct_canonical_refs() {
-    let observed = observed_refs().expect("vat fixtures run");
-    let distinct = observed.iter().map(|(_, reference)| reference.as_str()).collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(distinct.len(), observed.len());
-    for (label, reference) in &observed {
-        assert!(crate::preserves_rail::validate_content_ref(reference).is_ok(), "{label} ref is not canonical");
-    }
-}

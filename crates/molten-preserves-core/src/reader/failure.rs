@@ -94,3 +94,44 @@ impl core::fmt::Display for DecodeError {
         }
     }
 }
+
+/// A strict canonical decode failure with the `molten` shell's established class and message.
+///
+/// Bytes no Preserves reader accepts are [`crate::fault::FailureKind::Preserves`] failures;
+/// parseable bytes that are not the canonical encoding of their value, or that exceed a limit, are
+/// [`crate::fault::FailureKind::InvalidHarness`] denials. The rail's `strict_canonical_decode` and
+/// the dataspace kernel's snapshot decoder both report a [`super::decode_canonical`] failure
+/// through this type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StrictDecodeError(pub DecodeError);
+
+impl From<DecodeError> for StrictDecodeError {
+    fn from(error: DecodeError) -> Self {
+        Self(error)
+    }
+}
+
+impl core::fmt::Display for StrictDecodeError {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let error = self.0;
+        match error.class() {
+            DecodeErrorClass::Malformed => write!(formatter, "malformed packed Preserves input: {error}"),
+            DecodeErrorClass::NonCanonical => write!(
+                formatter,
+                "strict canonical Preserves decode failed: input bytes differ from canonical re-encoding: {error}"
+            ),
+            DecodeErrorClass::Limit => write!(formatter, "strict canonical Preserves decode failed: {error}"),
+        }
+    }
+}
+
+impl core::error::Error for StrictDecodeError {}
+
+impl crate::fault::Classified for StrictDecodeError {
+    fn failure_kind(&self) -> crate::fault::FailureKind {
+        match self.0.class() {
+            DecodeErrorClass::Malformed => crate::fault::FailureKind::Preserves,
+            DecodeErrorClass::NonCanonical | DecodeErrorClass::Limit => crate::fault::FailureKind::InvalidHarness,
+        }
+    }
+}

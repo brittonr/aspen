@@ -125,7 +125,7 @@ pub struct HandleCleanupReceipt<V = PackedValue> {
     pub value: V,
 }
 
-crate::value_carrier!(HandlerBinding {
+value_carrier!(HandlerBinding {
     binding_ref,
     profile,
     scope,
@@ -141,7 +141,7 @@ crate::value_carrier!(HandlerBinding {
     checks,
 });
 
-crate::value_carrier!(EffectHandle {
+value_carrier!(EffectHandle {
     handle_ref,
     kind,
     scope,
@@ -159,7 +159,7 @@ crate::value_carrier!(EffectHandle {
     checks,
 });
 
-crate::value_carrier!(HandleCleanupReceipt {
+value_carrier!(HandleCleanupReceipt {
     receipt_ref,
     handle_ref,
     action,

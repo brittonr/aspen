@@ -32,6 +32,11 @@
 - `anix build -L .#checks.x86_64-linux.molten-resources-core-no-std .#checks.x86_64-linux.license-boundary`: both built.
 - `aremote 'cargo octet check --artifact-dir target/octet'`: zero findings in `crates/molten-resources-core`, `src/resources`, and `src/audit/parts/ast_grep/p001`.
 - `scripts/no-std-kernel-plans.sh --check` and `cairn validate --strict`: pass. `Cargo.lock` regenerated (no change beyond the Phase A package entry).
+- Review cleanup (2026-11-28, ReviewResources): `tests/laws/intake.rs` `admitted_resource_update_records_every_phase` now compares the update chain's commit-plan ref with the pinned `UPDATE_COMMIT_PLAN_REF`. It used to compare it with the kernel's own record builder. The value was captured from the pre-extraction root code at `054b09732`:
+  - `git archive 054b09732 | tar -x -C /tmp/aspen-resources-capture-054b09732`. The extracted tree got a scratch `git init`, so `aremote` can resolve it; this made no change to the Aspen repository.
+  - The throwaway test `src/resources/commit_plan_capture.rs` builds the same inputs as the kernel's `chain(ResourceOperation::Update)`. Refs are BLAKE3 of the labels through `preserves_rail::content_ref_from_bytes`.
+  - `aremote 'cargo test -p molten --lib print_update_commit_plan_ref -- --nocapture'`: 1 passed. Output: `CAPTURE pass true phases 8` and `CAPTURE commit_plan_ref Some("blake3:cdbfa50d7b2a45fd8a7482597f5dfd23000998f1c569185d6cfa854033c495f9")`. The tree was then deleted.
+  - `aremote 'cargo test -p molten-resources-core'`: 85 passed.
 
 ## Verification (2026-11-26, molten-evidence-proof-core)
 

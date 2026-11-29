@@ -43,19 +43,6 @@ pub mod shapes;
 pub mod teardown;
 pub mod vocabulary;
 
-compat_module!(actormap, ledger);
-compat_module!(authority, capability);
-compat_module!(cleanup, teardown);
-compat_module!(pattern, matcher);
-compat_module!(promise, eventual);
-compat_module!(promise_eval, settlement);
-compat_module!(receipt, attestation);
-compat_module!(record_pattern, shapes);
-compat_module!(refs, distance);
-compat_module!(snapshot_authority, custody);
-compat_module!(turn_transition, delta);
-compat_module!(visibility, observation);
-
 pub use attestation::RuntimePredicateReceipt;
 pub use capability::ObjectAuthorityResult;
 pub use capability::RightsAmplificationResult;

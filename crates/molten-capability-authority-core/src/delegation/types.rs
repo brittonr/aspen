@@ -81,7 +81,7 @@ pub struct AuthorityGrantCurrentness {
     pub diagnostics: Vec<String>,
 }
 
-crate::value_carrier!(Identity {
+value_carrier!(Identity {
     identity_ref,
     identity_type,
     id,
@@ -91,7 +91,7 @@ crate::value_carrier!(Identity {
     metadata_refs,
 });
 
-crate::value_carrier!(Context {
+value_carrier!(Context {
     context_ref,
     subject_ref,
     capabilities,
@@ -104,7 +104,7 @@ crate::value_carrier!(Context {
     evidence_refs,
 });
 
-crate::value_carrier!(Revocation {
+value_carrier!(Revocation {
     revocation_ref,
     target_kind,
     target_ref,
@@ -114,14 +114,14 @@ crate::value_carrier!(Revocation {
     evidence_refs,
 });
 
-crate::value_carrier!(Receipt {
+value_carrier!(Receipt {
     receipt_ref,
     operation,
     decision,
     context_ref,
 });
 
-crate::value_carrier!(LiveRef {
+value_carrier!(LiveRef {
     live_ref,
     context_ref,
     scope,

@@ -7,8 +7,6 @@ pub mod delegation;
 pub mod gates;
 pub mod records;
 
-compat_module!(basalt, delegation);
-
 pub use delegation::BasaltUcanAuthorityReceipt;
 pub use delegation::evaluate_basalt_request;
 pub use delegation::evaluate_basalt_ucan_authority;

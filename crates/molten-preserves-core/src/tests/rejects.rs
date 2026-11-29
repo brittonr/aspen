@@ -90,6 +90,35 @@ fn failures_are_classified() {
     assert_eq!(Failure::DepthExceeded { limit: 1 }.class(), crate::reader::failure::DecodeErrorClass::Limit);
 }
 
+fn strict_failure(bytes: &[u8]) -> (crate::fault::FailureKind, alloc::string::String) {
+    let error = crate::reader::failure::StrictDecodeError::from(super::support::decode(bytes).expect_err("denied"));
+    (crate::fault::Classified::failure_kind(&error), error.to_string())
+}
+
+// The expected messages are the texts of the rail's `strict_decode_failure` before it moved here.
+// r[verify molten.runtime_spine.no_std_preserves_packed_kernel]
+#[test]
+fn strict_failures_keep_the_shell_class_and_message() {
+    let malformed = (
+        crate::fault::FailureKind::Preserves,
+        "malformed packed Preserves input: packed input ends inside a value".into(),
+    );
+    assert_eq!(strict_failure(b"\xb1\x05a"), malformed);
+    let non_canonical = (
+        crate::fault::FailureKind::InvalidHarness,
+        "strict canonical Preserves decode failed: input bytes differ from canonical re-encoding: packed integer is \
+         not minimal"
+            .into(),
+    );
+    assert_eq!(strict_failure(b"\xb0\x02\x00\x01"), non_canonical);
+    let limit = (
+        crate::fault::FailureKind::InvalidHarness,
+        "strict canonical Preserves decode failed: packed input exceeds nesting depth 1024".into(),
+    );
+    let depth = usize::try_from(crate::reader::IN_MEMORY_MAX_DEPTH).expect("depth fits") + 1;
+    assert_eq!(strict_failure(&nested_sequences(depth)), limit);
+}
+
 fn nested_sequences(depth: usize) -> alloc::vec::Vec<u8> {
     let mut bytes = alloc::vec![crate::tags::SEQUENCE; depth];
     bytes.extend(core::iter::repeat_n(crate::tags::END, depth));

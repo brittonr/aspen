@@ -146,18 +146,9 @@ pub fn strict_canonical_decode(bytes: &[u8]) -> Result<StrictCanonicalDecode> {
     })
 }
 
-/// Keeps the established failure classes: bytes no Preserves reader accepts are `Preserves`
-/// errors; parseable bytes that are not the canonical encoding of their value are denials.
+/// Keeps the established failure classes through the kernel's shared `StrictDecodeError`: bytes no
+/// Preserves reader accepts are `Preserves` errors; parseable bytes that are not the canonical
+/// encoding of their value, or exceed a limit, are denials.
 fn strict_decode_failure(error: molten_preserves_core::reader::failure::DecodeError) -> MoltenError {
-    match error.class() {
-        molten_preserves_core::reader::failure::DecodeErrorClass::Malformed => {
-            MoltenError::Preserves(format!("malformed packed Preserves input: {error}"))
-        }
-        molten_preserves_core::reader::failure::DecodeErrorClass::NonCanonical => MoltenError::invalid_harness(format!(
-            "strict canonical Preserves decode failed: input bytes differ from canonical re-encoding: {error}"
-        )),
-        molten_preserves_core::reader::failure::DecodeErrorClass::Limit => {
-            MoltenError::invalid_harness(format!("strict canonical Preserves decode failed: {error}"))
-        }
-    }
+    MoltenError::from_kernel(molten_preserves_core::reader::failure::StrictDecodeError(error))
 }

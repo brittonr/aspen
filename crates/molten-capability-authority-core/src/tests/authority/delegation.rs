@@ -68,14 +68,41 @@ fn denial(result: crate::denial::Result<impl core::fmt::Debug>) -> String {
     result.expect_err("expected a denial").to_string()
 }
 
+/// The context of the parity table's `context` row (`src/authority/parity/authority.rs`).
+fn parity_context(capabilities: &[Capability], keys: &[String]) -> PackedValue {
+    context_value(ContextValueInput {
+        subject_ref: &test_ref("principal"),
+        capabilities,
+        delegation_refs: &test_refs("delegation"),
+        not_before: Some(2),
+        expires_at: Some(20),
+        revocation_refs: &test_refs("prior-revocation"),
+        key_refs: keys,
+        policy_refs: &test_refs("policy"),
+        evidence_refs: &test_refs("evidence"),
+    })
+    .expect("context value")
+}
+
+fn pinned(label: &str) -> &'static str {
+    let row = super::goldens::EXPECTED.iter().find(|(name, _)| *name == label);
+    row.map(|(_, reference)| *reference).unwrap_or_else(|| panic!("no pinned {label}"))
+}
+
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn context_round_trips_and_its_identity_is_its_canonical_bytes() {
-    let keys = test_refs("key");
-    let value = context(&keys);
+fn context_round_trips_and_its_identity_is_the_pinned_parity_ref() {
+    let mut capabilities = capabilities();
+    capabilities.push(Capability {
+        capability: "write:put".to_string(),
+        scope: "*".to_string(),
+        attenuation: "unattenuated".to_string(),
+    });
+    let keys = vec![test_ref("key-a"), test_ref("key-b")];
+    let value = parity_context(&capabilities, &keys);
     let parsed = parse_context(&value).expect("parse context");
-    assert_eq!(parsed.context_ref, canonical_hash(&value));
-    assert_eq!(parsed.capabilities, capabilities());
+    assert_eq!(parsed.context_ref, pinned("context"));
+    assert_eq!(parsed.capabilities, capabilities);
     assert_eq!(parsed.key_refs, keys);
     assert_eq!((parsed.not_before, parsed.expires_at), (Some(2), Some(20)));
     assert_eq!(parsed.value, value);

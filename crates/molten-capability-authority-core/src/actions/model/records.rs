@@ -134,7 +134,7 @@ pub struct EffectBindingReceipt<V = PackedValue> {
     pub value: V,
 }
 
-crate::value_carrier!(EffectManifest {
+value_carrier!(EffectManifest {
     manifest_ref,
     artifact_kind,
     artifact_ref,
@@ -145,7 +145,7 @@ crate::value_carrier!(EffectManifest {
     checks,
 });
 
-crate::value_carrier!(HandlerProfile {
+value_carrier!(HandlerProfile {
     profile_ref,
     profile,
     handler_binding_refs,
@@ -156,7 +156,7 @@ crate::value_carrier!(HandlerProfile {
     checks,
 });
 
-crate::value_carrier!(EffectRequest {
+value_carrier!(EffectRequest {
     request_ref,
     artifact_ref,
     effect_id,
@@ -168,7 +168,7 @@ crate::value_carrier!(EffectRequest {
     checks,
 });
 
-crate::value_carrier!(EffectResponse {
+value_carrier!(EffectResponse {
     response_ref,
     request_ref,
     decision,
@@ -178,7 +178,7 @@ crate::value_carrier!(EffectResponse {
     checks,
 });
 
-crate::value_carrier!(EffectBindingReceipt {
+value_carrier!(EffectBindingReceipt {
     receipt_ref,
     decision,
     manifest_ref,

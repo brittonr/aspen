@@ -7,8 +7,6 @@ pub mod command;
 pub mod events;
 pub mod records;
 
-compat_module!(step, command);
-
 pub use causality::RuntimeCauseIssue;
 pub use causality::RuntimeTurnCause;
 pub use causality::TaskReleaseReason;
