@@ -1,6 +1,7 @@
 //! Node service FSM transitions, denials and receipt parity.
 
 mod cases;
+mod goldens;
 mod parity;
 
 use super::*;

@@ -1,3 +1,4 @@
+// r[verify molten.resources.no_std_retention_and_resources_kernels]
 //! The destructive evidence record: encoding, missing-evidence diagnostics, and requester fallback.
 
 use super::*;

@@ -81,7 +81,8 @@ fn transition_cases() -> Vec<(&'static str, usize, IoValue)> {
         record("from", vec![string("declared")]),
         record("to", vec![string("flying")]),
     ]);
-    let unsorted = sequence(vec![string(cref(b"z")), string(cref(b"a"))]);
+    // `cref(b"a")` (`blake3:1776…`) sorts after `cref(b"z")` (`blake3:1104…`): a descending pair.
+    let unsorted = sequence(vec![string(cref(b"a")), string(cref(b"z"))]);
     let integer = |text| parse_text(text).expect("integer");
     vec![
         ("transition.schema", 0, string("wrong-schema")),

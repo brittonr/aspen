@@ -170,7 +170,8 @@ pub(crate) const LIFECYCLE_DENIALS: &[(&str, &str)] = &[
     ("transition.policy-item", "invalid harness artifact: expected string for policy"),
     ("transition.policy-not-sequence", "invalid harness artifact: expected sequence for policy"),
     ("transition.policy-set", "invalid harness artifact: expected sequence for policy"),
-    ("transition.policy-unsorted", "invalid harness artifact: lifecycle receipt transition ref mismatch"),
+    // The pre-extraction `validate_refs` text (`src/lifecycle/parts/mod/p002/body.rs` at 76f2efeb5).
+    ("transition.policy-unsorted", "invalid harness artifact: policy refs must be sorted and unique"),
     (
         "transition.schema",
         "invalid harness artifact: expected lifecycle transition schema molten.lifecycle.transition.v1, got wrong-schema",

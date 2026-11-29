@@ -12,13 +12,9 @@ pub(super) fn bundle_path(path: &str) -> crate::error::Result<crate::local_store
 
 /// `artifacts/<directory>/<ref>.preserves`.
 pub(super) fn artifact_path(directory: &str, reference: &str) -> crate::error::Result<crate::local_store::Locator> {
-    molten_retention_core::guard::require_ref(reference, "retention file ref")?;
-    let name = reference.replace(':', "_");
-    molten_preserves_core::bounded::ensure_count_at_most(name.len(), MAX_REF_FILE_NAME, "retention ref file name")?;
+    let name = super::super::stockroom::ref_file_name(reference)?;
     bundle_path(&format!("artifacts/{directory}/{name}.preserves"))
 }
-
-const MAX_REF_FILE_NAME: u64 = 128;
 
 /// Materializes `value` as Preserves text at `path`.
 pub(super) fn write_value(

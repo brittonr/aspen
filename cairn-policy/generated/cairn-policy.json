@@ -5935,6 +5935,13 @@
           },
           {
             "extensions": [
+              "rs"
+            ],
+            "root": "crates",
+            "source_kind": "rust_source"
+          },
+          {
+            "extensions": [
               "ncl"
             ],
             "root": "docs",

@@ -27,7 +27,8 @@ fn assert_denial(case: &str, transition: &PackedValue, receipt: &PackedValue, ex
 fn transition_cases() -> Vec<(&'static str, usize, PackedValue)> {
     let state =
         |to: &str| record("state", vec![record("from", vec![string("declared")]), record("to", vec![string(to)])]);
-    let unsorted = sequence(vec![string(cref(b"z")), string(cref(b"a"))]);
+    // `cref(b"a")` (`blake3:1776…`) sorts after `cref(b"z")` (`blake3:1104…`): a descending pair.
+    let unsorted = sequence(vec![string(cref(b"a")), string(cref(b"z"))]);
     vec![
         ("transition.schema", 0, string("wrong-schema")),
         ("transition.entity-arity", 1, record("entity", vec![string("actor")])),

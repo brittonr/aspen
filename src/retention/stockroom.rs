@@ -56,7 +56,9 @@ pub(super) fn ensure_store(root: &super::CapabilityRetentionRoot) -> crate::erro
     Ok(())
 }
 
-fn ref_file_name(reference: &str) -> crate::error::Result<String> {
+/// The file name of the artifact stored under `reference` (`:` becomes `_`), in the retention
+/// store and in an exported bundle.
+pub(super) fn ref_file_name(reference: &str) -> crate::error::Result<String> {
     molten_retention_core::guard::require_ref(reference, "retention file ref")?;
     let name = reference.replace(':', "_");
     molten_preserves_core::bounded::ensure_count_at_most(name.len(), MAX_REF_FILE_NAME, "retention ref file name")?;

@@ -2,9 +2,10 @@
 //!
 //! The decisions and canonical artifacts live in the `no_std` kernel `molten_retention_core`. This
 //! module is its shell: the capability-rooted store behind the kernel read port
-//! (`RetentionStore`), every write and its order, candidate bundle export and materialization,
-//! the Iroh live remote-clearance workflow, and the fixture. It re-exports the kernel types under
-//! their established names and keeps every entry point that takes a `Path` or an `IOValue`.
+//! (`molten_retention_core::port::Store`), every write and its order, candidate bundle export and
+//! materialization, the Iroh live remote-clearance workflow, and the fixture. It re-exports the
+//! kernel types under their established names and keeps every entry point that takes a `Path` or an
+//! `IOValue`.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 
 mod bridge;
@@ -60,7 +61,6 @@ pub use molten_retention_core::sweep::trail::GcAudit;
 pub use molten_retention_core::vocab::*;
 
 pub use self::bridge::ArtifactValue;
-pub use self::bridge::RetentionStore;
 pub use self::courier::dispatch::*;
 pub use self::courier::inputs::*;
 pub use self::courier::intake::*;

@@ -1240,6 +1240,7 @@ let WorkflowRequiredNonClaims = [
         evidence_sources = [
           { root = "src", source_kind = "rust_source", extensions = ["rs"] },
           { root = "tests", source_kind = "rust_source", extensions = ["rs"] },
+          { root = "crates", source_kind = "rust_source", extensions = ["rs"] },
           { root = "docs", source_kind = "nickel_source", extensions = ["ncl"] },
           { root = "scripts", source_kind = "tool_source", extensions = ["rs", "sh"] },
         ],
