@@ -1,7 +1,7 @@
 //! Digests computed by Cairn 0.2.1 itself (`cairn_core::canonical_json` and
 //! `cairn_core::canonical_json_hash` at `965591480848b144bd7e4e7288d3c17675f2ea31`), pinned so the
 //! mirror cannot drift. The scratch program and its output are recorded in
-//! `.cairn/changes/eliminate-self-certifying-evidence-gates/tasks.md`.
+//! `.cairn/archive/2026-11-29-eliminate-self-certifying-evidence-gates/tasks.md`.
 
 /// `(input, Cairn canonical JSON, Cairn canonical_json_hash)`.
 const CAIRN_VECTORS: &[(&str, &str, &str)] = &[

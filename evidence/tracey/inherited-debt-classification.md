@@ -9,16 +9,16 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 420 | `.cairn/specs/runtime-spine/spec.md` |
 | 370 | `.cairn/specs/testing-harness/spec.md` |
 | 207 | `.cairn/specs/evidence-gates/spec.md` |
-| 132 | `.cairn/specs/project/spec.md` |
+| 134 | `.cairn/specs/project/spec.md` |
 | 74 | `.cairn/specs/node-runtime/spec.md` |
 | 68 | `.cairn/specs/operator-workflow/spec.md` |
 | 55 | `.cairn/specs/authority-identity-revocation/spec.md` |
 | 54 | `.cairn/specs/peer-bootstrap-negotiation/spec.md` |
 | 51 | `.cairn/specs/local-executable-transcripts/spec.md` |
 | 50 | `.cairn/specs/plugin-host/spec.md` |
+| 47 | `.cairn/specs/consensus/spec.md` |
 | 47 | `.cairn/specs/content-addressed-chunk-store/spec.md` |
 | 46 | `.cairn/specs/catalog/spec.md` |
-| 46 | `.cairn/specs/consensus/spec.md` |
 | 43 | `.cairn/specs/world-commit/spec.md` |
 | 40 | `.cairn/specs/artifact-registry/spec.md` |
 | 39 | `.cairn/specs/confidentiality/spec.md` |
@@ -95,7 +95,7 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 341 | `testing` |
 | 141 | `runtime_spine` |
 | 111 | `evidence` |
-| 88 | `project` |
+| 90 | `project` |
 | 80 | `determinism` |
 | 69 | `retention` |
 | 48 | `modularity` |
@@ -108,8 +108,8 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 29 | `haskell_patterns` |
 | 28 | `choreography` |
 | 27 | `local_eval_cache` |
+| 26 | `consensus` |
 | 25 | `collaboration_scope` |
-| 25 | `consensus` |
 | 25 | `prod_ops` |
 | 24 | `node_runtime` |
 | 24 | `octet_gates` |

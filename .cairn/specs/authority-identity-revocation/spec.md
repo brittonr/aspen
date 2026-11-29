@@ -488,3 +488,11 @@ r[molten.authority.crypto_adapter_exact_verification_and_scoped_revocation] The 
 - GIVEN transport identity rotated from a file key to a `Tpm2Sealed` key and the old file key handle is revoked
 - WHEN `tpm2::Sealed::unseal` runs
 - THEN the new TPM2 key MUST remain usable while the revoked file key handle remains denied.
+
+### Requirement: Capability delegation, authority currentness, revocation, and effect envelopes live in a no_std kernel
+r[molten.authority.no_std_capability_authority_kernel] Capability tokens, claim selectors, delegation/attenuation, authority grant currentness, revocation cleanup, and effect-envelope validation MUST live in a `#![no_std]` + `alloc` crate (`molten-capability-authority-core`) built atop `molten-preserves-core`.
+
+#### Scenario: Authority admission and revocation evaluate under no_std
+- GIVEN a capability context, expected principal, current keys, and revocation records
+- WHEN `molten-capability-authority-core` evaluates admission under `#![no_std]`
+- THEN it MUST return deterministic canonical admission receipts without filesystem, network, or clock access.

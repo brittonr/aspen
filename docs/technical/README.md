@@ -236,9 +236,7 @@ Maintain dependency cohorts, purity boundaries, test authority, static audits, a
 
 Some articles identify differences between governing prose and the inspected implementation. These are source-review observations, not new policy exceptions or fixes. Follow the linked sources before depending on the disputed guarantee.
 
-Every discrepancy found between the implementation and a governing spec must be filed as a tracked Cairn defect change under `.cairn/changes/`, and the companion article must link to it. A companion-doc disclaimer alone does not track a defect. When the linked change is archived, update the link to its archive record, and remove the entry once the article no longer describes a discrepancy. Current discrepancies and their tracking changes:
-
-- [Local startup](operations/node-lifecycle-and-recovery.md) separates synthetic source-gate evidence from production requirements. Tracked by [`eliminate-self-certifying-evidence-gates`](../../.cairn/changes/eliminate-self-certifying-evidence-gates/proposal.md).
+Every discrepancy found between the implementation and a governing spec must be filed as a tracked Cairn defect change under `.cairn/changes/`, and the companion article must link to it. A companion-doc disclaimer alone does not track a defect. When the linked change is archived, update the link to its archive record, and remove the entry once the article no longer describes a discrepancy. No discrepancy is currently open.
 
 ## Documentation-only scope
 

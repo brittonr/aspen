@@ -42,14 +42,14 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3181,
-  referenced = 1208,
-  covered = 718,
-  uncovered = 2463,
+  requirements = 3196,
+  referenced = 1223,
+  covered = 730,
+  uncovered = 2466,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "efad5e6703836ac561f669880d804e74023b8ce944f094120235a4181daf3a2b",
+  uncovered_list_blake3 = "18397edc6d1f64d26442456da35a3f4a5a8c7e6068c1d8e5079b6910fef37f61",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -88,7 +88,16 @@ let metadata | BaselineMetadata = {
   # Archiving `close-ci-verification-blind-spots` then accepted four CI-accounting requirements (3,181); their
   # implementations and verifications live in `scripts/`, nextest profiles and flake checks, which never
   # discharge coverage, so all four entered the debt list (2,463) and are recorded as returned to debt in
-  # `evidence/tracey/2026-11-26-code-backed-coverage-corrections.ncl`.
+  # `evidence/tracey/2026-11-26-code-backed-coverage-corrections.ncl`. Archiving
+  # `extract-no-std-dataspace-authority-and-protocol-kernels`,
+  # `extract-no-std-retention-evidence-job-and-catalog-kernels`, `eliminate-self-certifying-evidence-gates` and
+  # `align-formal-models-architecture-and-governance-toolchains` then accepted fifteen requirements (3,196). The
+  # eight no_std kernel requirements and the four requirements of `eliminate-self-certifying-evidence-gates`
+  # carry compiled `impl` and `verify` markers, so covered rose to 730.
+  # `molten.consensus.production_raft_formal_model` (TLA+ and the `production-raft-model` flake check),
+  # `molten.project.real_module_encapsulation` and `molten.project.unified_governance_pins_and_defect_tracking`
+  # (scripts and flake checks) have none, so those three entered the debt list (2,466) and are recorded as
+  # returned to debt in the same corrections file.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

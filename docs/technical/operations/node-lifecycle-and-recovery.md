@@ -39,7 +39,7 @@ The [runbooks](../../production-operator-runbooks.md) require backup drills to b
 
 There is an important source boundary. Normal local startup loads the operator-selected `source-gate-trust.json` and admits the authenticated source binding of the executing candidate; the fabricated `synthetic_clean_octet_gate_receipt_for_tests()` receipt is compiled only into test targets. `molten dogfood local-node` has no authenticated Octet output, so it composes startup over an unqualified fixture gate whose startup receipt records `strict-octet-source-gate-bound` as failed. The production runbook requires current evidence for the exact reviewed source candidate and policy, so dogfood lifecycle success does not demonstrate fulfillment of that production requirement.
 
-This gap between dogfood startup evidence and the production source-gate requirement is tracked as a defect by the Cairn change [`eliminate-self-certifying-evidence-gates`](../../../.cairn/changes/eliminate-self-certifying-evidence-gates/proposal.md).
+The Cairn change [`eliminate-self-certifying-evidence-gates`](../../../.cairn/archive/2026-11-29-eliminate-self-certifying-evidence-gates/proposal.md), now archived, closed the gap between dogfood startup evidence and the production source-gate requirement: release promotion requires canonical Octet and Cairn receipts and denies output that lacks them. Local dogfood startup still binds the unqualified fixture gate described above, and its startup receipt records that gate as failed. That is the intended boundary of a local exercise, not an open defect.
 
 ## Verification and limits
 

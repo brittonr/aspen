@@ -5,7 +5,7 @@
     "crates",
     "tests"
   ],
-  "covered": 718,
+  "covered": 730,
   "cross_reference_roots": [
     "tools",
     "docs",
@@ -30,13 +30,13 @@
     "revision": "9842cc6453a00ed943a866549bb4307c8502d575",
     "uncovered": 1930
   },
-  "referenced": 1208,
+  "referenced": 1223,
   "requirement_root": ".cairn/specs",
-  "requirements": 3181,
+  "requirements": 3196,
   "scanner": "tools/tracey/inherited_debt_guard.rs",
   "schema": "molten.inherited-tracey-debt-baseline.v2",
   "uncompiled_marker_files": 0,
-  "uncovered": 2463,
+  "uncovered": 2466,
   "uncovered_list": "evidence/tracey/inherited-debt-baseline.txt",
-  "uncovered_list_blake3": "efad5e6703836ac561f669880d804e74023b8ce944f094120235a4181daf3a2b"
+  "uncovered_list_blake3": "18397edc6d1f64d26442456da35a3f4a5a8c7e6068c1d8e5079b6910fef37f61"
 }

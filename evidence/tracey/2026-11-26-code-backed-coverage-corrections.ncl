@@ -91,6 +91,18 @@ let corrections | Corrections = {
       requirement_id = "molten.testing.molten_core_hegel_properties",
       reason = "accepted when close-ci-verification-blind-spots was archived; the compiled Hegel suite carries the verify marker, but the presence audit that implements the requirement is scripts/ci-coverage.py hegel-coverage, whose markers do not discharge coverage",
     },
+    {
+      requirement_id = "molten.consensus.production_raft_formal_model",
+      reason = "accepted when align-formal-models-architecture-and-governance-toolchains was archived; implemented by the AspenRaft TLA+ specifications in verification/tla/ and verified by the production-raft-model flake check (nix/production-raft-model.nix: exhaustive baselines and single-guard mutants), and neither TLA+ sources, docs nor flake checks discharge coverage; no compiled Rust test model-checks production Raft",
+    },
+    {
+      requirement_id = "molten.project.real_module_encapsulation",
+      reason = "accepted when align-formal-models-architecture-and-governance-toolchains was archived; the config-only embed rule is implemented and verified by scripts/check-docs-embeds.py, scripts/test_check_docs_embeds.py and the docs-embed-hygiene flake check, and the shard conversions carry no requirement marker, so no compiled Rust source carries its impl and verify markers",
+    },
+    {
+      requirement_id = "molten.project.unified_governance_pins_and_defect_tracking",
+      reason = "accepted when align-formal-models-architecture-and-governance-toolchains was archived; implemented and verified by scripts/check-governance-pins.py, scripts/test_check_governance_pins.py and the governance-pins flake check, whose markers do not discharge coverage",
+    },
   ],
   non_claims = [
     "original-manifests-rewritten",

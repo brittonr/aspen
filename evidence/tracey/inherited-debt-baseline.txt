@@ -314,6 +314,7 @@ molten.consensus.membership_changes
 molten.consensus.observability
 molten.consensus.placement_admitted_member_preflight
 molten.consensus.policy_boundary
+molten.consensus.production_raft_formal_model
 molten.consensus.property_tests
 molten.consensus.recovery
 molten.consensus.scope
@@ -1474,6 +1475,7 @@ molten.project.policy_boundary.fresh_generated_policy
 molten.project.policy_boundary.layered_policy
 molten.project.policy_boundary.runtime_no_live_tooling
 molten.project.policy_boundary.tests
+molten.project.real_module_encapsulation
 molten.project.reproducible_dependencies.canonical_valence
 molten.project.reproducible_dependencies.contract
 molten.project.reproducible_dependencies.cross_repo_dependencies
@@ -1508,6 +1510,7 @@ molten.project.runtime_spine_tracey.non_claims
 molten.project.scaffold
 molten.project.scaffold.test
 molten.project.system_atlas.payloads_and_tracking
+molten.project.unified_governance_pins_and_defect_tracking
 molten.prolly.publication.tests
 molten.prolly_map.benchmark
 molten.prolly_map.verification
