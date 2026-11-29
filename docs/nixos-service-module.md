@@ -2,7 +2,9 @@
 
 The flake exports `nixosModules.molten` for one explicitly supported local
 profile: a bounded control-service loop on the loopback transport. It is not a
-WAN, consensus, actor-recovery, or production-readiness profile.
+WAN, consensus, actor-recovery, or production-readiness profile. The separate
+[`nixosModules.molten-coordination`](#live-raft-coordination-module) runs the
+live Raft coordination service of a static three-voter cohort beside it.
 
 ## Supported lifecycle
 
@@ -85,6 +87,69 @@ A downstream system that runs `molten` directly, such as an OnixOS service unit,
 
 Without trust, or with trust that does not authenticate the running executable, `node run` and `node serve` both perform source admission and exit non-zero before they write a startup receipt or lock.
 
+## Live Raft coordination module
+
+`nixosModules.molten-coordination` runs `molten reliability service` for one
+member of a static three-voter `molten.live-cohort.v1` cohort. It runs beside
+`services.molten`, never instead of it: coordination startup admits the node's
+startup source gate and reads the node daemon's current startup and health
+receipts in the same state root (`services.molten.stateDir`), so the module
+asserts that `services.molten` is enabled and that both use the same package.
+
+| Unit | Runs |
+| --- | --- |
+| `molten-cohort-keys.service` | Oneshot, as root. Copies the operator, probe and transport seeds into `keysDir` (`operator.key`, `probe.key`, `transport.key`, mode 0400) and the public manifest into `keysDir/public/keys.json`, all owned by `molten`. The sources may stay root-owned. |
+| `molten-coordination-authority.service` | Oneshot, as `molten`, after `molten.service`. Retires the root's previous grant-bound authority (`identity/coordination-{operator,policy,grant,probe}.json` and `coordination-bootstrap.preserves`), then runs `reliability live-authority --cohort --keys --node --out`, `reliability provision --state-root --operator-key --policy --grant --probe-key`, `reliability transport-key --state-root --key` (only when no transport key is installed; a different installed key fails the unit), installs or retires the production-admission selection, records the node's current health receipt with `node status --state-root`, and runs `reliability service init --state-root`. Seed copies are deleted from `/run/molten-artifacts/molten-coordination-authority`; `policy.json`, `grant.json` and `readiness-admission.json` remain there. |
+| `molten-coordination.service` | `reliability service serve --state-root`, stopped by `reliability service stop --state-root`, `Restart=on-failure`. It has the node unit's hardening (`ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, `RestrictAddressFamilies`, writes only the state root) and declared `MemoryMax=`, `TasksMax=` and `LimitNOFILE=`. It is `PartOf` the authority unit. |
+| `molten-coordination-renew.timer` | `renewOnCalendar` (daily, `Persistent=true`). Restarts the authority unit, which issues a fresh grant and then restarts a running coordination service on it. A stopped coordination service stays stopped. |
+
+Every authority start, including boot and renewal, lowers a fresh grant: the
+cohort caps a grant at 24 hours, `reliability provision` refuses to replace an
+installed authority, and `service init` refuses a bootstrap bound to another
+grant. The transport key and the Raft durable state are kept. If the authority
+unit fails after retiring the old grant, the coordination service cannot start:
+renewal fails closed. Grants run from issue time, so with the 24-hour maximum a
+late daily renewal can leave a member without a current grant for up to the
+timer's one-minute accuracy; the next renewal or a manual
+`systemctl restart molten-coordination-authority` recovers it.
+
+| Option | Meaning |
+| --- | --- |
+| `services.molten-coordination.enable` | Enable the coordination units. |
+| `services.molten-coordination.package` | Defaults to, and must equal, `services.molten.package`. |
+| `services.molten-coordination.member` | This host's member name in the cohort and in the key manifest. |
+| `services.molten-coordination.cohortFile` | The `molten.live-cohort.v1` document that every member and the controller lower identically. |
+| `services.molten-coordination.operatorKeyFile`, `probeKeyFile`, `transportKeyFile` | Absolute runtime paths of 32-byte Ed25519 seeds, each a JSON byte array. Nix path literals are refused so seeds never enter the store. |
+| `services.molten-coordination.publicKeysFile` | The cohort's `onixos.live-public-keys.v1` manifest. |
+| `services.molten-coordination.keysDir` | Assembled key directory under `/run`. Defaults to `/run/molten-cohort/keys`. |
+| `services.molten-coordination.productionAdmission.{environment,policyFile,environmentFile,approvalFile}` | All or none. When set, the authority unit installs `production-admission/{policy.preserves,environment.json,approval.json}` and then the `molten.production-admission-selection.v1` selection `production-admission.json` naming `environment`. When unset, it deletes any earlier selection, so the service keeps the bound production denial. The module only installs files; the service verifies the signed approval and decides. |
+| `services.molten-coordination.memoryMax`, `tasksMax`, `limitNOFILE` | Declared limits: `4G`, 1024 and 8192 by default. |
+| `services.molten-coordination.renewOnCalendar` | Renewal schedule. Defaults to `daily`. |
+
+The module opens no firewall port. A deployment opens each member's peer and
+client-bind UDP ports to the other members and its public endpoint to the
+controller. The coordination operator seed sits on every member, as in the
+campaign rail: it is coordination authority, not production approval.
+
+```nix
+{
+  imports = [
+    inputs.molten.nixosModules.molten
+    inputs.molten.nixosModules.molten-coordination
+  ];
+
+  services.molten-coordination = {
+    enable = true;
+    member = "aspen1";
+    cohortFile = ./cohort.json;
+    operatorKeyFile = "/run/secrets/vars/molten-cohort-operator/operator.key";
+    probeKeyFile = "/run/secrets/vars/molten-cohort-node/probe.key";
+    transportKeyFile = "/run/secrets/vars/molten-cohort-node/transport.key";
+    publicKeysFile = ./keys.json;
+  };
+}
+```
+
 ## Validation boundary
 
 `checks.x86_64-linux.molten-module-eval` consumes the public, system-independent
@@ -94,6 +159,24 @@ fixture consumes that same export. Evaluation does not prove a boot or service.
 The [external-consumer readback](../evidence/integrated-cutover-2026-11-16/public-module-consumer.json)
 also evaluates the example's exported module into a complete NixOS system
 derivation, separately from the retained VM execution below.
+
+`checks.x86_64-linux.molten-coordination-module-eval` evaluates
+`nixosModules.molten-coordination` beside `nixosModules.molten` into a complete
+NixOS system with and without a production-admission selection. It refuses a
+partial selection, a missing cohort or seed, a seed given as a Nix path
+literal, a key directory outside `/run`, a second package, an invalid member
+name and a disabled node service. It also checks the declared limits, the
+copied hardening, the unit dependencies and the daily timer.
+
+`checks.x86_64-linux.nixos-vm-molten-coordination` boots three VMs from one
+fixture cohort with the runtime-only guest binding, a build-local binding
+signature and build-generated cohort keys (operator decision 4's disposable
+campaign material). Every member must reach a quorum-ready
+`reliability service status`. The test then renews one member's grant and
+requires a different grant and quorum again, stops two voters and requires the
+third to lose readiness, and restarts them and requires quorum again. It is
+fixture execution on one KVM host: not operator trust, production admission,
+a multi-host claim or release evidence.
 
 The opt-in `apps.x86_64-linux.nixos-vm-molten-module` builds a NixOS VM test using the selected binding output. It boots the module, checks startup, restarts and stops the service, then checks absent, stale-binding, wrong-key and wrong-output trust, an altered executing binary, and a privately bind-mounted altered retained policy before new startup evidence. Its fixture signer stays root-only under `/var/lib/molten-trust-fixture`, outside the service state root; only the public trust selection is made accessible to the service. This VM-local signer does not establish independent operator selection. The VM rail is deliberately not a flake check because its cold closure is large.
 

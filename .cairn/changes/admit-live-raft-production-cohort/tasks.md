@@ -76,3 +76,24 @@ Do not substitute synthetic approvals, loopback evidence, or an in-process model
 - `anix build .#checks.x86_64-linux.consensus-production-admission-policy` and `.#checks.x86_64-linux.inherited-tracey-debt`: both built.
 - `cairn validate --strict`: passed.
 - `aremote 'cargo octet check --artifact-dir target/octet'` (default scope, every member, all targets): `Status: clean`, 0 findings, after the Octet repairs (the renames, `source/mod.rs`, the CLI folded into `deploying.rs`, full paths, and a bounded explicit stack for `canonical_json`). Re-run after those repairs: Clippy `--workspace --all-targets -D warnings` clean, 335 passed / 1 ignored on the wider lib filter, 2 cliharness, 49 `molten-coordination-core`, both `anix` checks built, strict Cairn valid.
+
+## Slice C: NixOS coordination module (2026-11-29)
+
+Slice C supports the Phase 3 deployment task. It does not complete any Phase 3 task, so no checkbox changes.
+
+- **Module.** `nix/modules/molten-coordination.nix`, exported as `nixosModules.molten-coordination`, runs beside `services.molten` on the same state root and package. It has four units:
+  - `molten-cohort-keys` (root oneshot);
+  - `molten-coordination-authority` (oneshot): `reliability live-authority`, `provision`, `transport-key`, `node status`, `service init`;
+  - `molten-coordination`: `reliability service serve`/`stop`, with declared `MemoryMax`/`TasksMax`/`LimitNOFILE` and the node unit's hardening;
+  - `molten-coordination-renew.timer` (daily).
+
+  Every CLI subcommand and flag was checked against `src/cli/ops/reliability/{mod,deploying,provisioning}.rs`. Production-admission files use slice B's state-root layout: `production-admission.json` plus `production-admission/{policy.preserves,environment.json,approval.json}`.
+- **Renewal finding.** `reliability provision` refuses to replace installed authority (`authority/storage.rs`), and `service init` refuses a bootstrap bound to another grant (`operator/control.rs`). Every authority start therefore retires the root's four `identity/coordination-*.json` files and `coordination-bootstrap.preserves` before it issues a fresh grant. The transport key and the Raft durable state are kept, and a different installed transport key fails the unit.
+- **Health finding.** Coordination admits the node's `health-receipt.preserves`, which only `molten node status` writes; `services.molten` never runs it. The authority unit runs `node status --state-root` before `service init`.
+- **Status finding (out-of-slice fix).** Cohort-lowered grants allow `probe` but never `status`, so `reliability service status` always failed with "coordination grant denies status". `src/reliability/service/operator/lifecycle.rs` now requires the grant operation `probe` for `status`, which `status` already checked internally. The test `lowered_grant_admits_every_lifecycle_command_and_status_only_as_a_probe` (`recipe/cohorttests.rs`) covers it.
+- `anix build .#checks.x86_64-linux.molten-coordination-module-eval`: built. It evaluates the module with and without a production-admission selection. It refuses partial selections, a missing cohort or seed, a seed given as a Nix path literal, `keysDir` outside `/run`, a second package, a disabled node and an invalid member name. It also checks the limits, the copied hardening, the dependencies, `PartOf` and the timer.
+- `aremote 'cargo test -p molten --lib -- reliability::service::recipe::cohorttests'`: 5 passed, including the new test.
+- `aremote 'cargo clippy -p molten --all-targets -- -D warnings'`: clean. `aremote 'cargo octet check --artifact-dir target/octet'` (workspace-metadata profile, every default-scope member): clean, 0 findings.
+- `anix build -L .#checks.x86_64-linux.nixos-vm-molten-coordination`: exit 0, test script 57.7 s. This is the VM check with 3 KVM guests, chosen over an eval-only check. Every member reached a quorum-ready `reliability service status`. The limits and copied hardening matched, the daily timer was active, and there was no production selection and no seed copy left. A renewal produced a different grant and quorum again. Stopping two voters made the third's status fail; restarting them restored quorum on all three. Two earlier runs failed: the first on the status and health findings above, the second on a `TimersCalendar` assertion in the test. The passing run's tree differs from this commit only by this line and the next.
+- `cairn validate --strict` and `cairn gate tasks admit-live-raft-production-cohort`: rc 0, PASS.
+- Docs: `docs/nixos-service-module.md` has a "Live Raft coordination module" section and validation paragraphs.
