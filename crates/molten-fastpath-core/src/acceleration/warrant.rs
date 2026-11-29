@@ -9,9 +9,10 @@
 //! source: it always denies. This kernel never fabricates a receipt.
 //!
 //! A receipted base is necessary, not sufficient: production acceleration also needs its own
-//! admission (benchmarks, operator approval, rollback), which is unimplemented, so
-//! [`crate::acceleration::compose::admit_acceleration`] denies every production selection whatever
-//! this port returns.
+//! verdict ([`crate::acceleration::verdict::decide_production`]: evidence, benchmark
+//! verdict, operator approval, rollback), and [`crate::acceleration::compose::admit_acceleration`]
+//! feeds that verdict none of them, so it denies every production selection whatever this port
+//! returns.
 
 /// What the port is asked: production admission of this exact base engine in this environment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

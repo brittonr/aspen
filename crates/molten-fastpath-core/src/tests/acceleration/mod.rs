@@ -1,6 +1,6 @@
 //! Tests of the acceleration descriptor, composite and service-profile admission,
 //! conflict-classifier contract, dual-path identity, evidence, fast acceptance, attempt collection,
-//! ordered recovery, and adaptive routing kernels.
+//! ordered recovery, adaptive routing, and production-verdict kernels.
 
 mod berth;
 mod charter;
@@ -12,3 +12,4 @@ mod kernels;
 mod ledger;
 mod recover;
 mod tether;
+mod verdict;

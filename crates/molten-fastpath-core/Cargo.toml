@@ -9,5 +9,10 @@ publish = false
 [lib]
 path = "src/lib.rs"
 
+[features]
+# Test-only: the experimental loopback harness selection of operator decision D1. No production
+# build enables it.
+test-fixtures = []
+
 [dev-dependencies]
 hegeltest = { git = "https://github.com/hegeldev/hegel-rust", rev = "ed949b8084595cb467e983747f1089e214965ac6", features = ["native"] }

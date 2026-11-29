@@ -50,6 +50,20 @@ fn request_for<'a>(base: &'a BaseIdentity) -> Request<'a> {
     }
 }
 
+/// Composite admission feeds the acceleration's own production verdict no descriptor ref,
+/// evidence, benchmark verdict, or operator approval, so it denies with those reasons plus `base`.
+fn unadmitted_production(base: Option<CompatibilityIssue>) -> AccelerationDecision {
+    let verdict = [
+        molten_fastpath_core::acceleration::verdict::ProductionIssue::EmptyDescriptorRef,
+        molten_fastpath_core::acceleration::verdict::ProductionIssue::EvidenceMissing,
+        molten_fastpath_core::acceleration::verdict::ProductionIssue::BenchmarkVerdictMissing,
+        molten_fastpath_core::acceleration::verdict::ProductionIssue::ApprovalMissing,
+    ];
+    AccelerationDecision::Denied(
+        verdict.into_iter().map(CompatibilityIssue::AccelerationProduction).chain(base).collect(),
+    )
+}
+
 // r[verify molten.consensus.fast_path_acceleration.production_admission]
 // r[verify molten.fabric_consistency.production_admission_consumers]
 #[test]
@@ -72,10 +86,7 @@ fn the_registered_port_denies_production_acceleration_today() {
     let production = super::fixtures::descriptor(&decision.descriptor_ref, SelectionMode::Production);
     assert_eq!(
         super::fixtures::admit(&production, &REGISTERED),
-        AccelerationDecision::Denied(vec![
-            CompatibilityIssue::AccelerationProductionUnadmitted,
-            CompatibilityIssue::BaseNotProductionAdmitted
-        ])
+        unadmitted_production(Some(CompatibilityIssue::BaseNotProductionAdmitted))
     );
     let simulation = super::fixtures::descriptor(&decision.descriptor_ref, SelectionMode::DeterministicSimulation);
     let simulated = super::fixtures::admit(&simulation, &REGISTERED);
@@ -95,8 +106,9 @@ fn a_decision_about_another_base_engine_is_no_receipt() {
     }
 }
 
-/// Task 16 of `add-consensus-fast-path-acceleration` (the acceleration's own production
-/// admission) does not exist, so a receipted base is necessary but never sufficient.
+/// The acceleration's own production verdict (task 16 of `add-consensus-fast-path-acceleration`)
+/// receives no evidence, benchmark verdict, or approval from composite admission, so a receipted
+/// base is necessary but never sufficient.
 // r[verify molten.consensus.fast_path_acceleration.production_admission]
 #[test]
 fn a_synthetic_admitted_decision_still_leaves_production_acceleration_denied() {
@@ -111,10 +123,7 @@ fn a_synthetic_admitted_decision_still_leaves_production_acceleration_denied() {
     assert_eq!(receipt.decision_ref, SYNTHETIC_DECISION_REF);
     assert_eq!(receipt.base, production.base);
     assert_eq!(receipt.environment_ref, ENVIRONMENT);
-    assert_eq!(
-        super::fixtures::admit(&production, &DecidedBy(admitted)),
-        AccelerationDecision::Denied(vec![CompatibilityIssue::AccelerationProductionUnadmitted])
-    );
+    assert_eq!(super::fixtures::admit(&production, &DecidedBy(admitted)), unadmitted_production(None));
 
     let elsewhere = DecidedBy(admitted_for("another-environment"));
     let repinned = super::fixtures::descriptor("blake3:another-descriptor", SelectionMode::Production);
@@ -124,10 +133,7 @@ fn a_synthetic_admitted_decision_still_leaves_production_acceleration_denied() {
     ] {
         assert_eq!(
             super::fixtures::admit(descriptor, port),
-            AccelerationDecision::Denied(vec![
-                CompatibilityIssue::AccelerationProductionUnadmitted,
-                CompatibilityIssue::BaseProductionReceiptMismatch
-            ])
+            unadmitted_production(Some(CompatibilityIssue::BaseProductionReceiptMismatch))
         );
     }
 }
