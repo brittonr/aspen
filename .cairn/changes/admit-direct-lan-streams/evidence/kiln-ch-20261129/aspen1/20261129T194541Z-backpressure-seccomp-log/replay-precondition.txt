@@ -1,0 +1,9 @@
+sock:
+total 0
+srw------- 1 brittonr brittonr 0 Nov 29 14:45 source.sock
+
+state:
+total 8
+-rw------- 1 brittonr brittonr  64 Nov 29 14:45 consumed-source-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630
+-rw------- 1 brittonr brittonr 422 Nov 29 14:46 outcome-source-461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630.json
+removed 'sock/source.sock'

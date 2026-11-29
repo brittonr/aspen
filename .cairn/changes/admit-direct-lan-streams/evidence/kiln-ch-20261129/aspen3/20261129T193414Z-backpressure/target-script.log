@@ -1,0 +1,1 @@
+/tmp/kbq-scripts/target.sh: line 21: 3358485 Bad system call            (core dumped) "$CH" --api-socket path="$Q/${P}api.sock" > "$Q/${P}vmm.log" 2>&1

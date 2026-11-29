@@ -1,0 +1,1 @@
+/tmp/kbq-scripts/target.sh: line 20: 3339551 Killed                     "$BRIDGE" target --plan "$Q/plan.json" --expectation "$Q/expectation.json" --key "$Q/keys/host.key" --bind <private-ip>:$PORT --handoff "$Q/handoff.preserves" --state "$Q/state" --evidence "$Q/evidence" --vmm-pid $VMMPID --vmm-binary "$CH" > "$Q/${P}bridge.log" 2>&1

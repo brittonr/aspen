@@ -1,0 +1,2 @@
+[2026-11-29T19:35:57Z ERROR ch_remote] Error opening HTTP socket: Connection refused (os error 111)
+info exit=1

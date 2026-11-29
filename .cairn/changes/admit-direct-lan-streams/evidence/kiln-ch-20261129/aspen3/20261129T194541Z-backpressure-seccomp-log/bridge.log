@@ -1,0 +1,3 @@
+READY handoff=/tmp/kbq-20261129T194541Z-backpressure-seccomp-log/handoff.preserves
+target 461a2bdba2ef0ae2ca230fee0d02096c11cace9999e20779d02710abba695630 verdict=delivered
+bridge exit=0

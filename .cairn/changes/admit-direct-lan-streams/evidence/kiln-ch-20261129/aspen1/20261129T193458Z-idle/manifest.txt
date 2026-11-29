@@ -1,0 +1,18 @@
+run=20261129T193458Z-idle case=idle kiln=e03ae5e0d+bridge-repin(diff-b3=42b7bdaef56308a30e1449e22f02a8b1dd4e077095ccb038b2b7cddab1537795) molten=7d1cbbb9f08895742bd7b82598a4148010e99913
+aspen1
+Linux aspen1 7.3.0 #1-NixOS SMP PREEMPT_DYNAMIC @1792365298 x86_64 GNU/Linux
+model name	: AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+microcode	: 0xb700037
+cpuid-cpu0-1-r-b3=927c7f15eab4aeaa2f1a2a95b8fc6c57139dc2b9eae6edb3917d988f815fd0e9
+lo               UNKNOWN        127.0.0.1/8 
+enp191s0         UP             <private-ip>/24 
+docker0          UP             <private-ip>/24 
+tailscale0       UNKNOWN        <private-ip>/32 
+bridge-out=/nix/store/c233j5dhbfssdb8lpdv5zk6r7wa3zk9b-kiln-migration-bridge-0.1.0
+bridge-closure-b3=810f51a94a6f040bb8a61890eb3a0a76d4cb9bcc8f799b042caecf82a495be4e
+7993f3f7efe6c5bad3310867ac73ab41cf2a052d4412cae060b3e03844e13e8d  /nix/store/pn7pp97wzvnp2awss31j5gna11a89n8q-cloud-hypervisor-54.0/bin/cloud-hypervisor
+54041b5e5dae2e822f3c69203c202a5d146008564844f0ca04a01ce5ab99600c  /nix/store/pn7pp97wzvnp2awss31j5gna11a89n8q-cloud-hypervisor-54.0/bin/ch-remote
+82b233c0997f2fa73413cc5a536b5380734e2225dc3adcf3fcb9bf1aa52d6ede  /nix/store/pjs9qkhq8vagpfwhb4l0ybrjpms3gi9s-kiln-lattice-worker-guest/vmlinux
+57e96922fa6737d813e68a9975e390e52398d8c23ffb1804ee681176f163ad34  /nix/store/wfzb8vxv3jxplkdz9jaa5rjq0cv750rl-kiln-lattice-worker-initrd/initrd
+cloud-hypervisor v54.0.0
+Sun Nov 29 07:35:39 PM UTC 2026

@@ -1,0 +1,1 @@
+2026-11-29T14:46:08.436975-05:00 aspen3 kernel: audit: type=1326 audit(1795981568.433:2): auid=1555 uid=1555 gid=998 ses=19951 subj=unconfined pid=3499534 comm="migrate-receive" exe="/nix/store/pn7pp97wzvnp2awss31j5gna11a89n8q-cloud-hypervisor-54.0/bin/cloud-hypervisor" sig=0 arch=c000003e syscall=219 compat=0 ip=0x7096e7d47472 code=0x7ffc0000

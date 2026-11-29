@@ -1,0 +1,2 @@
+KILN_MICROVM_REQUIRED=1: VMM process 3380407 runs /nix/store/khp7klnw72ax5qxhlf2g884cplvvg4w6-uutils-coreutils-0.12.0/bin/coreutils, not /nix/store/pn7pp97wzvnp2awss31j5gna11a89n8q-cloud-hypervisor-54.0/bin/cloud-hypervisor
+bridge exit=1

@@ -1,0 +1,1 @@
+cloud-hypervisor:  42.360645s: <vmm> ERROR:vmm/src/lib.rs:2241 -- Migration failed: Failed to send migratable component snapshot: Error transferring memory to socket: Guest memory error: Broken pipe (os error 32)

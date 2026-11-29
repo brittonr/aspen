@@ -1,0 +1,26 @@
+Sun Nov 29 07:27:38 PM UTC 2026
+aspen1
+Linux aspen1 7.3.0 #1-NixOS SMP PREEMPT_DYNAMIC @1792365298 x86_64 GNU/Linux
+7.3.0
+microcode	: 0xb700037
+model name	: AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+2: enp191s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq state UP group default qlen 1000
+    altname enx9cbf0d00e4c2
+    inet <private-ip>/24 brd <private-ip> scope global dynamic noprefixroute enp191s0
+       valid_lft 49740sec preferred_lft 49740sec
+5: docker0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 0
+    inet <private-ip>/24 brd <private-ip> scope global docker0
+       valid_lft forever preferred_lft forever
+8: tailscale0: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1280 qdisc fq state UNKNOWN group default qlen 500
+    inet <private-ip>/32 scope global tailscale0
+       valid_lft forever preferred_lft forever
+crw-rw-rw- 1 root kvm 10, 232 Nov 29 11:39 /dev/kvm
+uid=1555(brittonr) gid=998(brittonr) groups=998(brittonr),1(wheel),6(disk),17(audio),26(video),27(dialout),57(networkmanager),131(docker),174(input),302(kvm)
+cloud-hypervisor v54.0.0
+cpuid-1-b3=f8f1fef1dd477fd5eff396589dfe45aff020c0d657e1d1397c7796bc2fda6fcc
+cpuid-1-r-b3=04460332b14d307bfda928d016135e3cace14b281674d34bd4d371084b3fb9b5
+cpuinfo-flags-b3=b7ab81b192f77f159356d9d307ef0e5f94d790b44c0a24048b5fa2429485b0ef
+Y

@@ -1,0 +1,25 @@
+Aspen copy of Kiln .cairn/changes/carry-ch-migration-over-aspen-direct/evidence/two-host-20261129/
+(Kiln base e03ae5e058cfb8ad78fd9a88ad4f5647f5f0bc47 + bridge repin to Molten 7d1cbbb9f08895742bd7b82598a4148010e99913;
+ bridge /nix/store/c233j5dhbfssdb8lpdv5zk6r7wa3zk9b-kiln-migration-bridge-0.1.0, closure b3 810f51a94a6f040bb8a61890eb3a0a76d4cb9bcc8f799b042caecf82a495be4e).
+Redacted per CONTRIBUTING.md 'Publishing evidence': private and tailnet IPv4 -> <private-ip>, machine host names -> <host>.
+The Kiln copy is unredacted (source aspen1 LAN, target aspen3 LAN:47923).
+Removed (canonical binaries carrying the target bind address; redacting them would change their bytes):
+  aspen1/20261129T192834Z-positive/handoff.preserves
+  aspen1/20261129T192952Z-wrong-peer/handoff.preserves
+  aspen1/20261129T193205Z-cancel/handoff.preserves
+  aspen1/20261129T193233Z-reset/handoff.preserves
+  aspen1/20261129T193321Z-revocation/handoff.preserves
+  aspen1/20261129T193414Z-backpressure/handoff.preserves
+  aspen1/20261129T193458Z-idle/handoff.preserves
+  aspen1/20261129T194541Z-backpressure-seccomp-log/handoff.preserves
+  aspen1/20261129T194541Z-backpressure-seccomp-log/replay-handoff.preserves
+  aspen3/20261129T192834Z-positive/handoff.preserves
+  aspen3/20261129T192952Z-wrong-peer/handoff.preserves
+  aspen3/20261129T193205Z-cancel/handoff.preserves
+  aspen3/20261129T193233Z-reset/handoff.preserves
+  aspen3/20261129T193321Z-revocation/handoff.preserves
+  aspen3/20261129T193414Z-backpressure/handoff.preserves
+  aspen3/20261129T193458Z-idle/handoff.preserves
+  aspen3/20261129T194541Z-backpressure-seccomp-log/handoff.preserves
+  aspen3/20261129T194541Z-backpressure-seccomp-log/replay-handoff.preserves
+Every *-evidence.preserves and *-outcome.json is byte-identical to the Kiln copy, so evidence_ref digests still verify.

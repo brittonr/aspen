@@ -7,9 +7,9 @@
 - [x] [serial] Document selected consumer/runtime handoff and external qualification prerequisites. r[molten.fabric_transport.direct_lan] r[molten.fabric_transport.direct_stream_bounds]
 - [x] [serial] Parent runs focused tests, source gates and strict lifecycle validation after integration. r[molten.fabric_transport.direct_lan] r[molten.fabric_transport.receive_gate] r[molten.fabric_transport.direct_stream_bounds]
 - [x] [serial] Qualify cancellation, deadline and dropped-future boundaries with independently observed protected effects, cleanup and replay fencing; repair any incorrect non-delivery classification. r[molten.fabric_transport.direct_stream_bounds]
-- [ ] [serial] Execute actual two-host and exact Kiln/Cloud Hypervisor qualification when target/cohort is supplied. r[molten.fabric_transport.direct_stream_bounds]
+- [x] [serial] Execute actual two-host and exact Kiln/Cloud Hypervisor qualification when target/cohort is supplied. r[molten.fabric_transport.direct_stream_bounds]
 
-The repaired parent selection passed 15 direct-stream cases and nine workspace controls. The [earlier complete workspace execution](../../../evidence/integrated-cutover-2026-11-16/earlier-checks.json) and [final ordered source checks](../../../evidence/integrated-cutover-2026-11-16/checks.json) retain their distinct stages, including the earlier failed and later repaired Clippy result. No two-host/Kiln/Cloud Hypervisor execution is asserted; that final task stays open.
+The repaired parent selection passed 15 direct-stream cases and nine workspace controls. The [earlier complete workspace execution](../../../evidence/integrated-cutover-2026-11-16/earlier-checks.json) and [final ordered source checks](../../../evidence/integrated-cutover-2026-11-16/checks.json) retain their distinct stages, including the earlier failed and later repaired Clippy result. No two-host/Kiln/Cloud Hypervisor execution was asserted then; the final task stayed open until the 2026-11-29 runs below.
 
 The cancellation review on issue #15 reproduced a false `NotDelivered` after a protected open wrote to its peer and was then cancelled ([before-fix observation](evidence/cancellation-20261117/reproduction.json)). The operation now marks entry into `open` before awaiting it. The 2026-11-17 parent run passed 44 direct-stream tests, 25 transport library tests including the registered-request drop test, the protected-port doc test, Clippy and a clean Octet workspace check; its [retained barrier observations](evidence/cancellation-20261117/checks.json) are same-host loopback evidence only.
 
@@ -104,4 +104,18 @@ Checks run on leviathan through `aremote` at the final source:
 
 Locally: `cargo fmt --all -- --check`, `python3 scripts/ci-coverage.py --root . ignored-tests` (exit 0; no `#[ignore]` added), `scripts/check-doc-links.py` and `scripts/evidence-publication-guard.py` on the edited doc and the new evidence.
 
-What remains for task 10: the two-host qualification now passes, and the Kiln bridge and Cloud Hypervisor precopy qualification is still to run. Task 10 stays unchecked until both are done.
+## Verification (2026-11-29, Kiln Cloud Hypervisor half)
+
+Kiln's `kiln-migration-bridge` carried a Cloud Hypervisor v54.0.0 precopy migration from aspen1 to aspen3 over this profile on UDP 47923, through the same onix-core `aspen-direct-stream` rule. The [run manifest](evidence/kiln-ch-20261129/run-manifest.json) and every case are under [kiln-ch-20261129](evidence/kiln-ch-20261129/).
+
+- Source: Kiln `e03ae5e0` plus the bridge repin to Molten `7d1cbbb9f08895742bd7b82598a4148010e99913`, since committed as Kiln `b46c8831` (main `7792a0d1`). The bridge lock keeps Iroh 1.1.0 and NOQ 1.2.0. The manifest names the bridge closure, the Cloud Hypervisor binary BLAKE3 and version, and the guest kernel and initrd BLAKE3.
+- Same Aspen code: `git diff 7d1cbbb9f 595645f0e -- src crates Cargo.toml Cargo.lock flake.nix flake.lock` is empty, so this run and the two-host harness run above exercise the same direct-stream product code.
+- Hosts: aspen1 (kernel 7.3.0) is the source and aspen3 (6.18.60) the target; both are Ryzen AI MAX+ 395 with microcode `0xb700037`. Their cpu0 CPUID dumps are byte-identical, which is a host observation, not KVM's supported set. aspen1's clock was 7.3 s behind with NTP unsynchronized.
+- Positive: both bridges exited 0 with `delivered`, `clean` and `direct-ip`; 805,347,678 bytes went from source to target and 256 back; the destination was `Paused` and never resumed; each evidence file hashes to its `evidence_ref`, with distinct actual peers.
+- Faults: cancellation, reset, revocation, idle bound, wrong peer and wrong VMM matched Kiln's table on the first pass.
+  - Replay: the first attempt reused the evidence directory and tested its create-only guard instead; its files are kept and labelled so. The rerun, with the consumed state and a fresh evidence directory, refused on both sides with exit 2 (`denied`) and 0 bytes.
+  - Backpressure: with seccomp on, the destination VMM was killed by its own filter (SIGSYS on `restart_syscall`) after SIGSTOP and SIGCONT, so a stopped Cloud Hypervisor v54 VMM cannot resume; that run is kept as a finding. The rerun with `--seccomp log` on the destination VMM only, disclosed in the manifest, delivered with both bridges exiting 0 and the destination `Paused`.
+- Firewall: aspen3's rule counter rose from 0 to 8, one per run that reached the network; aspen1's stayed at 0 because the source binds an ephemeral port.
+- Evidence: private keys and handoffs are left out and private addresses redacted; the evidence and outcome files are byte-identical to Kiln's copy. The publication guard scanned 555 files and rejected none.
+
+Task 10 is complete: the two-host harness passed 16 of 16 at `595645f0e` and the Kiln bridge run passed its positive case and all nine fault cases. Neither run claims destination resume, placement, downtime, live migration, restore compatibility across the two kernels, relay, WAN or NAT behaviour, and the backpressure case ran with relaxed destination seccomp.
