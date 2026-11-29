@@ -15,11 +15,11 @@ struct Identified {
     plan: chaoscontrol_smr::SmrWorkloadPlan,
     profile_ref: String,
     trust_ref: String,
-    closure: identity::MeasuredClosure,
+    closure: identity::DeclaredSources,
 }
 
-/// Signatures under the supplied key, the bundle's claims and profiles, the trust record, the
-/// measured closure, and the declared and re-measured artifacts.
+/// Signatures under the policy's key, the bundle's claims and profiles, the trust record, the
+/// declared-source binding to the expected closure, and the declared and re-measured artifacts.
 fn identify(expected: &ExpectedGuestExecution, inputs: &GuestInputs) -> Result<Identified, ImportIssue> {
     let (plan, profile_ref) = policy(expected)?;
     let key = sshsig::public_key(&expected.campaign_public_key)?;
@@ -39,7 +39,7 @@ fn identify(expected: &ExpectedGuestExecution, inputs: &GuestInputs) -> Result<I
     if trust_ref != bundle.trust_ref {
         return Err(ImportIssue::Trust);
     }
-    let closure = identity::expected_closure(expected, inputs, &sources)?;
+    let closure = identity::declared_sources(expected, inputs, &sources)?;
     if identity::execution_ref(&bundle.artifacts)? != bundle.execution_ref {
         return Err(ImportIssue::Artifact);
     }

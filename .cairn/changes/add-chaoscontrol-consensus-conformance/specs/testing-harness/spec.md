@@ -27,14 +27,20 @@ r[molten.testing.chaoscontrol_smr_evidence] Molten MUST validate external produc
 - THEN it rejects the effect claim or classifies the evidence as incomplete.
 
 #### Scenario: Signed guest-execution bundle imports under disposable trust
-- GIVEN a ChaosControl guest-execution bundle signed by its campaign key, an independently supplied campaign key and disposable experimental trust record, and the expected measured Molten guest closure
+- GIVEN a ChaosControl guest-execution bundle signed by its campaign key, a policy that names that disposable campaign key and its experimental trust record, and the expected measured Molten guest closure
 - WHEN offline guest import runs
 - THEN Molten emits a canonical guest-execution receipt that retains its inputs, its verdict and replay class, and its non-claims, and grants no authority.
+- AND the receipt records the closure check as a declared-source binding that does not measure the booted guest image, and does not claim that the policy's key came from anywhere but the campaign itself.
 
-#### Scenario: Guest bundle ran a different closure or was tampered
-- GIVEN a guest bundle whose signature, key class, guest executable, drains, profile, verdict, replay class or claim differs from the supplied expectation
+#### Scenario: Guest bundle declares a different closure or was tampered
+- GIVEN a guest bundle whose signature, key class, declared guest executable, drains, profile, verdict, replay class or claim differs from the supplied expectation
 - WHEN offline guest import runs
 - THEN it rejects the bundle with the typed reason and writes no receipt.
+
+#### Scenario: Replay class outside ChaosControl's rules
+- GIVEN a replay verdict whose class is not one of ChaosControl's replay classes, or whose class disagrees with the signed replay (reproduced over a passing run, `no_bug_found` over a failing run, or a divergence the signed replay does not bear out)
+- WHEN offline guest import runs
+- THEN it rejects the bundle as `replay` and writes no receipt.
 
 ### Requirement: Simulation and VM claims remain separate
 r[molten.testing.chaoscontrol_smr_claim_boundary] Molten MAY share operation corpora, invariant identifiers, and expected failure classes across whole-system simulation and ChaosControl. It MUST retain distinct evidence profiles. Neither profile MAY substitute for the other or grant authority, security, deployment, or release eligibility.

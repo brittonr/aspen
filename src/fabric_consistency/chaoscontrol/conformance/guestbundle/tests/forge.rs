@@ -107,9 +107,7 @@ impl Forger {
         });
     }
 
-    /// Recompute the producer cohort and history refs over the current members, as a producer
-    /// signing a coherent bundle would.
-    pub fn rehistory(&mut self) {
+    fn recompute(&self) -> super::super::chain::Recomputed {
         let expected: ExpectedGuestExecution = serde_json::from_str(&self.inputs.expected).unwrap();
         let plan = chaoscontrol_smr::admit_profile(&expected.workload).unwrap();
         let bundle = self.bundle_value();
@@ -124,12 +122,44 @@ impl Forger {
             records: &records,
             drains: &drains,
         };
-        let (recomputed, _) = super::super::chain::recompute(&expected, &plan, &retained).unwrap();
+        super::super::chain::recompute(&expected, &plan, &retained).unwrap().0
+    }
+
+    /// Recompute the producer cohort and history refs over the current members, as a producer
+    /// signing a coherent bundle would.
+    pub fn rehistory(&mut self) {
+        let recomputed = self.recompute();
         let history_ref = chaoscontrol_smr::history_report_ref(&recomputed.history).unwrap();
         self.bundle(|bundle| {
             bundle.cohort_ref = recomputed.cohort_ref;
             bundle.history_ref = history_ref;
         });
+    }
+
+    /// The outcome the signed bundle binds: its verdict and the recomputed violation keys, as
+    /// ChaosControl's replay verdict writes it.
+    pub fn signed_outcome(&self) -> serde_json::Value {
+        let violations = self
+            .recompute()
+            .history
+            .violations
+            .into_iter()
+            .map(|violation| super::super::ViolationKey {
+                class: violation.class,
+                replica_id: violation.replica_id,
+            })
+            .collect();
+        let outcome = super::super::ReplayOutcome::Verdict {
+            verdict: self.bundle_value().verdict,
+            violations,
+        };
+        serde_json::to_value(outcome).unwrap()
+    }
+
+    /// The number of observation records the signed bundle binds.
+    pub fn signed_observations(&self) -> u64 {
+        let records: Vec<serde_json::Value> = serde_json::from_str(&self.inputs.members["observations"]).unwrap();
+        u64::try_from(records.len()).unwrap()
     }
 
     pub fn import(&self) -> Result<ImportedGuest, ImportIssue> {

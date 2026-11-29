@@ -125,18 +125,19 @@ repeatability across replays is not claimed because the guest reads a host-advan
 Guest bundles enter Molten through a second, explicit evidence class,
 `conformance::guestbundle`, beside the unchanged instrumentation importer. The instrumentation
 importer still denies the guest-execution class. The pure core takes raw bytes the shell read and
-an independently supplied policy (`molten.chaoscontrol-expected-guest-execution.v1`). It checks,
-in order:
+a policy supplied apart from the bundle (`molten.chaoscontrol-expected-guest-execution.v1`). It
+checks, in order:
 
 - producer identity: the mirrored bundle format of ChaosControl `2fc7bb08` and its
   `guest-execution-bundle` tool, with the tool's build revision recorded as an operator input;
 - the claim, which must be exactly `bounded-guest-observations`;
-- the trust record and bundle `SSHSIG` signatures, under the supplied campaign key;
+- the trust record and bundle `SSHSIG` signatures, under the policy's campaign key;
 - the trust record: key class `disposable-experimental` and its trust non-claims;
 - the bundle's guest-execution class and full producer non-claim set;
 - the protocol, workload and boundary refs;
-- the measured Molten closure: the signed `manifest.json` must hash to the expected manifest ref,
-  and every guest source must name its executable and source refs;
+- a declared-source binding to the measured Molten closure: the signed `manifest.json` must hash
+  to the expected manifest ref, and every guest source the signed bundle declares must name its
+  executable and source refs. Nothing measures the booted guest image against the closure;
 - the declared artifacts and execution ref, with the interpreted members re-measured;
 - observer completeness: lossless mode, zero dropped events and rejections, one final drain per
   participant;
@@ -144,13 +145,20 @@ in order:
 - the producer's guest history, recomputed;
 - Molten's own Phase 1 chain rules over the same records;
 - the verdict, which both oracles and the policy must agree on;
-- the replay class, rechecked against the signed replay run.
+- the replay class, decoded as ChaosControl's closed set and held to its rules over the signed
+  replay run: `snapshot_backed_reproduced` needs a failing run re-derived without divergence,
+  `no_bug_found` a passing one, and `snapshot_backed_not_reproduced` a divergence the signed
+  replay bears out. The other classes never describe a cohort replay and are denied.
 
 The canonical receipt retains every input, so `status` reruns the same admission. It records
 `authority: false` and Molten's non-claims, and artifacts Molten did not re-measure are listed as
 signature-bound. A KVM result never becomes authority, security, production or release evidence.
 The keys are disposable, and there is no operator trust root. The signature proves only that
-the retained campaign key signed these bytes.
+the campaign key the policy names signed these bytes. The bundle cannot show where the operator
+got that key; in the recorded imports it was copied from each campaign's own trust record, so
+those receipts show only that each bundle is consistent with itself. The receipt also does not
+claim that the booted image was measured or that the original run's facts, which the signed
+replay bundle does not bind, were rechecked.
 
 ## Risks / Trade-offs
 

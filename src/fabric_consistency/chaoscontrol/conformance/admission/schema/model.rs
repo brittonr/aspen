@@ -167,7 +167,9 @@ pub enum ImportIssue {
     Trust,
     /// Guest execution: a retained artifact differs from its declaration or execution identity.
     Artifact,
-    /// Guest execution: the guest image is not the expected measured Molten closure.
+    /// Guest execution: the closure manifest does not verify as the expected measured Molten
+    /// closure, or a declared guest source does not name it (a declared-source binding; the booted
+    /// image is not measured).
     Consumer,
     /// Guest execution: observer path, lossless mode, dropped-event accounting or drains.
     Observer,

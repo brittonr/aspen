@@ -1,9 +1,10 @@
 //! Pure, fail-closed admission of ChaosControl guest-execution bundles as external supporting
 //! evidence. The shell reads bytes; this core verifies the campaign signatures under the
-//! independently supplied disposable key, the trust record, the measured Molten closure, the
-//! retained artifacts, observer completeness, run bounds, faults, the recomputed guest history,
-//! Molten's own chain projection rules, the verdict and the replay class, then emits a canonical
-//! receipt or a typed rejection. It performs no I/O, and nothing it admits grants authority.
+//! disposable key the policy names, the trust record, a declared-source binding to the measured
+//! Molten closure, the retained artifacts, observer completeness, run bounds, faults, the
+//! recomputed guest history, Molten's own chain projection rules, the verdict and the replay class
+//! under ChaosControl's class rules, then emits a canonical receipt or a typed rejection. It
+//! performs no I/O, and nothing it admits grants authority.
 
 pub use super::admission::ImportIssue;
 
@@ -59,7 +60,7 @@ struct Admitted {
     pub profile_ref: String,
     pub workload_profile_ref: String,
     pub trust_ref: String,
-    pub closure: identity::MeasuredClosure,
+    pub closure: identity::DeclaredSources,
     pub observer: observer::CompletenessFacts,
     pub run: observer::RunFacts,
     pub faults: observer::FaultFacts,
@@ -87,7 +88,7 @@ fn policy(expected: &ExpectedGuestExecution) -> Result<(chaoscontrol_smr::SmrWor
     let class = chaoscontrol_smr::observation::guest::EvidenceClass::GuestExecution;
     chaoscontrol_smr::observation::guest::validate_claim(class, &expected.claim).map_err(|_| ImportIssue::Claim)?;
     let replayed = match &expected.replay {
-        ExpectedReplay::NotReplayed => None,
+        ExpectedReplay::NotReplayed {} => None,
         ExpectedReplay::SnapshotBacked {
             original_execution_ref, ..
         } => Some(original_execution_ref),

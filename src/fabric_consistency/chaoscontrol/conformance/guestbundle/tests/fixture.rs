@@ -7,7 +7,7 @@ type GuestInputs = super::super::GuestInputs;
 pub(super) const EXECUTION_REF: &str = "blake3:d1ce16359a41ac520722d768dc9edac1affbaed8e1b40010c10ac20d106157ab";
 /// The receipt the real CLI stored for this campaign on the campaign host (see the change's
 /// 2026-11-29 guest-execution import evidence); the pure core must reproduce it byte for byte.
-pub(super) const RECEIPT_REF: &str = "blake3:504897e0caed0f9e808292f3ecfba2cd691c073af18a50d5e2fdbae3ded0fdec";
+pub(super) const RECEIPT_REF: &str = "blake3:19ea2baf805b942aea497b3a2d29cda747ee84e9f791a700bc06069ae5c9f765";
 pub(super) const Q2_MANIFEST_REF: &str = "blake3:33e7e627a29d2e5a1874eff9b84e9f007b0340248f99041595a43b7d2d68e5b6";
 pub(super) const Q2_EXECUTABLE_REF: &str = "blake3:28626f13374f12ff1857cbee488ff345a4a333d8d6152654b8be3abd2d9a5ab0";
 

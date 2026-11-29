@@ -175,12 +175,12 @@ molten test chaoscontrol import-guest --source-root SRC --expected expected.json
 The inputs under `SRC` are supplied apart from the bundle:
 - the policy (`molten.chaoscontrol-expected-guest-execution.v1`), which names:
   - the producer revision and tool;
-  - the campaign id and its disposable `ssh-ed25519` key;
+  - the campaign id and its disposable `ssh-ed25519` key. The importer takes the key only from the policy, but nothing shows where the operator got it. A key copied from the campaign's own trust record shows only that the bundle is consistent with itself;
   - the protocol and workload profiles and the boundary ref;
   - the expected closure (manifest and executable refs);
   - the adapter and launch-contract refs;
   - the seed, the fault-schedule digest and the expected verdict;
-  - `not-replayed`, or `snapshot-backed` with the original execution ref and replay class;
+  - `not-replayed`, or `snapshot-backed` with the original execution ref and one of ChaosControl's replay classes;
 - the closure package's signed manifest;
 - the campaign trust record and its signature;
 - for a replay, ChaosControl's `replay-verdict` output.
@@ -190,6 +190,15 @@ From `--bundle-root` the shell reads `bundle.json`, its signature, `inputs/sourc
 The pure core (`conformance::guestbundle`) admits the bundle or denies it with one typed reason, for example `signature`, `trust`, `consumer`, `artifact`, `observer`, `profile`, `run`, `fault`, `history`, `verdict`, `replay` or `claim`. A denial creates no ledger. The receipt (`external-chaoscontrol-guest-execution-receipt-v1`) retains every input, and `molten test chaoscontrol status` reruns the admission before it prints the summary.
 
 Molten does not re-measure the kernel, initrd, disk image, serial logs or setup snapshot. The receipt lists them as signature-bound: their digests are covered only by the campaign signature.
+
+The `consumer` check is a declared-source binding. Every guest source in the signed bundle's `sources.json` must name the expected closure's executable and source revision. ChaosControl copies those refs from the closure manifest. Nothing measures the booted guest image against the closure, and the receipt records no closure image digest. Its non-claims include `booted-guest-image-measurement` and `independent-campaign-key-provenance`.
+
+The replay class must be one of ChaosControl's closed set, and must follow ChaosControl's rules against the signed replay bundle:
+- `snapshot_backed_reproduced` needs a failing signed replay with no divergence, the signed observation count and an original outcome equal to the signed one;
+- `no_bug_found` needs the same over a passing replay;
+- `snapshot_backed_not_reproduced` needs a named divergence that agrees with the signed observation count and replay outcome.
+
+The other classes never describe a cohort replay and are denied. The signed bundle does not bind the original run, so its observations, drains and any outcome not required to equal the replay's are ChaosControl's word.
 
 ## Non-claims
 

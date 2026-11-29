@@ -127,17 +127,49 @@ pub enum ReplayOutcome {
     },
 }
 
+/// Mirror of ChaosControl `chaoscontrol_replay_evidence_core::dto::ReplayClass`: a closed
+/// snake_case set, so an unknown class fails to decode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplayClass {
+    SnapshotBackedReproduced,
+    SnapshotBackedNotReproduced,
+    ScheduleOnlyReplayGap,
+    MissingSnapshotRef,
+    MissingSnapshotArtifact,
+    InvalidSnapshotDigest,
+    NoBugFound,
+    ReplayError,
+}
+
+impl ReplayClass {
+    /// The producer's snake_case name, as recorded in the receipt.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SnapshotBackedReproduced => "snapshot_backed_reproduced",
+            Self::SnapshotBackedNotReproduced => "snapshot_backed_not_reproduced",
+            Self::ScheduleOnlyReplayGap => "schedule_only_replay_gap",
+            Self::MissingSnapshotRef => "missing_snapshot_ref",
+            Self::MissingSnapshotArtifact => "missing_snapshot_artifact",
+            Self::InvalidSnapshotDigest => "invalid_snapshot_digest",
+            Self::NoBugFound => "no_bug_found",
+            Self::ReplayError => "replay_error",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReplayComparison {
     pub first_divergence: Option<String>,
     pub observations_compared: u64,
-    pub replay_class: String,
+    pub replay_class: ReplayClass,
     pub scheduler_refs_equal: bool,
 }
 
 /// `chaoscontrol.guest-cohort-replay-verdict.v1`, written by `guest-execution-bundle
-/// replay-verdict`. It is unsigned; every field it shares with the signed bundles is rechecked.
+/// replay-verdict`. It is unsigned; `replay` rechecks each fact the signed replay bundle binds,
+/// and the original run's facts it does not bind stay the producer's word.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReplayVerdict {

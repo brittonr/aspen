@@ -129,24 +129,28 @@ pub fn interpreted_locations(bundle_text: &str) -> Result<Vec<(String, String)>,
     Ok(located)
 }
 
-/// The verified closure a cohort ran, as recorded in the receipt.
+/// The declared-source binding recorded in the receipt: the verified closure manifest that every
+/// declared guest source names. It does not measure the booted guest image, so the closure image
+/// digest is not recorded.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub(super) struct MeasuredClosure {
+pub(super) struct DeclaredSources {
+    pub binding: &'static str,
     pub manifest_ref: String,
     pub executable_ref: String,
-    pub image_ref: String,
     pub source_ref: String,
     pub source_revision: String,
     pub vcpus_per_guest: u32,
 }
 
-/// Consumer artifacts: the guest sources must name the expected measured Molten closure.
+/// Consumer artifacts, as a declared-source binding: every guest source in the signed bundle's
+/// `sources.json` must name the expected measured Molten closure. ChaosControl copies those refs
+/// from the closure manifest; nothing here ties the booted image to the closure.
 // r[impl molten.testing.chaoscontrol_smr_profile]
-pub(super) fn expected_closure(
+pub(super) fn declared_sources(
     expected: &super::ExpectedGuestExecution,
     inputs: &super::GuestInputs,
     sources: &[chaoscontrol_smr::observation::guest::GuestSource],
-) -> Result<MeasuredClosure, super::ImportIssue> {
+) -> Result<DeclaredSources, super::ImportIssue> {
     let manifest = crate::fabric_simulation::bounded_client::verify_guest_closure(
         inputs.closure_manifest.as_bytes(),
         inputs.closure_public_key.trim(),
@@ -168,10 +172,10 @@ pub(super) fn expected_closure(
             return Err(super::ImportIssue::Consumer);
         }
     }
-    Ok(MeasuredClosure {
+    Ok(DeclaredSources {
+        binding: "declared-sources",
         manifest_ref: expected.closure.manifest_ref.clone(),
         executable_ref: manifest.binary.blake3,
-        image_ref: manifest.image.blake3,
         source_ref: manifest.source_ref,
         source_revision: manifest.source_revision,
         vcpus_per_guest: manifest.vcpus_per_guest,

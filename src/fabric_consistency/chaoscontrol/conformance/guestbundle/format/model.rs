@@ -59,8 +59,10 @@ pub const REPLAY_NON_CLAIMS: [&str; 4] = [
     "universal-protocol-correctness",
 ];
 /// Molten's own non-claims for an imported guest-execution receipt. Imported KVM evidence is
-/// never authority, policy, security, release or production evidence.
-pub const GUEST_RECEIPT_NON_CLAIMS: [&str; 14] = [
+/// never authority, policy, security, release or production evidence. The booted guest image is
+/// not measured against the expected closure (the consumer check binds the declared sources), and
+/// the policy's campaign key is not shown to come from anywhere but the campaign itself.
+pub const GUEST_RECEIPT_NON_CLAIMS: [&str; 16] = [
     "authority",
     "policy",
     "resources",
@@ -75,6 +77,8 @@ pub const GUEST_RECEIPT_NON_CLAIMS: [&str; 14] = [
     "whole-campaign-repeatability",
     "physical-power-loss-durability",
     "smp-determinism",
+    "booted-guest-image-measurement",
+    "independent-campaign-key-provenance",
 ];
 
 /// Independently provisioned operator policy for one guest-execution bundle.
@@ -84,7 +88,9 @@ pub struct ExpectedGuestExecution {
     pub schema: String,
     pub producer: GuestProducer,
     pub campaign_id: String,
-    /// The disposable campaign key, `ssh-ed25519 <base64>`, supplied apart from the bundle.
+    /// The disposable campaign key, `ssh-ed25519 <base64>`. The importer takes the key only from
+    /// this policy, but the bundle cannot show where the operator got it: when it is copied from
+    /// the campaign's own trust record, an import shows only that the bundle is self-consistent.
     pub campaign_public_key: String,
     pub claim: String,
     pub protocol: chaoscontrol_smr::observation::ProtocolProfile,
@@ -108,7 +114,8 @@ pub struct GuestProducer {
     pub tool_revision: String,
 }
 
-/// The measured Molten guest closure the cohort must have run.
+/// The measured Molten guest closure every declared guest source must name. This binds the
+/// bundle's declared `sources.json`; the booted image is not measured against the closure.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExpectedClosure {
@@ -119,12 +126,12 @@ pub struct ExpectedClosure {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "class", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ExpectedReplay {
-    /// An original campaign booted from its images.
-    NotReplayed,
+    /// An original campaign booted from its images. A struct variant, so an extra key is denied.
+    NotReplayed {},
     /// A replay restored from the setup checkpoint of `original_execution_ref`.
     SnapshotBacked {
         original_execution_ref: String,
-        replay_class: String,
+        replay_class: super::ReplayClass,
     },
 }
 

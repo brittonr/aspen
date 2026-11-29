@@ -37,7 +37,7 @@ fn trust_outside_the_disposable_experimental_key_class_is_denied() {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn guest_image_other_than_the_expected_measured_closure_is_denied() {
+fn declared_sources_that_do_not_name_the_expected_closure_are_denied() {
     let mut inputs = super::fixture::real_inputs();
     super::fixture::with_q2_closure(&mut inputs);
     let mut expected: super::super::ExpectedGuestExecution = serde_json::from_str(&inputs.expected).unwrap();
@@ -109,13 +109,22 @@ fn replay_class_must_match_the_run_origin_and_expectation() {
     forge.expected(|expected| {
         expected.replay = ExpectedReplay::SnapshotBacked {
             original_execution_ref: super::fixture::EXECUTION_REF.into(),
-            replay_class: super::super::replay::REPRODUCED.into(),
+            replay_class: super::super::ReplayClass::SnapshotBackedReproduced,
         };
     });
     assert_eq!(denied(&forge), ImportIssue::Replay);
     let mut forge = Forger::new();
     forge.inputs.replay_verdict = Some("{}".into());
     assert_eq!(denied(&forge), ImportIssue::Replay);
+}
+
+#[test]
+fn original_boot_expectation_with_an_extra_key_is_denied() {
+    let mut forge = Forger::new();
+    let mut expected: serde_json::Value = serde_json::from_str(&forge.inputs.expected).unwrap();
+    expected["replay"]["replay_class"] = "no_bug_found".into();
+    forge.inputs.expected = expected.to_string();
+    assert_eq!(denied(&forge), ImportIssue::Decode);
 }
 
 // r[verify molten.testing.chaoscontrol_smr_claim_boundary]
