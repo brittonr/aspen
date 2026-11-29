@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-release-policy#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
-    "molten-release-policy": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-release-policy#0.1.0"
+    "molten-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
+    "molten-release-policy": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0"
   },
   "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "9b221f47f1cfcb156739833fd2d1529266ef5add842c2b62f97b4f389a7b5d5f",
+  "inputsHash": "f6bbbe84aa64cfbe7159ea50cfde166516dc36119bc98d91926af04f68f5bdc1",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -790,7 +790,7 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -866,7 +866,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-release-policy#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0": {
       "crateName": "molten-release-policy",
       "version": "0.1.0",
       "edition": "2024",
@@ -882,7 +882,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {

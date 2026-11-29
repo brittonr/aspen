@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std",
+  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-job-dag-core#0.1.0"
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-job-dag-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-job-dag-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0"
+    "molten-job-dag-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "7856c8e69cfaf16f71071cc98d91e967b75c38d17ea47bfbec371f15481703af",
+  "inputsHash": "77b4d128bd7213c3cedb26d79186151097adf87a65f5576572f80c913566ae8b",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-job-dag-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0": {
       "crateName": "molten-job-dag-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -23,7 +23,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -40,7 +40,7 @@
       "description": "no_std job DAG model, validation, topological planning, routing, and remote-execution admission kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-swarm-core-no-std/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",

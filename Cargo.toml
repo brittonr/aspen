@@ -224,6 +224,9 @@ zstd = "0.13"
 [dev-dependencies]
 cap-tempfile = "3"
 molten = { path = ".", features = ["test-fixtures"] }
+# Dev-only: the experimental loopback harness selection of operator decision D1, so root tests can
+# start an admitted fast-path shell. Release packages strip it (`flake.nix` workspaceCrateOverrides).
+molten-fastpath-core = { path = "crates/molten-fastpath-core", features = ["test-fixtures"] }
 # Dev-only lock-boundary seams for deterministic concurrency regressions; no new crate.
 molten-node-host = { path = "crates/molten-node-host", features = ["test-seams"] }
 schema-identity-conformance = { git = "https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git", rev = "2562c8aa38a034061f9af9f3e17280494a5b8de2" }
