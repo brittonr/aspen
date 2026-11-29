@@ -39,7 +39,7 @@ fn signed_write_replays_are_denied_after_failover_and_restart_while_resigned_ret
 
     // A pre-failover write, replayed through the new leader, which never saw its nonce, meets the
     // fence; no replay is accepted or denied otherwise.
-    let attempts = replay_until_judged(&cluster, &executed, cluster.endpoint(&failover.leader));
+    let attempts = attempt_until_judged(&cluster, &executed, cluster.endpoint(&failover.leader));
     let judged = attempts.last().expect("at least one failover replay");
     assert!(super::client::is_denied_by(judged, FENCED), "failover replay: {attempts:?}");
 
@@ -81,7 +81,7 @@ fn executed_in_term(
 /// until `target` answers a linearizable read, so a leader is observed through it. An election can
 /// still start before the replay arrives; `target` then answers pre-effect uncertainty after it has
 /// durably recorded the nonce, so the next attempt replays the next write instead of resending it.
-fn replay_until_judged(
+fn attempt_until_judged(
     cluster: &super::hosts::Cluster,
     executed: &[crate::live_reliability::protocol::Request],
     target: std::net::SocketAddr,
