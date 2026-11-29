@@ -144,6 +144,9 @@ fn node_input(
         transport_key_file: TRANSPORT_KEY_FILE.into(),
         bind_addr: member.peer_addr,
         client_bind_addr: member.client_bind_addr,
+        // The deployment names each member's exact peer socket; a non-loopback one is admitted as
+        // that member's one production unicast bind.
+        unicast_bind_ref: (!member.peer_addr.ip().is_loopback()).then(|| label("unicast-bind")).transpose()?,
         probe_public_key: own.probe.clone(),
         client_public_key: keys.client.clone(),
         client_scope_ref: reference(cohort, "client-scope")?,

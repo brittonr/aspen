@@ -170,6 +170,7 @@ fn node_input(
         transport_key_file: TRANSPORT_KEY_FILE.into(),
         bind_addr: sockets.bind,
         client_bind_addr: sockets.client,
+        unicast_bind_ref: None,
         probe_public_key: public([PROBE_SECRET_BASE + index; 32]),
         client_public_key: public(CLIENT_SECRET),
         client_scope_ref: reference("client-scope"),

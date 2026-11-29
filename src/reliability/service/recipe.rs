@@ -56,6 +56,10 @@ pub struct NodeInput {
     pub transport_key_file: String,
     pub bind_addr: std::net::SocketAddr,
     pub client_bind_addr: std::net::SocketAddr,
+    /// Admission of `bind_addr` as this node's one production unicast bind; `None` keeps the
+    /// default loopback-only transport capability.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unicast_bind_ref: Option<String>,
     pub probe_public_key: String,
     pub client_public_key: String,
     pub client_scope_ref: String,

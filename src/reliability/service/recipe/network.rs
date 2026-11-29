@@ -97,6 +97,7 @@ pub(super) fn configuration(
         capability_ref: local.transport_capability_ref.clone(),
         bind_addr: local.bind_addr,
         client_bind_addr: local.client_bind_addr,
+        unicast_bind: unicast_admission(local),
         listener_identity_ref: local.listener_identity_ref.clone(),
         peer_context_ref: local.peer_context_ref.clone(),
         locator_cohort_ref: local.locator_cohort_ref.clone(),
@@ -110,6 +111,15 @@ pub(super) fn configuration(
         local_descriptor_ref: endpoints[&local.node_id].descriptor_ref.clone(),
         peers,
         timeout_ms: transport_timeout_ms(input.tick_ms),
+    })
+}
+
+/// The signed admission of a node's non-loopback peer socket, when its deployment names one.
+fn unicast_admission(local: &super::NodeInput) -> Option<crate::fabric_transport::UnicastBindAdmission> {
+    let admission_ref = local.unicast_bind_ref.clone()?;
+    Some(crate::fabric_transport::UnicastBindAdmission {
+        bind_addr: local.bind_addr,
+        admission_ref,
     })
 }
 

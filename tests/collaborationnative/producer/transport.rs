@@ -72,6 +72,7 @@ impl Cohort {
             capability_ref: super::reference(&format!("transport:{}", self.keys[index].public())),
             bind_addr: self.addresses[index],
             client_bind_addr: (std::net::Ipv4Addr::LOCALHOST, 0).into(),
+            unicast_bind: None,
             listener_identity_ref: local.listener_identity_ref.clone(),
             peer_context_ref: local.expected_peer_context_ref.clone(),
             locator_cohort_ref: local.locator_cohort_ref.clone(),
