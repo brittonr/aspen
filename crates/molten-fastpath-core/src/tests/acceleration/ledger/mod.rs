@@ -136,6 +136,21 @@ fn admission_evidence_records_the_decision_and_its_reasons() {
     assert_ne!(encoded, fixtures::record(Payload::Admission(admitted)).canonical_material());
 }
 
+/// Under `test-fixtures`, admission evidence records the experimental loopback selection as its
+/// own selection, never as `live`.
+// r[verify molten.consensus.fast_path_acceleration.evidence]
+#[cfg(feature = "test-fixtures")]
+#[test]
+fn experimental_loopback_selection_encodes_distinctly_from_live() {
+    let mut live = fixtures::admission();
+    live.selection = crate::envelope::SelectionMode::Live;
+    let mut harness = live.clone();
+    harness.selection = crate::envelope::SelectionMode::ExperimentalLoopbackHarness;
+    assert_eq!(fixtures::issues_of(Payload::Admission(harness.clone())), Vec::new());
+    let encoded = fixtures::record(Payload::Admission(harness)).canonical_material();
+    assert_ne!(encoded, fixtures::record(Payload::Admission(live)).canonical_material());
+}
+
 /// Whatever the bounds, a commit range validates exactly when it is ordered and its fast-commit
 /// count lies within its span.
 // r[verify molten.consensus.fast_path_acceleration.evidence]
