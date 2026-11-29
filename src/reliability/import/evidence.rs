@@ -89,7 +89,11 @@ pub struct ExternalReceipt {
     pub status: String,
 }
 
-pub const NON_CLAIMS: [&str; 10] = [
+/// Claims no imported live receipt makes. The last five are the campaign boundary
+/// (`r[molten.testing.live_reliability_campaign_non_claims]`): one host, disposable VMs, disposable
+/// keys and source trust, no WAN or multi-host proof, no production admission.
+// r[impl molten.testing.live_reliability_campaign_non_claims]
+pub const NON_CLAIMS: [&str; 15] = [
     "authority",
     "policy",
     "resources",
@@ -100,6 +104,11 @@ pub const NON_CLAIMS: [&str; 10] = [
     "release",
     "universal-correctness",
     "deterministic-replay",
+    "multi-host",
+    "wide-area-network",
+    "persistent-cluster",
+    "key-and-source-trust-custody",
+    "production-admission",
 ];
 const IDENTITIES: [&str; 15] = [
     "semantic-history",

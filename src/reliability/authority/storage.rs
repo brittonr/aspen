@@ -58,6 +58,7 @@ impl PublicProbeKey {
 }
 
 impl ProbeKey {
+    // r[impl molten.testing.live_reliability_client_root]
     /// Admits a probe-key file; a public document must carry the exact schema and a valid key.
     pub fn admit(file: ProbeKeyFile) -> crate::error::Result<Self> {
         let document = match file {

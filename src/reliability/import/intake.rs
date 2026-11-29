@@ -79,6 +79,8 @@ pub enum Issue {
     FaultEvents,
     FinalRead,
     Readiness,
+    /// The rail recorded product protocol violations or history issues, or omitted either fact.
+    RailViolations,
 }
 
 /// Identities no retained campaign file can establish.
@@ -119,6 +121,7 @@ struct Parsed {
 // r[impl molten.testing.live_reliability_evidence]
 pub fn convert(campaign: &Campaign, operator: &Operator) -> Result<Conversion, Issue> {
     let parsed = parse_campaign(campaign)?;
+    require_clean_rail(campaign)?;
     let events = parsed.history["events"].as_array().ok_or(Issue::Malformed)?;
     let fault = effect::observe(&effect::Input {
         effects: &campaign.effects,
@@ -223,6 +226,18 @@ fn is_torn_down(campaign: &Campaign, events: &[serde_json::Value]) -> Result<boo
     let rail_receipt: serde_json::Value = parse(&campaign.rail_receipt)?;
     let is_terminal = events.last().is_some_and(|event| event["kind"] == "lifecycle" && event["phase"] == "teardown");
     Ok(is_terminal && teardown["complete"] == true && rail_receipt["facts"]["teardown_complete"] == true)
+}
+
+/// The rail's own protocol-violation and history-issue facts must be present and empty: a protocol
+/// breach the rail recorded as `info` must never import as bounded evidence.
+// r[impl molten.testing.live_reliability_intake]
+fn require_clean_rail(campaign: &Campaign) -> Result<(), Issue> {
+    let rail_receipt: serde_json::Value = parse(&campaign.rail_receipt)?;
+    let is_empty = |name: &str| rail_receipt["facts"][name].as_array().is_some_and(Vec::is_empty);
+    if !is_empty("protocol_violations") || !is_empty("history_issues") {
+        return Err(Issue::RailViolations);
+    }
+    Ok(())
 }
 
 fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Issue> {

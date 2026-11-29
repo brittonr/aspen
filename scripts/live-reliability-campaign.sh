@@ -20,8 +20,10 @@
 # reported, never hidden. Evidence is single-host, disposable and experimental: no production trust,
 # production admission, release eligibility or multi-host claim.
 #
-# MOLTEN_ROOT and MOLTEN_REVISION override the Aspen tree and its recorded revision for a synced copy
-# without .git (the default is the enclosing checkout and its HEAD, marked -dirty when modified).
+# MOLTEN_ROOT selects the Aspen tree (default: the enclosing checkout). Its identity is derived from
+# the tree itself: the NAR hash Nix computes for `path:$MOLTEN_ROOT` is always recorded, and the git
+# revision (marked -dirty when modified) only when the tree is a checkout; an exported tree records
+# `unrecorded`, and its NAR hash matches `nix flake prefetch git+file://REPO?rev=REV` for its commit.
 set -euo pipefail
 
 ONIXOS_REPOSITORY="git+ssh://git@github.com/onixcomputer/OnixOS.git"
@@ -65,17 +67,20 @@ if [ "$nar_hash" != "$ONIXOS_NAR_HASH" ]; then
   exit 1
 fi
 
-molten_revision="${MOLTEN_REVISION:-$(git -C "$root" rev-parse HEAD)}"
-if [ -z "${MOLTEN_REVISION:-}" ] && [ -n "$(git -C "$root" status --porcelain)" ]; then
-  molten_revision="$molten_revision-dirty"
+molten_revision="unrecorded"
+if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  molten_revision="$(git -C "$root" rev-parse HEAD)"
+  [ -z "$(git -C "$root" status --porcelain)" ] || molten_revision="$molten_revision-dirty"
 fi
+molten_nar_hash="$(nix flake prefetch --json "path:$root" | jq -er .hash)"
 
 # --impure only admits --expr; the Aspen tree and the OnixOS source are both NAR-hash locked paths.
-expression="(builtins.getFlake \"path:$root\").legacyPackages.x86_64-linux.moltenLiveReliability {
+expression="(builtins.getFlake \"path:$root?narHash=$molten_nar_hash\").legacyPackages.x86_64-linux.moltenLiveReliability {
   onixosSource = \"$store_path\";
   onixosRevision = \"$ONIXOS_REVISION\";
   onixosNarHash = \"$ONIXOS_NAR_HASH\";
   moltenRevision = \"$molten_revision\";
+  moltenNarHash = \"$molten_nar_hash\";
 }"
 nix build -L --impure --out-link "$out/result" --expr "$expression" 2>&1 | tee "$out/build.log"
 evidence="$(realpath "$out/result")"
@@ -117,4 +122,5 @@ jq -n --arg classification "$classification" --arg verdict "$verdict" \
     classification: $classification, checker_verdict: $verdict,
     exit: {verify: $verify, intake: $intake, check: $check, import: $import}}' > "$out/summary.json"
 cat "$out/summary.json"
-[ "$verify_status" -eq 0 ] && [ "$intake_status" -eq 0 ] && [ "$check_status" -eq 0 ] && [ "$import_status" -eq 0 ]
+[ "$classification" = "bounded-live-valid" ] && [ "$verify_status" -eq 0 ] && [ "$intake_status" -eq 0 ] \
+  && [ "$check_status" -eq 0 ] && [ "$import_status" -eq 0 ]

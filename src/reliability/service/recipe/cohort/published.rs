@@ -45,6 +45,7 @@ pub struct MemberKeys {
     pub transport: String,
 }
 
+// r[impl molten.testing.live_reliability_authority]
 /// Admits the manifest: exact schema and algorithm, both spellings of every key equal, and the
 /// operator, client, probe and transport slots present.
 pub fn admit(manifest: &Manifest) -> crate::error::Result<PublicKeys> {

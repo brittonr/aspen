@@ -12,6 +12,8 @@
   onixos,
   binding,
   revision,
+  # NAR hash of the evaluated Aspen tree, recorded beside its revision.
+  narHash,
   nickel,
   source,
 }:
@@ -200,11 +202,13 @@ pkgs.runCommand "molten-live-reliability-evidence"
     cp -r ${campaign}/live-reliability "$out/live-reliability"
     cp -r ${importInputs} "$out/import-inputs"
     jq -n --arg revision ${lib.escapeShellArg onixos.revision} --arg narHash ${lib.escapeShellArg onixos.narHash} \
-      --arg molten ${lib.escapeShellArg revision} --arg profile ${profileRef} \
+      --arg molten ${lib.escapeShellArg revision} --arg moltenNarHash ${lib.escapeShellArg narHash} \
+      --arg profile ${profileRef} \
       '{schema: "molten.live-reliability-campaign-inputs.v1",
         onixos: {repository: "onixcomputer/OnixOS", revision: $revision, nar_hash: $narHash},
-        molten_revision: $molten, product_profile_ref: $profile,
-        non_claims: ["single-host-disposable-vms", "disposable-keys-and-source-trust", "no-production-admission"]}' \
+        molten_revision: $molten, molten_nar_hash: $moltenNarHash, product_profile_ref: $profile,
+        non_claims: ["single-host", "disposable-vms", "disposable-keys-and-source-trust",
+          "no-wan-or-multi-host-proof", "no-production-admission"]}' \
       > "$out/campaign-inputs.json"
     cat > "$out/tools.json" <<EOF
     {"molten": "${binding}/bin/molten", "checker": "${checker}/bin/semantic-history-contract",

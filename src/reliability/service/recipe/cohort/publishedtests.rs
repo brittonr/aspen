@@ -55,7 +55,7 @@ fn client_root(
     Ok((workspace, root))
 }
 
-// r[verify molten.testing.live_reliability_cohort]
+// r[verify molten.testing.live_reliability_authority]
 #[test]
 fn published_manifest_admits_every_member_and_held_secret() {
     let admitted = super::published::admit(&manifest()).unwrap();
@@ -91,7 +91,7 @@ fn malformed_manifests_and_foreign_secrets_are_denied() {
     assert!(super::published::require_held(&admitted.operator, &super::super::cohorttests::CLIENT).is_err());
 }
 
-// r[verify molten.testing.live_reliability_cohort]
+// r[verify molten.testing.live_reliability_client_root]
 #[test]
 fn client_root_provisions_from_the_probe_public_key_without_its_secret() {
     let input = crate::live_reliability::authority::ProbeKey::admit(public_probe("node-a")).unwrap();

@@ -1,5 +1,7 @@
-# Disposable source trust for the OnixOS live campaign (operator decision 4: keys are generated
-# inside the Nix check). The build generates an Ed25519 key, signs the exact binding output's Nix
+# Disposable source trust for the OnixOS live campaign. Operator decision 4 (2026-11-29, recorded in
+# add-live-consensus-reliability-adapter tasks.md § Prerequisites and non-claims): live-campaign keys
+# and source trust may be generated inside the build. The build generates an Ed25519 key, signs the
+# exact binding output's Nix
 # path-info fingerprint, keeps only the public key, the signature (as a file:// narinfo the guest
 # imports with `nix store copy-sigs`) and the molten-node-source-trust-v1 selection, and discards the
 # secret. Experimental and single-campaign: this is not production or release trust.

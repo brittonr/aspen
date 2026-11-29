@@ -126,7 +126,8 @@ fn provisioned(
     (workspace, root)
 }
 
-// r[verify molten.testing.live_reliability_cohort]
+// r[verify molten.testing.live_reliability_authority]
+// r[verify molten.testing.live_reliability_transport_key]
 #[test]
 fn lowered_cohort_provisions_every_member_and_installs_one_transport_key() {
     let now = crate::live_reliability::authority::wall_clock_ms().unwrap();

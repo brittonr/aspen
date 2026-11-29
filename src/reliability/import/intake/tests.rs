@@ -56,6 +56,8 @@ fn convert(scenario: &super::fixture::Scenario) -> Result<super::Conversion, sup
 }
 
 // r[verify molten.testing.live_reliability_evidence]
+// r[verify molten.testing.live_reliability_intake]
+// r[verify molten.testing.live_reliability_campaign_non_claims]
 #[test]
 fn retained_partition_campaign_imports_as_bounded_evidence() {
     let scenario = super::fixture::Scenario::partition();
@@ -70,6 +72,15 @@ fn retained_partition_campaign_imports_as_bounded_evidence() {
     assert_eq!(intake.observed.identities["cluster"], super::digest(&campaign.targets));
     assert_eq!(intake.observed.identities["source"], super::digest(&campaign.source_artifact));
     assert!(intake.observed.teardown);
+    let boundary = [
+        "multi-host",
+        "wide-area-network",
+        "persistent-cluster",
+        "key-and-source-trust-custody",
+    ];
+    for claim in boundary.into_iter().chain(["production-admission"]) {
+        assert!(intake.observed.non_claims.contains(claim), "{claim}");
+    }
     let receipt = import(&intake, &scenario.operator).expect("imported campaign");
     assert_eq!(receipt.status, "bounded-valid");
 }
@@ -166,6 +177,23 @@ fn incomplete_runner_or_rail_teardown_is_not_a_completed_teardown() {
     let mut scenario = super::fixture::Scenario::partition();
     scenario.rail_receipt["facts"]["teardown_complete"] = serde_json::json!(false);
     assert!(!convert(&scenario).expect("converted with incomplete rail teardown").observed.teardown);
+}
+
+// r[verify molten.testing.live_reliability_intake]
+#[test]
+fn rail_protocol_violations_or_history_issues_are_refused() {
+    assert!(convert(&super::fixture::Scenario::partition()).is_ok(), "empty rail facts convert");
+    let violation = serde_json::json!([{"code": "adapter-false-definite-failure"}]);
+    for (fact, value) in [
+        ("protocol_violations", violation.clone()),
+        ("history_issues", violation),
+        ("protocol_violations", serde_json::Value::Null),
+        ("history_issues", serde_json::Value::Null),
+    ] {
+        let mut scenario = super::fixture::Scenario::partition();
+        scenario.rail_receipt["facts"][fact] = value;
+        assert_eq!(convert(&scenario).err(), Some(super::Issue::RailViolations), "{fact}");
+    }
 }
 
 #[test]

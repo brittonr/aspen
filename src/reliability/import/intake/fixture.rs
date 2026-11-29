@@ -107,7 +107,7 @@ impl Scenario {
             teardown: serde_json::json!({"complete":true,"plan":"destroy-vm","vms":{"controller":{"terminated":true,
                 "seconds":1.0,"within_bound":true}}}),
             rail_receipt: serde_json::json!({"schema":"onixos.live-reliability-receipt.v2","run_id":"molten-live-run",
-                "facts":{"teardown_complete":true,"recovery_ready":true}}),
+                "facts":{"teardown_complete":true,"recovery_ready":true,"protocol_violations":[],"history_issues":[]}}),
             operator: operator(crate::live_reliability::fault::Profile {
                 fault: mechanism,
                 heal_deadline_ms: 2_000,

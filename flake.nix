@@ -2061,6 +2061,8 @@
               onixosRevision,
               onixosNarHash,
               moltenRevision ? self.rev or self.dirtyRev or "unrecorded",
+              # NAR hash of the Aspen tree the caller evaluated (scripts/live-reliability-campaign.sh).
+              moltenNarHash ? self.narHash or "unrecorded",
             }:
             import ./nix/live-reliability/campaign.nix {
               inherit pkgs;
@@ -2071,6 +2073,7 @@
               };
               binding = guestRuntimeBinding;
               revision = moltenRevision;
+              narHash = moltenNarHash;
               nickel = nickelPackage;
               source = sourceForConfigChecks;
             };
