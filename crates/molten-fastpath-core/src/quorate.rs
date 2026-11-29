@@ -213,4 +213,9 @@ impl ApplicationLedger {
     pub fn applied_operations(&self) -> impl Iterator<Item = &OperationIdentity> {
         self.session_operations.values()
     }
+
+    /// The operation already applied for `operation`'s session key, whether or not it matches.
+    pub fn applied_session_operation(&self, operation: &OperationIdentity) -> Option<&OperationIdentity> {
+        self.session_operations.get(&(operation.session_ref.clone(), operation.session_sequence))
+    }
 }
