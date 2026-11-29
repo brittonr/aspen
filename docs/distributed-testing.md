@@ -114,6 +114,15 @@ runtime path:
 | `world-replay-promotion-restore` | same-process / `runtime-spine-committed-turn-v1` | world replay, logical restore and branch activation under current admission, with stale or revoked facts denied before execution or activation |
 | `control-plane-failover` | distinct-process / `live-raft-static-v1` | three replica peer processes over the live Raft transport: commit survives crash and durable restart, a stale leader is fenced, and observed quorum evidence validates while forged quorum evidence is denied |
 
+The live Raft loopback suites in `fabric_consistency::raft::live_process` are tests, not qualification products. The three-voter suite, `three_elects_commits_reads_and_catches_up`, is unchanged. The five-voter suite, `five_elect_commit_survive_two_crashes_stop_at_three_and_restart` (`live-raft-static-5-v1`), runs five distinct processes with their own Redb roots on the loopback Iroh transport:
+
+1. Node A is elected and commits.
+2. With D and E SIGKILLed, it still commits, with a quorum of A, B and C named in its commit evidence.
+3. With C SIGKILLed as well, its next request is logged but not committed.
+4. Every process is then killed and restarted in recovery mode. The group rejoins, re-elects node A, keeps the committed prefix, and commits a new request on every voter.
+
+This is loopback evidence only, not cross-host evidence.
+
 Distinct-process peers are the same admitted executable started as `molten evidence qualify-peer --role <role>
 --run-directory <dir>`; a peer emits no evidence and the producer kills and reaps it on every exit path. Each product
 run reduces what it observed to a deterministic `capability-product-observation-v1` record: named invariant checks
