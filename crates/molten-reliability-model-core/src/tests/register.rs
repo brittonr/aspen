@@ -18,6 +18,7 @@ fn rejects_cross_key_unbounded_and_incompatible_profiles() {
 }
 
 // r[verify molten.consensus.no_std_raft_and_reliability_kernels]
+// r[verify molten.testing.live_reliability_boundary]
 #[test]
 fn canonical_reference_port_runs_only_for_structurally_admitted_profiles() {
     let mut calls = 0_u32;

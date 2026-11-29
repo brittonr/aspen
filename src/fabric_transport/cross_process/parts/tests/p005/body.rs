@@ -185,3 +185,105 @@ async fn derived_endpoint_matches_the_bound_listener_handoff() {
     let moved = derived_endpoint(&capability.public_endpoint_identity(), elsewhere).expect("moved endpoint");
     assert_ne!(listener.handoff().descriptor_ref, moved.descriptor_ref);
 }
+
+fn admission_at(address: std::net::SocketAddr) -> UnicastBindAdmission {
+    UnicastBindAdmission {
+        bind_addr: address,
+        admission_ref: LOCATOR_COHORT_REF.to_string(),
+    }
+}
+
+fn admitted(byte: u8, capability_ref: &str, address: std::net::SocketAddr) -> crate::error::Result<EndpointCapability> {
+    capability(byte, capability_ref).with_admitted_unicast_bind(&admission_at(address))
+}
+
+/// This host's routed non-loopback IPv4 source address, discovered without sending a packet.
+fn routed_unicast_ip() -> Option<std::net::IpAddr> {
+    let socket = std::net::UdpSocket::bind((std::net::Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    socket.connect((std::net::Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    let is_exportable = crate::fabric_transport::admit_ip_hint(&std::net::SocketAddr::new(ip, 1)).is_ok();
+    (!ip.is_loopback() && is_exportable).then_some(ip)
+}
+
+// Deterministic on every host: no socket binds, so the admitted address need not exist locally.
+// r[verify molten.fabric_transport.live_service_unicast_bind]
+#[test]
+fn admitted_unicast_bind_permits_exactly_its_socket_and_records_its_admission() {
+    let address = unicast([192, 0, 2, 10], 7_400);
+    let capability = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, address).expect("admitted");
+    assert!(capability.permits_listener_bind(address));
+    assert!(capability.permits_client_bind(unicast([192, 0, 2, 10], 0)));
+    assert!(capability.permits_listener_bind(unicast([127, 0, 0, 1], 7_400)), "loopback stays admitted");
+    let listener = capability.bind_evidence(address);
+    assert_eq!(listener.class, BindClass::AdmittedUnicast);
+    assert_eq!(listener.admission_ref.as_deref(), Some(LOCATOR_COHORT_REF));
+    let client = ClientEndpoint::new(unicast([192, 0, 2, 10], 0), capability).expect("unbound client");
+    assert_eq!(client.bind_evidence().class, BindClass::AdmittedUnicast);
+    assert_eq!(client.bind_evidence().admission_ref.as_deref(), Some(LOCATOR_COHORT_REF));
+}
+
+// Binding a non-loopback IP needs that IP on a local interface. The Nix nextest sandbox has only
+// loopback, so this runs explicitly (`--ignored`) on a host with a routed IPv4 address and fails
+// when there is none. The deterministic admission test above runs everywhere.
+// r[verify molten.fabric_transport.live_service_unicast_bind]
+#[tokio::test]
+#[ignore = "binds a routed non-loopback IPv4 address; the build sandbox has only loopback"]
+async fn admitted_unicast_bind_binds_serves_and_records_its_admission() {
+    let ip = routed_unicast_ip().expect("a routed non-loopback IPv4 address on this host");
+    let port = std::net::UdpSocket::bind((ip, 0)).and_then(|socket| socket.local_addr()).expect("free port").port();
+    let address = std::net::SocketAddr::new(ip, port);
+    let listener_capability = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, address).expect("admitted");
+    let client_capability = admitted(CLIENT_SECRET_BYTE, CLIENT_CAPABILITY_REF, address).expect("admitted client");
+    let peers = std::collections::BTreeMap::from([("client".to_string(), admitted_peer_with(&client_capability))]);
+    let mut listener = listener_bound(listener_capability, address, peers).await.expect("admitted unicast listener");
+    assert_eq!(listener.bind_evidence().class, BindClass::AdmittedUnicast);
+    assert_eq!(listener.bind_evidence().admission_ref.as_deref(), Some(LOCATOR_COHORT_REF));
+    let client = ClientEndpoint::new(std::net::SocketAddr::new(ip, 0), client_capability.clone()).expect("client");
+    assert_eq!(client.bind_evidence().class, BindClass::AdmittedUnicast);
+    let input = client_input_with(listener.handoff().clone(), client_capability, client.bind_addr());
+    let (sent, received) = tokio::join!(
+        client.exchange_frame(input, PAYLOAD, live_timeout()),
+        listener.accept_one_frame(SESSION_REF, REQUEST_REF, live_timeout())
+    );
+    assert_eq!(received.expect("unicast listener receives").payload, PAYLOAD);
+    sent.expect("unicast exchange");
+}
+
+// r[verify molten.fabric_transport.live_service_unicast_bind]
+#[tokio::test]
+async fn unicast_admission_denies_every_unadmitted_bind_before_binding() {
+    let address = unicast([10, 0, 0, 2], 7_400);
+    let capability = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, address).expect("admitted");
+    assert_eq!(capability.bind_evidence(unicast([127, 0, 0, 1], 7_400)).class, BindClass::Loopback);
+    for unadmitted in [unicast([10, 0, 0, 3], 7_400), unicast([10, 0, 0, 2], 7_401)] {
+        let denied = listener_bound(capability.clone(), unadmitted, Default::default()).await;
+        assert!(denied.expect_err("unadmitted listener bind").to_string().contains("admitted unicast bind"));
+    }
+    let default = self::capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF);
+    let denied = listener_bound(default, address, Default::default()).await;
+    assert!(denied.expect_err("default capability").to_string().contains("admitted unicast bind"));
+    for ambient in [
+        unicast([0, 0, 0, 0], 7_400),
+        unicast([169, 254, 1, 1], 7_400),
+        unicast([224, 0, 0, 1], 7_400),
+        std::net::SocketAddr::new(std::net::Ipv4Addr::new(10, 0, 0, 2).to_ipv6_mapped().into(), 7_400),
+        // IPv6 link-local.
+        std::net::SocketAddr::new(std::net::Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1).into(), 7_400),
+        // Scoped global IPv6: the scope id itself denies.
+        "[2001:db8::7%2]:7400".parse().unwrap(),
+        unicast([10, 0, 0, 2], 0),
+    ] {
+        assert!(admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, ambient).is_err(), "{ambient} admitted");
+    }
+    let second = capability.with_admitted_unicast_bind(&admission_at(unicast([10, 0, 0, 3], 7_400)));
+    assert!(second.is_err(), "a capability admits at most one unicast IP");
+    let global: std::net::SocketAddr = "[2001:db8::7]:7400".parse().unwrap();
+    let unscoped = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, global).expect("unscoped global");
+    assert!(!unscoped.permits_listener_bind("[2001:db8::7%2]:7400".parse().unwrap()), "scoped listener bind");
+    assert!(!unscoped.permits_client_bind("[2001:db8::7%2]:0".parse().unwrap()), "scoped client bind");
+    let mut unreferenced = admission_at(address);
+    unreferenced.admission_ref = "not-a-reference".into();
+    let unreferenced = self::capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF).with_admitted_unicast_bind(&unreferenced);
+    assert!(unreferenced.is_err());
+}

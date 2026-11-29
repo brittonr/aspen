@@ -315,6 +315,33 @@ outside the root pin set. Sibling checkouts are never governance pins: there is 
 `--override-input` for Cairn, and `molten-release-policy` requires explicit
 `--evidence-source` paths instead of reading `../valence` or `../octet`.
 
+## OnixOS live-reliability rail
+
+OnixOS (`onixcomputer/OnixOS`) is private and has no anonymous HTTPS or Radicle route, so it is **not** an
+Aspen flake input: `flake.nix` and `flake.lock` never name it, and no `checks` output reaches it. Aspen's public
+CI `nix flake check` therefore evaluates and builds without OnixOS access. The live campaign is invoked
+explicitly instead:
+
+- `legacyPackages.x86_64-linux.moltenLiveReliability { onixosSource, onixosRevision, onixosNarHash, moltenRevision }`
+  ([`nix/live-reliability/campaign.nix`](../nix/live-reliability/campaign.nix)) takes an OnixOS source tree already
+  in the store. It evaluates the OnixOS flake with `builtins.getFlake` on that path locked by its NAR hash, so a
+  different tree fails evaluation and OnixOS resolves its own inputs from its own `flake.lock`. Those transitive
+  pins, including other Cairn, Octet and ChaosControl revisions, stay outside Aspen's root lock and governance pin
+  set, like the frozen pilot above.
+- [`scripts/live-reliability-campaign.sh`](../scripts/live-reliability-campaign.sh) is the only caller. It pins
+  commit `05fe8ac801bfdb9c852f075376fec9afe9877fa2` and NAR hash
+  `sha256-IOMusYC4xnBCtePYR6ybLiT0BWnAfUKsKL7+eSeeAnM=`. It fetches
+  `git+ssh://git@github.com/onixcomputer/OnixOS.git` at that commit, or reads `--onixos-source PATH` (a local
+  checkout at that commit, or a store path a builder without GitHub access received by `nix copy`), and refuses
+  any source whose NAR hash differs before building. The revision and NAR hash are recorded in the evidence's
+  `campaign-inputs.json`.
+
+Aspen uses only the OnixOS `onix` rail, its `lib.x86_64-linux.moltenLiveReliability` runner, its offline
+`tools/live-reliability/verify.py`, and its `semantic-history-contract` package, which builds ChaosControl
+`ec8aa799bad4735bf1028a092ca39feb08fb4bb7`, Aspen's checker pin. No Aspen package, release artifact or Cargo
+source depends on OnixOS, and evaluating the campaign needs import-from-derivation and that source.
+Moving the pin means updating both constants in the script after `nix flake prefetch` of the new commit.
+
 ## Updating pins
 
 r[verify molten.dependency_audit.registry_refresh] The before/after audit

@@ -80,3 +80,90 @@ impl Listener {
         Ok(())
     }
 }
+
+/// Operator admission of one production unicast listener bind: a live-service deployment names this
+/// node's exact unicast IP and port and the admission reference evidence records. It is the only
+/// production route past the default loopback-only capability.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnicastBindAdmission {
+    pub bind_addr: std::net::SocketAddr,
+    pub admission_ref: String,
+}
+
+/// How an endpoint's bound address was admitted, derived from the address itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BindClass {
+    Loopback,
+    AdmittedUnicast,
+    GuestUnicast,
+    /// A non-loopback bind outside this capability's unicast admission (for example a
+    /// direct-profile acceptor, which does not use this capability's bind gate).
+    UnadmittedUnicast,
+}
+
+/// In-memory listener and client bind evidence: the class and, for an operator admission, its
+/// reference. It is not serialized into run evidence.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BindEvidence {
+    pub address: std::net::SocketAddr,
+    pub class: BindClass,
+    pub admission_ref: Option<String>,
+}
+
+impl EndpointCapability {
+    // r[impl molten.fabric_transport.live_service_unicast_bind]
+    /// Extend this capability to exactly the admitted unicast socket. The socket must be an
+    /// exportable unicast hint (`ip_hint_domain`, so no scope id or flow label); unspecified,
+    /// multicast, 255.255.255.255, link-local, scoped, loopback and IPv4-mapped addresses, port 0
+    /// and a second unicast admission deny. Crate-internal: the signed service transport
+    /// configuration (`Transport::admitted`) is its only non-test caller.
+    pub(crate) fn with_admitted_unicast_bind(self, admission: &UnicastBindAdmission) -> crate::error::Result<Self> {
+        crate::preserves_rail::validate_content_ref(&admission.admission_ref)?;
+        if let Err(issue) = crate::fabric_transport::admit_ip_hint(&admission.bind_addr) {
+            return Err(crate::error::Failure::invalid_harness(format!(
+                "admitted unicast bind is not an exportable address: {}",
+                issue.as_str()
+            )));
+        }
+        if admission.bind_addr.port() == 0 {
+            return Err(crate::error::Failure::invalid_harness("admitted unicast bind needs a fixed port"));
+        }
+        self.extend_unicast(UnicastBind {
+            ip: admission.bind_addr.ip(),
+            listener_port: Some(admission.bind_addr.port()),
+            admission_ref: Some(admission.admission_ref.clone()),
+        })
+    }
+
+    /// The evidence of binding `address` with this capability.
+    pub fn bind_evidence(&self, address: std::net::SocketAddr) -> BindEvidence {
+        let unicast = self.unicast_bind.as_ref().filter(|bind| bind.ip == address.ip());
+        let class = match unicast {
+            _ if address.ip().is_loopback() => BindClass::Loopback,
+            None => BindClass::UnadmittedUnicast,
+            Some(bind) if bind.admission_ref.is_some() => BindClass::AdmittedUnicast,
+            Some(_) => BindClass::GuestUnicast,
+        };
+        BindEvidence {
+            address,
+            class,
+            admission_ref: unicast.and_then(|bind| bind.admission_ref.clone()),
+        }
+    }
+}
+
+impl Listener {
+    /// How this listener's bound address was admitted.
+    pub fn bind_evidence(&self) -> &BindEvidence {
+        &self.bind
+    }
+}
+
+impl ClientEndpoint {
+    /// How this client's bound address was admitted.
+    pub fn bind_evidence(&self) -> BindEvidence {
+        self.capability.bind_evidence(self.bind_addr)
+    }
+}

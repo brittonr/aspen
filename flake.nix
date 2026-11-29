@@ -2051,6 +2051,32 @@
 
         legacyPackages = pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           sample-pgo = samplePgo;
+          # KVM, explicitly invoked only: the OnixOS disposable live campaign (three signed Molten VMs plus a
+          # controller on one host, keys generated in the run) over the guest runtime binding. OnixOS is
+          # private, so it is a caller-supplied source, never a flake input or a `checks` output; run it with
+          # scripts/live-reliability-campaign.sh (docs/reproducible-dependencies.md#onixos-live-reliability-rail).
+          moltenLiveReliability =
+            {
+              onixosSource,
+              onixosRevision,
+              onixosNarHash,
+              moltenRevision ? self.rev or self.dirtyRev or "unrecorded",
+              # NAR hash of the Aspen tree the caller evaluated (scripts/live-reliability-campaign.sh).
+              moltenNarHash ? self.narHash or "unrecorded",
+            }:
+            import ./nix/live-reliability/campaign.nix {
+              inherit pkgs;
+              onixos = {
+                source = onixosSource;
+                revision = onixosRevision;
+                narHash = onixosNarHash;
+              };
+              binding = guestRuntimeBinding;
+              revision = moltenRevision;
+              narHash = moltenNarHash;
+              nickel = nickelPackage;
+              source = sourceForConfigChecks;
+            };
         };
 
         packages = {

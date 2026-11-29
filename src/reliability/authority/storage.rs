@@ -10,19 +10,83 @@ const CLOCK_MAX_TICKS: u64 = 3_600_000_000_000;
 /// The authority clock admits no timers, runnables, entropy draws or scheduler work of its own.
 const CLOCK_UNIT_BOUND: u64 = 1;
 
+/// Schema of the probe public-key document `reliability provision --probe-key` accepts for a client
+/// root.
+pub const PUBLIC_PROBE_KEY_SCHEMA: &str = "molten.live-probe-public-key.v1";
+
 pub struct ProvisionInput {
     pub operator_secret: [u8; 32],
     pub policy: super::Policy,
     pub grant: super::Grant,
-    pub probe_secret: [u8; 32],
+    /// A node root's probe secret, or a client root's probe public key.
+    pub probe: ProbeKey,
+}
+
+/// The probe key an authority root is provisioned with. A node root keeps its dedicated probe
+/// secret and signs readiness probes; a client root keeps only the probe public key its grant
+/// names, so a controller never holds a node's probe secret and its root can never sign a probe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProbeKey {
+    /// A node-owned 32-byte probe secret, persisted owner-only in the root.
+    Secret([u8; 32]),
+    /// Only the probe public key; nothing secret is persisted.
+    Public(iroh::PublicKey),
+}
+
+/// The `--probe-key` file: a JSON array of the 32 secret bytes, or a public-key document.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ProbeKeyFile {
+    Secret([u8; 32]),
+    Public(PublicProbeKey),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PublicProbeKey {
+    pub schema: String,
+    pub public_key: String,
+}
+
+impl PublicProbeKey {
+    pub fn new(public_key: &str) -> Self {
+        Self {
+            schema: PUBLIC_PROBE_KEY_SCHEMA.into(),
+            public_key: public_key.into(),
+        }
+    }
+}
+
+impl ProbeKey {
+    // r[impl molten.testing.live_reliability_client_root]
+    /// Admits a probe-key file; a public document must carry the exact schema and a valid key.
+    pub fn admit(file: ProbeKeyFile) -> crate::error::Result<Self> {
+        let document = match file {
+            ProbeKeyFile::Secret(secret) => return Ok(Self::Secret(secret)),
+            ProbeKeyFile::Public(document) => document,
+        };
+        if document.schema != PUBLIC_PROBE_KEY_SCHEMA {
+            return Err(super::denied("probe public-key document schema is not admitted"));
+        }
+        <iroh::PublicKey as std::str::FromStr>::from_str(&document.public_key)
+            .map(Self::Public)
+            .map_err(|_| super::denied("probe public key is malformed"))
+    }
+
+    /// The public key the grant must name.
+    pub fn public_key(&self) -> String {
+        match self {
+            Self::Secret(secret) => iroh::SecretKey::from_bytes(secret).public().to_string(),
+            Self::Public(public) => public.to_string(),
+        }
+    }
 }
 
 /// Explicit node-owner provisioning, never invoked by runtime admission or source-gate loading.
 pub fn provision(root: &crate::node_state::DirectoryRoot, input: ProvisionInput) -> crate::error::Result<()> {
     let operator = iroh::SecretKey::from_bytes(&input.operator_secret);
-    let probe = iroh::SecretKey::from_bytes(&input.probe_secret);
     if input.policy.operator_public_key != operator.public().to_string()
-        || input.grant.probe_public_key != probe.public().to_string()
+        || input.grant.probe_public_key != input.probe.public_key()
     {
         return Err(super::denied("explicit issuer or dedicated probe key does not match provisioning input"));
     }
@@ -34,14 +98,17 @@ pub fn provision(root: &crate::node_state::DirectoryRoot, input: ProvisionInput)
         signature: super::canonical::sign("operator-grant", &input.grant, &operator)?,
         grant: input.grant,
     };
-    super::issuance::verify(&policy, &grant, &operator.public().to_string(), now()?)?;
+    super::issuance::verify(&policy, &grant, &operator.public().to_string(), wall_clock_ms()?)?;
     let secrets = root.secrets()?;
     for name in [TRUST, POLICY, GRANT, PROBE] {
         if secrets.try_exists(&path(name)?)? {
             return Err(super::denied("operator provisioning cannot replace existing authority"));
         }
     }
-    persist(&secrets, PROBE, &input.probe_secret)?;
+    // A client root holds no probe secret, so it can verify but never sign readiness probes.
+    if let ProbeKey::Secret(secret) = &input.probe {
+        persist(&secrets, PROBE, secret)?;
+    }
     persist(&secrets, POLICY, &policy)?;
     persist(&secrets, GRANT, &grant)?;
     // Trust is installed last: partial provisioning cannot admit effects.
@@ -51,7 +118,7 @@ pub fn provision(root: &crate::node_state::DirectoryRoot, input: ProvisionInput)
 }
 
 pub fn load(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<super::VerifiedGrant> {
-    load_at(root, now()?)
+    load_at(root, wall_clock_ms()?)
 }
 
 pub fn load_at(root: &crate::node_state::DirectoryRoot, now_ms: u64) -> crate::error::Result<super::VerifiedGrant> {
@@ -100,7 +167,7 @@ fn persist<T: serde::Serialize>(scope: &crate::node_state::Scope, name: &str, va
 }
 
 /// Wall time for grant validity windows, read only through the admitted fabric-time live clock.
-fn now() -> crate::error::Result<u64> {
+pub fn wall_clock_ms() -> crate::error::Result<u64> {
     let observation = wall_clock()?.observe_wall()?;
     Ok(observation.unix_nanos / NANOS_PER_MILLI)
 }

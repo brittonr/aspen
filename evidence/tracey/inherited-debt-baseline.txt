@@ -2094,6 +2094,8 @@ molten.testing.iroh_alpn_registry_negative_fixtures
 molten.testing.iroh_identity_positive_negative_fixtures
 molten.testing.live_raft_trace.checking
 molten.testing.live_raft_trace.model
+molten.testing.live_reliability_cohort
+molten.testing.live_reliability_validation
 molten.testing.mandatory_actor_registry.examples
 molten.testing.mandatory_actor_registry.examples.two_actor
 molten.testing.mandatory_actor_registry.executor_boundary

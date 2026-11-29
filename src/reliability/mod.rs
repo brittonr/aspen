@@ -18,6 +18,8 @@ pub mod fault;
 pub mod generator;
 #[path = "model/history.rs"]
 pub mod history;
+#[path = "import/intake.rs"]
+pub mod intake;
 #[path = "model/profile.rs"]
 pub mod profile;
 #[path = "public/protocol.rs"]

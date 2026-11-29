@@ -2128,6 +2128,8 @@ specification	source_area	class	requirement_id
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.integration_rails.transcript_step
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.iroh_alpn_registry_negative_fixtures
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.iroh_identity_positive_negative_fixtures
+.cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.live_reliability_cohort
+.cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.live_reliability_validation
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.mandatory_actor_registry.examples
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.mandatory_actor_registry.examples.two_actor
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.mandatory_actor_registry.executor_boundary

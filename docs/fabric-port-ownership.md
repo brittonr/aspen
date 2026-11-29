@@ -184,7 +184,8 @@ does not infer the actual partition sides from a mechanism label. It verifies th
 bind that reference, that apply-to-heal spans the declared disruption within the heal deadline, and
 that heal-to-recovery stays within the recovery deadline.
 
-For authoring, [`profile.ncl`](../config/live-reliability/profile.ncl) takes the measured product identities.
+For authoring, [`profile.ncl`](../config/live-reliability/profile.ncl) takes the measured product identities and the
+cohort's public endpoints.
 Pass the resulting `endpoints` and explicit millisecond bounds to `no_fault`, `process_restart`, or
 `temporary_partition` in [`faults.ncl`](../config/live-reliability/faults.ncl). A restart also takes `{ endpoint, down_ms }`;
 a partition takes `{ left, right, duration_ms }`. Export the chosen value into `fault.profile`.
@@ -196,18 +197,51 @@ The terminal history event must be a `teardown` lifecycle observation as well as
 `molten reliability compare --profiles PROFILES.json --report REPORT.json` retains environment, adapter,
 fault mechanism, time source, checker, finite verdict, and non-claims for every profile without merging them.
 
-The OnixOS disposable runner is `nix/live-reliability.nix` in the immutable provider source. Integration supplies
-the exact signed raw Molten producer (not a relocated wrapper), native helper, checker, profile, node authority modules,
-coordination settings, independent source-trust files, and controller-authority module. The node authority unit is
-`molten-coordination-authority.service`; controller provisioning is `molten-client-authority.service`.
-Once the parent exports the integrated check, the concrete campaign command is
-`nix build .#checks.x86_64-linux.molten-live-reliability -L`.
-Its retained `result/live-reliability/` includes operation plans and product metadata, control/fault histories and
-checker reports, BLAKE3-bound actual fault effects, startup/health/challenge/full signed readiness artifacts,
-recovery observations, teardown, product intake/expectations, and the canonical imported receipt.
-The provider offline verifier is `python3 "$ONIX_SOURCE/tools/live-reliability/verify.py" result/live-reliability
---checker "$CHECKER_PACKAGE/bin/semantic-history-contract" --b3sum "$B3SUM_PACKAGE/bin/b3sum"`.
-These commands describe the integration contract; they are not claims that an unexecuted campaign passed.
+The OnixOS disposable runner is `nix/live-reliability.nix` (`lib.x86_64-linux.moltenLiveReliability`) in OnixOS
+`05fe8ac8`. OnixOS is private, so it is not an Aspen flake input and no `checks` output needs it
+([boundary](reproducible-dependencies.md#onixos-live-reliability-rail)).
+[`nix/live-reliability/campaign.nix`](../nix/live-reliability/campaign.nix) binds it as the function
+`legacyPackages.x86_64-linux.moltenLiveReliability { onixosSource, onixosRevision, onixosNarHash, moltenRevision }`:
+three Molten VMs and one controller on one KVM host. Run it explicitly with
+`scripts/live-reliability-campaign.sh --out DIR [--onixos-source PATH]`. The campaign selection is
+[`campaign.ncl`](../config/live-reliability/campaign.ncl): the register profile over the cohort's public endpoints
+and one temporary partition of the first member from the other two.
+
+- **Producer.** `moltenPackage` is `packages.x86_64-linux.molten-guest-runtime-binding`, the exact signed raw
+  producer. A build-only key signs that output's Nix path-info fingerprint and is discarded
+  ([`live-reliability-sign-binding.py`](../scripts/live-reliability-sign-binding.py)); each guest imports the
+  signature with `nix store copy-sigs`, and every node's `source-gate-trust.json` names that output, the build-time
+  public key and the binding, policy and profile refs.
+- **Authority.** The runner generates every key inside the run and keeps each secret on its owner: a node holds only
+  its own `probe.key` and `transport.key`, the controller only `client.key`, and every VM the campaign issuer
+  `operator.key`. Every VM receives all public keys in `/run/live-authority/public/keys.json`
+  (`onixos.live-public-keys.v1`). `molten reliability live-authority --cohort COHORT.json --keys DIR (--node NAME |
+  --controller) --out DIR` admits that manifest, admits each secret the host holds only as the key published for its
+  slot, lowers the `molten.live-cohort.v1` document from public keys alone at the deriving host's own wall time, and
+  writes the unsigned `policy.json` and `grant.json`. A node also writes its own `probe-key.json`,
+  `transport-key.json` and `readiness-admission.json`. The controller writes, per member, a `probe-key.json` that
+  names only that member's probe public key (`molten.live-probe-public-key.v1`). `molten reliability provision`
+  (`authority::provision`) signs both inside each authority root. A client root keeps no probe secret, so it verifies
+  but can never sign a readiness probe. OnixOS supplies every consuming unit: `molten-coordination-authority`, the
+  native `molten-node` (`node run`, `node status`), `molten-coordination-transport`
+  (`molten reliability transport-key`), `molten-coordination-init`, `molten-coordination`, and the controller's
+  `molten-client-authority`.
+- **Hook.** `molten reliability generate` and `molten reliability adapter` serve OnixOS `onixos.live-client.v1`
+  unchanged; the rail's run scope is the cohort's `run_id`. The profile's `semantic.workload_profile` and
+  `semantic.profile_id` are Molten's canonical reference of the register profile, which `import` requires.
+- **Readiness.** Before the workload each node retains `readiness/<node>.json`: the grant-derived readiness
+  admission, the node-persisted pre-send challenge and the complete `verify-readiness` output.
+
+The script retains the campaign's `live-reliability/` tree: operation plans and product metadata, control/fault
+histories and checker reports, BLAKE3-bound actual fault effects, public keys and key-isolation observations,
+readiness artifacts, recovery observations, teardown and the campaign receipt. Next to it are `campaign-inputs.json`
+(the OnixOS revision and NAR hash, the Molten revision and the profile reference) and the operator import inputs. It
+then runs `python3 "$ONIX_SOURCE/tools/live-reliability/verify.py" live-reliability --checker CHECKER --b3sum B3SUM`,
+`molten reliability intake`, `check` and `import`, and records the outcome in `summary.json`. The operator identities
+are `molten-build` (the binding ref), `deployment` (the cohort document), `onixos-native-service` (OnixOS
+`modules/molten-node.ncl`), `service-profile` (the coordination settings) and `artifact` (the product executable the
+rail measured). The campaign is single-host, disposable and experimental: its keys and source trust are not
+production trust, and it proves no production admission, release eligibility or multi-host behavior.
 
 ## Non-claims
 

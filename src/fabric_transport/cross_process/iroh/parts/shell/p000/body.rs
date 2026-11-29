@@ -12,14 +12,24 @@ const UNADMITTED_PEER_CLOSE_REASON: &[u8] = b"cross-process-peer-not-admitted";
 const FRAME_DOMAIN: &str = "molten.fabric.transport.cross-process-frame.v1";
 const CLEANUP_DOMAIN: &str = "molten.fabric.transport.cross-process-cleanup.v1";
 
-/// Authority to bind one Iroh endpoint. Every capability may bind explicit loopback addresses;
-/// only a capability constructed with [`EndpointCapability::with_unicast_bind`] may also bind its
-/// one admitted unicast IP, so the default cross-process profile stays loopback-only.
+/// Authority to bind one Iroh endpoint. Every capability may bind explicit loopback addresses.
+/// Only a capability extended by a typed [`UnicastBindAdmission`]
+/// ([`EndpointCapability::with_admitted_unicast_bind`]) or by the test-built guest may also bind
+/// its one admitted unicast IP, so the default cross-process profile stays loopback-only.
 #[derive(Clone)]
 pub struct EndpointCapability {
     secret_key: iroh::SecretKey,
     capability_ref: String,
-    unicast_bind: Option<std::net::IpAddr>,
+    unicast_bind: Option<UnicastBind>,
+}
+
+/// One admitted non-loopback unicast IP. An operator admission fixes the listener port and names
+/// its admission reference; the test-built guest admits the IP on any nonzero listener port.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct UnicastBind {
+    ip: std::net::IpAddr,
+    listener_port: Option<u16>,
+    admission_ref: Option<String>,
 }
 
 impl EndpointCapability {
@@ -41,35 +51,53 @@ impl EndpointCapability {
 
     /// Extend this capability to one explicit, non-loopback unicast IP from an admitted cohort
     /// mapping (for example one ChaosControl guest's `eth0` address). Only the test-built guest
-    /// node constructs it, so production builds stay loopback-only. Unspecified, multicast,
-    /// broadcast, link-local, scoped and IPv4-mapped addresses deny, and a capability admits at
-    /// most one such IP.
+    /// constructs it; non-test code reaches a unicast bind only through a signed
+    /// [`UnicastBindAdmission`]. Unspecified, multicast, 255.255.255.255, link-local and
+    /// IPv4-mapped addresses deny, and a capability admits at most one such IP.
     // r[impl molten.testing.chaoscontrol_smr_profile]
     #[cfg(test)]
-    pub fn with_unicast_bind(mut self, ip: std::net::IpAddr) -> crate::error::Result<Self> {
-        if let Some(issue) = unicast_bind_issue(ip) {
+    pub fn with_unicast_bind(self, ip: std::net::IpAddr) -> crate::error::Result<Self> {
+        self.extend_unicast(UnicastBind {
+            ip,
+            listener_port: None,
+            admission_ref: None,
+        })
+    }
+
+    fn extend_unicast(mut self, bind: UnicastBind) -> crate::error::Result<Self> {
+        if let Some(issue) = unicast_bind_issue(bind.ip) {
             return Err(crate::error::Failure::invalid_harness(format!("unicast bind IP is not admitted: {issue}")));
         }
         if self.unicast_bind.is_some() {
             return Err(crate::error::Failure::invalid_harness("endpoint capability already admits a unicast bind"));
         }
-        self.unicast_bind = Some(ip);
+        self.unicast_bind = Some(bind);
         Ok(self)
     }
 
-    /// A listener binds explicit loopback, or this capability's admitted unicast IP on a fixed port.
+    /// A listener binds explicit loopback, or this capability's admitted unicast IP on its fixed
+    /// admitted port (any nonzero port for the test-built guest).
+    /// Scoped or flow-labelled sockets never match, so neither is ever bound as a unicast address.
     pub fn permits_listener_bind(&self, address: std::net::SocketAddr) -> bool {
-        address.ip().is_loopback() || (self.unicast_bind == Some(address.ip()) && address.port() != 0)
+        let admitted = |bind: &UnicastBind| {
+            bind.ip == address.ip() && address.port() != 0 && bind.listener_port.is_none_or(|port| port == address.port())
+        };
+        address.ip().is_loopback() || (is_unscoped(address) && self.unicast_bind.as_ref().is_some_and(admitted))
     }
 
     /// A client binds explicit loopback, or this capability's admitted unicast IP on any port.
     pub fn permits_client_bind(&self, address: std::net::SocketAddr) -> bool {
-        address.ip().is_loopback() || self.unicast_bind == Some(address.ip())
+        let admitted = |bind: &UnicastBind| bind.ip == address.ip();
+        address.ip().is_loopback() || (is_unscoped(address) && self.unicast_bind.as_ref().is_some_and(admitted))
     }
 }
 
+/// Whether `address` carries no IPv6 scope id or flow label (`ip_hint_domain`).
+fn is_unscoped(address: std::net::SocketAddr) -> bool {
+    crate::fabric_transport::admit_ip_hint(&address).is_ok()
+}
+
 /// Why `ip` cannot be one explicit unicast bind, if it cannot.
-#[cfg(test)]
 fn unicast_bind_issue(ip: std::net::IpAddr) -> Option<&'static str> {
     if ip.to_canonical() != ip {
         return Some("IPv4-mapped IPv6 address");
@@ -226,6 +254,7 @@ pub struct Listener {
     /// Test support: `accepted_sessions`, readable while a poll holds the listener.
     #[cfg(test)]
     accepted_sessions_probe: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    bind: BindEvidence,
 }
 
 impl std::fmt::Debug for Listener {

@@ -59,7 +59,7 @@ Member keys are generated per campaign. They are disposable experimental keys an
 
 Every guest derives every peer's endpoint descriptor from this file. A guest whose own bound listener differs from its derived descriptor is rejected with status 2.
 
-A non-loopback member address enters through `EndpointCapability::with_unicast_bind`, which exists only in test builds such as the guest executable, so production builds stay loopback-only at compile time. That capability admits exactly one explicit unicast IP: listeners bind it on a fixed port, and clients bind it on any port. Unspecified, loopback, multicast, broadcast, IPv4 or IPv6 link-local, scoped and IPv4-mapped IPv6 addresses are rejected, and explicit endpoints never request router port mappings. Capabilities without it keep the cross-process Iroh profile loopback-only.
+A non-loopback member address enters through `EndpointCapability::with_unicast_bind`, which exists only in test builds such as the guest executable. Non-test code reaches a non-loopback bind only through an operator-signed `UnicastBindAdmission` in a live service transport configuration (`admit-live-service-unicast-binds`); every other non-test capability stays loopback-only. The guest capability admits exactly one explicit unicast IP: listeners bind it on a fixed port, and clients bind it on any port. Unspecified, loopback, multicast, 255.255.255.255, IPv4 or IPv6 link-local and IPv4-mapped IPv6 addresses are rejected, and explicit endpoints never request router port mappings. Capabilities without either admission keep the cross-process Iroh profile loopback-only.
 
 `chaoscontrol::conformance::guest::tests::fixture_input` is a complete example input.
 

@@ -13,6 +13,9 @@ pub struct Transport {
     pub capability_ref: String,
     pub bind_addr: std::net::SocketAddr,
     pub client_bind_addr: std::net::SocketAddr,
+    /// The signed admission of `bind_addr` as this node's one production unicast bind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unicast_bind: Option<crate::fabric_transport::UnicastBindAdmission>,
     pub listener_identity_ref: String,
     pub peer_context_ref: String,
     pub locator_cohort_ref: String,
@@ -166,7 +169,28 @@ impl Transport {
                 "transport key must be purpose-separated from probe and client",
             ));
         }
-        crate::fabric_transport::EndpointCapability::from_secret_bytes(bytes, self.capability_ref.clone())
+        let capability =
+            crate::fabric_transport::EndpointCapability::from_secret_bytes(bytes, self.capability_ref.clone())?;
+        self.admitted(capability)
+    }
+
+    /// Extends `capability` by the signed unicast admission, which must name exactly the configured
+    /// listener socket and share the client bind IP; without one the capability stays
+    /// loopback-only.
+    // r[impl molten.consensus.live_service_unicast_bind]
+    pub(crate) fn admitted(
+        &self,
+        capability: crate::fabric_transport::EndpointCapability,
+    ) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+        let Some(admission) = &self.unicast_bind else {
+            return Ok(capability);
+        };
+        if admission.bind_addr != self.bind_addr || admission.bind_addr.ip() != self.client_bind_addr.ip() {
+            return Err(crate::error::Failure::invalid_harness(
+                "admitted unicast bind differs from the configured listener or client address",
+            ));
+        }
+        capability.with_admitted_unicast_bind(admission)
     }
 }
 

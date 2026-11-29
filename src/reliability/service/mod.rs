@@ -33,6 +33,8 @@ mod runtime;
 mod session;
 #[path = "setup/snapshot.rs"]
 mod snapshot;
+#[path = "operator/transport.rs"]
+mod transportkey;
 
 pub use access::Authorization;
 pub use consensus::Group;
@@ -53,6 +55,7 @@ pub use registry::Registry;
 pub use registry::RegistryAdmission;
 pub use runtime::Host;
 pub use runtime::HostAdmission;
+pub use transportkey::install_transport_key;
 
 // The harness claims ports through Linux abstract Unix sockets and reads the kernel's ephemeral
 // range.

@@ -105,6 +105,23 @@ fn node_input(node: &super::NodeInput) -> crate::error::Result<()> {
     crate::node_state::RelativePath::parse(&node.health_path)?;
     crate::local_store::Locator::parse(&node.storage_namespace)?;
     node.validity.clone().into_cohort()?;
+    unicast_admission(node)
+}
+
+/// A unicast bind admission names a content reference, an exportable non-loopback listener socket
+/// and a client bind on the same IP, so a bad recipe is denied before any grant is signed.
+// r[impl molten.consensus.live_service_unicast_bind]
+fn unicast_admission(node: &super::NodeInput) -> crate::error::Result<()> {
+    let Some(reference) = &node.unicast_bind_ref else {
+        return Ok(());
+    };
+    crate::preserves_rail::validate_content_ref(reference)?;
+    if node.bind_addr.ip().is_loopback()
+        || crate::fabric_transport::admit_ip_hint(&node.bind_addr).is_err()
+        || node.client_bind_addr.ip() != node.bind_addr.ip()
+    {
+        return Err(super::invalid("recipe unicast bind admission does not name the node's exportable sockets"));
+    }
     Ok(())
 }
 

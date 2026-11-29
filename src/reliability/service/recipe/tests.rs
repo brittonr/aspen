@@ -16,6 +16,7 @@ fn node(index: u8) -> super::NodeInput {
         transport_key_file: "transport-key.json".into(),
         bind_addr: format!("127.0.0.1:{}", 19100 + u16::from(index)).parse().unwrap(),
         client_bind_addr: format!("127.0.0.1:{}", 19200 + u16::from(index)).parse().unwrap(),
+        unicast_bind_ref: None,
         probe_public_key: public(index + 10),
         client_public_key: public(30),
         client_scope_ref: reference("client-scope"),

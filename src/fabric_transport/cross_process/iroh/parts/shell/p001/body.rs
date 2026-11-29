@@ -9,6 +9,7 @@ impl Listener {
 
     async fn bind_admitted(input: ListenerInput, direct: Option<&DirectStreamBounds>) -> crate::error::Result<Self> {
         let alpn = input.protocol.alpn.as_bytes().to_vec();
+        let bind = input.capability.bind_evidence(input.bind_addr);
         let endpoint = match direct {
             Some(bounds) => direct::bind_endpoint(input.bind_addr, input.capability, &alpn, bounds).await?,
             None => bind_explicit_endpoint(input.bind_addr, input.capability, &alpn).await?,
@@ -72,6 +73,7 @@ impl Listener {
             in_flight_session: false,
             #[cfg(test)]
             accepted_sessions_probe: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            bind,
         })
     }
 

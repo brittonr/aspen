@@ -1,0 +1,184 @@
+//! Binds the single retained fault effect record to the operator-selected fault policy and to the
+//! history's fault stages before its digest becomes the expected `effect_ref`.
+
+type Nodes = std::collections::BTreeSet<String>;
+
+pub(super) struct Input<'a> {
+    pub effects: &'a std::collections::BTreeMap<String, Vec<u8>>,
+    pub rail: &'a super::rail::Profile,
+    pub targets: &'a super::rail::Targets,
+    pub policy: &'a crate::live_reliability::fault::Profile,
+    pub endpoints: &'a std::collections::BTreeSet<String>,
+    pub events: &'a [serde_json::Value],
+}
+
+/// Policy-derived expectations for the one admitted fault.
+struct Selected<'a> {
+    mechanism: &'static str,
+    class: &'static str,
+    hold_ms: u64,
+    fault: &'a super::rail::Fault,
+}
+
+pub(super) fn observe(input: &Input<'_>) -> Result<crate::live_reliability::evidence::FaultObservation, super::Issue> {
+    crate::live_reliability::fault::admit(input.policy, input.endpoints).map_err(|_| super::Issue::FaultPolicy)?;
+    let [fault] = input.rail.faults.as_slice() else {
+        return Err(super::Issue::FaultCount);
+    };
+    if input.effects.len() != 1 {
+        return Err(super::Issue::FaultCount);
+    }
+    let selected = select(input.policy, fault)?;
+    let bytes = input.effects.get(&fault.fault_id).ok_or(super::Issue::FaultCount)?;
+    let record: super::rail::Effect = super::parse(bytes)?;
+    if record.schema != "onixos.live-fault-effect.v1"
+        || record.run_id != input.rail.authority.run_scope_id
+        || record.fault_id != fault.fault_id
+        || record.class != selected.class
+        || record.mechanism != selected.mechanism
+        || record.target_node != fault.target_node
+        || !record.is_observed_and_healed()
+    {
+        return Err(super::Issue::EffectRecord);
+    }
+    if record.hold_ms != selected.hold_ms || fault.hold_ms != selected.hold_ms {
+        return Err(super::Issue::EffectHold);
+    }
+    bind_sides(input, &record, fault)?;
+    stages(input.events, &selected, super::digest(bytes))
+}
+
+fn select<'a>(
+    policy: &crate::live_reliability::fault::Profile,
+    fault: &'a super::rail::Fault,
+) -> Result<Selected<'a>, super::Issue> {
+    let (mechanism, class, hold_ms) = match &policy.fault {
+        crate::live_reliability::fault::Mechanism::ProcessRestart { down_ms, .. } => {
+            ("process-restart", "process_restart", *down_ms)
+        }
+        crate::live_reliability::fault::Mechanism::TemporaryPartition { duration_ms, .. } => {
+            ("temporary-partition", "network_partition", *duration_ms)
+        }
+        crate::live_reliability::fault::Mechanism::NoFault => return Err(super::Issue::FaultPolicy),
+    };
+    if fault.class != class {
+        return Err(super::Issue::FaultPolicy);
+    }
+    Ok(Selected {
+        mechanism,
+        class,
+        hold_ms,
+        fault,
+    })
+}
+
+/// The record's nodes and sides must be the policy's endpoints mapped through `targets.json`.
+fn bind_sides(input: &Input<'_>, record: &super::rail::Effect, fault: &super::rail::Fault) -> Result<(), super::Issue> {
+    let nodes = |endpoints: &[String]| -> Result<Nodes, super::Issue> {
+        endpoints
+            .iter()
+            .map(|endpoint| input.targets.serving(endpoint).map(|target| target.facts.node_id.clone()))
+            .collect::<Option<_>>()
+            .ok_or(super::Issue::EffectSides)
+    };
+    match &input.policy.fault {
+        crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, .. } => {
+            let target = nodes(std::slice::from_ref(endpoint))?;
+            let affected: Nodes = record.nodes.iter().map(|node| node.node.clone()).collect();
+            let is_bound = record.sides.is_none()
+                && fault.partition.is_none()
+                && record.nodes.len() == 1
+                && affected == target
+                && target.contains(&record.target_node);
+            if is_bound {
+                Ok(())
+            } else {
+                Err(super::Issue::EffectSides)
+            }
+        }
+        crate::live_reliability::fault::Mechanism::TemporaryPartition { left, right, .. } => {
+            bind_partition(input.targets, record, fault, (nodes(left)?, nodes(right)?))
+        }
+        crate::live_reliability::fault::Mechanism::NoFault => Err(super::Issue::FaultPolicy),
+    }
+}
+
+fn bind_partition(
+    targets: &super::rail::Targets,
+    record: &super::rail::Effect,
+    fault: &super::rail::Fault,
+    expected: (Nodes, Nodes),
+) -> Result<(), super::Issue> {
+    let as_sets = |sides: &super::rail::Sides| -> (Nodes, Nodes) {
+        (sides.left.iter().cloned().collect(), sides.right.iter().cloned().collect())
+    };
+    if record.sides.as_ref().map(as_sets).as_ref() != Some(&expected)
+        || fault.partition.as_ref().map(as_sets).as_ref() != Some(&expected)
+        || record.sides.as_ref() != fault.partition.as_ref()
+    {
+        return Err(super::Issue::EffectSides);
+    }
+    let peers = |side: &Nodes| -> Option<Nodes> {
+        side.iter().map(|node| targets.node(node).map(|target| target.peer_address.clone())).collect()
+    };
+    let (left_peers, right_peers) = (peers(&expected.0), peers(&expected.1));
+    let is_bound = |effect: &super::rail::NodeEffect| {
+        let opposite = if expected.0.contains(&effect.node) {
+            &right_peers
+        } else {
+            &left_peers
+        };
+        let address = targets.node(&effect.node).map(|target| &target.peer_address);
+        effect.rule.as_ref().is_some_and(|rule| {
+            let drops: Nodes = rule.drop_addresses.iter().cloned().collect();
+            rule.node == effect.node && opposite.as_ref() == Some(&drops) && address == Some(&effect.peer_address)
+        })
+    };
+    let covered: Nodes = record.nodes.iter().map(|effect| effect.node.clone()).collect();
+    let all: Nodes = expected.0.union(&expected.1).cloned().collect();
+    if covered.len() != record.nodes.len() || covered != all || !record.nodes.iter().all(is_bound) {
+        return Err(super::Issue::EffectSides);
+    }
+    Ok(())
+}
+
+/// Selected/applied/observed fault events, then the heal and recovery lifecycle events after them.
+fn stages(
+    events: &[serde_json::Value],
+    selected: &Selected<'_>,
+    effect_ref: String,
+) -> Result<crate::live_reliability::evidence::FaultObservation, super::Issue> {
+    let id = selected.fault.fault_id.as_str();
+    let fault_events = events.iter().filter(|event| event["kind"] == "fault");
+    if fault_events.clone().any(|event| event["fault_attempt_id"] != id) {
+        return Err(super::Issue::FaultCount);
+    }
+    if fault_events
+        .filter(|event| event["phase"] != "selected")
+        .any(|event| event["effect_record_ref"] != effect_ref.as_str())
+    {
+        return Err(super::Issue::EffectDigest);
+    }
+    let position = |kind: &str, phase: &str, after: Option<u64>| {
+        events
+            .iter()
+            .zip(0_u64..)
+            .find(|(event, index)| {
+                after.is_none_or(|after| *index > after) && event["kind"] == kind && event["phase"] == phase
+            })
+            .map(|(_, index)| index)
+            .ok_or(super::Issue::FaultEvents)
+    };
+    let observed = position("fault", "observed", None)?;
+    let healed = position("lifecycle", "heal", Some(observed))?;
+    Ok(crate::live_reliability::evidence::FaultObservation {
+        id: id.to_owned(),
+        mechanism: selected.mechanism.to_owned(),
+        selected: position("fault", "selected", None)?,
+        applied: position("fault", "applied", None)?,
+        observed,
+        healed,
+        recovered: position("lifecycle", "recovery", Some(healed))?,
+        effect_ref,
+    })
+}
