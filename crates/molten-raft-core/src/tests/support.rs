@@ -1,5 +1,5 @@
-//! Fixtures for driving the kernel directly: a deterministic test identity port, a started
-//! three-voter group, and the elections and commits most tests start from.
+//! Fixtures for driving the kernel directly: a deterministic test identity port, started three- and
+//! five-voter groups, and the elections and commits most tests start from.
 
 use crate::model::*;
 pub use crate::transition::StaleTimerEvent;
@@ -17,6 +17,8 @@ pub const TEST_REQUEST_RETENTION_ENTRIES: u64 = 2_048;
 pub const NODE_A: &str = "node-a";
 pub const NODE_B: &str = "node-b";
 pub const NODE_C: &str = "node-c";
+pub const NODE_D: &str = "node-d";
+pub const NODE_E: &str = "node-e";
 /// A leader elected from an empty log appends its no-op here.
 pub const LEADER_NOOP_INDEX: u64 = INITIAL_LOG_INDEX;
 /// The first client entry a leader elected from an empty log appends.
@@ -174,18 +176,48 @@ pub fn membership() -> StaticMembership {
     }
 }
 
-/// A node of the test group as start admission leaves it.
+/// The five-voter test group's membership, in an unsorted order start admission sorts.
+pub fn five_voter_membership() -> StaticMembership {
+    StaticMembership {
+        voters: [NODE_E, NODE_C, NODE_A, NODE_D, NODE_B].map(str::to_owned).to_vec(),
+        ..membership()
+    }
+}
+
+/// A node of the three- or five-voter test group as start admission leaves it.
+pub fn voter_in(node_id: &str, voters: StaticVoterCount) -> ReplicaState {
+    match voters {
+        StaticVoterCount::Three => started_state(node_id),
+        StaticVoterCount::Five => started_member(node_id, five_voter_membership(), voters),
+    }
+}
+
+/// A node of the three-voter test group as start admission leaves it.
 pub fn started_state(node_id: &str) -> ReplicaState {
+    started_member(node_id, membership(), StaticVoterCount::Three)
+}
+
+/// A node of a test group with `membership`, admitted under `voter_count`.
+pub fn started_member(node_id: &str, membership: StaticMembership, voter_count: StaticVoterCount) -> ReplicaState {
     let profile = profile();
-    crate::admission::validate_profile(&profile).expect("admitted profile");
+    crate::admission::validate_profile(&profile, voter_count).expect("admitted profile");
     let membership_ref = test_ref("membership");
     let membership =
-        crate::admission::validate_membership(node_id, membership(), &crate::admission::MembershipBinding {
-            membership_ref: &membership_ref,
-            config_epoch: CONFIG_EPOCH,
-        })
-        .expect("admitted membership");
+        crate::admission::validate_membership(node_id, membership, &membership_binding(&membership_ref, voter_count))
+            .expect("admitted membership");
     crate::admission::initial_state(node_id.to_string(), membership, profile, &TestIdentity).expect("started replica")
+}
+
+/// The test group's membership binding under `voter_count`.
+pub fn membership_binding(
+    membership_ref: &str,
+    voter_count: StaticVoterCount,
+) -> crate::admission::MembershipBinding<'_> {
+    crate::admission::MembershipBinding {
+        membership_ref,
+        config_epoch: CONFIG_EPOCH,
+        voter_count,
+    }
 }
 
 pub fn sent_envelope_to(transition: &ReplicaTransition, recipient: &str) -> ReplicaMessageEnvelope {

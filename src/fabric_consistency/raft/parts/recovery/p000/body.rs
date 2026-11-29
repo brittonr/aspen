@@ -77,7 +77,7 @@ pub fn plan_replica(
     let recovery_ref = r#ref(&state, &durable_record_refs, snapshot_bytes)?;
     start_plan.state = state;
     start_plan.initial_effects = effects;
-    let production = production_admission_decision()?;
+    let production = production_admission_decision_for(plan_voter_count(&start_plan)?)?;
     start_plan.production_admitted = production.is_admitted();
     start_plan.production_admission_ref = production.receipt_ref;
     Ok(ReplicaPlan {

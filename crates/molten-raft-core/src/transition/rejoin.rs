@@ -10,14 +10,15 @@ pub(super) fn retry(
 ) -> crate::denial::Result<ReplicaTransition> {
     let mut next = state.clone();
     let timer = support::arm_election_timer(&mut next, identity)?;
+    let voters = next.membership.voters.len();
     let ReplicaRejoin::Recovering(round) = &mut next.rejoin else {
         return Err(crate::denial::ReplicaError::Denied("recovery retry requires a round"));
     };
-    if round.peers.len() == STATIC_VOTER_COUNT - 1 && round.peers.values().all(|peer| peer.is_complete) {
+    if round.peers.len() + 1 == voters && round.peers.values().all(|peer| peer.is_complete) {
         round.round_ref = next.active_election_timer_ref.clone();
         round.peers.clear();
     }
-    let mut effects = Vec::with_capacity(STATIC_VOTER_COUNT);
+    let mut effects = Vec::with_capacity(voters);
     for peer in support::peers(&next) {
         let ReplicaRejoin::Recovering(round) = &next.rejoin else {
             return Err(crate::denial::ReplicaError::Denied("recovery retry lost its round"));

@@ -20,6 +20,11 @@ export const RUNS = Object.freeze([
   { label: "read-without-current-commit", model: RAFT, config: "AspenRaftReadWithoutCurrentCommit.cfg", expected: "ReadIndexLinearizable" },
   { label: "minority-quorum", model: RAFT, config: "AspenRaftMinorityQuorum.cfg", expected: "ElectionSafety" },
   { label: "baseline-reordering", model: RAFT, config: "AspenRaftReordering.cfg", expected: null },
+  // The five-voter profile (live-raft-static-5-v1): an exhaustive baseline with
+  // a quorum of three, and the three-voter quorum of two carried over to it.
+  // r[verify molten.consensus.live_raft_static_voter_counts]
+  { label: "baseline-five-voters", model: RAFT, config: "AspenRaftFive.cfg", expected: null },
+  { label: "five-voter-minority-quorum", model: RAFT, config: "AspenRaftFiveMinorityQuorum.cfg", expected: "ElectionSafety" },
   // The live-trace observation window; its Init precondition is the
   // LeaderCompleteness invariant checked above.
   { label: "read-index-window", model: "RaftReadIndexWindow.tla", config: "RaftReadIndexWindow.cfg", expected: null },

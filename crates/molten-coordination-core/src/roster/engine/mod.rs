@@ -19,6 +19,8 @@ mod fencing;
 mod handover;
 #[path = "gate/admission.rs"]
 mod intake;
+#[path = "production/quintet.rs"]
+mod quintet;
 #[path = "production/warrant.rs"]
 mod sanction;
 mod traits;
@@ -45,6 +47,7 @@ pub use intake::consensus_engine_readback_summary;
 pub use intake::parse_consensus_engine_admission_receipt;
 pub use intake::resolve_control_registry_engine;
 pub use intake::resolve_control_registry_model_engine;
+pub use quintet::live_raft_five_voter_engine_descriptor;
 pub use sanction::parse_consensus_engine_operator_approval;
 pub use sanction::parse_consensus_engine_production_policy;
 pub use traits::ConsensusEngineProposal;

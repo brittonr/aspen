@@ -5,7 +5,7 @@
 #![cfg_attr(not(test), feature(prelude_import))]
 #![cfg_attr(not(test), allow(internal_features))]
 
-//! Pure replicated-Raft kernel for Aspen's static three-voter consensus groups.
+//! Pure replicated-Raft kernel for Aspen's static three- or five-voter consensus groups.
 //!
 //! The crate owns the replica state, the deterministic transition function (election, log
 //! replication, leader read index, snapshots, recovery and rejoin), the typed effect plans a step

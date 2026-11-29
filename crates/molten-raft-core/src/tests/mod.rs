@@ -1,6 +1,6 @@
 //! Kernel tests driven directly through the transition function, without Tokio, sockets, or
 //! storage: elections, the leader no-op, replication, read index, snapshots, bounds, liveness, and
-//! rejoin.
+//! rejoin, in three- and five-voter groups.
 
 mod barrier;
 mod bounds;

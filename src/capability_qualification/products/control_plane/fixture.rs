@@ -9,7 +9,7 @@ pub(super) mod iroh;
 pub(super) const NODE_A: &str = "node-a";
 pub(super) const NODE_B: &str = "node-b";
 pub(super) const NODE_C: &str = "node-c";
-pub(super) const NODES: [&str; crate::fabric_consistency::raft::STATIC_VOTER_COUNT] = [NODE_A, NODE_B, NODE_C];
+pub(super) const NODES: [&str; crate::fabric_consistency::raft::THREE_STATIC_VOTERS] = [NODE_A, NODE_B, NODE_C];
 /// The service generation and fencing epoch start above the initial epoch so a
 /// stale-generation or stale-fencing frame is still well formed on the wire.
 pub(super) const SERVICE_GENERATION: u64 = 2;

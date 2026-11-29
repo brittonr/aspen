@@ -22,6 +22,11 @@ pub(super) fn input(input: &super::Input) -> crate::error::Result<()> {
     {
         return Err(super::invalid("recipe workload and registry corpus differ"));
     }
+    let voters =
+        crate::fabric_consistency::raft::implementation_voter_count(&input.group.engine_implementation_profile);
+    if voters.is_none() || voters != crate::fabric_consistency::raft::admitted_voter_count(input.nodes.len()) {
+        return Err(super::invalid("recipe node count differs from the engine profile's static voter count"));
+    }
     let unique = |values: Vec<String>| values.iter().collect::<std::collections::BTreeSet<_>>().len() == values.len();
     if !unique(input.nodes.iter().map(|node| node.node_id.clone()).collect())
         || !unique(input.nodes.iter().map(|node| node.endpoint.to_string()).collect())

@@ -4,14 +4,14 @@ mod barrier;
 mod input;
 mod output;
 mod status;
+mod voters;
 
 pub use barrier::*;
 pub use input::*;
 pub use output::*;
 pub use status::*;
+pub use voters::*;
 
-pub const STATIC_VOTER_COUNT: usize = 3;
-pub const STATIC_QUORUM_COUNT: usize = 2;
 pub const MAX_REPLICA_LOG_ENTRIES: usize = 4_096;
 pub const MAX_REPLICA_MESSAGE_ENTRIES: usize = 128;
 pub const MAX_REPLICA_EFFECTS: usize = 256;

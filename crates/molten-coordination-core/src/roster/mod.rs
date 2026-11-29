@@ -100,6 +100,10 @@ pub const CONSENSUS_PROFILE_VERSION_LEADERLESS_EXPERIMENTAL: &str = "leaderless-
 /// (`fabric_consistency::raft`), which consistency groups name as their engine implementation.
 pub const CONSENSUS_PROFILE_VERSION_LIVE_RAFT: &str = "live-raft-static-v1";
 pub const LIVE_RAFT_IMPLEMENTATION_ID: &str = "live-raft-static-v1";
+/// The profile version and implementation identity of the live replicated Raft engine bound to
+/// five static voters; its descriptor stays outside the default engine registry.
+pub const CONSENSUS_PROFILE_VERSION_LIVE_RAFT_FIVE: &str = "live-raft-static-5-v1";
+pub const LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_ID: &str = "live-raft-static-5-v1";
 pub const QUORUM_RULE_MAJORITY_READ_INDEX: &str = "majority-read-index";
 pub const QUORUM_RULE_LEADERLESS_MAJORITY: &str = "leaderless-majority";
 pub const PRODUCTION_STATUS_ADMITTED: &str = "admitted-production";

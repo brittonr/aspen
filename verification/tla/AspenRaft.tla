@@ -1,7 +1,8 @@
 ---- MODULE AspenRaft ----
 \* Bounded design model of Aspen's production replicated Raft transition
 \* function (crates/molten-raft-core/src/transition*). It starts from the
-\* empty durable state of a fixed three-voter group: nothing about leaders,
+\* empty durable state of a fixed static group of three or five voters (by
+\* configuration): nothing about leaders,
 \* logs or commitment is assumed in Init. Election Safety, Log Matching,
 \* Leader Completeness, State Machine Safety and ReadIndex linearizability are
 \* checked invariants. Finite-model evidence only; not a proof of the Rust code.
@@ -9,9 +10,9 @@
 EXTENDS Naturals, FiniteSets, Sequences, TLC
 
 CONSTANTS
-    Server,            \* static voter set (STATIC_VOTER_COUNT)
+    Server,            \* static voter set (StaticVoterCount::voters)
     Nil,               \* "no vote" sentinel, not a server
-    QuorumCount,       \* STATIC_QUORUM_COUNT
+    QuorumCount,       \* StaticVoterCount::quorum, a strict majority of Server
     MaxTerm,           \* election timeouts stop at this term (model bound)
     MaxLogLen,         \* proposals stop at this log length (model bound)
     MaxMessageEntries, \* profile.max_message_entries

@@ -49,14 +49,15 @@ pub(crate) struct ReplicaStartInput {
 // r[impl molten.fabric_consistency.live_service_ports]
 // r[impl molten.fabric_consistency.production_admission_consumers]
 pub(crate) fn plan_live_replica_start(input: ReplicaStartInput) -> crate::error::Result<super::ReplicaStartPlan> {
-    validate_group(&input.group, &input.profile)?;
-    molten_raft_core::admission::validate_profile(&input.profile).map_err(super::replica_failure)?;
+    let voter_count = validate_group(&input.group, &input.profile)?;
+    molten_raft_core::admission::validate_profile(&input.profile, voter_count).map_err(super::replica_failure)?;
     let membership = molten_raft_core::admission::validate_membership(
         &input.node_id,
         input.membership,
         &molten_raft_core::admission::MembershipBinding {
             membership_ref: &input.group.membership_ref,
             config_epoch: input.group.config_epoch,
+            voter_count,
         },
     )
     .map_err(super::replica_failure)?;
@@ -71,7 +72,7 @@ pub(crate) fn plan_live_replica_start(input: ReplicaStartInput) -> crate::error:
     )
     .map_err(super::replica_failure)?;
     let initial_effects = molten_raft_core::admission::initial_effects(&state).map_err(super::replica_failure)?;
-    let production = super::production_admission_decision()?;
+    let production = super::production_admission_decision_for(voter_count)?;
     Ok(super::ReplicaStartPlan {
         state,
         service_id: input.group.service_id,
@@ -83,23 +84,25 @@ pub(crate) fn plan_live_replica_start(input: ReplicaStartInput) -> crate::error:
     })
 }
 
+/// Admit the group binding a replica starts under; returns the static voter count its engine
+/// implementation profile binds.
 fn validate_group(
     group: &crate::fabric_consistency::Group,
     profile: &super::ReplicaProfile,
-) -> crate::error::Result<()> {
+) -> crate::error::Result<super::StaticVoterCount> {
     validate_group_integrity(group)?;
     if group.lifecycle != crate::fabric_consistency::GroupLifecycle::Active {
         return Err(crate::error::Failure::invalid_harness(
             "live Raft startup requires an active consistency group",
         ));
     }
-    if group.engine_algorithm_profile != LIVE_RAFT_ALGORITHM_PROFILE
-        || group.engine_implementation_profile != LIVE_RAFT_IMPLEMENTATION_PROFILE
-    {
-        return Err(crate::error::Failure::invalid_harness(
-            "live Raft startup requires the exact admitted algorithm and implementation profile",
-        ));
-    }
+    let voter_count = super::implementation_voter_count(&group.engine_implementation_profile)
+        .filter(|_| group.engine_algorithm_profile == LIVE_RAFT_ALGORITHM_PROFILE)
+        .ok_or_else(|| {
+            crate::error::Failure::invalid_harness(
+                "live Raft startup requires the exact admitted algorithm and implementation profile",
+            )
+        })?;
     if profile.group_binding_ref != group.binding_ref {
         return Err(crate::error::Failure::invalid_harness(
             "live Raft profile uses a substituted consistency-group binding",
@@ -117,7 +120,7 @@ fn validate_group(
             "live Raft profile placement, fencing, or resource binding does not match the group",
         ));
     }
-    Ok(())
+    Ok(voter_count)
 }
 
 fn validate_group_integrity(group: &crate::fabric_consistency::Group) -> crate::error::Result<()> {

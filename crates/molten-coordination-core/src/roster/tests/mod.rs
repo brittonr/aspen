@@ -19,6 +19,8 @@ mod layout;
 #[path = "reads.rs"]
 mod lookups;
 mod proposals;
+#[path = "config/quintet.rs"]
+mod quintet;
 mod support;
 #[path = "config/profiles.rs"]
 mod variants;
