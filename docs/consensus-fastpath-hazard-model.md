@@ -106,7 +106,16 @@ The open change `add-consensus-fast-path-acceleration` adds pure kernels for a f
   - unsupported capabilities, fallback substitution, or claim overreach.
 
   Only unavailability (disabled, stale, or evidence-incomplete) may fall back.
-- **Production boundary.** Live and production selections always deny. Production reads the base decision through `warrant::BaseProductionAdmissionPort`. The shell binds that port with `fabric_consistency::fastpath::RegisteredBaseProduction`, which answers from the live Raft decision of `admit-live-raft-production-cohort` (`fabric_consistency::raft::production_admission_decision`). That decision denies today, so the port returns `DecisionDenied`; `UnreceiptedBaseProduction` is the pure binding with no decision source. Even an admitted decision leaves production denied, because the acceleration's own production admission does not exist.
+- **Production boundary.** Live and production selections always deny. Production reads the base decision through `warrant::BaseProductionAdmissionPort`. The shell binds that port with `fabric_consistency::fastpath::RegisteredBaseProduction`, which answers from the live Raft decision of `admit-live-raft-production-cohort` (`fabric_consistency::raft::production_admission_decision`). That decision denies today, so the port returns `DecisionDenied`; `UnreceiptedBaseProduction` is the pure binding with no decision source.
+- **Production verdict.** `verdict::decide_production` is the acceleration's own fail-closed decision. It admits one exact descriptor ref in one declared, non-loopback environment only when all of these bind:
+  - the base decision receipt;
+  - accepted evidence for every `ProductionEvidenceClass`, where the hazard-model, simulation and conflict refs equal the descriptor's own;
+  - a benchmark verdict that meets both its non-regression and benefit thresholds;
+  - the descriptor's rollback posture;
+  - an `OperatorApprovalReceipt` (mirroring `ConsensusEngineOperatorApproval`) that accepts exactly the verdict's threshold policy, names the descriptor, environment and failure model, reviews exactly the presented refs, and is valid at the evaluation time within a 30-day window.
+
+  Every other input denies with a typed `ProductionIssue`. `compose::admit_acceleration` feeds the verdict no descriptor ref, evidence, benchmark verdict or approval, so even an admitted base decision leaves every production selection denied.
+- **Experimental harness selection (operator decision D1).** `SelectionMode::ExperimentalLoopbackHarness` is compiled only under the `molten-fastpath-core/test-fixtures` feature and admits only in the `loopback-experimental-v1` environment. No production build can name it, and the model profile denies it like any live selection.
 - **Conflict contract.** `charter` binds a closed, pure classifier (`point-key-v1`) to exact application and command schemas. Schema drift, unresolved shapes, an invalid contract, and an over-bound in-flight set all fall back. Independence only permits a fast attempt; it never grants a commit. The fixture verifier reports false non-conflicts.
 - **Dual paths.** `tether` binds the fast and original paths to one canonical operation, which includes the fencing epoch, and names any field that differs. It delivers one normalized outcome per session operation and keeps the winning path, proposer, and views engine-private.
 

@@ -52,6 +52,19 @@ fn selected(selection: crate::envelope::SelectionMode) -> Blueprint {
     descriptor
 }
 
+/// A composite production denial: the acceleration's own verdict, fed no descriptor ref,
+/// evidence, benchmark verdict, or approval on the loopback environment, plus any base issue.
+fn unadmitted_production(base: Option<Issue>) -> Decision {
+    let verdict = [
+        crate::acceleration::verdict::ProductionIssue::UndeclaredEnvironment,
+        crate::acceleration::verdict::ProductionIssue::EmptyDescriptorRef,
+        crate::acceleration::verdict::ProductionIssue::EvidenceMissing,
+        crate::acceleration::verdict::ProductionIssue::BenchmarkVerdictMissing,
+        crate::acceleration::verdict::ProductionIssue::ApprovalMissing,
+    ];
+    Decision::Denied(verdict.into_iter().map(Issue::AccelerationProduction).chain(base).collect())
+}
+
 // r[verify molten.consensus.fast_path_acceleration.nonclaims]
 #[test]
 fn every_unsupported_capability_denies() {
@@ -130,37 +143,26 @@ fn live_and_production_selections_deny_without_a_base_decision_receipt() {
     let live = unreceipted(&selected(crate::envelope::SelectionMode::Live));
     assert_eq!(live, Decision::Denied(vec![Issue::BaseNotProductionAdmitted, Issue::LiveSelectionDenied]));
     let production = unreceipted(&selected(crate::envelope::SelectionMode::Production));
-    assert_eq!(
-        production,
-        Decision::Denied(vec![
-            Issue::AccelerationProductionUnadmitted,
-            Issue::BaseNotProductionAdmitted
-        ])
-    );
+    assert_eq!(production, unadmitted_production(Some(Issue::BaseNotProductionAdmitted)));
     let mut unsimulated = selected(crate::envelope::SelectionMode::Live);
     unsimulated.evidence.simulation_ref = None;
     let missing_simulation = Issue::EvidenceIncomplete(crate::acceleration::compose::EvidenceKind::Simulation);
     assert!(unreceipted(&unsimulated).issues().contains(&missing_simulation));
 }
 
-/// Even a matching base receipt does not admit production acceleration: its own admission is
-/// unimplemented. A receipt for another base or environment is a mismatch.
+/// Even a matching base receipt does not admit production acceleration: composite admission feeds
+/// the acceleration's own verdict no evidence, benchmark verdict, or approval. A receipt for
+/// another base or environment is a mismatch.
 // r[verify molten.consensus.fast_path_acceleration.production_admission]
 #[test]
 fn a_base_receipt_is_necessary_but_not_sufficient_for_production() {
     let production = selected(crate::envelope::SelectionMode::Production);
-    assert_eq!(
-        admit_with(&production, &ReceiptedForTest(matching_receipt())),
-        Decision::Denied(vec![Issue::AccelerationProductionUnadmitted])
-    );
+    assert_eq!(admit_with(&production, &ReceiptedForTest(matching_receipt())), unadmitted_production(None));
     let mut elsewhere = matching_receipt();
     elsewhere.environment_ref = "other-environment".to_owned();
     assert_eq!(
         admit_with(&production, &ReceiptedForTest(elsewhere)),
-        Decision::Denied(vec![
-            Issue::AccelerationProductionUnadmitted,
-            Issue::BaseProductionReceiptMismatch
-        ])
+        unadmitted_production(Some(Issue::BaseProductionReceiptMismatch))
     );
 }
 

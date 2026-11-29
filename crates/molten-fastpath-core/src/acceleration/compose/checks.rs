@@ -170,39 +170,99 @@ pub(super) fn group_issues(
     scalar.into_iter().flatten().chain(ordering).collect()
 }
 
-/// Model and simulation selections may admit an experimental composite. Live and production
-/// selections deny: the live shell is unimplemented, the base engine has no production decision
-/// receipt, and the acceleration's own production admission does not exist.
+/// Model and simulation selections may admit an experimental composite. A live selection denies:
+/// the live shell is unimplemented and the base engine has no production decision receipt. A
+/// production selection is the acceleration's own production verdict, which composite admission
+/// feeds no descriptor ref, evidence, benchmark verdict, or operator approval, so it denies. Only
+/// under `test-fixtures`, the experimental loopback harness selection (operator decision D1)
+/// admits on the loopback experimental environment and nowhere else.
 // r[impl molten.consensus.fast_path_acceleration.production_admission]
 pub(super) fn selection_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
     descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
     production: &P,
 ) -> alloc::vec::Vec<super::CompatibilityIssue> {
-    let mode_issue = match descriptor.environment.selection {
+    let mode_issues = match descriptor.environment.selection {
         crate::envelope::SelectionMode::PureModel | crate::envelope::SelectionMode::DeterministicSimulation => {
             return alloc::vec::Vec::new();
         }
-        crate::envelope::SelectionMode::Live => super::CompatibilityIssue::LiveSelectionDenied,
-        crate::envelope::SelectionMode::Production => super::CompatibilityIssue::AccelerationProductionUnadmitted,
-    };
-    let request = crate::acceleration::warrant::BaseProductionAdmissionRequest {
-        base: &descriptor.base,
-        environment_ref: &descriptor.environment.environment_ref,
-    };
-    let base_issue = match production.decide(&request) {
-        crate::acceleration::warrant::BaseProductionAdmission::Denied(_) => {
-            Some(super::CompatibilityIssue::BaseNotProductionAdmitted)
-        }
-        crate::acceleration::warrant::BaseProductionAdmission::Receipted(receipt) => {
-            let is_mismatched = receipt.base != descriptor.base
-                || receipt.environment_ref != descriptor.environment.environment_ref
-                || receipt.decision_ref.trim().is_empty();
-            is_mismatched.then_some(super::CompatibilityIssue::BaseProductionReceiptMismatch)
-        }
+        #[cfg(feature = "test-fixtures")]
+        crate::envelope::SelectionMode::ExperimentalLoopbackHarness => harness_issues(descriptor),
+        crate::envelope::SelectionMode::Live => live_issues(descriptor, production),
+        crate::envelope::SelectionMode::Production => production_issues(descriptor, production),
     };
     let is_simulation_missing =
         descriptor.evidence.simulation_ref.as_deref().is_none_or(|value| value.trim().is_empty());
     let simulation_issue =
         is_simulation_missing.then_some(super::CompatibilityIssue::EvidenceIncomplete(super::EvidenceKind::Simulation));
-    [Some(mode_issue), base_issue, simulation_issue].into_iter().flatten().collect()
+    mode_issues.into_iter().chain(simulation_issue).collect()
+}
+
+fn base_admission<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
+    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    production: &P,
+) -> crate::acceleration::warrant::BaseProductionAdmission {
+    production.decide(&crate::acceleration::warrant::BaseProductionAdmissionRequest {
+        base: &descriptor.base,
+        environment_ref: &descriptor.environment.environment_ref,
+    })
+}
+
+/// Base-receipt reasons keep their composite names, shared with live selections.
+fn compatibility_issue(issue: crate::acceleration::verdict::ProductionIssue) -> super::CompatibilityIssue {
+    match issue {
+        crate::acceleration::verdict::ProductionIssue::BaseNotProductionAdmitted => {
+            super::CompatibilityIssue::BaseNotProductionAdmitted
+        }
+        crate::acceleration::verdict::ProductionIssue::BaseReceiptMismatch => {
+            super::CompatibilityIssue::BaseProductionReceiptMismatch
+        }
+        other => super::CompatibilityIssue::AccelerationProduction(other),
+    }
+}
+
+fn live_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
+    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    production: &P,
+) -> alloc::vec::Vec<super::CompatibilityIssue> {
+    let base = crate::acceleration::verdict::base_receipt_issue(descriptor, &base_admission(descriptor, production));
+    core::iter::once(super::CompatibilityIssue::LiveSelectionDenied)
+        .chain(base.map(compatibility_issue))
+        .collect()
+}
+
+fn production_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPort>(
+    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+    production: &P,
+) -> alloc::vec::Vec<super::CompatibilityIssue> {
+    let base = base_admission(descriptor, production);
+    let input = crate::acceleration::verdict::ProductionInput {
+        request: crate::acceleration::verdict::ProductionRequest {
+            descriptor,
+            descriptor_ref: "",
+            evaluated_at: None,
+        },
+        base_receipt: &base,
+        evidence: None,
+        benchmark_verdict: None,
+        approval: None,
+        rollback_ref: &descriptor.rollback_posture_ref,
+    };
+    match crate::acceleration::verdict::decide_production(&input) {
+        crate::acceleration::verdict::ProductionDecision::Admitted(_) => alloc::vec::Vec::new(),
+        crate::acceleration::verdict::ProductionDecision::Denied(issues) => {
+            issues.into_iter().map(compatibility_issue).collect()
+        }
+    }
+}
+
+#[cfg(feature = "test-fixtures")]
+fn harness_issues(
+    descriptor: &crate::acceleration::blueprint::AccelerationDescriptor,
+) -> alloc::vec::Vec<super::CompatibilityIssue> {
+    let is_loopback =
+        descriptor.environment.environment_ref == crate::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;
+    (!is_loopback)
+        .then_some(super::CompatibilityIssue::ExperimentalHarnessOffLoopback)
+        .into_iter()
+        .collect()
 }

@@ -4,8 +4,10 @@
 //! Admission is opt-in and fail-closed. No selection leaves the base engine unwrapped; a group
 //! manifest must select the descriptor explicitly; a silently defaulted, unknown, stale,
 //! disabled, evidence-incomplete, wrong-base, wrong-membership, wrong-command-domain,
-//! live-incompatible, or over-claiming descriptor never activates. Live and production selections
-//! always deny while the live shell and production admission are unestablished.
+//! live-incompatible, or over-claiming descriptor never activates. Live selections always deny
+//! while the live shell is unestablished; production selections deny unless the acceleration's own
+//! production verdict (`verdict`) admits them, and composite admission supplies it no evidence,
+//! benchmark verdict, or operator approval.
 
 mod checks;
 
@@ -32,8 +34,8 @@ pub enum Capability {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CompatibilityIssue {
-    /// The acceleration's own production admission (task 16) is unimplemented.
-    AccelerationProductionUnadmitted,
+    /// The acceleration's own production verdict denies.
+    AccelerationProduction(super::verdict::ProductionIssue),
     BaseNotProductionAdmitted,
     BaseOrdering(crate::envelope::ProfileIssue),
     BaseProductionReceiptMismatch,
@@ -42,6 +44,9 @@ pub enum CompatibilityIssue {
     Disabled,
     EmptyField(&'static str),
     EvidenceIncomplete(EvidenceKind),
+    /// The experimental loopback harness selection names an environment other than loopback.
+    #[cfg(feature = "test-fixtures")]
+    ExperimentalHarnessOffLoopback,
     FallbackSubstitution,
     LiveIncompatible,
     LiveSelectionDenied,
@@ -69,6 +74,7 @@ impl CompatibilityIssue {
 impl core::fmt::Display for CompatibilityIssue {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let code = match self {
+            Self::AccelerationProduction(issue) => return write!(formatter, "acceleration-production:{issue}"),
             Self::BaseOrdering(issue) => return write!(formatter, "base-ordering:{issue}"),
             Self::ConflictContract(issue) => return write!(formatter, "conflict-contract:{issue}"),
             Self::EmptyField(field) => return write!(formatter, "empty-field:{field}"),
@@ -76,7 +82,8 @@ impl core::fmt::Display for CompatibilityIssue {
             Self::UnsupportedCapability(capability) => {
                 return write!(formatter, "unsupported-capability:{capability:?}");
             }
-            Self::AccelerationProductionUnadmitted => "acceleration-production-unadmitted",
+            #[cfg(feature = "test-fixtures")]
+            Self::ExperimentalHarnessOffLoopback => "experimental-harness-off-loopback",
             Self::BaseNotProductionAdmitted => "base-not-production-admitted",
             Self::BaseProductionReceiptMismatch => "base-production-receipt-mismatch",
             Self::ClaimOverreach => "claim-overreach",
