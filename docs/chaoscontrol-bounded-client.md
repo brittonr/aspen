@@ -62,19 +62,20 @@ qualification. Final integrated source/lifecycle checks remain separate.
 A subsequent six-test run on 2026-11-15 used the realized immutable Nix test
 image and passed healthy, deliberate duplicate detection, independent repeat,
 valid-prefix reduction, receipt-tamper and recovery-horizon controls. The
-[invocation and build recipe](../.cairn/changes/add-bounded-chaoscontrol-client/evidence/native-2026-11-15/invocation.json)
+[invocation and build recipe](../.cairn/archive/2026-11-29-add-bounded-chaoscontrol-client/evidence/native-2026-11-15/invocation.json)
 bind the exact source store path, BLAKE3 of its NAR bytes and actual executable
 hash; the retained canonical build records contain those same source and
-binary identities. This closes the native source-binding gap only. Guest,
-multi-guest transport/storage and independent saved-snapshot campaign/replay
-qualification remain blocked by the prerequisites below.
+binary identities. This closes the native source-binding gap only. The bounded
+guest campaigns and snapshot-backed replay came later, through ChaosControl #19
+on 2026-11-29 (see the archived [tasks](../.cairn/archive/2026-11-29-add-bounded-chaoscontrol-client/tasks.md)).
 
-The [offline retained-evidence reconciliation](../.cairn/changes/add-bounded-chaoscontrol-client/evidence/native-2026-11-15/reconciliation.json)
+The [offline retained-evidence reconciliation](../.cairn/archive/2026-11-29-add-bounded-chaoscontrol-client/evidence/native-2026-11-15/reconciliation.json)
 remeasured that original Nix source NAR and test executable and matched their
 recorded BLAKE3 identities. Original/repeat build bindings, input and oracle
 bytes also match. This is not a new execution, full runtime-trace equivalence,
-or qualification of a later build. The native verification task is complete;
-the measured guest/campaign task remains unchecked and the change stays active.
+or qualification of a later build. The native verification task is complete.
+The measured guest campaign task closed on 2026-11-29 with bounded single-vCPU
+three-guest campaigns under disposable experimental trust, and the change is archived.
 
 ## Guest handoff through existing mechanisms
 
@@ -163,10 +164,11 @@ guest-execution bundles use the separate `import-guest` evidence class
 (`conformance::guestbundle`). Reproduce the pure controls with
 `nix develop -c cargo test --locked --lib --features chaoscontrol-conformance chaoscontrol`.
 
-The [retained source/instrumentation checkpoint](../.cairn/changes/add-chaoscontrol-consensus-conformance/evidence/consumer-cutover-20261117/qualification.json)
+The [retained source/instrumentation checkpoint](../.cairn/archive/2026-11-29-add-chaoscontrol-consensus-conformance/evidence/consumer-cutover-20261117/qualification.json)
 records the executed unit and CLI controls, source/package checks and canonical
-gate receipts. Its producer artifacts are retained byte-for-byte; the original
-guest, physical-fault and saved-snapshot obligations remain blocked.
+gate receipts. Its producer artifacts are retained byte-for-byte. The checkpoint
+itself attests no guest run, physical fault or saved snapshot; guest-execution
+evidence arrived later through the `import-guest` class.
 
 ## Non-claims
 

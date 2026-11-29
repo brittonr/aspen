@@ -89,4 +89,4 @@ The later [live-capture slice of #63](https://github.com/brittonr/aspen/issues/6
 [executor]: ../src/fabric_consistency/raft/executor/mod.rs#L49-L85
 [ledger]: ../src/fabric_consistency/raft/parts/evidence/p001/body.rs#L72-L187
 [receipts]: ../src/fabric_consistency/raft/live_process/receipt.rs#L6-L40
-[native]: ../.cairn/changes/add-chaoscontrol-consensus-conformance/evidence/2026-11-20-native-consumer-adapter.md
+[native]: ../.cairn/archive/2026-11-29-add-chaoscontrol-consensus-conformance/evidence/2026-11-20-native-consumer-adapter.md
