@@ -67,6 +67,27 @@ fn denial_and_unsupported_action_produce_no_effects() {
     assert!(unsupported.to_string().contains("outside"));
 }
 
+// r[verify molten.consensus.fast_path_acceleration.validation]
+#[test]
+fn executor_refuses_acceleration_actions() {
+    let active = active_binding();
+    let mut preflight = plan_action(&active, Request {
+        command: command_for(&active, crate::fabric_consistency::operation::Request::Status),
+        dry_run: false,
+    })
+    .expect("inspect preflight");
+    let mut effects = RecordingEffects::default();
+    for action in [Action::EnableAcceleration, Action::DisableAcceleration] {
+        preflight.action = action;
+        preflight.preflight_ref =
+            super::canonical::preflight_ref(action, preflight.dry_run, &preflight.plan).expect("rebound preflight");
+        let error =
+            execute_action(&preflight, &mut effects).expect_err("acceleration outside the consistency executor");
+        assert!(error.to_string().contains("fast-path operator surface"));
+    }
+    assert_eq!(effects.calls, 0);
+}
+
 // r[verify molten.fabric_consistency.operator_readback]
 #[test]
 fn applies_drain_snapshot_recover_and_remove_through_one_effect_shell() {
