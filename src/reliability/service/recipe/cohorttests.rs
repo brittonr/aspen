@@ -161,6 +161,10 @@ fn lowered_cohort_provisions_every_member_and_installs_one_transport_key() {
     }
 }
 
+// A guest boot re-lowers the cohort at a later time (the authority unit issues a fresh grant), so
+// these two lowerings pin which readiness admission fields a boot-cycle fault may change: the grant
+// and the bootstrap bound to it, and nothing else.
+// r[verify molten.testing.live_cohort_boot_cycle_readiness]
 #[test]
 fn independent_lowerings_share_configuration_and_differ_only_in_validity() {
     let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
@@ -171,6 +175,14 @@ fn independent_lowerings_share_configuration_and_differ_only_in_validity() {
         assert_eq!(left.configuration, right.configuration);
         assert_eq!((&left.group_ref, &left.client_scope_ref), (&right.group_ref, &right.client_scope_ref));
         assert_ne!(left.expires_at_ms, right.expires_at_ms);
+        let (before, after) = (&node.readiness[name], &controller.readiness[name]);
+        assert_ne!(before.state.grant_ref, after.state.grant_ref);
+        assert_ne!(before.state.bootstrap_ref, after.state.bootstrap_ref);
+        let mut reissued = before.state.clone();
+        reissued.grant_ref.clone_from(&after.state.grant_ref);
+        reissued.bootstrap_ref.clone_from(&after.state.bootstrap_ref);
+        assert_eq!(reissued, after.state, "group, membership, generation and transport session stay fixed");
+        assert_eq!(before.probe_public_key, after.probe_public_key);
     }
 }
 

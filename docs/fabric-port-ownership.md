@@ -239,8 +239,10 @@ and one temporary partition of the first member from the other two.
 - **Hook.** `molten reliability generate` and `molten reliability adapter` serve OnixOS `onixos.live-client.v1`
   unchanged; the rail's run scope is the cohort's `run_id`. The profile's `semantic.workload_profile` and
   `semantic.profile_id` are Molten's canonical reference of the register profile, which `import` requires.
-- **Readiness.** Before the workload each node retains `readiness/<node>.json`: the grant-derived readiness
-  admission, the node-persisted pre-send challenge and the complete `verify-readiness` output.
+- **Readiness.** Before the workload each node retains `readiness/<node>.json`
+  (`molten.live-readiness-observation.v2`): the grant-derived readiness admission, the node-persisted pre-send
+  challenge and the complete `verify-readiness` output. The runner reads the admission once, before the workload, so
+  it states it as both the setup and the post-recovery admission.
 
 The script retains the campaign's `live-reliability/` tree: operation plans and product metadata, control/fault
 histories and checker reports, BLAKE3-bound actual fault effects, public keys and key-isolation observations,
@@ -282,6 +284,35 @@ The fault mechanisms leave the physical hosts' own services alone:
 - **`vm-reboot`:** `systemctl reboot` in the guest, healed when it returns with a new boot id.
 - **`vm-power-loss`:** `systemctl kill -s SIGKILL` of the guest's `cloud-hypervisor-<vm>` unit on its physical host,
   then a start, healed when the guest returns with a new boot id.
+
+Recovery follows four rules (Cairn change `harden-live-cohort-campaign-recovery`):
+
+- **Pre-effect routing.** A follower that observes no leader, records itself as leader while it is not, or cannot
+  open a connection to the leader it observes (a follower keeps a dead leader until its own election timer fires)
+  answers `leader-not-observed`, `leader-not-current` or `leader-unreachable` as a definite pre-effect denial
+  (`fail`), never `info`: nothing reached a leader. Replay checks never count these as a judged replay.
+- **Bounded retries.** An operation whose attempt was denied before any effect, or a read that came back `info`, is
+  retried as the next attempt of the same logical operation (`retry_of_attempt` binds the previous attempt). Each retry
+  waits one probe interval, stays in its process's wave slot, ends after `evidence.max_attempts_per_operation`
+  attempts or once `recovery.timeout_ms` has passed since the first, and an `info` read is retried only while its
+  endpoint names a leader that itself answers a probe. A write that came back `info` is never retried: until the pinned checker's
+  treatment of an uncertain write and its retry as independent possible effects is confirmed, its first outcome
+  stays final. Final reads retry the same way, and intake builds each endpoint's recovery row from its last attempt.
+- **Ready on a known leader.** An unchallenged probe also answers the leader the node observes (`leader_id`,
+  advisory and unsigned). The driver declares `ready` only after every endpoint names the same cohort member as
+  leader in the same term, for the admitted number of rounds over at least `max(stable_membership_ms, 4000 ms)`, one
+  maximal election of the deployed cohort; any term or leader change restarts the count. The post-phase checks of the
+  replay, membership-probe and runbook phases use the same agreement. Evidence still rests on the signed readiness
+  probe.
+- **Boot-cycle readiness.** A guest boot issues a fresh grant. After a `vm-reboot` or `vm-power-loss` the driver
+  reads the target's readiness admission again, and each `readiness/<node>.json` states the `setup_admission` and the
+  post-recovery `admission` that readiness verified against. Intake accepts only this v2 shape; the probe key, group,
+  membership, generation and transport session must equal the setup's, and only the boot-cycle target may carry a
+  new grant and the bootstrap bound to it.
+
+`vm-power-loss` recovers without an operator only where the guest's node daemon classifies the interrupted run and
+restarts (`uncleanRestart = classify`, which requires every adapter's crash class to be established). Otherwise the
+node daemon's restart after the power loss is an operator step, and the campaign states `fault-not-recovered`.
 
 Other scenarios retain transcripts that the driver admits only when every check holds:
 

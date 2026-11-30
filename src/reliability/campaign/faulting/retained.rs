@@ -72,11 +72,12 @@ pub struct Admission {
     pub state: crate::live_reliability::authority::ProbeState,
 }
 
-/// Each member's grant-derived readiness admission, read before any probe.
-pub fn admissions(session: &super::effects::Session<'_>) -> std::collections::BTreeMap<String, Admission> {
-    session
-        .config()
-        .hosts
+/// Readiness admissions keyed by node.
+pub type Admissions = std::collections::BTreeMap<String, Admission>;
+
+/// The grant-derived readiness admission of each of `hosts` that answers.
+pub fn admissions(session: &super::effects::Session<'_>, hosts: &[super::config::Host]) -> Admissions {
+    hosts
         .iter()
         .filter_map(|host| {
             let output = session.run(host, &super::actions::Action::ReadinessAdmission);
@@ -86,18 +87,38 @@ pub fn admissions(session: &super::effects::Session<'_>) -> std::collections::BT
         .collect()
 }
 
-/// `readiness/<node>.json` for every member whose current readiness verified after recovery.
+/// The admissions readiness verifies against after recovery: the setup admissions, with every
+/// member a boot-cycle fault restarted read again, because its authority unit issued a fresh grant
+/// at boot. A member whose admission no longer reads has none.
+// r[impl molten.testing.live_cohort_boot_cycle_readiness]
+pub fn readmitted(
+    session: &super::effects::Session<'_>,
+    setup: &Admissions,
+    selected: Option<&super::faults::Selected>,
+) -> Admissions {
+    let Some(selected) = selected.filter(|selected| selected.is_boot_cycle()) else {
+        return setup.clone();
+    };
+    let restarted = admissions(session, &selected.targets);
+    let kept = setup.iter().filter(|(node, _)| !selected.targets.iter().any(|host| host.node == **node));
+    kept.map(|(node, admission)| (node.clone(), admission.clone())).chain(restarted).collect()
+}
+
+/// `readiness/<node>.json` (`molten.live-readiness-observation.v2`) for every member whose current
+/// readiness verified after recovery against its post-recovery admission. Each also states the
+/// member's setup admission, so intake can bound what changed between the two.
 pub fn readiness(
     session: &super::effects::Session<'_>,
-    admissions: &std::collections::BTreeMap<String, Admission>,
+    setup: &Admissions,
+    admissions: &Admissions,
 ) -> std::collections::BTreeMap<String, Vec<u8>> {
     session
         .config()
         .hosts
         .iter()
         .filter_map(|host| {
-            let admission = admissions.get(&host.node)?;
-            Some((host.node.clone(), verified_readiness(session, host, admission)?))
+            let admitted = (setup.get(&host.node)?, admissions.get(&host.node)?);
+            Some((host.node.clone(), verified_readiness(session, host, admitted)?))
         })
         .collect()
 }
@@ -106,7 +127,7 @@ pub fn readiness(
 fn verified_readiness(
     session: &super::effects::Session<'_>,
     host: &super::config::Host,
-    admission: &Admission,
+    (setup, admission): (&Admission, &Admission),
 ) -> Option<Vec<u8>> {
     let config = session.config();
     let descriptor = serde_json::json!({"schema":"molten.coordination-endpoint.v1","node_id":host.node,
@@ -115,8 +136,8 @@ fn verified_readiness(
     let output = session.run(host, &super::actions::Action::VerifyReadiness { descriptor });
     let verified: crate::live_reliability::evidenceproof::ReadinessEvidence =
         serde_json::from_str(output.text()).ok().filter(|_| output.is_success())?;
-    let document = serde_json::json!({"schema":"molten.live-readiness-observation.v1","node":host.node,
-        "node_id":host.node,"endpoint":host.endpoint,"admission":admission,
+    let document = serde_json::json!({"schema":"molten.live-readiness-observation.v2","node":host.node,
+        "node_id":host.node,"endpoint":host.endpoint,"setup_admission":setup,"admission":admission,
         "challenge":verified.signed_probe.challenge,"verified":verified});
     serde_json::to_vec_pretty(&document).ok()
 }

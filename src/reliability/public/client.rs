@@ -4,40 +4,82 @@
 pub fn execute(request: &super::protocol::Request) -> super::protocol::Response {
     match exchange(request, None) {
         Ok(response) => response,
-        Err(diagnostic) => super::protocol::uncertain(request, diagnostic),
+        Err(lost) => super::protocol::uncertain(request, lost.diagnostic),
     }
 }
 
 pub fn execute_at(request: &super::protocol::Request, target: std::net::SocketAddr) -> super::protocol::Response {
-    if !request.profile.as_ref().is_some_and(|profile| profile.endpoints.contains(&target.to_string())) {
-        return super::protocol::uncertain(request, "forward-target-outside-admitted-cohort".into());
-    }
-    match exchange(request, Some(target)) {
+    match exchange_at(request, target) {
         Ok(response) => response,
-        Err(diagnostic) => super::protocol::uncertain(request, diagnostic),
+        Err(lost) => super::protocol::uncertain(request, lost.diagnostic),
     }
+}
+
+/// A host's forward to the leader it observes. A connection to that leader that never opened
+/// carried no byte of the request, so it is a pre-effect denial
+/// ([`super::protocol::LEADER_UNREACHABLE`]); any later loss stays uncertain.
+// r[impl molten.consensus.reliability_pre_effect_routing]
+pub fn forward_at(request: &super::protocol::Request, target: std::net::SocketAddr) -> super::protocol::Response {
+    match exchange_at(request, target) {
+        Ok(response) => response,
+        Err(lost) if lost.is_unsent => super::protocol::response(
+            request,
+            super::protocol::Outcome::Fail,
+            serde_json::Value::Null,
+            Some(super::protocol::LEADER_UNREACHABLE.into()),
+        ),
+        Err(lost) => super::protocol::uncertain(request, lost.diagnostic),
+    }
+}
+
+/// An exchange that ended without a conformant response; `is_unsent` when no connection opened.
+struct Lost {
+    is_unsent: bool,
+    diagnostic: String,
+}
+
+impl From<String> for Lost {
+    fn from(diagnostic: String) -> Self {
+        Self {
+            is_unsent: false,
+            diagnostic,
+        }
+    }
+}
+
+fn exchange_at(
+    request: &super::protocol::Request,
+    target: std::net::SocketAddr,
+) -> Result<super::protocol::Response, Lost> {
+    if !request.profile.as_ref().is_some_and(|profile| profile.endpoints.contains(&target.to_string())) {
+        return Err(Lost::from("forward-target-outside-admitted-cohort".to_owned()));
+    }
+    exchange(request, Some(target))
 }
 
 fn exchange(
     request: &super::protocol::Request,
     target: Option<std::net::SocketAddr>,
-) -> Result<super::protocol::Response, String> {
+) -> Result<super::protocol::Response, Lost> {
     let endpoint = target.unwrap_or(super::protocol::validate_request(request)?);
     let timeout = std::time::Duration::from_millis(request.deadline_ms);
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout)
         .map_err(|error| format!("deadline-uncertain:{error}"))?;
-    let mut stream = std::net::TcpStream::connect_timeout(&endpoint, remaining(&mut deadline)?)
-        .map_err(|error| format!("connect-uncertain:{error}"))?;
+    let mut stream =
+        std::net::TcpStream::connect_timeout(&endpoint, remaining(&mut deadline)?).map_err(|error| Lost {
+            is_unsent: true,
+            diagnostic: format!("connect-uncertain:{error}"),
+        })?;
     stream.set_write_timeout(Some(remaining(&mut deadline)?)).map_err(|error| error.to_string())?;
     let mut bytes = serde_json::to_vec(request).map_err(|error| error.to_string())?;
     if bytes.len() as u64 >= super::protocol::MAX_FRAME_BYTES {
-        return Err("request-frame-bound".into());
+        return Err(Lost::from("request-frame-bound".to_owned()));
     }
     bytes.push(b'\n');
     std::io::Write::write_all(&mut stream, &bytes).map_err(|error| format!("write-uncertain:{error}"))?;
     let bytes = read_frame(&mut stream, &mut deadline)?;
     let response = serde_json::from_slice(&bytes).map_err(|error| format!("malformed-response:{error}"))?;
-    super::protocol::validate_response(request, response)
+    super::protocol::validate_response(request, response).map_err(Lost::from)
 }
 
 fn remaining(deadline: &mut crate::fabric_time::SupervisionDeadline) -> Result<std::time::Duration, String> {

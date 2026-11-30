@@ -1,5 +1,5 @@
-//! The dry-run model of the public client protocol: quorum-gated reads and writes, Raft-term
-//! fences, durable nonce markers and local-only teardown.
+//! The dry-run model of the public client protocol: quorum- and leader-gated reads and writes,
+//! Raft-term fences, durable nonce markers and local-only teardown.
 
 pub(super) fn answer(
     state: &mut super::State,
@@ -13,17 +13,18 @@ pub(super) fn answer(
     else {
         return crate::live_reliability::protocol::uncertain(request, "connection refused".into());
     };
-    let (is_quorate, term) = (state.quorum.contains(&node), member.term);
+    let (is_quorate, term, observes) = (state.quorum.contains(&node), member.term, member.observes);
     match request.phase {
         crate::live_reliability::protocol::Phase::Probe => {
             let mut response =
                 reply(request, crate::live_reliability::protocol::Outcome::Ok, serde_json::Value::Null, None);
             response.fence_term = Some(term);
+            response.leader_id = state.leader.clone().filter(|_| observes);
             response
         }
         crate::live_reliability::protocol::Phase::Teardown => teardown(state, request, &node),
         crate::live_reliability::protocol::Phase::Invoke | crate::live_reliability::protocol::Phase::FinalRead => {
-            invoke(state, request, is_quorate)
+            invoke(state, request, &node, is_quorate)
         }
         crate::live_reliability::protocol::Phase::Setup | crate::live_reliability::protocol::Phase::Recover => {
             reply(request, crate::live_reliability::protocol::Outcome::Ok, serde_json::Value::Null, None)
@@ -31,9 +32,26 @@ pub(super) fn answer(
     }
 }
 
+/// The denial a member answers before any effect instead of reaching a quorate leader, as a host
+/// does: no observed leader, a lost leader it still forwards to that is down, or no quorum behind
+/// the leader or the member.
+fn route(state: &super::State, node: &str, is_quorate: bool) -> Option<&'static str> {
+    let is_observing = state.members.get(node).is_some_and(|member| member.observes);
+    let Some(leader) = state.leader.as_deref().filter(|_| is_observing) else {
+        return Some(crate::live_reliability::protocol::LEADER_NOT_OBSERVED);
+    };
+    if leader != node && !state.is_serving(leader) {
+        return Some(crate::live_reliability::protocol::LEADER_UNREACHABLE);
+    }
+    (!is_quorate || !state.quorum.iter().any(|member| member == leader))
+        .then_some("no quorum leader for the admitted group")
+}
+
+/// Admission (authentication and the durable nonce marker) precedes routing, as on a host.
 fn invoke(
     state: &mut super::State,
     request: &crate::live_reliability::protocol::Request,
+    node: &str,
     is_quorate: bool,
 ) -> crate::live_reliability::protocol::Response {
     let Some(authorization) = &request.authorization else {
@@ -42,8 +60,8 @@ fn invoke(
     if !state.nonces.insert(authorization.nonce) {
         return denied(request, "replay nonce marker exists");
     }
-    if !is_quorate {
-        return denied(request, "no quorum leader for the admitted group");
+    if let Some(denial) = route(state, node, is_quorate) {
+        return denied(request, denial);
     }
     let operation = request.operation.as_ref();
     let function = operation.and_then(|value| value.get("function")).and_then(|value| value.as_str());

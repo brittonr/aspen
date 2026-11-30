@@ -46,6 +46,13 @@ fn captured_write_replays_are_denied_after_failover_and_restart_while_resigned_r
         }
     };
     assert!(tampered(super::replay::Kind::FailoverReplay, &accepted).is_err());
+    // A follower's routing denial judged nothing, so it is no fenced replay.
+    let routed = |step: &mut super::replay::Step| {
+        if let Some(response) = step.response.as_mut() {
+            response.diagnostic = Some(crate::live_reliability::protocol::LEADER_UNREACHABLE.into());
+        }
+    };
+    assert!(tampered(super::replay::Kind::FailoverReplay, &routed).is_err());
     let resigned = |step: &mut super::replay::Step| {
         if let Some(authorization) = step.request.as_mut().and_then(|request| request.authorization.as_mut()) {
             authorization.nonce = [7; 32];

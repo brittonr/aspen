@@ -79,6 +79,9 @@ pub enum Issue {
     FaultEvents,
     FinalRead,
     Readiness,
+    /// A member's post-recovery readiness admission changed what its setup admission fixes, or
+    /// carries a fresh grant although no boot-cycle fault restarted it.
+    Recovery,
     /// The rail recorded product protocol violations or history issues, or omitted either fact.
     RailViolations,
 }
@@ -134,7 +137,8 @@ pub fn convert(campaign: &Campaign, operator: &Operator) -> Result<Conversion, I
     })?;
     let recovered = fault.as_ref().map(|fault| fault.recovered);
     let recovery = recovery::final_reads(&parsed.admitted, &parsed.plan, events, recovered)?;
-    let (expected_readiness, readiness) = recovery::readiness(&campaign.readiness, &parsed.targets, &parsed.endpoints)?;
+    let (expected_readiness, readiness) =
+        recovery::readiness(&campaign.readiness, &parsed.targets, &parsed.endpoints, &operator.fault.fault)?;
     let (report, reference_report) = identity::reports(campaign, &parsed, operator)?;
     let identities = identity::identities(&parsed, operator)?;
     let profile = parsed.admitted.profile();
