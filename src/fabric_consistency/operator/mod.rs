@@ -1,8 +1,10 @@
 mod canonical;
+mod fastpath;
 
 #[cfg(test)]
 mod tests;
 
+pub use self::fastpath::*;
 use super::*;
 use crate::fabric_consistency::raft::BoundLiveReplicaEffectPorts;
 
@@ -16,6 +18,8 @@ pub enum Action {
     Snapshot,
     Recover,
     Remove,
+    EnableAcceleration,
+    DisableAcceleration,
 }
 
 impl Action {
@@ -27,7 +31,14 @@ impl Action {
             Self::Snapshot => "snapshot",
             Self::Recover => "recover",
             Self::Remove => "remove",
+            Self::EnableAcceleration => "enable-acceleration",
+            Self::DisableAcceleration => "disable-acceleration",
         }
+    }
+
+    /// Whether this action runs only through the fast-path operator surface.
+    pub const fn is_acceleration(self) -> bool {
+        matches!(self, Self::EnableAcceleration | Self::DisableAcceleration)
     }
 }
 
@@ -129,6 +140,11 @@ pub fn execute_action<E: ConsistencyOperatorEffects>(
 ) -> crate::error::Result<Execution> {
     if preflight.preflight_ref != canonical::preflight_ref(preflight.action, preflight.dry_run, &preflight.plan)? {
         return Err(crate::error::Failure::invalid_harness("consistency operator preflight identity mismatch"));
+    }
+    if preflight.action.is_acceleration() {
+        return Err(crate::error::Failure::invalid_harness(
+            "acceleration actions run only through the fast-path operator surface",
+        ));
     }
     let (status, effect_ref) = if !preflight.plan.admitted() {
         (ExecutionStatus::Denied, None)
