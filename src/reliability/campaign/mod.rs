@@ -63,8 +63,17 @@ mod configtests;
 #[path = "execution/drivertests.rs"]
 mod drivertests;
 #[cfg(test)]
+#[path = "simulation/leadertests.rs"]
+mod leadertests;
+#[cfg(test)]
 #[path = "faulting/phasetests.rs"]
 mod phasetests;
+#[cfg(test)]
+#[path = "simulation/readinesstests.rs"]
+mod readinesstests;
+#[cfg(test)]
+#[path = "simulation/retrytests.rs"]
+mod retrytests;
 #[cfg(test)]
 #[path = "soaking/soaktests.rs"]
 mod soaktests;

@@ -90,7 +90,7 @@ impl Run<'_, '_> {
             .map_err(|_| super::Denial::new("control-operations-out-of-range"))?;
         let finals = plan.operations.len() - profile.endpoints.len();
         self.lifecycle("setup");
-        let admissions = super::retained::admissions(self.session);
+        let setup = super::retained::admissions(self.session, &self.session.config().hosts);
         self.lifecycle("control");
         self.segment(plan, 0..control)?;
         let mut effects = Effects::new();
@@ -103,7 +103,8 @@ impl Run<'_, '_> {
         let is_ready = self.stabilize(fault);
         self.lifecycle("final-observation");
         self.final_reads(plan, finals)?;
-        let readiness = super::retained::readiness(self.session, &admissions);
+        let admissions = super::retained::readmitted(self.session, &setup, selected);
+        let readiness = super::retained::readiness(self.session, &setup, &admissions);
         self.require(readiness.len() == self.session.config().hosts.len(), "readiness-incomplete");
         let is_residual_free = self.session.is_residual_free();
         self.require(is_residual_free, "residual-fault-table");
@@ -190,30 +191,27 @@ impl Run<'_, '_> {
         serde_json::to_vec_pretty(&record).map_err(|error| super::Denial::new(format!("encoding:{error}")))
     }
 
-    /// Consecutive probe rounds in which every endpoint answers with one Raft term, until the
-    /// admitted count and span hold; then `ready`. Bounded by the profile's recovery timeout.
+    /// Consecutive probe rounds in which every endpoint reports one Raft term and one known cohort
+    /// leader, until the admitted count holds over the stable window (never shorter than one
+    /// maximal election); then `ready`. A term or leader change restarts the count. Bounded by the
+    /// profile's recovery timeout.
+    // r[impl molten.testing.live_cohort_leader_stability]
     fn stabilize(&mut self, fault: &crate::live_reliability::fault::Profile) -> bool {
         let session = self.session;
         let recovery = &session.config().profile.recovery;
+        let window_ns = super::verify::stable_window_ms(fault).saturating_mul(NS_PER_MS);
         let start = session.now_ns();
-        let mut first: Option<u64> = None;
-        let mut count = 0_u32;
+        let mut streak = None;
         while session.now_ns().saturating_sub(start) <= recovery.timeout_ms.saturating_mul(NS_PER_MS) {
-            let terms: Vec<Option<u64>> =
-                session.config().hosts.iter().map(|host| super::workload::term(session, &host.endpoint)).collect();
-            let is_stable = terms.iter().all(Option::is_some) && terms.windows(2).all(|pair| pair[0] == pair[1]);
-            if is_stable {
-                let at = session.now_ns();
+            let agreed = super::verify::agreement(session);
+            let at = session.now_ns();
+            streak = agreed.map(|agreed| super::verify::Streak::extend(streak.take(), agreed, at));
+            if let Some(streak) = &streak {
                 self.recorder.lifecycle("stable-membership", at);
-                let since = *first.get_or_insert(at);
-                count += 1;
-                let is_long_enough = at - since >= fault.stable_membership_ms.saturating_mul(NS_PER_MS);
-                if count >= recovery.stable_membership_observations && is_long_enough {
+                if streak.is_ready(recovery.stable_membership_observations, window_ns, at) {
                     self.lifecycle("ready");
                     return true;
                 }
-            } else {
-                (first, count) = (None, 0);
             }
             session.ports.clock.sleep_ms(session.config().timing.probe_interval_ms);
         }
@@ -221,7 +219,8 @@ impl Run<'_, '_> {
         false
     }
 
-    /// One read per endpoint, in plan order; each must be answered `ok`.
+    /// One read per endpoint, in plan order, with its bounded retries; the last attempt of each
+    /// must be answered `ok`.
     fn final_reads(
         &mut self,
         plan: &crate::live_reliability::generator::OperationPlan,
@@ -233,7 +232,7 @@ impl Run<'_, '_> {
                 std::slice::from_ref(operation),
                 crate::live_reliability::protocol::Phase::FinalRead,
             );
-            let is_ok = wave.attempts.iter().all(|attempt| {
+            let is_ok = wave.attempts.last().is_some_and(|attempt| {
                 matches!(attempt.outcome, crate::live_reliability::history::PublicOutcome::Acknowledged(Some(_)))
             });
             self.require(is_ok, "final-read-not-ok");

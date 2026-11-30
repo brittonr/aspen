@@ -3,6 +3,15 @@ fn reference(label: &str) -> String {
 }
 
 pub(crate) fn fixture(endpoint: &str) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
+    fixture_with(endpoint, |_| {})
+}
+
+/// The fixture with its probe state edited before the probe is signed, as a node holding another
+/// grant would sign it.
+pub(crate) fn fixture_with(
+    endpoint: &str,
+    edit: impl FnOnce(&mut crate::live_reliability::authority::ProbeState),
+) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
     let key = iroh::SecretKey::from_bytes(&[91; 32]);
     let challenge = crate::live_reliability::authority::Challenge {
         nonce: [13; 32],
@@ -12,7 +21,7 @@ pub(crate) fn fixture(endpoint: &str) -> (super::ExpectedReadiness, super::Readi
         startup_ref: reference("startup"),
         health_ref: reference("health"),
     };
-    let state = crate::live_reliability::authority::ProbeState {
+    let mut state = crate::live_reliability::authority::ProbeState {
         grant_ref: reference("grant"),
         generation: 3,
         group_ref: reference("group"),
@@ -21,6 +30,7 @@ pub(crate) fn fixture(endpoint: &str) -> (super::ExpectedReadiness, super::Readi
         bootstrap_ref: reference("bootstrap"),
         ready: true,
     };
+    edit(&mut state);
     let signed_probe = crate::live_reliability::authority::signed_probe_fixture(&key, challenge.clone(), state.clone());
     let expected = super::ExpectedReadiness {
         probe_public_key: key.public().to_string(),

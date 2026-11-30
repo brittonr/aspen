@@ -80,7 +80,9 @@ fn executed_in_term(
 /// Replay `executed` writes to `target` in turn until a leader judges one. Each attempt first waits
 /// until `target` answers a linearizable read, so a leader is observed through it. An election can
 /// still start before the replay arrives; `target` then answers pre-effect uncertainty after it has
-/// durably recorded the nonce, so the next attempt replays the next write instead of resending it.
+/// durably recorded the nonce, or a routing denial (`leader-not-observed`, `leader-not-current`,
+/// `leader-unreachable`) that no leader judged, so the next attempt replays the next write instead
+/// of resending it.
 fn attempt_until_judged(
     cluster: &super::hosts::Cluster,
     executed: &[crate::live_reliability::protocol::Request],
@@ -91,7 +93,8 @@ fn attempt_until_judged(
         let observed = cluster.client.answered_read(target, target, super::hosts::CONVERGENCE);
         cluster.expect(observed.map(drop), "a leader is observed through the failover leader");
         let response = super::client::send(write, target);
-        let is_judged = response.outcome != crate::live_reliability::protocol::Outcome::Info;
+        let is_judged = response.outcome != crate::live_reliability::protocol::Outcome::Info
+            && !crate::live_reliability::protocol::is_routing_denial(&response);
         attempts.push(response);
         if is_judged {
             break;

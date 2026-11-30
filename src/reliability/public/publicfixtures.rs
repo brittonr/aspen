@@ -98,18 +98,7 @@ fn serve(mut stream: std::net::TcpStream, endpoint: usize, fault: Fault, registe
         };
         serde_json::to_value(observed).expect("read value")
     };
-    let response = super::protocol::Response {
-        schema: super::protocol::SCHEMA.into(),
-        run_id: request.run_id,
-        endpoint: request.endpoint,
-        operation_id: operation["id"].as_str().map(String::from),
-        attempt_id: operation["attempt_id"].as_str().map(String::from),
-        outcome: super::protocol::Outcome::Ok,
-        value,
-        diagnostic: None,
-        pre_effect_denial: false,
-        fence_term: None,
-    };
+    let response = super::protocol::response(&request, super::protocol::Outcome::Ok, value, None);
     let mut bytes = serde_json::to_vec(&response).expect("wire response");
     bytes.push(b'\n');
     std::io::Write::write_all(&mut stream, &bytes).expect("response");

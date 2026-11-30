@@ -53,13 +53,13 @@ pub fn unsigned(
     }
 }
 
-/// The Raft term `endpoint` reports to an unchallenged probe, when it answers.
-pub fn term(session: &super::effects::Session<'_>, endpoint: &str) -> Option<u64> {
+/// The Raft term and the observed leader `endpoint` reports to an unchallenged probe, when it
+/// answers. The leader is `None` until that node observes one.
+pub fn probe_view(session: &super::effects::Session<'_>, endpoint: &str) -> Option<(u64, Option<String>)> {
     let probe = unsigned(session, crate::live_reliability::protocol::Phase::Probe, endpoint, None);
     let response = session.ports.client.send(&probe, endpoint);
-    (response.outcome == crate::live_reliability::protocol::Outcome::Ok)
-        .then_some(response.fence_term)
-        .flatten()
+    let term = (response.outcome == crate::live_reliability::protocol::Outcome::Ok).then_some(response.fence_term);
+    Some((term.flatten()?, response.leader_id))
 }
 
 /// Signs `request` (writes fenced to the reported term) and sends it to its own endpoint.
@@ -77,7 +77,7 @@ pub fn exchange(
         )
     };
     let fence_term = if is_write {
-        term(session, &request.endpoint)
+        probe_view(session, &request.endpoint).map(|(term, _)| term)
     } else {
         Some(0)
     };
@@ -140,24 +140,87 @@ fn outcome(
     }
 }
 
-/// Runs `operations` (at most the admitted concurrency, distinct processes) concurrently.
+/// Runs `operations` (at most the admitted concurrency, distinct processes) concurrently, each
+/// with its bounded retries in its own process slot.
 pub fn wave(
     session: &super::effects::Session<'_>,
     operations: &[crate::live_reliability::generator::PlannedOperation],
     phase: crate::live_reliability::protocol::Phase,
 ) -> Wave {
-    let results: Vec<_> = std::thread::scope(|scope| {
-        let handles: Vec<_> = operations
-            .iter()
-            .map(|operation| scope.spawn(move || attempt(session, operation, 0, phase)))
-            .collect();
+    let results: Vec<Wave> = std::thread::scope(|scope| {
+        let handles: Vec<_> =
+            operations.iter().map(|operation| scope.spawn(move || retried(session, operation, phase))).collect();
         handles.into_iter().filter_map(|handle| handle.join().ok()).collect()
     });
-    let violations = results.iter().filter_map(|(_, violation)| violation.clone()).collect();
     Wave {
-        attempts: results.into_iter().map(|(attempt, _)| attempt).collect(),
-        violations,
+        attempts: results.iter().flat_map(|result| result.attempts.iter().cloned()).collect(),
+        violations: results.into_iter().flat_map(|result| result.violations).collect(),
     }
+}
+
+/// `operation`'s attempts: the first, then a retry under the same logical operation (each bound to
+/// the attempt before it) while the last outcome [`is_retryable`], the admitted attempt count
+/// lasts, and the profile's recovery timeout since the first attempt has not elapsed. Each retry
+/// waits one probe interval; an uncertain read is retried only while its endpoint names a leader
+/// that itself answers a probe, so a member that is down, or a follower still forwarding to a lost
+/// leader, adds no further uncertain outcome.
+// r[impl molten.testing.live_cohort_bounded_retries]
+pub fn retried(
+    session: &super::effects::Session<'_>,
+    operation: &crate::live_reliability::generator::PlannedOperation,
+    phase: crate::live_reliability::protocol::Phase,
+) -> Wave {
+    let profile = session.admitted.profile.profile();
+    let timeout_ns = profile.recovery.timeout_ms.saturating_mul(super::effects::NS_PER_MS);
+    let deadline_ns = session.now_ns().saturating_add(timeout_ns);
+    let mut wave = Wave {
+        attempts: Vec::new(),
+        violations: Vec::new(),
+    };
+    for ordinal in 0..profile.evidence.max_attempts_per_operation {
+        if wave.attempts.last().is_some_and(|previous| !may_retry(session, previous, deadline_ns)) {
+            break;
+        }
+        let (attempt, violation) = attempt(session, operation, ordinal, phase);
+        wave.attempts.push(attempt);
+        wave.violations.extend(violation);
+    }
+    wave
+}
+
+/// Whether a retry may follow `attempt`. A definite pre-effect denial took no effect, so any
+/// operation retries it; an uncertain read changes nothing either. An uncertain write is never
+/// retried: the operator retries one only once the pinned checker's treatment of an uncertain
+/// write and its retry as independent possible effects is confirmed, so its first uncertain
+/// outcome stays final. A malformed response is a protocol violation, never retried.
+pub fn is_retryable(attempt: &super::recorder::Attempt) -> bool {
+    match attempt.outcome {
+        crate::live_reliability::history::PublicOutcome::PreEffectDenied => true,
+        crate::live_reliability::history::PublicOutcome::Timeout => {
+            attempt.operation.function == crate::live_reliability::generator::Function::Read
+        }
+        crate::live_reliability::history::PublicOutcome::Acknowledged(_)
+        | crate::live_reliability::history::PublicOutcome::Pending
+        | crate::live_reliability::history::PublicOutcome::Disconnected
+        | crate::live_reliability::history::PublicOutcome::LostResponse
+        | crate::live_reliability::history::PublicOutcome::MalformedResponse => false,
+    }
+}
+
+fn may_retry(session: &super::effects::Session<'_>, previous: &super::recorder::Attempt, deadline_ns: u64) -> bool {
+    if !is_retryable(previous) {
+        return false;
+    }
+    session.ports.clock.sleep_ms(session.config().timing.probe_interval_ms);
+    let is_uncertain = previous.outcome == crate::live_reliability::history::PublicOutcome::Timeout;
+    session.now_ns() <= deadline_ns && (!is_uncertain || is_led(session, &previous.operation.endpoint))
+}
+
+/// Whether `endpoint` names a leader whose own endpoint answers a probe.
+fn is_led(session: &super::effects::Session<'_>, endpoint: &str) -> bool {
+    let leader = probe_view(session, endpoint).and_then(|(_, leader)| leader);
+    let host = leader.and_then(|leader| session.config().hosts.iter().find(|host| host.node == leader));
+    host.is_some_and(|host| probe_view(session, &host.endpoint).is_some())
 }
 
 /// Plan operations of one phase segment, chunked into waves of the admitted concurrency.

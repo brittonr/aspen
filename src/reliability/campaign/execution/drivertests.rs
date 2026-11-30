@@ -4,7 +4,7 @@
 
 type Mechanism = crate::live_reliability::fault::Mechanism;
 
-fn workload(fault: crate::live_reliability::fault::Profile) -> super::config::Scenario {
+pub(super) fn workload(fault: crate::live_reliability::fault::Profile) -> super::config::Scenario {
     super::config::Scenario::Workload {
         fault,
         snapshot_catch_up: false,
@@ -12,16 +12,25 @@ fn workload(fault: crate::live_reliability::fault::Profile) -> super::config::Sc
 }
 
 /// Runs the driver and returns its outcome plus the provider effect log.
-fn drive(
+pub(super) fn drive(
     admitted: &super::config::Admitted,
     hook: Option<super::simulated::Hook>,
 ) -> (Result<super::driver::Outcome, super::Denial>, String) {
     let cohort = super::simulated::Cohort::new(&admitted.config, hook);
+    drive_with(admitted, &cohort, &cohort)
+}
+
+/// Runs the driver over `cohort`, with `client` answering the public protocol.
+pub(super) fn drive_with(
+    admitted: &super::config::Admitted,
+    cohort: &super::simulated::Cohort,
+    client: &dyn super::ports::Client,
+) -> (Result<super::driver::Outcome, super::Denial>, String) {
     let checker = super::testsupport::ValidChecker;
     let ports = super::ports::Bindings {
-        remote: &cohort,
-        client: &cohort,
-        clock: &cohort,
+        remote: cohort,
+        client,
+        clock: cohort,
         checker: &checker,
     };
     let session = super::effects::Session::new(admitted, ports);
@@ -30,7 +39,7 @@ fn drive(
 }
 
 /// Intake then import, with the expected document re-read through JSON as the CLI does.
-fn import(
+pub(super) fn import(
     admitted: &super::config::Admitted,
     outcome: &super::driver::Outcome,
 ) -> Result<crate::live_reliability::evidence::ExternalReceipt, String> {

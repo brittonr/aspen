@@ -105,10 +105,11 @@ impl Scenario {
             .iter()
             .map(|(node, address)| {
                 let (expected, verified) = crate::live_reliability::evidenceproof::tests::fixture(&endpoint(address));
-                let document = serde_json::json!({"schema":"molten.live-readiness-observation.v1","node":node,
-                    "node_id":expected.challenge.node_id,"endpoint":endpoint(address),
-                    "admission":{"probe_public_key":expected.probe_public_key,"state":expected.state},
-                    "challenge":expected.challenge,"verified":verified});
+                let admission =
+                    serde_json::json!({"probe_public_key":expected.probe_public_key,"state":expected.state});
+                let document = serde_json::json!({"schema":"molten.live-readiness-observation.v2","node":node,
+                    "node_id":expected.challenge.node_id,"endpoint":endpoint(address),"setup_admission":admission,
+                    "admission":admission,"challenge":expected.challenge,"verified":verified});
                 ((*node).to_owned(), document)
             })
             .collect();

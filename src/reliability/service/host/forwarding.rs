@@ -5,7 +5,7 @@ impl super::runtime::Host {
         endpoint: std::net::SocketAddr,
     ) -> super::super::protocol::Response {
         let forwarded = request.clone();
-        let mut task = tokio::task::spawn_blocking(move || super::super::client::execute_at(&forwarded, endpoint));
+        let mut task = tokio::task::spawn_blocking(move || super::super::client::forward_at(&forwarded, endpoint));
         loop {
             tokio::select! {
                 result = &mut task => return match result {

@@ -4,16 +4,11 @@ impl super::runtime::Host {
         request: &super::super::protocol::Request,
     ) -> super::super::protocol::Response {
         match self.probe_checked(request).await {
-            Ok(value) => {
-                let mut response =
-                    super::super::protocol::response(request, super::super::protocol::Outcome::Ok, value, None);
-                // An unchallenged probe also reports this node's Raft term, which a client signs as a
-                // write's fence term. The answer is advisory; the executing leader enforces the fence.
-                if request.probe.is_none() {
-                    response.fence_term = Some(self.replica.state().current_term);
-                }
-                response
-            }
+            Ok(value) => advised(
+                super::super::protocol::response(request, super::super::protocol::Outcome::Ok, value, None),
+                request,
+                self.replica.state(),
+            ),
             Err(error) => super::super::protocol::uncertain(request, error.to_string()),
         }
     }
@@ -92,4 +87,21 @@ impl super::runtime::Host {
         self.context.authorization.grant.verify_current(&self.context.authorization.root)?;
         serde_json::to_value(signed).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))
     }
+}
+
+/// An unchallenged probe also reports this node's Raft term, which a client signs as a write's
+/// fence term, and the leader it observes, which the campaign driver gates readiness on. Both
+/// answers are advisory and unsigned: the executing leader enforces the fence, and evidence rests
+/// on the signed readiness probe. A challenged probe carries neither.
+// r[impl molten.consensus.reliability_probe_leader]
+pub(super) fn advised(
+    mut response: super::super::protocol::Response,
+    request: &super::super::protocol::Request,
+    state: &crate::fabric_consistency::raft::ReplicaState,
+) -> super::super::protocol::Response {
+    if request.probe.is_none() {
+        response.fence_term = Some(state.current_term);
+        response.leader_id = state.leader_id.clone();
+    }
+    response
 }

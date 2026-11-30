@@ -136,6 +136,26 @@ pub(super) fn admit_scope(
     Ok(())
 }
 
+/// The admitted endpoint of the leader this follower observes, or the pre-effect denial it answers
+/// instead: with no observed admitted leader, or with itself recorded as leader while it is not,
+/// nothing is sent on.
+// r[impl molten.consensus.reliability_pre_effect_routing]
+pub(super) fn leader_route(
+    admission: &HostAdmission,
+    leader_id: Option<&str>,
+    request: &super::super::protocol::Request,
+) -> std::result::Result<std::net::SocketAddr, Box<super::super::protocol::Response>> {
+    let route = |diagnostic: &str| Box::new(denied(request, diagnostic.into()));
+    let endpoint = leader_id
+        .and_then(|node| admission.peers.get(node))
+        .copied()
+        .ok_or_else(|| route(super::super::protocol::LEADER_NOT_OBSERVED))?;
+    if endpoint == admission.endpoint {
+        return Err(route(super::super::protocol::LEADER_NOT_CURRENT));
+    }
+    Ok(endpoint)
+}
+
 impl Host {
     pub(super) fn new(
         admission: HostAdmission,
@@ -191,14 +211,10 @@ impl Host {
         self.perform(request, is_write).await
     }
     async fn forward(&mut self, request: &super::super::protocol::Request) -> super::super::protocol::Response {
-        let endpoint = self.replica.state().leader_id.as_ref().and_then(|node| self.admission.peers.get(node)).copied();
-        let Some(endpoint) = endpoint else {
-            return super::super::protocol::uncertain(request, "leader-not-observed".into());
-        };
-        if endpoint == self.admission.endpoint {
-            return super::super::protocol::uncertain(request, "leader-not-current".into());
+        match leader_route(&self.admission, self.replica.state().leader_id.as_deref(), request) {
+            Ok(endpoint) => self.exchange_at(request, endpoint).await,
+            Err(denial) => *denial,
         }
-        self.exchange_at(request, endpoint).await
     }
 
     pub(super) async fn apply(
@@ -274,3 +290,6 @@ mod connections;
 mod listen;
 #[path = "runtime/operation.rs"]
 mod operation;
+#[cfg(test)]
+#[path = "runtime/routetests.rs"]
+mod routetests;

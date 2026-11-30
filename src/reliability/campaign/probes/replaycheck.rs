@@ -70,11 +70,14 @@ fn last_committed(
         .and_then(|step| step.request.as_ref())
 }
 
-/// The captured request verbatim, denied before any effect.
+/// The captured request verbatim, denied before any effect by a node that judged it. A follower's
+/// routing denial judged nothing, so it does not show the replay fenced.
 fn is_denied_resend(step: &super::Step, captured: &crate::live_reliability::protocol::Request) -> bool {
     step.request.as_ref() == Some(captured)
         && step.response.as_ref().is_some_and(|response| {
-            response.outcome == crate::live_reliability::protocol::Outcome::Fail && response.pre_effect_denial
+            response.outcome == crate::live_reliability::protocol::Outcome::Fail
+                && response.pre_effect_denial
+                && !crate::live_reliability::protocol::is_routing_denial(response)
         })
 }
 

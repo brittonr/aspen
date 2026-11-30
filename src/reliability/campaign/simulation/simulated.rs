@@ -1,11 +1,18 @@
-//! The dry-run cohort: an in-memory model of the members, their units, boot ids, fault tables
-//! and the replicated register, behind the same ports the shell binds to root ssh and the live
-//! client. Time is virtual. A dry run contacts no host and its summary says `mode = "dry-run"`;
-//! [`super::bundle`] refuses it as evidence.
+//! The dry-run cohort: an in-memory model of the members, their units, boot ids, fault tables,
+//! the Raft leader and the replicated register, behind the same ports the shell binds to root ssh
+//! and the live client. Time is virtual. A dry run contacts no host and its summary says
+//! `mode = "dry-run"`; [`super::bundle`] refuses it as evidence.
+//!
+//! A lost leader stays the leader every member observes until [`ELECTION_MS`], inside the live
+//! cohort's 2-4 s election timeout, has passed; until then a follower forwards to it and, while it
+//! is down, denies with `leader-unreachable` before any effect, as a host does. Then a quorum
+//! elects a new leader, and a cohort without one observes none.
 
 const REBOOT_MS: u64 = 3_000;
 const SEND_COST_MS: u64 = 1;
 const REMOTE_COST_MS: u64 = 2;
+/// How long the cohort runs without a leader once it lost one.
+pub const ELECTION_MS: u64 = 3_000;
 
 /// Answers an action before the model does (readiness, operator scripts in tests); `None` defers.
 pub type Hook =
@@ -30,6 +37,9 @@ struct Member {
     drops: Option<Vec<String>>,
     /// The last term this member saw while it reached a majority; a cut-off member keeps it stale.
     term: u64,
+    /// Whether this member's process observes the cohort's leader; a restarted process does not
+    /// until a leader it can hear from leads without a pending election.
+    observes: bool,
 }
 
 #[derive(Debug, Default)]
@@ -37,6 +47,12 @@ struct State {
     members: std::collections::BTreeMap<String, Member>,
     term: u64,
     quorum: Vec<String>,
+    /// The member every member observes as leader: kept after its loss until the election delay
+    /// has passed, then the quorum's elected member, or `None` without a quorum.
+    leader: Option<String>,
+    /// When the pending election completes.
+    election_at: Option<u64>,
+    election_ns: u64,
     value: Option<i64>,
     nonces: std::collections::BTreeSet<[u8; 32]>,
     next_pid: u32,
@@ -60,21 +76,31 @@ impl Cohort {
                     rebooting_until: None,
                     drops: None,
                     term: 0,
+                    observes: false,
                 };
                 (host.node.clone(), member)
             })
             .collect();
+        // The cohort starts with a leader elected in term 1.
         let mut state = State {
             members,
             next_pid: 1_000,
+            election_at: Some(0),
+            election_ns: ELECTION_MS * super::effects::NS_PER_MS,
             ..State::default()
         };
-        state.elect();
+        state.elect(0);
         Self {
             state: std::sync::Mutex::new(state),
             now_ns: std::sync::atomic::AtomicU64::new(1),
             hook,
         }
+    }
+
+    /// The same cohort, replacing a lost leader only after `milliseconds`.
+    pub fn with_election_ms(self, milliseconds: u64) -> Self {
+        self.locked().election_ns = milliseconds.saturating_mul(super::effects::NS_PER_MS);
+        self
     }
 
     fn advance(&self, milliseconds: u64) {
@@ -89,25 +115,61 @@ impl Cohort {
 }
 
 impl State {
-    /// Finishes boots whose time has come; the unit starts at boot and an in-guest fault table,
-    /// never persisted, is gone.
+    /// Finishes boots whose time has come (the unit starts at boot and an in-guest fault table,
+    /// never persisted, is gone), then elects.
     fn settle(&mut self, now_ns: u64) {
-        let mut has_booted = false;
         for member in self.members.values_mut() {
             if member.rebooting_until.is_some_and(|until| until <= now_ns) {
                 (member.rebooting_until, member.drops) = (None, None);
                 (member.running, member.boot, member.pid) = (true, member.boot + 1, self.next_pid);
+                member.observes = false;
                 self.next_pid += 1;
-                has_booted = true;
             }
         }
-        if has_booted {
-            self.elect();
+        self.elect(now_ns);
+    }
+
+    /// Recomputes the quorate members. A leader outside the quorum is lost: once the election delay
+    /// has passed, the quorum elects its first member in a new term, or no leader is observed. A
+    /// pending election is never called off.
+    fn elect(&mut self, now_ns: u64) {
+        self.quorum = self.quorate();
+        let is_led =
+            self.election_at.is_none() && self.leader.as_ref().is_some_and(|leader| self.quorum.contains(leader));
+        if !is_led {
+            self.campaign(now_ns);
+        }
+        let is_heard = self.election_at.is_none() && self.leader.is_some();
+        for node in &self.quorum {
+            if let Some(member) = self.members.get_mut(node) {
+                member.term = self.term;
+                member.observes |= is_heard;
+            }
         }
     }
 
+    fn campaign(&mut self, now_ns: u64) {
+        if self.leader.is_none() && self.quorum.is_empty() {
+            self.election_at = None;
+            return;
+        }
+        let at = *self.election_at.get_or_insert(now_ns.saturating_add(self.election_ns));
+        if at > now_ns {
+            return;
+        }
+        (self.leader, self.election_at) = (self.quorum.first().cloned(), None);
+        if self.leader.is_some() {
+            self.term += 1;
+        }
+    }
+
+    /// Whether `node` runs and answers its public endpoint.
+    fn is_serving(&self, node: &str) -> bool {
+        self.members.get(node).is_some_and(|member| member.running && member.rebooting_until.is_none())
+    }
+
     /// Members that reach a majority (themselves included) through running, undropped links.
-    fn elect(&mut self) {
+    fn quorate(&self) -> Vec<String> {
         let majority = self.members.len() / 2 + 1;
         let reaches = |a: &Member, b: &Member| {
             let drops = |member: &Member, peer: &Member| {
@@ -115,21 +177,11 @@ impl State {
             };
             a.running && b.running && !drops(a, b) && !drops(b, a)
         };
-        let quorum: Vec<String> = self
-            .members
+        self.members
             .iter()
             .filter(|(_, member)| self.members.values().filter(|peer| reaches(member, peer)).count() >= majority)
             .map(|(node, _)| node.clone())
-            .collect();
-        if quorum != self.quorum {
-            self.quorum = quorum;
-            self.term += 1;
-        }
-        for node in &self.quorum {
-            if let Some(member) = self.members.get_mut(node) {
-                member.term = self.term;
-            }
-        }
+            .collect()
     }
 
     fn node_at(&self, endpoint: &str) -> Option<String> {
@@ -168,7 +220,7 @@ impl super::ports::Remote for Cohort {
             return output(255, "", "ssh: connect to host: no route to host");
         }
         let output = remote::act(&mut state, &host.node, action, now_ns + REBOOT_MS * super::effects::NS_PER_MS);
-        state.elect();
+        state.elect(now_ns);
         output
     }
 }
@@ -210,7 +262,7 @@ impl super::ports::Client for Cohort {
         self.advance(SEND_COST_MS);
         let mut state = self.locked();
         let response = client::answer(&mut state, request, target);
-        state.elect();
+        state.elect(super::ports::Clock::now_ns(self));
         response
     }
 }

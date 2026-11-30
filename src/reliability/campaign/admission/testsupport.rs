@@ -31,7 +31,7 @@ pub(super) fn register() -> crate::live_reliability::profile::Register {
         "generator_ref":reference("generator"),"adapter_ref":reference("adapter"),"model_ref":reference("model"),
         "outcome_ref":reference("outcome"),"seed":11,"read_weight":1,"write_weight":1,"clients":["client-0"],
         "endpoints":endpoints(),"concurrency":1,"operations":9,"control_operations":3,"consistency_model":"register",
-        "recovery":{"timeout_ms":5_000,"stable_membership_observations":2,"require_all_endpoint_reads":true},
+        "recovery":{"timeout_ms":30_000,"stable_membership_observations":2,"require_all_endpoint_reads":true},
         "evidence":{"max_attempts_per_operation":1,"max_events":64,"max_uncertain":9,"max_bytes":1_048_576,
         "checker_states":100,"checker_branches":100,"checker_memo_bytes":4_096,"checker_reductions":10}}))
     .expect("register profile")
@@ -110,7 +110,7 @@ pub(super) fn config(scenario: super::config::Scenario) -> super::config::Select
         identities,
         timing: super::config::Timing {
             request_deadline_ms: 2_000,
-            probe_interval_ms: 50,
+            probe_interval_ms: 250,
             reboot_return_ms: 60_000,
         },
         scenario,

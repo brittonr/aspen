@@ -1,5 +1,6 @@
 //! Post-phase cohort checks shared by the replay, membership-probe and runbook phases: every unit
-//! active, one agreed Raft term on every endpoint, and a signed read answered on every endpoint.
+//! active, one agreed Raft term and known leader on every endpoint, and a signed read answered on
+//! every endpoint. The workload driver's readiness gate uses the same agreement.
 
 /// One signed read through one endpoint after a phase.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -35,7 +36,8 @@ impl Cohort {
     }
 }
 
-/// Waits (within the profile's recovery timeout) for one agreed term, then reads every endpoint.
+/// Waits (within the profile's recovery timeout) for one agreed term and leader, then reads every
+/// endpoint.
 pub fn cohort(session: &super::effects::Session<'_>, label: &str) -> Cohort {
     let has_active_units =
         session.run_all(&super::actions::Action::ActivePid).iter().all(super::ports::Output::is_success);
@@ -54,10 +56,70 @@ pub fn cohort(session: &super::effects::Session<'_>, label: &str) -> Cohort {
 }
 
 fn agreed(session: &super::effects::Session<'_>) -> Option<u64> {
-    let terms: Vec<Option<u64>> =
-        session.config().hosts.iter().map(|host| super::workload::term(session, &host.endpoint)).collect();
-    let first = terms.first().copied().flatten()?;
-    terms.iter().all(|term| *term == Some(first)).then_some(first)
+    agreement(session).map(|agreed| agreed.term)
+}
+
+/// The longest election the deployed cohort can run: `ELECTION_MAX_TICKS` (40) of its 100 ms tick.
+/// A campaign selection carries no cohort tick, so the driver uses this bound.
+pub const ELECTION_WINDOW_MS: u64 = 4_000;
+
+/// One Raft term and one cohort member as leader, reported alike by every endpoint.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Agreed {
+    pub term: u64,
+    pub leader: String,
+}
+
+/// The term and leader every endpoint reports to an unchallenged probe, when they all agree and the
+/// leader is a cohort member; an agreed term without a known leader is no agreement.
+// r[impl molten.testing.live_cohort_leader_stability]
+pub fn agreement(session: &super::effects::Session<'_>) -> Option<Agreed> {
+    let hosts = &session.config().hosts;
+    let views: Vec<Option<(u64, Option<String>)>> =
+        hosts.iter().map(|host| super::workload::probe_view(session, &host.endpoint)).collect();
+    let (term, leader) = views.first().cloned().flatten()?;
+    let leader = leader.filter(|leader| hosts.iter().any(|host| host.node == *leader))?;
+    let is_agreed = views
+        .iter()
+        .all(|view| view.as_ref().is_some_and(|(t, l)| *t == term && l.as_ref() == Some(&leader)));
+    is_agreed.then_some(Agreed { term, leader })
+}
+
+/// The span one agreement must hold before a campaign is ready: the fault's stable-membership span,
+/// and never less than one maximal election.
+pub fn stable_window_ms(fault: &crate::live_reliability::fault::Profile) -> u64 {
+    fault.stable_membership_ms.max(ELECTION_WINDOW_MS)
+}
+
+/// Consecutive probe rounds under one agreement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Streak {
+    pub agreed: Agreed,
+    pub since_ns: u64,
+    pub count: u32,
+}
+
+impl Streak {
+    /// The streak after an agreed round at `at_ns`: continued under the same term and leader, and
+    /// restarted by any change of either.
+    pub fn extend(previous: Option<Self>, agreed: Agreed, at_ns: u64) -> Self {
+        match previous {
+            Some(streak) if streak.agreed == agreed => Self {
+                count: streak.count.saturating_add(1),
+                ..streak
+            },
+            _ => Self {
+                agreed,
+                since_ns: at_ns,
+                count: 1,
+            },
+        }
+    }
+
+    /// At least `observations` rounds spanning at least `window_ns` by `at_ns`.
+    pub fn is_ready(&self, observations: u32, window_ns: u64, at_ns: u64) -> bool {
+        self.count >= observations && at_ns.saturating_sub(self.since_ns) >= window_ns
+    }
 }
 
 fn read(session: &super::effects::Session<'_>, label: &str, endpoint: &str) -> Read {

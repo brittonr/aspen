@@ -1,7 +1,9 @@
 # Node-local readiness for the OnixOS runner (`readinessCommand`): waits for Molten's own
 # endpoint-complete `reliability verify-readiness` over the current startup and health receipts, then
 # prints the grant-derived readiness admission, the node-persisted challenge and the verified output.
-# The runner retains stdout verbatim as readiness/<node>.json.
+# The runner retains stdout verbatim as readiness/<node>.json. The runner reads the admission only
+# here, once, before the workload, so the observation states that one admission as both the setup
+# and the post-recovery admission.
 {
   pkgs,
   lib,
@@ -40,6 +42,7 @@ pkgs.writeShellScript "molten-live-readiness" ''
     --slurpfile admission /run/molten-artifacts/molten-coordination-authority/readiness-admission.json \
     --slurpfile challenge "$root/onixos-readiness-challenge.json" \
     --argjson verified "$verified" \
-    '{schema: "molten.live-readiness-observation.v1", node: $node[0].name, node_id: $node[0].node_id,
-      endpoint: $node[0].endpoint, admission: $admission[0], challenge: $challenge[0], verified: $verified}'
+    '{schema: "molten.live-readiness-observation.v2", node: $node[0].name, node_id: $node[0].node_id,
+      endpoint: $node[0].endpoint, setup_admission: $admission[0], admission: $admission[0],
+      challenge: $challenge[0], verified: $verified}'
 ''

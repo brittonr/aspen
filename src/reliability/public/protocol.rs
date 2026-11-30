@@ -48,6 +48,15 @@ pub struct Response {
     /// unsigned: a client signs it as a write's `fence_term`, and the leader enforces the fence.
     #[serde(default = "absent_fence_term", skip_serializing_if = "Option::is_none")]
     pub fence_term: Option<u64>,
+    /// The Raft leader the answering node observes, returned only to an unchallenged probe and only
+    /// once that node has observed one. Advisory and unsigned: the campaign driver gates readiness
+    /// on it, while evidence still rests on the signed readiness probe.
+    #[serde(default = "absent_leader_id", skip_serializing_if = "Option::is_none")]
+    pub leader_id: Option<String>,
+}
+
+fn absent_leader_id() -> Option<String> {
+    None
 }
 
 fn absent_fence_term() -> Option<u64> {
@@ -64,6 +73,22 @@ pub enum Outcome {
 
 pub const SCHEMA: &str = "onixos.live-client.v1";
 pub const MAX_FRAME_BYTES: u64 = 1_048_576;
+/// A follower observes no admitted leader.
+pub const LEADER_NOT_OBSERVED: &str = "leader-not-observed";
+/// A follower records itself as leader while it is not one.
+pub const LEADER_NOT_CURRENT: &str = "leader-not-current";
+/// A follower's connection to its observed leader never opened.
+pub const LEADER_UNREACHABLE: &str = "leader-unreachable";
+
+/// Whether `response` is a follower's routing denial: it sent nothing on, so no leader judged the
+/// request.
+pub fn is_routing_denial(response: &Response) -> bool {
+    response.outcome == Outcome::Fail
+        && response.pre_effect_denial
+        && response.diagnostic.as_deref().is_some_and(|diagnostic| {
+            [LEADER_NOT_OBSERVED, LEADER_NOT_CURRENT, LEADER_UNREACHABLE].contains(&diagnostic)
+        })
+}
 
 // r[impl molten.consensus.live_operation_history]
 pub fn validate_response(request: &Request, response: Response) -> Result<Response, String> {
@@ -179,6 +204,7 @@ pub fn uncertain(request: &Request, diagnostic: String) -> Response {
         diagnostic: Some(diagnostic),
         pre_effect_denial: false,
         fence_term: None,
+        leader_id: None,
         operation_id: request.operation.as_ref().and_then(|v| v.get("id")).and_then(|v| v.as_str()).map(String::from),
         attempt_id: request
             .operation

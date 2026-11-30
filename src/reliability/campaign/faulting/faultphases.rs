@@ -16,7 +16,7 @@ pub fn observe(
                 let listing = session.run(host, &super::super::actions::Action::PartitionCounters);
                 state.dropped = super::super::actions::dropped(listing.text());
                 state.ruleset = listing.is_success().then(|| listing.text().to_owned());
-                state.control_probe_ok = super::super::workload::term(session, &host.endpoint).is_some();
+                state.control_probe_ok = super::super::workload::probe_view(session, &host.endpoint).is_some();
             }
             "vm_reboot" | "vm_power_loss" => {
                 let before = state.before_boot_id.clone();
@@ -90,7 +90,8 @@ pub fn recover(
             output.is_success() && state.restarted_pid.is_some()
         });
         state.control_probe_ok = is_active
-            && session.wait_until(bound_ms, |session| super::super::workload::term(session, &host.endpoint).is_some());
+            && session
+                .wait_until(bound_ms, |session| super::super::workload::probe_view(session, &host.endpoint).is_some());
         state.residual_removed = is_active;
     }
     states.iter().all(|state| state.residual_removed)

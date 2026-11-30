@@ -22,7 +22,7 @@ pub(super) fn act(
         super::super::actions::Action::Vanished { pid: before } => status(!member.running && *before != 0),
         super::super::actions::Action::Start => {
             if !member.running {
-                (member.running, member.pid) = (true, next_pid);
+                (member.running, member.pid, member.observes) = (true, next_pid, false);
                 state.next_pid += 1;
             }
             super::output(0, "", "")

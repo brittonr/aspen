@@ -185,8 +185,13 @@ fn validate_invoke<'a>(
     {
         return Err(super::Issue::Identity);
     }
+    // A retry follows only a completed attempt that did not succeed: an uncertain one, or a definite
+    // pre-effect denial, which took no effect. An acknowledged or still pending attempt is final.
     if let Some(previous) = previous
-        && state.attempts.get(&previous).map(|(_, outcome)| *outcome) != Some(Some(super::Outcome::Info))
+        && !matches!(
+            state.attempts.get(&previous).map(|(_, outcome)| *outcome),
+            Some(Some(super::Outcome::Info | super::Outcome::Fail))
+        )
     {
         return Err(super::Issue::Retry);
     }
