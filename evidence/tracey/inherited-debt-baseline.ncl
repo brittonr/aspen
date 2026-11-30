@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3248,
-  referenced = 1275,
-  covered = 779,
+  requirements = 3252,
+  referenced = 1279,
+  covered = 783,
   uncovered = 2469,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -134,7 +134,10 @@ let metadata | BaselineMetadata = {
   # `split-source-binding-runtime-and-attestation` moved the `molten.startup_binding.guest_producer` `impl`
   # marker from the extensionless `scripts/make-guest-runtime-binding` (never scanned) into
   # `nix/startup-source-binding.nix`, so referenced rose to 1,275. A `nix/` marker is a cross-reference only, so
-  # covered and the 2,469-entry baseline are unchanged.
+  # covered and the 2,469-entry baseline are unchanged. Archiving that change then accepted four requirements
+  # (3,252): `molten.startup_binding.runtime_profile`, `runtime_closure`, `validation_record` and
+  # `attestation_verification` in `node-runtime`. All four carry compiled `impl` and `verify` markers, so
+  # referenced rose to 1,279, covered rose to 783, and the 2,469-entry baseline is unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",
