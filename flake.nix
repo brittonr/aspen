@@ -5382,9 +5382,29 @@
                     fi
                   done < "$TMPDIR/routing-cases.txt"
 
-                  if rg -n 'flux_profiler|enable_profiler|std::fs|std::env|std::time::Instant' \
-                    crates/molten-fastpath-core/src src/fabric_consistency/fastpath; then
+                  # The pure core reads no ambient time, files, or environment at all; the live shell
+                  # takes its clock as an injected `fn() -> Instant` port, so outside its test-only
+                  # `tests/` and `bench/` modules it never calls `Instant::now` or reads the system
+                  # clock, files, or environment either.
+                  shell_ambient='flux_profiler|enable_profiler|std::fs|std::env|Instant::now|SystemTime'
+                  shell_guard() { rg -n -g '!**/tests/**' -g '!**/bench/**' "$shell_ambient" "$1"; }
+                  if rg -n 'flux_profiler|enable_profiler|std::fs|std::env|std::time::Instant' crates/molten-fastpath-core/src \
+                    || shell_guard src/fabric_consistency/fastpath; then
                     echo "pure fast-path model contains an ambient shell dependency" >&2
+                    exit 1
+                  fi
+                  # Negative fixture: the same guard catches `Instant::now` planted in a shell file,
+                  # and still ignores it in a test-only module.
+                  planted="$TMPDIR/planted-shell"
+                  mkdir -p "$planted/shell" "$planted/tests"
+                  printf 'fn tick() -> std::time::Instant { std::time::Instant::now() }\n' > "$planted/tests/clock.rs"
+                  if shell_guard "$planted" > /dev/null; then
+                    echo "shell ambient guard flagged a test-only module" >&2
+                    exit 1
+                  fi
+                  cp "$planted/tests/clock.rs" "$planted/shell/clock.rs"
+                  if ! shell_guard "$planted" > /dev/null; then
+                    echo "shell ambient guard missed Instant::now in a shell file" >&2
                     exit 1
                   fi
                   touch "$out"

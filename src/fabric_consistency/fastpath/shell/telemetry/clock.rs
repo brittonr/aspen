@@ -1,9 +1,10 @@
 //! The shell's time port: an injected monotonic clock, as the direct-stream API takes it.
 //!
 //! Nothing in the shell or its core reads ambient time. The owner hands the service a
-//! `fn() -> Instant` (`Instant::now` in a process, a scripted clock in a test), and every
-//! telemetry window, latency sample, backoff, and drain deadline is a tick of this port: whole
-//! microseconds since the port was created, so a latency in ticks is a latency in microseconds.
+//! `fn() -> Instant` (the process's monotonic clock in a process, a scripted clock in a test), and
+//! every telemetry window, latency sample, backoff, and drain deadline is a tick of this port:
+//! whole microseconds since the port was created, so a latency in ticks is a latency in
+//! microseconds.
 
 #[derive(Clone, Copy)]
 pub struct FastPathClock {
