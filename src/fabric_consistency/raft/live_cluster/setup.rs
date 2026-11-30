@@ -17,6 +17,8 @@ const LIVE_CONTROL_OBSERVATION_CAPACITY: usize = 32;
 /// a whole fresh-plus-recovery run (the three-process collaboration leader fills 32 records in
 /// its fresh phase alone).
 const LIVE_DURABLE_LOG_RECORDS: u64 = 128;
+/// A fast-path live-process node also logs its recovery markers and longer scripted workloads.
+const FASTPATH_DURABLE_LOG_RECORDS: u64 = 1_024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NodeStartupMode {
@@ -28,6 +30,8 @@ struct NodeStart<'a> {
     workspace: Option<crate::test_support::ProcessWorkspace>,
     mode: NodeStartupMode,
     explicit: Option<&'a ExplicitNodeTransport>,
+    is_fastpath: bool,
+    log_records: u64,
 }
 
 impl NodeStart<'_> {
@@ -36,6 +40,8 @@ impl NodeStart<'_> {
             workspace: None,
             mode,
             explicit: None,
+            is_fastpath: false,
+            log_records: LIVE_DURABLE_LOG_RECORDS,
         }
     }
 }
@@ -76,6 +82,29 @@ pub(in crate::fabric_consistency::raft) async fn recover_node_at_root(
     build_node_with_root(group, node_id, listener, endpoints, durability_root, start).await
 }
 
+/// A node beside a live fast-path shell: its application also admits the recovery marker schema
+/// the shell proposes through the base log, so the marker commits and applies like any command.
+pub(in crate::fabric_consistency::raft) async fn build_fastpath_node_at_root(
+    group: &crate::fabric_consistency::Group,
+    node_id: &str,
+    listener: crate::fabric_transport::Listener,
+    endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
+    durability_root: &std::path::Path,
+    is_recover: bool,
+) -> crate::error::Result<Node> {
+    let mode = if is_recover {
+        NodeStartupMode::Recover
+    } else {
+        NodeStartupMode::Fresh
+    };
+    let start = NodeStart {
+        is_fastpath: true,
+        log_records: FASTPATH_DURABLE_LOG_RECORDS,
+        ..NodeStart::at_root(mode)
+    };
+    build_node_with_root(group, node_id, listener, endpoints, durability_root, start).await
+}
+
 async fn build_node_with_root(
     group: &crate::fabric_consistency::Group,
     node_id: &str,
@@ -108,7 +137,8 @@ async fn build_node_with_root(
     let identity = super::plan::runtime_identity(group, &state, fabric_binding_refs.clone());
     let mut plan = super::plan::startup(group, state, fabric_binding_refs);
     let (transport, session_ref) = transport_for(node_id, endpoints, protocol_ref, start.explicit)?;
-    let mut durability = durability_for_root(node_id, durable_log_ref, snapshot_store_ref, durability_root)?;
+    let mut durability =
+        durability_for_root(node_id, (durable_log_ref, snapshot_store_ref), durability_root, start.log_records)?;
     let recovery_ref = if startup_mode == NodeStartupMode::Recover {
         durability = durability.reconcile_repaired_storage()?;
         let recovery = durability.plan_recovery(plan)?;
@@ -118,7 +148,7 @@ async fn build_node_with_root(
         None
     };
     let (time, inbox) = time_for(group, node_id, timer, entropy_profile_ref, start.explicit)?;
-    let application = application_for(group, durability_root, startup_mode)?;
+    let application = application_for(group, durability_root, startup_mode, start.is_fastpath)?;
     let (control, control_receiver) = control_for(group, supervision_ref)?;
     let adapters = ReplicaAdapterSet {
         durability,
@@ -171,13 +201,13 @@ fn transport_for(
 
 fn durability_for_root(
     node_id: &str,
-    durable_log_ref: String,
-    snapshot_store_ref: String,
+    (durable_log_ref, snapshot_store_ref): (String, String),
     root: &std::path::Path,
+    max_log_records: u64,
 ) -> crate::error::Result<RedbReplicaPort> {
     let mut profile =
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb).profile;
-    profile.max_log_records = LIVE_DURABLE_LOG_RECORDS;
+    profile.max_log_records = max_log_records;
     let profile = crate::fabric_durability::durable_profile(&profile)?;
     let mut namespace = crate::fabric_durability::tests::descriptor();
     namespace.adapter_id = format!("live-cluster-{node_id}-adapter");
@@ -192,6 +222,7 @@ fn application_for(
     group: &crate::fabric_consistency::Group,
     durability_root: &std::path::Path,
     startup_mode: NodeStartupMode,
+    is_fastpath: bool,
 ) -> crate::error::Result<AdmittedReplicaPort<ApplicationHandler>> {
     let mut handler = ApplicationHandler::default();
     let schema = if group.extension_id == crate::collaboration_scope::EXTENSION_ID {
@@ -212,12 +243,16 @@ fn application_for(
     } else {
         super::super::tests::test_ref("live-cluster-command-schema")
     };
+    let mut command_schema_refs = std::collections::BTreeSet::from([schema]);
+    if is_fastpath {
+        command_schema_refs.insert(crate::fabric_consistency::fastpath::shell::marker_schema_ref()?);
+    }
     AdmittedReplicaPort::new(
         ServiceReplicaConfig {
             group_binding_ref: group.binding_ref.clone(),
             application_manifest_ref: group.application_manifest_ref.clone(),
             handler_ref: super::super::tests::test_ref("live-cluster-application-handler"),
-            command_schema_refs: std::collections::BTreeSet::from([schema]),
+            command_schema_refs,
             initial_applied_index: INITIAL_COMMIT_INDEX,
         },
         handler,
