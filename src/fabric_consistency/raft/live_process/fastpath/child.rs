@@ -1,20 +1,21 @@
 //! One child process: its base listener and, when the run admits the fast path, its fast-path
 //! listener; the endpoint exchange through the run directory; the live replica over its durable
 //! root; and the supervised fast-path service beside it over the fast-path wire, the replica's
-//! storage namespace, and the fixed route. A run without a service starts none.
+//! storage namespace, and the fixed route (or, for the benchmark's adaptive arm, the adaptive
+//! loopback route). A run without a service starts none.
 
 use super::*;
 
 pub(super) type Node = crate::fabric_consistency::raft::live_cluster::Node;
 pub(super) type Ports = crate::fabric_consistency::fastpath::shell::FastPathPorts<
     super::wire::LiveWire,
-    super::profile::FastRoute,
+    super::bench::ArmRoute,
     crate::fabric_consistency::fastpath::shell::FifoProposals,
 >;
 pub(super) type Factory = Box<dyn FnMut() -> crate::error::Result<Ports>>;
 pub(super) type Supervisor = crate::fabric_consistency::fastpath::shell::FastPathSupervisor<
     super::wire::LiveWire,
-    super::profile::FastRoute,
+    super::bench::ArmRoute,
     crate::fabric_consistency::fastpath::shell::FifoProposals,
     Factory,
 >;
@@ -38,7 +39,7 @@ pub(super) async fn run(
     let listener =
         crate::fabric_transport::cross_process::tests::listener_admitting(BASE_SECRET_BYTES[position], peers).await;
     write_value(&endpoint_path(&run_directory, &node_id), &listener.handoff().value)?;
-    let is_admitted = config.shell == super::script::Shell::Admitted;
+    let is_admitted = matches!(config.shell, super::script::Shell::Admitted | super::script::Shell::Adaptive);
     let fast_listener = if is_admitted {
         let fast = super::wire::bind(position, voters).await?;
         write_value(&super::wire::endpoint_file(&run_directory, &node_id), &fast.handoff().value)?;
@@ -110,7 +111,7 @@ async fn build(
     let root = durability_path(run_directory, node_id);
     std::fs::create_dir_all(&root).map_err(crate::error::Failure::from)?;
     let is_recover = mode == ChildMode::Recover;
-    if config.shell == super::script::Shell::Admitted {
+    if matches!(config.shell, super::script::Shell::Admitted | super::script::Shell::Adaptive) {
         return crate::fabric_consistency::raft::live_cluster::setup::build_fastpath_node_at_root(
             &group, node_id, listener, endpoints, &root, is_recover,
         )
@@ -136,7 +137,7 @@ fn start_shell(
 ) -> crate::error::Result<Option<Supervisor>> {
     let is_enabled = match shell {
         super::script::Shell::Absent => return Ok(None),
-        super::script::Shell::Admitted => true,
+        super::script::Shell::Admitted | super::script::Shell::Adaptive => true,
         super::script::Shell::Disabled => false,
     };
     let (decision, descriptor) = super::profile::decision(node.service.state(), is_enabled)?;
@@ -148,7 +149,7 @@ fn start_shell(
             service_profile_ref: service_profile_ref.clone(),
             storage: storage.namespace(molten_node_host::node_state::NamespaceKind::Storage)?,
             transport: wire.clone(),
-            router: super::profile::FastRoute,
+            router: super::bench::ArmRoute::for_shell(shell)?,
             buffer: crate::fabric_consistency::fastpath::shell::FifoProposals::default(),
             clock: std::time::Instant::now,
             sample_interval: SAMPLE_INTERVAL,

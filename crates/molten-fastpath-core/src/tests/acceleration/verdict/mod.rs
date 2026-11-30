@@ -3,6 +3,7 @@
 //! input here is synthetic and test-only: no real environment is admitted.
 
 mod experimental;
+mod intake;
 mod synthetic;
 
 type Cohort = synthetic::Cohort;

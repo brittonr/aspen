@@ -21,7 +21,7 @@ const FALLBACKS: u64 = 10;
 const P50_MICROS: u64 = 400;
 const P99_MICROS: u64 = 900;
 
-pub(super) fn resources() -> crate::acceleration::blueprint::ResourceEnvelope {
+pub(in crate::tests::acceleration) fn resources() -> crate::acceleration::blueprint::ResourceEnvelope {
     super::super::fixtures::descriptor(THREE).resources
 }
 
@@ -39,7 +39,7 @@ pub(super) fn scope() -> crate::acceleration::ledger::EvidenceScope {
 }
 
 /// A record of `payload` linked to the admission evidence, with every required non-claim.
-pub(super) fn record(payload: Payload) -> Record {
+pub(in crate::tests::acceleration) fn record(payload: Payload) -> Record {
     let admission_ref = (!matches!(payload, Payload::Admission(_))).then(|| "blake3:admission-evidence".to_owned());
     Record {
         scope: scope(),
@@ -145,19 +145,50 @@ pub(super) fn window() -> crate::acceleration::ledger::AggregateWindow {
     }
 }
 
-pub(super) fn benchmark() -> crate::acceleration::ledger::BenchmarkDecision {
+/// One measured run of `arm` over three replicas; the numbers are fixture data, not measurements.
+pub(super) fn run(arm: crate::acceleration::ledger::BenchmarkArm) -> crate::acceleration::ledger::ArmRun {
+    crate::acceleration::ledger::ArmRun {
+        arm,
+        replicas: u32::try_from(THREE).expect("bounded replicas"),
+        metrics: crate::acceleration::ledger::RunMetrics {
+            operations: ATTEMPTS,
+            elapsed_micros: ATTEMPTS * P99_MICROS,
+            latency: crate::acceleration::ledger::LatencyProfile {
+                samples: ATTEMPTS,
+                p50_micros: P50_MICROS,
+                p99_micros: P99_MICROS,
+                max_micros: P99_MICROS + 1,
+            },
+            throughput_milliops: 1_100_000,
+            cpu_micros: 50_000,
+            peak_rss_kib: 40_960,
+            network_bytes: 65_536,
+            contention: crate::acceleration::ledger::Contention {
+                fast_commits: FAST_COMMITS,
+                conflicts: CONFLICTS,
+                fallbacks: FALLBACKS,
+            },
+            recovery_micros: Some(P99_MICROS),
+        },
+    }
+}
+
+/// A loopback, environment-unbound, non-claim benchmark against an unaccepted threshold set.
+pub(in crate::tests::acceleration) fn benchmark() -> crate::acceleration::ledger::BenchmarkDecision {
     crate::acceleration::ledger::BenchmarkDecision {
         benchmark_profile_ref: "loopback-benchmark-v1".to_owned(),
         thresholds_ref: "loopback-thresholds-v1".to_owned(),
         run_ref: "blake3:benchmark-run".to_owned(),
-        arms: [
-            crate::acceleration::ledger::BenchmarkArm::Base,
-            crate::acceleration::ledger::BenchmarkArm::AccelerationDisabled,
-            crate::acceleration::ledger::BenchmarkArm::Adaptive,
-        ]
-        .into_iter()
-        .collect(),
-        verdict: crate::acceleration::ledger::BenchmarkVerdict::NonRegression,
+        runs: vec![
+            run(crate::acceleration::ledger::BenchmarkArm::Base),
+            run(crate::acceleration::ledger::BenchmarkArm::AccelerationDisabled),
+            run(crate::acceleration::ledger::BenchmarkArm::Adaptive),
+        ],
+        verdict: crate::acceleration::ledger::BenchmarkVerdict::Inconclusive,
+        environment: crate::acceleration::ledger::BenchmarkEnvironment::Loopback,
+        binding: crate::acceleration::ledger::EnvironmentBinding::Unbound,
+        claim: crate::acceleration::ledger::BenchmarkClaim::NonClaim,
+        thresholds: crate::acceleration::ledger::ThresholdStatus::Unaccepted,
     }
 }
 

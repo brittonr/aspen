@@ -17,11 +17,11 @@ pub enum Material {
 }
 
 impl Material {
-    fn text(value: &str) -> Self {
+    pub(super) fn text(value: &str) -> Self {
         Self::Text(alloc::string::String::from(value))
     }
 
-    fn optional(value: Option<Self>) -> Self {
+    pub(super) fn optional(value: Option<Self>) -> Self {
         match value {
             None => Self::Symbol("none"),
             Some(value) => Self::Record {
@@ -36,7 +36,7 @@ impl Material {
     }
 }
 
-fn record<const N: usize>(label: &'static str, fields: [Material; N]) -> Material {
+pub(super) fn record<const N: usize>(label: &'static str, fields: [Material; N]) -> Material {
     Material::Record {
         label,
         fields: alloc::vec::Vec::from(fields),
@@ -91,7 +91,7 @@ impl super::EvidencePayload {
                 Material::Symbol(view_cause(transition.cause)),
             ]),
             Self::AggregateHealth(window) => aggregate_material(window),
-            Self::Benchmark(benchmark) => benchmark_material(benchmark),
+            Self::Benchmark(benchmark) => super::measure::benchmark_material(benchmark),
             Self::Rollback(rollback) => record("rollback", [
                 Material::text(&rollback.rollback_posture_ref),
                 Material::text(&rollback.reason_ref),
@@ -161,17 +161,6 @@ fn aggregate_material(window: &super::AggregateWindow) -> Material {
             Material::Count(u64::from(peaks.recovery_set)),
             Material::Count(u64::from(peaks.fanout)),
         ]),
-    ])
-}
-
-fn benchmark_material(benchmark: &super::BenchmarkDecision) -> Material {
-    let arms = benchmark.arms.iter().map(|arm| Material::Symbol(benchmark_arm(*arm))).collect();
-    record("benchmark", [
-        Material::text(&benchmark.benchmark_profile_ref),
-        Material::text(&benchmark.thresholds_ref),
-        Material::text(&benchmark.run_ref),
-        Material::Sequence(arms),
-        Material::Symbol(verdict(benchmark.verdict)),
     ])
 }
 
@@ -253,24 +242,6 @@ fn view_cause(cause: super::ViewCause) -> &'static str {
         super::ViewCause::BaseViewChange => "base-view-change",
         super::ViewCause::RecoveryResumed => "recovery-resumed",
         super::ViewCause::FencingAdvanced => "fencing-advanced",
-    }
-}
-
-fn benchmark_arm(arm: super::BenchmarkArm) -> &'static str {
-    match arm {
-        super::BenchmarkArm::Base => "base",
-        super::BenchmarkArm::AccelerationDisabled => "acceleration-disabled",
-        super::BenchmarkArm::FixedAttempt => "fixed-attempt",
-        super::BenchmarkArm::Adaptive => "adaptive",
-    }
-}
-
-fn verdict(verdict: super::BenchmarkVerdict) -> &'static str {
-    match verdict {
-        super::BenchmarkVerdict::NonRegression => "non-regression",
-        super::BenchmarkVerdict::Benefit => "benefit",
-        super::BenchmarkVerdict::Regression => "regression",
-        super::BenchmarkVerdict::Inconclusive => "inconclusive",
     }
 }
 

@@ -14,6 +14,8 @@ const RUN_FILE: &str = "fastpath-run.preserves";
 pub(super) enum Shell {
     /// The supervised service under an admitted loopback-harness decision.
     Admitted,
+    /// The same admitted service, routed by the adaptive loopback routing profile (the benchmark).
+    Adaptive,
     /// The supervised service under the same descriptor disabled: a fallback to base.
     Disabled,
     /// No service: the unmodified base replica.
@@ -24,6 +26,7 @@ impl Shell {
     fn as_str(self) -> &'static str {
         match self {
             Self::Admitted => "admitted",
+            Self::Adaptive => "adaptive",
             Self::Disabled => "disabled",
             Self::Absent => "absent",
         }
@@ -32,6 +35,7 @@ impl Shell {
     fn parse(value: &str) -> crate::error::Result<Self> {
         match value {
             "admitted" => Ok(Self::Admitted),
+            "adaptive" => Ok(Self::Adaptive),
             "disabled" => Ok(Self::Disabled),
             "absent" => Ok(Self::Absent),
             _ => Err(crate::error::Failure::invalid_harness("fast-path live run names an unknown shell")),

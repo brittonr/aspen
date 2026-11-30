@@ -34,6 +34,10 @@ use super::*;
 
 mod act;
 mod child;
+// The loopback benchmark harness (task 15) lives beside the fast-path shell and drives this
+// module's cluster, so it mounts here.
+#[path = "../../../fastpath/bench/mod.rs"]
+mod bench;
 mod cluster;
 #[path = "codec/decode.rs"]
 mod decode;
