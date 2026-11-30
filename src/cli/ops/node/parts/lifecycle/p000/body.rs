@@ -144,17 +144,26 @@ pub(crate) fn run(input: super::command::base::Run) -> molten::error::Result<()>
     let super::command::base::Run {
         state_root,
         startup_out,
+        unclean_restart,
     } = input;
-    let run = molten::node_daemon::run_local(&molten::node_daemon::RunInput {
-        state_root: &state_root,
-    })?;
+    let unclean_restart = match unclean_restart {
+        super::command::base::UncleanRestart::Deny => molten::node_daemon::UncleanRestart::Deny,
+        super::command::base::UncleanRestart::Classify => molten::node_daemon::UncleanRestart::Classify,
+    };
+    let run = molten::node_daemon::run_local_with_restart(
+        &molten::node_daemon::RunInput {
+            state_root: &state_root,
+        },
+        unclean_restart,
+    )?;
     if let Some(path) = startup_out.as_ref() {
         super::core::write_file(path, &molten::preserves_rail::to_text(&run.startup_value)?)?;
     }
     println!(
-        "node run startup={} adapters={} state_root={}",
+        "node run startup={} adapters={} unclean_classification={} state_root={}",
         run.startup_ref,
         run.adapter_receipt_refs.len(),
+        run.unclean_classification_ref.as_deref().unwrap_or("none"),
         state_root.display()
     );
     Ok(())
@@ -190,71 +199,48 @@ pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::error::R
 }
 
 pub(crate) fn serve(input: super::command::base::Serve) -> molten::error::Result<()> {
-    let super::command::base::Serve {
-        state_root,
-        linux_observation_selection,
-        topic,
-        max_ticks,
-        max_requests_per_tick,
-        live_iroh,
-        service_host_control_stdio,
-        live_max_events,
-        live_event_timeout_ms,
-        live_bind,
-        service_receipt_out,
-        live_ticket_out,
-        supervisor_policy,
-        receipt_out,
-    } = input;
     let supervisor_policy_value =
-        supervisor_policy.as_ref().map(|path| super::core::read_preserves_file(path)).transpose()?;
-    if live_iroh {
-        serve_live(
-            super::command::base::Serve {
-                state_root,
-                linux_observation_selection,
-                topic,
-                max_ticks,
-                max_requests_per_tick,
-                live_iroh,
-                service_host_control_stdio,
-                live_max_events,
-                live_event_timeout_ms,
-                live_bind,
-                service_receipt_out,
-                live_ticket_out,
-                supervisor_policy,
-                receipt_out,
-            },
-            supervisor_policy_value.as_ref(),
-        )
+        input.supervisor_policy.as_ref().map(|path| super::core::read_preserves_file(path)).transpose()?;
+    if input.live_iroh {
+        serve_live(input, supervisor_policy_value.as_ref())
     } else {
-        let mut hosted = hosting::Session::open(&state_root, linux_observation_selection.as_deref())?;
-        hosted.publish_ready()?;
-        let served = molten::node_daemon::serve_control(&molten::node_daemon::ControlServeInput {
-            state_root: &state_root,
-            topic: &topic,
-            max_ticks,
-            max_requests_per_tick,
-            supervisor_policy_value: supervisor_policy_value.as_ref(),
-        })?;
-        drop(hosted);
-        super::core::emit_named_receipt(
-            receipt_out.as_ref(),
-            "node control service run receipt",
-            &served.service_receipt_value,
-        )?;
-        println!(
-            "node serve decision={} receipt={} ticks={} heartbeats={} ingress={} loops={} processed={} stopped={}",
-            served.decision,
-            served.service_receipt_ref,
-            served.ticks,
-            served.heartbeat_receipt_refs.len(),
-            served.ingress_receipt_refs.len(),
-            served.loop_receipt_refs.len(),
-            served.processed_request_refs.len(),
-            if served.has_stopped { "yes" } else { "no" }
-        );
-        Ok(())
+        serve_local(&input, supervisor_policy_value.as_ref())
     }
+}
+
+fn serve_local(
+    input: &super::command::base::Serve,
+    supervisor_policy_value: Option<&preserves::IOValue>,
+) -> molten::error::Result<()> {
+    // A malformed stop marker is refused before source admission or any state effect.
+    input.stop_marker.as_deref().map(molten::node_state::RelativePath::parse).transpose()?;
+    let mut hosted = hosting::Session::open(&input.state_root, input.linux_observation_selection.as_deref())?;
+    hosted.publish_ready()?;
+    let served = molten::node_daemon::serve_control(&molten::node_daemon::ControlServeInput {
+        state_root: &input.state_root,
+        topic: &input.topic,
+        max_ticks: input.max_ticks,
+        tick_interval_ms: input.tick_interval_ms,
+        max_requests_per_tick: input.max_requests_per_tick,
+        supervisor_policy_value,
+        stop_marker: input.stop_marker.as_deref(),
+    })?;
+    drop(hosted);
+    super::core::emit_named_receipt(
+        input.receipt_out.as_ref(),
+        "node control service run receipt",
+        &served.service_receipt_value,
+    )?;
+    println!(
+        "node serve decision={} receipt={} ticks={} heartbeats={} ingress={} loops={} processed={} stopped={}",
+        served.decision,
+        served.service_receipt_ref,
+        served.ticks,
+        served.heartbeat_receipt_refs.len(),
+        served.ingress_receipt_refs.len(),
+        served.loop_receipt_refs.len(),
+        served.processed_request_refs.len(),
+        if served.has_stopped { "yes" } else { "no" }
+    );
+    Ok(())
 }

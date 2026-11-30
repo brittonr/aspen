@@ -4,6 +4,8 @@
 mod acceptance;
 #[path = "shutdown/carryover.rs"]
 mod carryover;
+#[path = "support/clock.rs"]
+mod clock;
 #[path = "probes/denycases.rs"]
 mod denycases;
 #[path = "services/dispatches.rs"]
@@ -34,6 +36,8 @@ mod mailbox;
 mod mismatches;
 #[path = "lifecycle/origins.rs"]
 mod origins;
+#[path = "services/paced.rs"]
+mod paced;
 #[path = "reconcile/peers.rs"]
 mod peers;
 #[path = "probes/probes.rs"]
@@ -52,6 +56,8 @@ mod rejections;
 mod seeding;
 #[path = "reconcile/seeds.rs"]
 mod seeds;
+#[path = "support/snapshots.rs"]
+mod snapshots;
 #[path = "lifecycle/startup.rs"]
 mod startup;
 #[path = "shutdown/succession.rs"]
@@ -60,6 +66,10 @@ mod succession;
 mod supervisors;
 #[path = "flows/transfers.rs"]
 mod transfers;
+#[path = "shutdown/unclean.rs"]
+mod unclean;
+#[path = "shutdown/unrecovered.rs"]
+mod unrecovered;
 #[path = "reconcile/verdicts.rs"]
 mod verdicts;
 

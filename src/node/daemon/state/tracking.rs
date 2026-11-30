@@ -4,6 +4,9 @@ pub(super) const CURRENT_RUN_FILE: &str = "control/current-run.preserves";
 
 pub(super) const CURRENT_RUN_SHUTDOWN_FILE: &str = "control/current-run-shutdown.preserves";
 
+/// Terminal observation of a run recovered by an unclean-run classification instead of a shutdown.
+pub(super) const CURRENT_RUN_CLASSIFICATION_FILE: &str = "control/current-run-classification.preserves";
+
 #[derive(Debug)]
 pub(super) struct ObservedControlDispatch {
     pub(super) dispatch: super::outcomes::ControlDispatch,
@@ -34,6 +37,10 @@ impl NodeRunObservations {
             shutdown_receipt: self.shutdown_receipt.as_ref(),
             control_receipt,
         })
+    }
+
+    pub(super) fn run_ref(&self) -> &str {
+        &self.binding.run_ref
     }
 }
 
@@ -83,9 +90,11 @@ pub(super) fn begin_node_run_binding(
     let binding = crate::node_runtime::parse_node_run_binding(&value)?;
     super::storage::write_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_FILE)?, &value)?;
     super::storage::import_artifact(root, &value)?;
-    let completion_path = super::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?;
-    if root.try_exists(&completion_path)? {
-        root.remove_regular_file(&completion_path)?;
+    for terminal in [CURRENT_RUN_SHUTDOWN_FILE, CURRENT_RUN_CLASSIFICATION_FILE] {
+        let terminal_path = super::storage::fixed_node_path(terminal)?;
+        if root.try_exists(&terminal_path)? {
+            root.remove_regular_file(&terminal_path)?;
+        }
     }
     Ok(binding)
 }
@@ -157,6 +166,21 @@ pub(super) fn write_node_run_shutdown_observation(
     let value = crate::node_runtime::node_run_shutdown_observation_value(input)?;
     super::storage::write_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?, &value)?;
     super::storage::import_artifact(root, &value)?;
+    Ok(())
+}
+
+/// Records a receipted unclean-run classification as the interrupted run's terminal observation.
+// r[impl molten.node.unclean_run_classification]
+pub(super) fn write_node_run_classification_observation(
+    root: &crate::node_state::DirectoryRoot,
+    classification_value: &preserves::IOValue,
+) -> crate::error::Result<()> {
+    super::storage::write_preserves(
+        root,
+        &super::storage::fixed_node_path(CURRENT_RUN_CLASSIFICATION_FILE)?,
+        classification_value,
+    )?;
+    super::storage::import_artifact(root, classification_value)?;
     Ok(())
 }
 

@@ -1,0 +1,148 @@
+//! Unclean-run classifications that must deny, changing nothing but their denial receipt.
+
+const RESTART_DENIED: &str = "node daemon restart denied: previous startup has no clean shutdown receipt";
+
+/// Restarts under `classify`, requires the restart error, and returns the denial's diagnostics
+/// after checking that the denial receipt is the only change to the root.
+fn denied_diagnostics(root: &std::path::Path) -> String {
+    let before = super::snapshots::root_files(root);
+    let error = super::unclean::restart(root, super::super::requests::UncleanRestart::Classify)
+        .expect_err("classification denies");
+    let crate::error::Failure::InvalidHarness(error) = error else {
+        panic!("restart denial keeps its failure class: {error}");
+    };
+    assert!(error.starts_with(RESTART_DENIED), "{error}");
+    let mut after = super::snapshots::root_files(root);
+    let denial = after
+        .remove(std::path::Path::new(super::super::settings::UNCLEAN_RUN_DENIAL_FILE))
+        .expect("denial receipt written");
+    assert_eq!(after, before, "a denied classification changes only its denial receipt");
+    let value = crate::preserves_rail::parse_text(&String::from_utf8(denial).expect("utf-8")).expect("denial");
+    let denial_ref = crate::preserves_rail::canonical_hash(&value).expect("denial ref");
+    assert!(error.contains(&denial_ref), "the restart error names the denial receipt");
+    let fields = value.collect_simple_record("node-unclean-run-classification-v1", Some(9)).expect("denial record");
+    assert_eq!(
+        super::super::fields::record_string(&fields[1], "decision").expect("decision"),
+        "denied-unclean-stop"
+    );
+    assert!(!root.join(super::super::settings::SHUTDOWN_FILE).exists());
+    super::super::fields::record_strings(&fields[7], "diagnostics")
+        .expect("denial diagnostics")
+        .join("\n")
+}
+
+fn state_root(root: &std::path::Path) -> crate::node_state::DirectoryRoot {
+    crate::node_state::DirectoryRoot::open_existing(root).expect("node capability")
+}
+
+#[test]
+fn classify_denies_a_pending_control_request() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-pending");
+    let status = super::super::running::status_request().expect("status request");
+    super::super::submission::submit_control_request(&super::super::requests::ControlSubmitInput {
+        state_root: &root,
+        request_value: &status.value,
+    })
+    .expect("submit status");
+    assert!(denied_diagnostics(&root).contains("pending control requests"));
+}
+
+#[test]
+fn classify_denies_an_open_job() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-open-job");
+    let startup = super::super::leases::current_startup_receipt(&state_root(&root)).expect("startup");
+    let open_job_refs = vec![super::super::storage::local_ref("node-job", "open").expect("job ref")];
+    let health = crate::node_runtime::node_health_receipt_value(&crate::node_runtime::HealthReceiptValueInput {
+        decision: "pass",
+        startup_receipt_ref: &startup.receipt_ref,
+        shutdown_receipt_ref: None,
+        adapter_receipts: &startup.adapters,
+        index_receipt_refs: &super::super::storage::index_receipt_refs(&root).expect("index refs"),
+        head_refs: std::slice::from_ref(&startup.receipt_ref),
+        open_job_refs: &open_job_refs,
+        replay_is_eligible: false,
+        diagnostics: &[],
+    })
+    .expect("health with an open job");
+    let path = super::super::storage::fixed_node_path(super::super::settings::HEALTH_FILE).expect("health path");
+    super::super::storage::write_preserves(&state_root(&root), &path, &health).expect("write health");
+    assert!(denied_diagnostics(&root).contains("records open jobs"));
+}
+
+#[test]
+fn classify_denies_an_adapter_with_unknown_effects() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-hosting");
+    std::fs::write(root.join(super::super::settings::NATIVE_HOSTING_SELECTOR), b"selected")
+        .expect("select native hosting");
+    assert!(denied_diagnostics(&root).contains("adapter services has crash class unknown"));
+}
+
+#[test]
+fn classify_denies_a_startup_current_run_mismatch() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-mismatch");
+    let state_root_ref = super::super::storage::state_root_profile_ref(&root).expect("state root ref");
+    let other_startup = super::super::storage::local_ref("node-startup", "another run").expect("startup ref");
+    let binding = crate::node_runtime::node_run_binding_value(&crate::node_runtime::NodeRunBindingValueInput {
+        state_root_ref: &state_root_ref,
+        startup_receipt_ref: &other_startup,
+        previous_run_ref: None,
+    })
+    .expect("foreign binding");
+    let path = super::super::storage::fixed_node_path(super::super::tracking::CURRENT_RUN_FILE).expect("run path");
+    super::super::storage::write_preserves(&state_root(&root), &path, &binding).expect("write foreign binding");
+    assert!(denied_diagnostics(&root).contains("startup-run-bound"));
+}
+
+#[test]
+fn classify_denies_a_tampered_startup() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-tampered");
+    let path = root.join(super::super::settings::STARTUP_FILE);
+    let text = std::fs::read_to_string(&path).expect("startup text");
+    assert!(text.contains("<decision \"pass\">"));
+    std::fs::write(&path, text.replacen("<decision \"pass\">", "<decision \"deny\">", 1)).expect("tamper startup");
+    assert!(denied_diagnostics(&root).contains("startup-run-bound"));
+}
+
+#[test]
+fn classify_denies_a_service_lock_bound_to_another_startup() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-foreign-lock");
+    let other_startup = super::super::storage::local_ref("node-startup", "another run").expect("startup ref");
+    super::unclean::write_killed_service_lock(&root, Some(&other_startup), false);
+    assert!(denied_diagnostics(&root).contains("service-lock-bound: control-service lock binds another startup"));
+    assert!(root.join(super::super::settings::CONTROL_SERVICE_LOCK_FILE).exists(), "a denial keeps the lock");
+}
+
+#[test]
+fn classify_denies_a_malformed_service_lock() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-malformed-lock");
+    std::fs::write(root.join(super::super::settings::CONTROL_SERVICE_LOCK_FILE), b"<node-control-service-lock-v1")
+        .expect("write malformed lock");
+    assert!(denied_diagnostics(&root).contains("service-lock-bound"));
+    assert!(root.join(super::super::settings::CONTROL_SERVICE_LOCK_FILE).exists(), "a denial keeps the lock");
+}
+
+#[test]
+fn classify_denies_when_the_interrupted_run_recorded_native_hosting() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-recorded-hosting");
+    super::unclean::write_killed_service_lock(&root, None, true);
+    assert!(!root.join(super::super::settings::NATIVE_HOSTING_SELECTOR).exists());
+    assert!(denied_diagnostics(&root).contains("adapter services has crash class unknown"));
+}
+
+#[test]
+fn deny_mode_keeps_the_restart_refusal_and_writes_nothing() {
+    // r[verify molten.node.unclean_run_classification]
+    let root = super::unclean::interrupted_root("node-unclean-deny");
+    let before = super::snapshots::root_files(&root);
+    let error = super::unclean::restart(&root, super::super::requests::UncleanRestart::Deny).expect_err("deny refuses");
+    assert_eq!(error, crate::error::Failure::InvalidHarness(RESTART_DENIED.to_string()));
+    assert_eq!(super::snapshots::root_files(&root), before);
+}

@@ -16,6 +16,8 @@ pub struct Run {
     pub startup_ref: String,
     pub startup_value: preserves::IOValue,
     pub adapter_receipt_refs: Vec<crate::node_runtime::NodeAdapterReceiptRef>,
+    /// Receipt that recovered the previous run after an unclean stop, when `classify` admitted it.
+    pub unclean_classification_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

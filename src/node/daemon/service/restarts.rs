@@ -90,6 +90,7 @@ pub(super) fn denied_restart_attempt(
         service_lock_ref: None,
         topic: input.topic,
         max_ticks: input.max_ticks,
+        tick_interval_ms: input.tick_interval_ms,
         max_requests_per_tick: input.max_requests_per_tick,
         ticks: 0,
         heartbeat_receipt_refs: &[],
@@ -135,9 +136,13 @@ pub(super) fn start_service_run(
         state_root,
         &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
     )?)?;
+    // r[impl molten.node.control_service_pacing]
     let service_run_id = super::storage::local_ref(
         "node-control-service-run",
-        &format!("{}:{}:{}:{}", startup.receipt_ref, input.topic, input.max_ticks, input.max_requests_per_tick),
+        &format!(
+            "{}:{}:{}:{}:{}",
+            startup.receipt_ref, input.topic, input.max_ticks, input.tick_interval_ms, input.max_requests_per_tick
+        ),
     )?;
     let lock_value = super::services::service_lock_value(&super::services::ServiceLockValueInput {
         startup_receipt_ref: &startup.receipt_ref,
@@ -146,6 +151,8 @@ pub(super) fn start_service_run(
         max_ticks: input.max_ticks,
         max_requests_per_tick: input.max_requests_per_tick,
         service_run_ref: &service_run_id,
+        is_native_hosting_selected: state_root
+            .try_exists(&crate::node_state::RelativePath::parse(super::settings::NATIVE_HOSTING_SELECTOR)?)?,
     })?;
     let service_lock_ref = crate::preserves_rail::canonical_hash(&lock_value)?;
     super::storage::write_preserves(

@@ -24,11 +24,15 @@ pub(super) async fn serve_node_control_live_listener_with_topic(
     let service_input = super::requests::ControlServeInput {
         state_root: input.state_root,
         topic: input.topic,
+        // One drain tick never waits, so the interval only binds the receipt.
         max_ticks: 1,
+        tick_interval_ms: super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: input.max_requests_per_tick,
         supervisor_policy_value: input.supervisor_policy_value,
+        stop_marker: None,
     };
-    let service = super::serving::serve_control_with_root(state_root, &service_input)?;
+    let service =
+        super::serving::serve_control_with_root(state_root, &service_input, &super::pacing::LiveServiceWait::open()?)?;
     if service.decision != "pass" {
         scan.diagnostics
             .push(format!("node control live listener service drain decision {}", service.decision));

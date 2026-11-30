@@ -3,9 +3,9 @@
 pkgs.testers.runNixOSTest {
   name = "molten-module";
   # Source admission remeasures the runtime binding's declared runtime closure on each start.
-  # This profile supplies 8 vCPUs/8 GiB; both 3600-second startup waits and
-  # the 7200-second aggregate driver bound remain unchanged.
-  globalTimeout = 7200;
+  # This profile supplies 8 vCPUs/8 GiB; each startup wait stays 3600 seconds. The aggregate
+  # driver bound covers the three extra starts of the reboot, SIGKILL and power-loss phases.
+  globalTimeout = 14400;
   nodes.machine =
     { ... }:
     {
@@ -33,6 +33,7 @@ pkgs.testers.runNixOSTest {
         package = startupSourceBinding;
         nodeId = "node:module-vm";
         sourceTrustFile = "/var/lib/molten/fixture-trust.json";
+        uncleanRestart = "classify";
       };
       systemd.services.molten-trust-fixture = {
         description = "Molten module VM fixture trust";
@@ -103,6 +104,74 @@ pkgs.testers.runNixOSTest {
     machine.succeed("test -s /var/lib/molten/evidence/shutdown.preserves")
     machine.succeed("test $(systemctl show molten.service --property=Result --value) = success")
     machine.fail("systemctl is-active --quiet molten.service")
+
+    # A clean reboot during a ticking serve run stops through ExecStop, which waits for that run to
+    # end at the stop marker before the node stop: the run records an orderly stop, the shutdown
+    # receipt is written and the next boot starts.
+    machine.succeed("systemctl start molten.service")
+    wait_for_started()
+    machine.wait_for_file("/var/lib/molten/control/service/service.lock.preserves", timeout=3600)
+    machine.succeed("rm -f /var/lib/molten/evidence/shutdown.preserves /var/lib/molten/evidence/service.preserves")
+    machine.shutdown()
+    machine.start()
+    wait_for_started()
+    machine.succeed("test -s /var/lib/molten/evidence/shutdown.preserves")
+    machine.succeed("grep -q '<stopped \"true\">' /var/lib/molten/evidence/service.preserves")
+    machine.succeed("grep -q 'stop marker observed' /var/lib/molten/evidence/service.preserves")
+    machine.succeed("grep -q '<decision \"pass\">' /var/lib/molten/evidence/service.preserves")
+    machine.succeed("journalctl --boot --unit=molten.service --no-pager | grep -q 'unclean_classification=none'")
+
+    def serve_pid():
+        return machine.succeed(
+            "cat /proc/$(systemctl show molten.service --property=MainPID --value)/task/*/children"
+        ).split()[0]
+
+    def classifications():
+        return int(machine.succeed(
+            "journalctl --boot --unit=molten.service --no-pager | grep -c 'unclean_classification=blake3:' || true"
+        ).strip())
+
+    # Idle write volume of the paced serve run over 60 s, from /proc/<pid>/io; the value is retained.
+    machine.wait_for_file("/var/lib/molten/control/service/service.lock.preserves", timeout=3600)
+    io_bytes = f"awk '/^write_bytes/ {{print $2}}' /proc/{serve_pid()}/io"
+    written_before = int(machine.succeed(io_bytes))
+    machine.sleep(60)
+    written = int(machine.succeed(io_bytes)) - written_before
+    print(f"idle molten serve run wrote {written} bytes in 60 s")
+    assert written < 4 * 1024 * 1024, f"idle serve wrote {written} bytes in 60 s"
+
+    # SIGKILL of the whole unit under classify: the serve run's lock survives, so ExecStop stamps
+    # no clean shutdown; systemd restarts the unit and node run recovers the run with a receipt.
+    machine.succeed("systemctl kill --signal=KILL molten.service")
+    machine.wait_until_succeeds(
+        "test $(systemctl show molten.service --property=NRestarts --value) -ge 1", timeout=3600
+    )
+    wait_for_started()
+    assert classifications() == 1, "the killed unit restarted through a classification"
+    machine.fail("test -e /var/lib/molten/unclean-run-classification-denial.preserves")
+
+    # SIGKILL of the serve child alone: the loop exits 137 rather than by a signal, and the
+    # surviving service lock still keeps ExecStop from stamping a clean shutdown.
+    machine.wait_for_file("/var/lib/molten/control/service/service.lock.preserves", timeout=3600)
+    machine.succeed(f"kill -KILL {serve_pid()}")
+    machine.wait_until_succeeds(
+        "test $(systemctl show molten.service --property=NRestarts --value) -ge 2", timeout=3600
+    )
+    wait_for_started()
+    assert classifications() == 2, "the killed serve run restarted through a classification"
+    machine.fail("test -e /var/lib/molten/unclean-run-classification-denial.preserves")
+
+    # Power loss during an idle serve run: the next boot classifies the interrupted run. The
+    # sync keeps this rail about recovery; a torn recent write is denied, as the unit tests show.
+    machine.wait_for_file("/var/lib/molten/control/service/service.lock.preserves", timeout=3600)
+    machine.succeed("sync")
+    machine.crash()
+    machine.start()
+    wait_for_started()
+    machine.succeed("journalctl --boot --unit=molten.service --no-pager | grep -q 'unclean_classification=blake3:'")
+    machine.fail("test -e /var/lib/molten/unclean-run-classification-denial.preserves")
+    machine.succeed("systemctl stop molten.service")
+    machine.succeed("test $(systemctl show molten.service --property=Result --value) = success")
 
     machine.succeed("cp /var/lib/molten/fixture-trust.json /var/lib/molten/good-trust.json")
 

@@ -19,6 +19,8 @@ pub(super) struct ServiceLockValueInput<'a> {
     pub(super) max_ticks: u64,
     pub(super) max_requests_per_tick: u64,
     pub(super) service_run_ref: &'a str,
+    /// Whether the root selected native service hosting when this serve run started.
+    pub(super) is_native_hosting_selected: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -26,6 +28,7 @@ pub(super) struct ServiceHeartbeatValueInput<'a> {
     pub(super) startup_receipt_ref: &'a str,
     pub(super) service_lock_ref: &'a str,
     pub(super) tick: u64,
+    pub(super) tick_interval_ms: u64,
     pub(super) delivered_count: u64,
     pub(super) processed_count: u64,
     pub(super) diagnostics: &'a [String],
@@ -38,6 +41,7 @@ pub(super) struct ServiceRunReceiptValueInput<'a> {
     pub(super) service_lock_ref: Option<&'a str>,
     pub(super) topic: &'a str,
     pub(super) max_ticks: u64,
+    pub(super) tick_interval_ms: u64,
     pub(super) max_requests_per_tick: u64,
     pub(super) ticks: u64,
     pub(super) heartbeat_receipt_refs: &'a [String],
@@ -85,6 +89,14 @@ pub(super) fn service_lock_value(input: &ServiceLockValueInput<'_>) -> crate::er
                 crate::preserves_rail::string("pass"),
             ]),
         ])]),
+        // r[impl molten.node.unclean_run_classification]
+        crate::preserves_rail::record("native-hosting", vec![crate::preserves_rail::string(
+            if input.is_native_hosting_selected {
+                "true"
+            } else {
+                "false"
+            },
+        )]),
     ]))
 }
 
@@ -104,6 +116,9 @@ pub(super) fn service_heartbeat_receipt_value(
         )]),
         crate::preserves_rail::record("processed-count", vec![crate::preserves_rail::string(
             input.processed_count.to_string(),
+        )]),
+        crate::preserves_rail::record("tick-interval-ms", vec![crate::preserves_rail::string(
+            input.tick_interval_ms.to_string(),
         )]),
         crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
             input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
@@ -221,6 +236,10 @@ pub(super) fn service_run_receipt_value(
         )]),
         crate::preserves_rail::record("supervisor-receipts", vec![crate::preserves_rail::sequence(
             input.supervisor_receipt_refs.iter().map(crate::preserves_rail::string).collect(),
+        )]),
+        // r[impl molten.node.control_service_pacing]
+        crate::preserves_rail::record("tick-interval-ms", vec![crate::preserves_rail::string(
+            input.tick_interval_ms.to_string(),
         )]),
         crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
             input.diagnostics.iter().map(crate::preserves_rail::string).collect(),

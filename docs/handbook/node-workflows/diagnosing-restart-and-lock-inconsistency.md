@@ -23,7 +23,17 @@ Record configuration, identity receipt, startup, shutdown, and active-lock prese
 
 **Safe next action:** identify the previous startup and retain any control, adapter, and shutdown-attempt evidence. Determine whether shutdown admission was denied, never attempted, or interrupted during effects. A human recollection that the process ended cannot substitute for the missing boundary evidence.
 
-**Stop condition:** if effect completion is unknown, stop before another run or stop attempt. Do not delete the lock, synthesize shutdown receipts, or initialize over the root. There is no automatic arbitrary-crash recovery recipe established by this path.
+**Stop condition:** if effect completion is unknown, stop before another run or stop attempt. Do not delete the lock, synthesize shutdown receipts, or initialize over the root. The only automatic path is the receipted classification below; outside it there is no arbitrary-crash recovery recipe.
+
+### Receipted classification (`node run --unclean-restart classify`)
+
+`node run` defaults to `--unclean-restart deny`, which keeps the refusal above. With `classify` (the NixOS module's `uncleanRestart = "classify"`), the start gathers evidence from the state root only and writes `node-unclean-run-classification-v1`. It recovers the run only when the previous startup and current-run binding parse and agree and the run was active, no control request is pending, any leftover control-service lock binds that startup, the last health receipt records no open job, and every started adapter has a `stateless` or `durable-local` crash class (see the [service module](../../nixos-service-module.md#unclean-restart-classification)). A recovery imports the classification, retires a killed serve run's service lock, writes a restart health receipt whose heads name the classification, and starts; it never writes a shutdown receipt. Any failed check writes only `unclean-run-classification-denial.preserves` and returns the unchanged refusal with the denial ref.
+
+**Discriminating evidence:** the classification or denial receipt names each check and the refs it examined; the denial's diagnostics say which check failed. Read the record itself: `node show` prints no summary for this receipt kind.
+
+**Safe next action:** after a denial, follow the human path above: the denial is evidence, not a repair. Never run `classify` while any process of the previous run may still be alive; it asserts that none is, which systemd guarantees for the module unit through `KillMode=control-group`.
+
+**Stop condition:** a node whose root holds the `service-host-startup` selector always denies, because hosted native services act outside the state root. Its power loss stays an operator step.
 
 ## Symptom: dispatch requires an active node lock
 

@@ -201,7 +201,10 @@ pub(super) fn state_summary(value: &preserves::IOValue) -> crate::error::Result<
             super::fields::record_string(&fields[3], "owner")?
         )));
     }
-    if let Some(fields) = value.collect_simple_record("node-control-service-lock-v1", Some(10)) {
+    if let Some(fields) = value
+        .collect_simple_record("node-control-service-lock-v1", Some(11))
+        .or_else(|| value.collect_simple_record("node-control-service-lock-v1", Some(10)))
+    {
         return Ok(Some(format!(
             "node control service lock startup={} topic={} max_ticks={}",
             super::fields::record_string(&fields[2], "startup")?,
@@ -209,7 +212,10 @@ pub(super) fn state_summary(value: &preserves::IOValue) -> crate::error::Result<
             super::fields::record_string(&fields[5], "max-ticks")?
         )));
     }
-    if let Some(fields) = value.collect_simple_record("node-control-service-heartbeat-receipt-v1", Some(9)) {
+    if let Some(fields) = value
+        .collect_simple_record("node-control-service-heartbeat-receipt-v1", Some(10))
+        .or_else(|| value.collect_simple_record("node-control-service-heartbeat-receipt-v1", Some(9)))
+    {
         return Ok(Some(format!(
             "node control service heartbeat decision={} startup={} tick={}",
             super::fields::record_string(&fields[1], "decision")?,

@@ -135,7 +135,12 @@ pub(super) fn parse_control_supervisor_receipt(
 }
 
 fn service_run_supervisor_policy_ref(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
-    if let Some(fields) = value.collect_simple_record("node-control-service-run-receipt-v1", Some(17)) {
+    // The 18-field form inserts `tick-interval-ms` before the diagnostics; earlier fields keep
+    // their positions.
+    if let Some(fields) = value
+        .collect_simple_record("node-control-service-run-receipt-v1", Some(18))
+        .or_else(|| value.collect_simple_record("node-control-service-run-receipt-v1", Some(17)))
+    {
         return super::fields::record_optional_string(&fields[13], "supervisor-policy");
     }
     Ok(None)

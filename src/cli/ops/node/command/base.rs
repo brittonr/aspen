@@ -50,6 +50,17 @@ pub(crate) struct Run {
     pub(crate) state_root: std::path::PathBuf,
     #[arg(long)]
     pub(crate) startup_out: Option<std::path::PathBuf>,
+    /// How to treat a previous startup without a clean shutdown receipt. `classify` restarts only
+    /// when state-root evidence shows no pending control work, open job or adapter with unknown
+    /// effects, and asserts that no process of the previous run is still alive.
+    #[arg(long, value_enum, default_value = "deny")]
+    pub(crate) unclean_restart: UncleanRestart,
+}
+
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub(crate) enum UncleanRestart {
+    Deny,
+    Classify,
 }
 
 #[derive(Debug, clap::Args)]
@@ -78,6 +89,16 @@ pub(crate) struct Serve {
     pub(crate) topic: String,
     #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_SERVICE_TICKS)]
     pub(crate) max_ticks: u64,
+    /// Wait between idle ticks in milliseconds (1..=60000); a tick that did work does not wait.
+    #[arg(
+        long,
+        default_value_t = molten::node_daemon::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        value_parser = clap::value_parser!(u64).range(1..=60_000)
+    )]
+    pub(crate) tick_interval_ms: u64,
+    /// State-root-relative marker whose presence ends the run at the next tick boundary.
+    #[arg(long)]
+    pub(crate) stop_marker: Option<String>,
     #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_LOOP_REQUESTS)]
     pub(crate) max_requests_per_tick: u64,
     #[arg(long)]

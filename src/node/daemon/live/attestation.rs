@@ -165,23 +165,17 @@ pub fn control_live_workflow_receipt(
 }
 
 fn service_run_receipt_ref(value: &preserves::IOValue) -> crate::error::Result<String> {
-    if let Some(fields) = value.collect_simple_record("node-control-service-run-receipt-v1", Some(17)) {
-        super::guards::require_schema(
-            &fields[0],
-            crate::preserves_rail::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA,
-            "node control service run receipt",
-        )?;
-        return crate::preserves_rail::canonical_hash(value);
-    }
-    if let Some(fields) = value.collect_simple_record("node-control-service-run-receipt-v1", Some(15)) {
-        super::guards::require_schema(
-            &fields[0],
-            crate::preserves_rail::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA,
-            "node control service run receipt",
-        )?;
-        return crate::preserves_rail::canonical_hash(value);
-    }
-    Err(crate::error::Failure::invalid_harness("expected <node-control-service-run-receipt-v1 ...>"))
+    let fields = value
+        .collect_simple_record("node-control-service-run-receipt-v1", Some(18))
+        .or_else(|| value.collect_simple_record("node-control-service-run-receipt-v1", Some(17)))
+        .or_else(|| value.collect_simple_record("node-control-service-run-receipt-v1", Some(15)))
+        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-service-run-receipt-v1 ...>"))?;
+    super::guards::require_schema(
+        &fields[0],
+        crate::preserves_rail::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA,
+        "node control service run receipt",
+    )?;
+    crate::preserves_rail::canonical_hash(value)
 }
 
 fn live_transport_receipt_ref(value: &preserves::IOValue) -> crate::error::Result<(String, String, String)> {

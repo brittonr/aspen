@@ -12,20 +12,94 @@ The module runs a dedicated `molten` system user and a systemd service that:
 
 1. Initializes the exact state root once, if no node config exists.
 2. Copies the operator-selected `source-gate-trust.json` into the state root.
-3. Runs startup admission and records `startup.preserves`.
-4. Runs `molten node serve` in bounded ticks. The supervised loop restarts a
-   completed or failed bounded run according to `Restart`.
-5. On stop, writes the stop marker and runs `molten node stop`, retaining the
-   bounded shutdown and control receipts. Stop-command failures remain failures.
-6. Signals the whole owned service control group, including a currently running
-   bounded `node serve` and its verifier children; the loop's termination trap
-   exits instead of waiting for another source-admission/tick iteration.
+3. Runs startup admission (`node run --unclean-restart <uncleanRestart>`) and
+   records `startup.preserves`. After an unclean stop, `deny` refuses the start;
+   `classify` starts only through a receipted classification (see below).
+4. Runs `molten node serve --tick-interval-ms <tickIntervalMs> --stop-marker stop`
+   in bounded runs of `maxTicks` ticks. An idle tick waits one interval before the
+   next; pending ingress, a pending control request or the stop marker ends the
+   wait within 100 ms, and a tick that did work does not wait. The supervised loop
+   restarts a completed or failed bounded run according to `Restart`. A run that
+   fails while the stop marker exists lost the shutdown race (for example its
+   source verifier lost the nix daemon), so the loop exits 0 instead of failing.
+5. On stop, writes the stop marker, waits up to 20 s for the main process to exit
+   (the serve run ends at the next tick boundary, within one 100 ms poll when idle),
+   and only then runs `molten node stop`, retaining the bounded shutdown and control
+   receipts. Stop-command failures remain failures. Under `classify`, `node stop` runs
+   only when the main process has exited and no `control/service/service.lock.preserves`
+   remains, which is the state a serve run that ended at the stop marker leaves. A
+   SIGKILL of the unit or of the serve child, an OOM kill, a panic, an `Err` that
+   left the lock, or a serve run still busy (for example in source admission) after
+   the 20 s wait, all leave the run unclean for the next start to classify, whatever
+   exit status the loop reported. A crash between serve runs, when no service lock
+   exists and the loop has exited, still gets a `node stop`: no serve run was active.
+6. Signals whatever remains of the owned service control group; the loop's
+   termination trap exits instead of waiting for another source-admission/tick
+   iteration.
+
+The unit is ordered after `network-online.target`, `nix-daemon.socket` and
+`nix-daemon.service`, so at shutdown the nix daemon outlives the node's stop. It
+does not `Require` the daemon: without it, source admission fails closed anyway.
 
 The loop is deliberately bounded per run. The service does not claim an
 unbounded daemon, continuous lease ownership, or a production SLO.
 The unchanged 30-second shutdown budget remains a hard bound. A forced timeout
 is not a clean stop; the VM rail checks the service's actual successful stop
 result and inactive state, not just the presence of a shutdown receipt.
+
+### Write volume
+
+Each idle tick writes one content-addressed heartbeat bound to the interval, a
+control-loop heartbeat and loop receipt, and their ledger imports. The unit test
+`idle_ticks_write_a_bounded_volume` measures 2,425 bytes of new or changed state
+per idle tick (19,401 bytes over 8 ticks, including the run's lock and receipt).
+At the default 5,000 ms interval that is about 0.5 KiB/s of new state, about
+40 MiB a day that stays in the state root, since nothing collects old heartbeats.
+Rewrites with identical bytes (the loop heartbeat, loop receipt and their import
+receipts) are invisible to that measurement and add a few KiB per tick of
+device writes [inference, not measured]. R2's unpaced loop wrote 19-34 MB/s per
+guest. The opt-in VM rail prints the serve process's `write_bytes` over 60 idle
+seconds and fails above 4 MiB.
+
+### Unclean restart classification
+
+With `uncleanRestart = "classify"`, a start that finds a startup receipt without
+a clean shutdown receipt gathers durable evidence from the state root only and
+writes `node-unclean-run-classification-v1`, naming the previous startup and run,
+the evidence refs it checked, the classifier's source binding and its decision.
+It recovers (`recovered-after-unclean-stop`) only when all of these hold:
+
+- the previous startup and current-run binding parse and agree, and the run was
+  active (its node lock binds it, with no shutdown or completion recorded);
+- no control request is pending, which also covers a request a killed serve run
+  processed but never archived;
+- a leftover control-service lock binds the previous startup (recovery retires it);
+- the last health receipt, if any, records no open job;
+- every adapter the startup started has crash class `stateless` or `durable-local`.
+
+A recovery imports the classification, records it as the run's terminal
+observation, writes a restart health receipt whose heads bind the classification
+and which names no shutdown receipt, and continues startup. A denial writes only
+`unclean-run-classification-denial.preserves` and fails with the unchanged
+restart error plus the denial ref, leaving the human recovery path. No path ever
+writes `shutdown-receipt.preserves`. `classify` asserts that no process of the
+previous run is still alive; under systemd, `KillMode=control-group` ensures that
+before `ExecStartPre`.
+
+Crash classes of the twelve adapters a node starts (starting one only writes its
+start receipt; the class describes what this binary does under the adapter's name):
+
+| Adapters | Class | Why |
+| --- | --- | --- |
+| `ledger`, `registry`, `chunks`, `jobs`, `control` | `durable-local` | Control dispatch and the service loop write only content-addressed or state-root-confined records, and readers verify refs or parse bytes. |
+| `storage` | `durable-local` | Addressable-actor stores in the state root, used only under native hosting. |
+| `cache`, `remote-dataspace`, `coordination`, `plugin-host`, `catalog-mcp` | `stateless` | The node daemon performs no effect for them; coordination runs in its own unit over its own durable log. |
+| `services` | `stateless`, or `unknown` when the interrupted serve run recorded native hosting in its service lock (`native-hosting "true"`) or the root holds the `service-host-startup` selector at classification | Hosted native services perform collaboration effects outside the state root. |
+
+State-root writes are not individually synced, so power loss can drop or tear
+recent writes; a read that then fails to parse or to match its binding denies the
+classification. A node with native service hosting selected always denies, and
+its power loss stays an operator step.
 
 
 ## Options
@@ -38,7 +112,9 @@ result and inactive state, not just the presence of a shutdown receipt.
 | `services.molten.stateDir` | Absolute state directory. Defaults to `/var/lib/molten`. |
 | `services.molten.sourceTrustFile` | Operator-selected `source-gate-trust.json`. Required. The file is copied at start; it is not embedded in the Nix store. |
 | `services.molten.linuxObservationSelection` | Optional state-root-relative signed observer selection; switches to one bounded serve per explicit start. Defaults to unset. |
-| `services.molten.maxTicks` | Bounded ticks per service run. Defaults to 3600. |
+| `services.molten.maxTicks` | Bounded ticks per service run. Defaults to 3600, about five hours per idle run (and per source admission) at the default interval. |
+| `services.molten.tickIntervalMs` | Wait between idle ticks, 1-60000 ms. Defaults to 5000. Bound into every heartbeat, service-run receipt and the supervisor run key. |
+| `services.molten.uncleanRestart` | `deny` (default) or `classify`; how a start treats a previous run without a clean shutdown receipt. |
 | `services.molten.maxRequestsPerTick` | Bounded requests per tick. Defaults to 16. |
 | `services.molten.restartSeconds` | Delay before restarting a failed bounded run. |
 | `services.molten.timeoutStartSeconds` | Startup budget for source-closure measurement. |
@@ -174,8 +250,13 @@ campaign rail: it is coordination authority, not production approval.
 
 `checks.x86_64-linux.molten-module-eval` consumes the public, system-independent
 `nixosModules.molten` export and forces complete NixOS configuration admission
-with both explicit package/trust inputs, rejecting either missing input. The VM
-fixture consumes that same export. Evaluation does not prove a boot or service.
+with both explicit package/trust inputs, rejecting either missing input. It also
+requires the unit to be ordered after both nix-daemon units without requiring
+them, the serve command to carry `--tick-interval-ms` and `--stop-marker stop`,
+`node run` to carry the selected `--unclean-restart`, the stop script to wait for
+the main process before `node stop` (and, only under `classify`, to skip it while
+the main process lives or the service lock remains), and refuses an interval of 0 or 60001 and an unknown restart
+mode. The VM fixture consumes that same export. Evaluation does not prove a boot or service.
 The [external-consumer readback](../evidence/integrated-cutover-2026-11-16/public-module-consumer.json)
 also evaluates the example's exported module into a complete NixOS system
 derivation, separately from the retained VM execution below.
@@ -199,13 +280,14 @@ third to lose readiness, and restarts them and requires quorum again. It is
 fixture execution on one KVM host: not operator trust, production admission,
 a multi-host claim or release evidence.
 
-The opt-in `apps.x86_64-linux.nixos-vm-molten-module` builds a NixOS VM test using the selected binding output. It boots the module, checks startup, restarts and stops the service, then checks absent, stale-binding, wrong-key and wrong-output trust, an altered executing binary, and a privately bind-mounted altered retained policy before new startup evidence. Its fixture signer stays root-only under `/var/lib/molten-trust-fixture`, outside the service state root; only the public trust selection is made accessible to the service. This VM-local signer does not establish independent operator selection. The VM rail is deliberately not a flake check because its cold closure is large.
+The opt-in `apps.x86_64-linux.nixos-vm-molten-module` builds a NixOS VM test using the selected binding output, with `uncleanRestart = "classify"`. It boots the module, checks startup, restarts and stops the service, then reboots cleanly during a ticking serve run and requires a fresh shutdown receipt, a service-run receipt that records `<stopped "true">`, the stop marker and a `pass` decision, and an ordinary start. It prints the idle serve process's `write_bytes` over 60 s (failing above 4 MiB), SIGKILLs the whole unit and then the serve child alone and requires each to restart automatically through a receipted classification, and cuts power during an idle serve run (after a `sync`) and requires the next boot to classify and start. It then checks absent, stale-binding, wrong-key and wrong-output trust, an altered executing binary, and a privately bind-mounted altered retained policy before new startup evidence. Its fixture signer stays root-only under `/var/lib/molten-trust-fixture`, outside the service state root; only the public trust selection is made accessible to the service. This VM-local signer does not establish independent operator selection. The VM rail is deliberately not a flake check because its cold closure is large. The reboot, SIGKILL and power-loss phases were added with `pace-node-control-service` and have not yet run.
 
 The declared test profile supplies 8 vCPUs and 8 GiB and copies the complete
 closure into a local read-only Nix store image instead of accessing it through
 host-store 9p. Every retained member is still measured. Each startup wait and
 the service startup deadline remain 3,600 seconds; the aggregate driver bound
-stays 7,200 seconds. Substituters remain disabled inside the fixture.
+is 14,400 seconds, raised from 7,200 for the three extra starts of the reboot,
+SIGKILL and power-loss phases. Substituters remain disabled inside the fixture.
 
 The image is a read-only lower layer. An explicit private writable overlay
 permits Nix boot registration and `.links` bookkeeping; source verification

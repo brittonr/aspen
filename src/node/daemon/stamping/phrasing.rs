@@ -15,16 +15,20 @@ pub(super) fn supervisor_summary(value: &preserves::IOValue) -> crate::error::Re
             receipt.supervisor_policy_ref.unwrap_or_else(|| "none".to_string())
         )));
     }
-    if let Some(fields) = value.collect_simple_record("node-control-service-run-receipt-v1", Some(17)) {
+    if let Some(fields) = value.collect_simple_record("node-control-service-run-receipt-v1", Some(18)) {
         return Ok(Some(format!(
-            "node control service run decision={} ticks={} heartbeats={} stopped={}",
+            "node control service run decision={} ticks={} tick_interval_ms={} heartbeats={} stopped={}",
             super::fields::record_string(&fields[1], "decision")?,
             super::fields::record_string(&fields[7], "ticks")?,
+            super::fields::record_string(&fields[15], "tick-interval-ms")?,
             super::fields::record_sequence_len(&fields[8], "heartbeats")?,
             super::fields::record_string(&fields[12], "stopped")?
         )));
     }
-    if let Some(fields) = value.collect_simple_record("node-control-service-run-receipt-v1", Some(15)) {
+    if let Some(fields) = value
+        .collect_simple_record("node-control-service-run-receipt-v1", Some(17))
+        .or_else(|| value.collect_simple_record("node-control-service-run-receipt-v1", Some(15)))
+    {
         return Ok(Some(format!(
             "node control service run decision={} ticks={} heartbeats={} stopped={}",
             super::fields::record_string(&fields[1], "decision")?,

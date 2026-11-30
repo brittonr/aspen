@@ -33,8 +33,10 @@ fn service_propagates_unresolved_historical_shutdown_without_stopping_current_ru
         state_root: &workspace,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: None,
+        stop_marker: None,
     })
     .expect("service records unresolved loop");
     assert_eq!(served.decision, "deny");
@@ -74,8 +76,10 @@ fn service_preserves_completed_shutdown_when_pending_work_denies_the_loop() {
         state_root: &workspace,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: None,
+        stop_marker: None,
     })
     .expect("service observes completed shutdown and pending work");
     assert_eq!(served.decision, "deny");

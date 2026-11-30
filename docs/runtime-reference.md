@@ -278,7 +278,10 @@ molten node control-ingress-live-send --state-root target/sender-node \
   --receipt-out target/node.status-live-send.preserves
 molten node run-loop --state-root target/node --max-requests 8 \
   --receipt-out target/node.control-loop.preserves
-molten node serve --state-root target/node --max-ticks 64 --max-requests-per-tick 8 \
+# An idle tick waits --tick-interval-ms (1-60000, default 1000) before the next; a tick that did
+# work does not wait, and the state-root-relative --stop-marker ends the run at a tick boundary.
+molten node serve --state-root target/node --max-ticks 4 --tick-interval-ms 250 --max-requests-per-tick 8 \
+  --stop-marker stop \
   --supervisor-policy target/node.supervisor-policy.preserves \
   --receipt-out target/node.service-run.preserves
 molten node serve --state-root target/node --live-iroh --live-max-events 16 \

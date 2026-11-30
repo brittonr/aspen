@@ -99,48 +99,65 @@ pub fn node_lifecycle_state(files: &NodeLifecycleFiles) -> NodeLifecycleState {
     NodeLifecycleState::Inconsistent
 }
 
-pub(super) fn verify_restart_state(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<()> {
+/// Restart admission. Returns the unclean-run classification ref when `classify` recovered a run
+/// that has a startup but no clean shutdown receipt; `deny` refuses that run unchanged.
+pub(super) fn verify_restart_state(
+    root: &crate::node_state::DirectoryRoot,
+    unclean_restart: super::requests::UncleanRestart,
+    classifier_binding_ref: &str,
+) -> crate::error::Result<Option<String>> {
     let startup_path = super::storage::fixed_node_path(super::settings::STARTUP_FILE)?;
-    if root.try_exists(&startup_path)? {
-        let shutdown_path = super::storage::fixed_node_path(super::settings::SHUTDOWN_FILE)?;
-        if !root.try_exists(&shutdown_path)? {
-            return Err(crate::error::Failure::invalid_harness(
-                "node daemon restart denied: previous startup has no clean shutdown receipt",
-            ));
-        }
-        let startup_value = super::storage::read_preserves(root, &startup_path)?;
-        let startup = crate::node_runtime::parse_node_startup_receipt(&startup_value)?;
-        if !super::tracking::completed_node_run_is_stopped(root, &startup.receipt_ref)? {
-            return Err(crate::error::Failure::invalid_harness(
-                "node restart has unresolved current-run shutdown observations",
-            ));
-        }
-        let shutdown_ref =
-            crate::preserves_rail::canonical_hash(&super::storage::read_preserves(root, &shutdown_path)?)?;
-        let head_refs = vec![startup.receipt_ref.clone()];
-        let health_value = crate::node_runtime::node_restart_health_receipt_value(
-            &crate::node_runtime::RestartHealthReceiptValueInput {
-                startup_receipt: &startup,
-                shutdown_receipt_ref: Some(&shutdown_ref),
-                index_receipt_refs: &super::storage::index_receipt_refs(root)?,
-                head_refs: &head_refs,
-                open_job_refs: &[],
-                diagnostics: &[],
-            },
-        )?;
-        let health = crate::node_runtime::parse_node_health_receipt(&health_value)?;
-        super::storage::write_preserves(
-            root,
-            &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?,
-            &health_value,
-        )?;
-        if health.decision != "pass" {
-            return Err(crate::error::Failure::invalid_harness(format!(
-                "node daemon restart recovery denied receipt={}",
-                health.receipt_ref
-            )));
-        }
-        root.remove_regular_file(&shutdown_path)?;
+    if !root.try_exists(&startup_path)? {
+        return Ok(None);
     }
-    Ok(())
+    let shutdown_path = super::storage::fixed_node_path(super::settings::SHUTDOWN_FILE)?;
+    if !root.try_exists(&shutdown_path)? {
+        // r[impl molten.node.unclean_run_classification]
+        return match unclean_restart {
+            super::requests::UncleanRestart::Deny => Err(super::recovery::unclean_restart_denial()),
+            super::requests::UncleanRestart::Classify => {
+                super::recovery::classify_unclean_run(root, classifier_binding_ref).map(Some)
+            }
+        };
+    }
+    verify_clean_restart(root, &startup_path, &shutdown_path)?;
+    Ok(None)
+}
+
+fn verify_clean_restart(
+    root: &crate::node_state::DirectoryRoot,
+    startup_path: &crate::node_state::RelativePath,
+    shutdown_path: &crate::node_state::RelativePath,
+) -> crate::error::Result<()> {
+    let startup_value = super::storage::read_preserves(root, startup_path)?;
+    let startup = crate::node_runtime::parse_node_startup_receipt(&startup_value)?;
+    if !super::tracking::completed_node_run_is_stopped(root, &startup.receipt_ref)? {
+        return Err(crate::error::Failure::invalid_harness(
+            "node restart has unresolved current-run shutdown observations",
+        ));
+    }
+    let shutdown_ref = crate::preserves_rail::canonical_hash(&super::storage::read_preserves(root, shutdown_path)?)?;
+    let head_refs = vec![startup.receipt_ref.clone()];
+    let health_value =
+        crate::node_runtime::node_restart_health_receipt_value(&crate::node_runtime::RestartHealthReceiptValueInput {
+            startup_receipt: &startup,
+            shutdown_receipt_ref: Some(&shutdown_ref),
+            index_receipt_refs: &super::storage::index_receipt_refs(root)?,
+            head_refs: &head_refs,
+            open_job_refs: &[],
+            diagnostics: &[],
+        })?;
+    let health = crate::node_runtime::parse_node_health_receipt(&health_value)?;
+    super::storage::write_preserves(
+        root,
+        &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?,
+        &health_value,
+    )?;
+    if health.decision != "pass" {
+        return Err(crate::error::Failure::invalid_harness(format!(
+            "node daemon restart recovery denied receipt={}",
+            health.receipt_ref
+        )));
+    }
+    root.remove_regular_file(shutdown_path)
 }
