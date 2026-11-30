@@ -12,8 +12,10 @@ fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
         state_root: &root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: Some(&recover_policy),
+        stop_marker: None,
     })
     .expect("recover stale lock");
     assert_eq!(recovered.decision, "pass");
@@ -24,8 +26,10 @@ fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
         state_root: &root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: Some(&recover_policy),
+        stop_marker: None,
     })
     .expect("allowed restart");
     assert_eq!(restart_once.decision, "pass");
@@ -33,8 +37,10 @@ fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
         state_root: &root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: Some(&recover_policy),
+        stop_marker: None,
     })
     .expect("bounded restart denial");
     assert_eq!(restart_denied.decision, "deny");
@@ -54,8 +60,10 @@ fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
         state_root: &root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 4,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: Some(&tight_policy),
+        stop_marker: None,
     })
     .expect("shutdown serve");
     assert_eq!(stopped.decision, "deny");
@@ -103,6 +111,7 @@ fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
         max_ticks: 1,
         max_requests_per_tick: 1,
         service_run_ref: &service_run_ref,
+        is_native_hosting_selected: false,
     })
     .expect("service lock");
     super::super::storage::write_preserves(
@@ -150,13 +159,10 @@ fn control_service_heartbeats_continue_and_shutdown_stops() {
     .expect("init node");
     super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
         .expect("run node");
-    let idle = super::super::serving::serve_control(&super::super::requests::ControlServeInput {
-        state_root: &root,
-        topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-        max_ticks: 2,
-        max_requests_per_tick: 1,
-        supervisor_policy_value: None,
-    })
+    let idle = super::clock::serve_paced(
+        &super::clock::serve_input(&root, 2, super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS),
+        &super::clock::ManualWait::new(),
+    )
     .expect("idle serve");
     assert_eq!(idle.decision, "pass");
     assert_eq!(idle.heartbeat_receipt_refs.len(), 2);
@@ -173,8 +179,10 @@ fn control_service_heartbeats_continue_and_shutdown_stops() {
         state_root: &root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 4,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: None,
+        stop_marker: None,
     })
     .expect("shutdown serve");
     assert_eq!(stopped.decision, "pass");

@@ -19,33 +19,72 @@ let
     install -m 0600 ${lib.escapeShellArg cfg.sourceTrustFile} ${lib.escapeShellArg "${state}/source-gate-trust.json"}
     ${lib.escapeShellArg cfg.package}/bin/molten node run \
       --state-root ${lib.escapeShellArg state} \
+      --unclean-restart ${cfg.uncleanRestart} \
       --startup-out ${lib.escapeShellArg "${evidence}/startup.preserves"}
   '';
-  serveCommand = ''
-    ${lib.escapeShellArg cfg.package}/bin/molten node serve \
-      --state-root ${lib.escapeShellArg state} \
-      --max-ticks ${toString cfg.maxTicks} \
-      --max-requests-per-tick ${toString cfg.maxRequestsPerTick} \
-      --receipt-out ${lib.escapeShellArg "${evidence}/service.preserves"}${lib.optionalString observerSelected " --linux-observation-selection=${lib.escapeShellArg cfg.linuxObservationSelection}"}
+  # Relative to the state root, as `node serve --stop-marker` requires.
+  stopMarker = "stop";
+  serveCommand = lib.concatStringsSep " " (
+    [
+      "${lib.escapeShellArg cfg.package}/bin/molten node serve"
+      "--state-root ${lib.escapeShellArg state}"
+      "--max-ticks ${toString cfg.maxTicks}"
+      "--tick-interval-ms ${toString cfg.tickIntervalMs}"
+      "--stop-marker ${stopMarker}"
+      "--max-requests-per-tick ${toString cfg.maxRequestsPerTick}"
+      "--receipt-out ${lib.escapeShellArg "${evidence}/service.preserves"}"
+    ]
+    ++ lib.optional observerSelected "--linux-observation-selection=${lib.escapeShellArg cfg.linuxObservationSelection}"
+  );
+  # One bounded serve run. A run that fails while the stop marker exists lost the shutdown race
+  # (for example its source verifier lost nix-daemon): the loop then ends cleanly, not as a failure.
+  serveOnce = ''
+    status=0
+    ${serveCommand} || status=$?
+    if [ "$status" -ne 0 ]; then
+      if [ -e ${lib.escapeShellArg "${state}/${stopMarker}"} ]; then
+        exit 0
+      fi
+      exit "$status"
+    fi
   '';
   loopScript = pkgs.writeShellScript "molten-bounded-loop" ''
     set -euo pipefail
-    rm -f ${lib.escapeShellArg "${state}/stop"}
-    trap 'touch ${lib.escapeShellArg "${state}/stop"}; exit 0' TERM INT
+    rm -f ${lib.escapeShellArg "${state}/${stopMarker}"}
+    trap 'touch ${lib.escapeShellArg "${state}/${stopMarker}"}; exit 0' TERM INT
     ${
       if observerSelected then
-        serveCommand
+        serveOnce
       else
         ''
-          while [ ! -e ${lib.escapeShellArg "${state}/stop"} ]; do
-            ${serveCommand}
+          while [ ! -e ${lib.escapeShellArg "${state}/${stopMarker}"} ]; do
+            ${serveOnce}
           done
         ''
     }
   '';
   stopScript = pkgs.writeShellScript "molten-stop" ''
     set -euo pipefail
-    touch ${lib.escapeShellArg "${state}/stop"}
+    touch ${lib.escapeShellArg "${state}/${stopMarker}"}
+    # Wait up to 20 s for the loop to end its serve run at the stop marker, so the shutdown below
+    # never runs during a tick. MAINPID is unset when the main process has already exited.
+    main_pid="''${MAINPID:-}"
+    waited=0
+    while [ -n "$main_pid" ] && [ "$waited" -lt 200 ] && kill -0 "$main_pid" 2>/dev/null; do
+      sleep 0.1
+      waited=$((waited + 1))
+    done
+    ${lib.optionalString (cfg.uncleanRestart == "classify") ''
+      # A serve run that ended at the stop marker removed its service lock and let the loop exit.
+      # A loop still running, or a lock left behind (the serve was killed, crashed, panicked or
+      # failed mid-run, whatever exit status the loop then reported), means the run did not stop
+      # in order: do not stamp a clean shutdown over it; the next start classifies it instead.
+      if { [ -n "$main_pid" ] && kill -0 "$main_pid" 2>/dev/null; } \
+        || [ -e ${lib.escapeShellArg "${state}/control/service/service.lock.preserves"} ]; then
+        echo "molten: serve run did not end at the stop marker; the next start classifies the run" >&2
+        exit 0
+      fi
+    ''}
     ${lib.escapeShellArg cfg.package}/bin/molten node stop \
       --state-root ${lib.escapeShellArg state} \
       --shutdown-out ${lib.escapeShellArg "${evidence}/shutdown.preserves"} \
@@ -108,6 +147,36 @@ in
       description = "Bounded ticks per control-service run before the supervised loop restarts it.";
     };
 
+    # r[impl molten.node.nixos_service_lifecycle]
+    tickIntervalMs = lib.mkOption {
+      type = lib.types.ints.between 1 60000;
+      default = 5000;
+      description = ''
+        Wait between idle control-service ticks, in milliseconds. A tick that delivered ingress or
+        processed a request does not wait, and pending work or the stop marker ends a wait within
+        100 ms. With the default `maxTicks`, one serve run (and its source admission) lasts about
+        five hours when idle.
+      '';
+    };
+
+    uncleanRestart = lib.mkOption {
+      type = lib.types.enum [
+        "deny"
+        "classify"
+      ];
+      default = "deny";
+      description = ''
+        How `node run` treats a previous run that has a startup but no clean shutdown receipt
+        (power loss, SIGKILL). `deny` refuses the start and leaves recovery to an operator.
+        `classify` writes a receipted `node-unclean-run-classification-v1` from state-root evidence
+        and starts only when no control request is pending, no job is open and every started
+        adapter has a stateless or durable-local crash class; otherwise it denies with a receipt.
+        Under `classify` the stop script runs `node stop` only when the loop has exited and the
+        serve run removed its service lock; otherwise the run is left for the next start to
+        classify. Classification never writes a shutdown receipt.
+      '';
+    };
+
     maxRequestsPerTick = lib.mkOption {
       type = lib.types.ints.positive;
       default = 16;
@@ -157,7 +226,13 @@ in
     systemd.services.molten = {
       description = "Molten node (bounded service loop)";
       wantedBy = lib.optional (!observerSelected) "multi-user.target";
-      after = [ "network-online.target" ];
+      # Source admission uses the nix daemon on every start and serve run; ordering after it keeps it
+      # running until the node has stopped. No Requires: without it the source gate fails closed.
+      after = [
+        "network-online.target"
+        "nix-daemon.socket"
+        "nix-daemon.service"
+      ];
       wants = [ "network-online.target" ];
       restartIfChanged = lib.mkIf observerSelected false;
       path = [ pkgs.coreutils ];

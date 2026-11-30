@@ -69,6 +69,17 @@ pub(super) fn validate_service_tick_limit(max_ticks: u64) -> crate::error::Resul
     })
 }
 
+// r[impl molten.node.control_service_pacing]
+pub(super) fn validate_service_tick_interval(tick_interval_ms: u64) -> crate::error::Result<()> {
+    if (1..=super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS).contains(&tick_interval_ms) {
+        return Ok(());
+    }
+    Err(crate::error::Failure::invalid_harness(format!(
+        "node control service tick interval must be within 1..={MAX} milliseconds",
+        MAX = super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS
+    )))
+}
+
 pub(super) fn validate_loop_request_limit(max_requests: u64) -> crate::error::Result<usize> {
     if max_requests == 0 {
         return Err(crate::error::Failure::invalid_harness("node control loop max requests must be positive"));

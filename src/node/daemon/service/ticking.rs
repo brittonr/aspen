@@ -1,4 +1,7 @@
-//! Bounded service ticks: heartbeat, ingress delivery, and loop processing.
+//! Bounded, paced service ticks: heartbeat, ingress delivery, loop processing and idle waits.
+
+/// The diagnostic of a run ended by the stop marker; it does not make the run's decision deny.
+pub(super) const STOP_MARKER_OBSERVED: &str = "node control service stop marker observed";
 
 pub(super) fn run_service_ticks(
     input: super::serving::ServiceTickInput<'_>,
@@ -11,22 +14,84 @@ pub(super) fn run_service_ticks(
         diagnostics: Vec::with_capacity(input.tick_capacity.saturating_mul(2)),
         ticks: 0,
         has_stopped: false,
+        undelivered_ingress_refs: Vec::new(),
     };
 
     for tick in 0..input.max_ticks {
+        if note_stop_marker(&input, &mut run) {
+            break;
+        }
+        let started_ms = input.wait.now_ms();
+        let work_before = work_count(&run);
         run.ticks = tick + 1;
         if run_service_tick(&input, &mut run, tick)? {
             break;
         }
+        if pace_after_tick(&input, &mut run, started_ms, work_before) {
+            break;
+        }
     }
     if !run.has_stopped {
-        match has_pending_service_work(input.state_root, input.topic) {
+        match has_pending_service_work(input.state_root, input.topic, &[]) {
             Ok(true) => run.diagnostics.push("node control service reached max ticks with pending work".to_string()),
             Ok(false) => {}
             Err(error) => run.diagnostics.push(format!("node control service pending-work scan failed: {error}")),
         }
     }
     Ok(run)
+}
+
+fn work_count(run: &super::serving::ServiceRunParts) -> usize {
+    run.ingress_receipt_refs.len().saturating_add(run.processed_request_refs.len())
+}
+
+/// Ends the run at a tick boundary when the stop marker is present.
+// r[impl molten.node.control_service_pacing]
+// r[impl molten.node.nixos_service_lifecycle]
+fn note_stop_marker(input: &super::serving::ServiceTickInput<'_>, run: &mut super::serving::ServiceRunParts) -> bool {
+    match super::pacing::stop_marker_present(input) {
+        Ok(true) => {
+            note_stop(run);
+            true
+        }
+        Ok(false) => false,
+        Err(error) => {
+            run.diagnostics.push(format!("node control service stop marker scan failed: {error}"));
+            true
+        }
+    }
+}
+
+fn note_stop(run: &mut super::serving::ServiceRunParts) {
+    run.has_stopped = true;
+    run.diagnostics.push(STOP_MARKER_OBSERVED.to_string());
+}
+
+/// After an idle tick that is not the last, waits until one interval after the tick started or
+/// until work or the stop marker appears. A tick that did work does not wait. Returns whether the
+/// run ends.
+// r[impl molten.node.control_service_pacing]
+fn pace_after_tick(
+    input: &super::serving::ServiceTickInput<'_>,
+    run: &mut super::serving::ServiceRunParts,
+    started_ms: u64,
+    work_before: usize,
+) -> bool {
+    if work_count(run) != work_before || run.ticks >= input.max_ticks {
+        return false;
+    }
+    let deadline_ms = started_ms.saturating_add(input.tick_interval_ms);
+    match super::pacing::wait_for_work(input, deadline_ms, &run.undelivered_ingress_refs) {
+        Ok(super::pacing::WaitEnd::Stop) => {
+            note_stop(run);
+            true
+        }
+        Ok(super::pacing::WaitEnd::Work | super::pacing::WaitEnd::Deadline) => false,
+        Err(error) => {
+            run.diagnostics.push(format!("node control service idle wait failed: {error}"));
+            true
+        }
+    }
 }
 
 fn run_service_tick(
@@ -51,6 +116,7 @@ fn write_service_heartbeat(
             startup_receipt_ref: input.startup_receipt_ref,
             service_lock_ref: input.service_lock_ref,
             tick,
+            tick_interval_ms: input.tick_interval_ms,
             delivered_count: run.ingress_receipt_refs.len() as u64,
             processed_count: run.processed_request_refs.len() as u64,
             diagnostics: &run.diagnostics,
@@ -77,13 +143,18 @@ fn deliver_service_ingress(
             return Ok(true);
         }
     };
+    let mut undelivered = Vec::with_capacity(envelope_refs.len());
     for envelope_ref in envelope_refs {
         let delivered =
             match super::delivery::deliver_control_ingress_with_root(input.state_root, input.topic, &envelope_ref) {
                 Ok(delivered) => delivered,
                 Err(error) => {
-                    run.diagnostics
-                        .push(format!("node control service ingress delivery {envelope_ref} failed: {error}"));
+                    // Report a failing envelope once while it keeps failing on consecutive ticks.
+                    if !run.undelivered_ingress_refs.contains(&envelope_ref) {
+                        run.diagnostics
+                            .push(format!("node control service ingress delivery {envelope_ref} failed: {error}"));
+                    }
+                    undelivered.push(envelope_ref);
                     continue;
                 }
             };
@@ -94,6 +165,8 @@ fn deliver_service_ingress(
         }
         run.ingress_receipt_refs.push(delivered.ingress_receipt_ref);
     }
+    // An envelope that failed this tick stays pending; idle waits do not wake for it again.
+    run.undelivered_ingress_refs = undelivered;
     Ok(false)
 }
 
@@ -161,8 +234,17 @@ fn pending_ingress_envelope_refs(
     Ok(envelope_refs)
 }
 
-fn has_pending_service_work(state_root: &crate::node_state::DirectoryRoot, topic: &str) -> crate::error::Result<bool> {
-    if !pending_ingress_envelope_refs(state_root, topic)?.is_empty() {
+/// Whether ingress or a control request is pending, not counting envelopes in `undelivered`, whose
+/// delivery already failed and would only fail again.
+pub(super) fn has_pending_service_work(
+    state_root: &crate::node_state::DirectoryRoot,
+    topic: &str,
+    undelivered: &[String],
+) -> crate::error::Result<bool> {
+    if pending_ingress_envelope_refs(state_root, topic)?
+        .iter()
+        .any(|envelope_ref| !undelivered.contains(envelope_ref))
+    {
         return Ok(true);
     }
     super::leases::next_pending_control_request(state_root).map(|pending| pending.is_some())

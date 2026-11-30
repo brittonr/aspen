@@ -58,8 +58,24 @@ pub struct ControlServeInput<'a> {
     pub state_root: &'a std::path::Path,
     pub topic: &'a str,
     pub max_ticks: u64,
+    /// Wait between idle ticks, within `1..=60000` milliseconds; bound into every heartbeat and run
+    /// receipt.
+    pub tick_interval_ms: u64,
     pub max_requests_per_tick: u64,
     pub supervisor_policy_value: Option<&'a preserves::IOValue>,
+    /// Optional state-root-relative marker whose presence ends the run at the next tick boundary.
+    pub stop_marker: Option<&'a str>,
+}
+
+/// How `node run` treats a previous startup that has no clean shutdown receipt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UncleanRestart {
+    /// Refuse the restart and leave recovery to an operator.
+    #[default]
+    Deny,
+    /// Classify the interrupted run from durable state-root evidence; restart only when every check
+    /// holds. The caller asserts that no process of the previous run is still alive.
+    Classify,
 }
 
 #[derive(Debug, Clone, Copy)]

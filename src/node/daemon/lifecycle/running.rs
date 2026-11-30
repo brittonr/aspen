@@ -1,14 +1,25 @@
 //! Local run and status with the source gate and status requests.
 
+/// Starts the node, refusing a previous run without a clean shutdown receipt.
 pub fn run_local(input: &super::requests::RunInput<'_>) -> crate::error::Result<super::outcomes::Run> {
+    run_local_with_restart(input, super::requests::UncleanRestart::Deny)
+}
+
+/// Starts the node, treating a previous run without a clean shutdown receipt as `unclean_restart`
+/// says.
+pub fn run_local_with_restart(
+    input: &super::requests::RunInput<'_>,
+    unclean_restart: super::requests::UncleanRestart,
+) -> crate::error::Result<super::outcomes::Run> {
     super::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
-    run_local_with_root(&root)
+    let source = super::source_binding::load(&root)?;
+    run_local_with_source(&root, source, unclean_restart)
 }
 
 pub fn run_local_with_root(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<super::outcomes::Run> {
     let source = super::source_binding::load(root)?;
-    run_local_with_source(root, source)
+    run_local_with_source(root, source, super::requests::UncleanRestart::Deny)
 }
 
 /// Performs source admission without preparing, writing or activating node state.
@@ -35,7 +46,15 @@ pub(crate) fn run_local_fixture_for_tests(
 pub(crate) fn run_local_with_root_fixture_for_tests(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::error::Result<super::outcomes::Run> {
-    run_local_with_source(root, super::source_binding::tests::fixture()?)
+    run_local_with_source(root, super::source_binding::tests::fixture()?, super::requests::UncleanRestart::Deny)
+}
+
+#[cfg(test)]
+pub(crate) fn run_local_fixture_with_restart_for_tests(
+    root: &crate::node_state::DirectoryRoot,
+    unclean_restart: super::requests::UncleanRestart,
+) -> crate::error::Result<super::outcomes::Run> {
+    run_local_with_source(root, super::source_binding::tests::fixture()?, unclean_restart)
 }
 
 /// Test-only validated gate over the explicit fixture source
@@ -53,6 +72,7 @@ pub(crate) fn fixture_source_gate_for_tests() -> crate::error::Result<crate::nod
 fn run_local_with_source(
     root: &crate::node_state::DirectoryRoot,
     source: super::source_binding::Accepted,
+    unclean_restart: super::requests::UncleanRestart,
 ) -> crate::error::Result<super::outcomes::Run> {
     let config_value =
         super::storage::read_preserves(root, &super::storage::fixed_node_path(super::settings::CONFIG_FILE)?)?;
@@ -92,7 +112,8 @@ fn run_local_with_source(
         )));
     }
     super::storage::ensure_state_layout(root)?;
-    super::inspection::verify_restart_state(root)?;
+    let unclean_classification_ref =
+        super::inspection::verify_restart_state(root, unclean_restart, &source.binding_ref)?;
     super::storage::write_preserves(
         root,
         &super::storage::fixed_node_path("source-binding-validation.preserves")?,
@@ -114,6 +135,7 @@ fn run_local_with_source(
         startup_ref,
         startup_value: run.startup_receipt.value,
         adapter_receipt_refs: run.adapter_receipts,
+        unclean_classification_ref,
     })
 }
 

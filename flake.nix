@@ -4626,10 +4626,27 @@
                   }).config;
                 evaluateService =
                   supplied: builtins.tryEval (configureService supplied).system.build.toplevel.drvPath;
-                admitted = evaluateService {
+                admittedInput = {
                   package = moltenPkg;
                   sourceTrustFile = "/run/molten/source-gate-trust.json";
                 };
+                admitted = evaluateService admittedInput;
+                admittedUnit = (configureService admittedInput).systemd.services.molten;
+                classifyUnit =
+                  (configureService (
+                    admittedInput
+                    // {
+                      uncleanRestart = "classify";
+                      tickIntervalMs = 2000;
+                    }
+                  )).systemd.services.molten;
+                zeroInterval = evaluateService (admittedInput // { tickIntervalMs = 0; });
+                longInterval = evaluateService (admittedInput // { tickIntervalMs = 60001; });
+                unknownRestart = evaluateService (admittedInput // { uncleanRestart = "auto"; });
+                hasText = needle: script: nixpkgs.lib.hasInfix needle script.text;
+                stopText = admittedUnit.serviceConfig.ExecStop.text;
+                beforeWait = builtins.head (nixpkgs.lib.splitString "kill -0" stopText);
+                afterWait = nixpkgs.lib.last (nixpkgs.lib.splitString "kill -0" stopText);
                 missingPackage = evaluateService {
                   sourceTrustFile = "/run/molten/source-gate-trust.json";
                 };
@@ -4652,6 +4669,23 @@
               assert observerUnit.wantedBy == [ ];
               assert !observerUnit.restartIfChanged;
               assert observerUnit.serviceConfig.Restart == "no";
+              # r[verify molten.node.nixos_service_lifecycle]
+              assert builtins.elem "nix-daemon.socket" admittedUnit.after;
+              assert builtins.elem "nix-daemon.service" admittedUnit.after;
+              assert !(builtins.elem "nix-daemon.service" admittedUnit.requires);
+              assert hasText "--tick-interval-ms 5000" admittedUnit.serviceConfig.ExecStart;
+              assert hasText "--stop-marker stop" admittedUnit.serviceConfig.ExecStart;
+              assert hasText "--unclean-restart deny" admittedUnit.serviceConfig.ExecStartPre;
+              assert hasText "--tick-interval-ms 2000" classifyUnit.serviceConfig.ExecStart;
+              assert hasText "--unclean-restart classify" classifyUnit.serviceConfig.ExecStartPre;
+              assert nixpkgs.lib.hasInfix "node stop" afterWait;
+              assert !(nixpkgs.lib.hasInfix "node stop" beforeWait);
+              assert !(hasText "service.lock.preserves" admittedUnit.serviceConfig.ExecStop);
+              assert hasText "service.lock.preserves" classifyUnit.serviceConfig.ExecStop;
+              assert !(hasText "EXIT_CODE" classifyUnit.serviceConfig.ExecStop);
+              assert !zeroInterval.success;
+              assert !longInterval.success;
+              assert !unknownRestart.success;
               pkgs.runCommand "molten-module-eval" { } ''
                 touch "$out"
               '';

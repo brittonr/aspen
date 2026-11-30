@@ -50,6 +50,8 @@ mod bootstrapping;
 mod bundling;
 #[path = "daemon/listen/chronicle.rs"]
 mod chronicle;
+#[path = "daemon/records/crashes.rs"]
+mod crashes;
 #[path = "daemon/preflight/delivery.rs"]
 mod delivery;
 #[path = "daemon/workflow/discrepancies.rs"]
@@ -116,6 +118,8 @@ mod operations;
 mod outcomes;
 #[path = "daemon/stamping/overview.rs"]
 mod overview;
+#[path = "daemon/service/pacing.rs"]
+mod pacing;
 #[path = "daemon/state/paths.rs"]
 mod paths;
 #[path = "daemon/access/peering.rs"]
@@ -132,6 +136,8 @@ mod receiving;
 mod reconciles;
 #[path = "daemon/workflow/reconciling.rs"]
 mod reconciling;
+#[path = "daemon/lifecycle/recovery.rs"]
+mod recovery;
 #[path = "daemon/vocabulary/requests.rs"]
 mod requests;
 #[path = "daemon/service/restarts.rs"]

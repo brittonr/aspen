@@ -61,8 +61,10 @@ async fn control_live_iroh_loopback_delivers_to_durable_inbox() {
         state_root: &root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: None,
+        stop_marker: None,
     })
     .expect("serve live ingress");
     assert_eq!(served.decision, "pass");
@@ -85,8 +87,10 @@ fn control_service_delivers_ingress_and_dispatches_through_loop() {
         state_root: &root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 4,
         supervisor_policy_value: None,
+        stop_marker: None,
     })
     .expect("serve ingress");
     assert_eq!(
@@ -111,7 +115,7 @@ fn control_service_delivers_ingress_and_dispatches_through_loop() {
     assert_eq!(control.decision, "pass");
 }
 
-fn publish_status_ingress(root: &std::path::Path) {
+pub(super) fn publish_status_ingress(root: &std::path::Path) {
     let authority_refs =
         vec![super::super::storage::local_ref("node-control-authority", "service-ingress").expect("authority ref")];
     let policy_refs =
@@ -180,6 +184,7 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
         max_ticks: 1,
         max_requests_per_tick: 1,
         service_run_ref: &service_run_ref,
+        is_native_hosting_selected: false,
     })
     .expect("service lock");
     super::super::storage::write_preserves(
@@ -200,8 +205,10 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
         state_root: &root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: 1,
         supervisor_policy_value: None,
+        stop_marker: None,
     })
     .expect("duplicate service denial");
     assert_eq!(served.decision, "deny");

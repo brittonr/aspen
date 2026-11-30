@@ -3,19 +3,31 @@
 pub fn serve_control(
     input: &super::requests::ControlServeInput<'_>,
 ) -> crate::error::Result<super::outcomes::ControlServe> {
+    admit_pacing(input)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
-    serve_control_with_root(&state_root, input)
+    serve_control_with_root(&state_root, input, &super::pacing::LiveServiceWait::open()?)
+}
+
+/// Refuses an out-of-range tick interval or a malformed stop marker before any effect.
+// r[impl molten.node.control_service_pacing]
+pub(super) fn admit_pacing(
+    input: &super::requests::ControlServeInput<'_>,
+) -> crate::error::Result<Option<crate::node_state::RelativePath>> {
+    super::guards::validate_service_tick_interval(input.tick_interval_ms)?;
+    input.stop_marker.map(crate::node_state::RelativePath::parse).transpose()
 }
 
 pub(super) fn serve_control_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::requests::ControlServeInput<'_>,
+    wait: &dyn super::pacing::ServiceWaitPort,
 ) -> crate::error::Result<super::outcomes::ControlServe> {
+    admit_pacing(input)?;
     super::storage::validate_node_id(input.topic)?;
     super::storage::ensure_state_layout(state_root)?;
-    let max_ticks = super::guards::validate_service_tick_limit(input.max_ticks)?;
-    let max_requests_per_tick = super::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
+    super::guards::validate_service_tick_limit(input.max_ticks)?;
+    super::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
     let supervisor_policy = input
         .supervisor_policy_value
         .map(|value| super::supervision::import_control_supervisor_policy_with_root(state_root, value))
@@ -50,16 +62,7 @@ pub(super) fn serve_control_with_root(
         supervisor_policy.as_ref(),
         existing_lock.supervisor_receipt_refs,
     )?;
-    let run = super::ticking::run_service_ticks(ServiceTickInput {
-        state_root,
-        topic: input.topic,
-        max_ticks: input.max_ticks,
-        max_requests_per_tick: input.max_requests_per_tick,
-        tick_capacity: max_ticks,
-        event_capacity: max_ticks.saturating_mul(max_requests_per_tick),
-        startup_receipt_ref: &startup.receipt_ref,
-        service_lock_ref: &start.service_lock_ref,
-    })?;
+    let run = tick_service_run(state_root, input, &startup.receipt_ref, &start.service_lock_ref, wait)?;
     let shutdown = super::draining::note_shutdown_drain(ShutdownDrainInput {
         state_root,
         topic: input.topic,
@@ -74,12 +77,38 @@ pub(super) fn serve_control_with_root(
         state_root,
         topic: input.topic,
         max_ticks: input.max_ticks,
+        tick_interval_ms: input.tick_interval_ms,
         max_requests_per_tick: input.max_requests_per_tick,
         startup_receipt_ref: &startup.receipt_ref,
         service_lock_ref: &start.service_lock_ref,
         supervisor_policy_ref: supervisor_policy.as_ref().map(|policy| policy.policy_ref.as_str()),
         supervisor_receipt_refs: shutdown.supervisor_receipt_refs,
         run: shutdown.run,
+    })
+}
+
+fn tick_service_run(
+    state_root: &crate::node_state::DirectoryRoot,
+    input: &super::requests::ControlServeInput<'_>,
+    startup_receipt_ref: &str,
+    service_lock_ref: &str,
+    wait: &dyn super::pacing::ServiceWaitPort,
+) -> crate::error::Result<ServiceRunParts> {
+    let stop_marker = admit_pacing(input)?;
+    let max_ticks = super::guards::validate_service_tick_limit(input.max_ticks)?;
+    let max_requests_per_tick = super::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
+    super::ticking::run_service_ticks(ServiceTickInput {
+        state_root,
+        topic: input.topic,
+        max_ticks: input.max_ticks,
+        tick_interval_ms: input.tick_interval_ms,
+        max_requests_per_tick: input.max_requests_per_tick,
+        tick_capacity: max_ticks,
+        event_capacity: max_ticks.saturating_mul(max_requests_per_tick),
+        startup_receipt_ref,
+        service_lock_ref,
+        stop_marker: stop_marker.as_ref(),
+        wait,
     })
 }
 
@@ -120,11 +149,14 @@ pub(super) struct ServiceTickInput<'a> {
     pub(super) state_root: &'a crate::node_state::DirectoryRoot,
     pub(super) topic: &'a str,
     pub(super) max_ticks: u64,
+    pub(super) tick_interval_ms: u64,
     pub(super) max_requests_per_tick: u64,
     pub(super) tick_capacity: usize,
     pub(super) event_capacity: usize,
     pub(super) startup_receipt_ref: &'a str,
     pub(super) service_lock_ref: &'a str,
+    pub(super) stop_marker: Option<&'a crate::node_state::RelativePath>,
+    pub(super) wait: &'a dyn super::pacing::ServiceWaitPort,
 }
 
 pub(super) struct ServiceRunParts {
@@ -135,6 +167,8 @@ pub(super) struct ServiceRunParts {
     pub(super) diagnostics: Vec<String>,
     pub(super) ticks: u64,
     pub(super) has_stopped: bool,
+    /// Envelopes whose delivery failed on the most recent tick.
+    pub(super) undelivered_ingress_refs: Vec<String>,
 }
 
 pub(super) struct ShutdownDrainInput<'a> {
@@ -156,6 +190,7 @@ pub(super) struct FinishServiceInput<'a> {
     pub(super) state_root: &'a crate::node_state::DirectoryRoot,
     pub(super) topic: &'a str,
     pub(super) max_ticks: u64,
+    pub(super) tick_interval_ms: u64,
     pub(super) max_requests_per_tick: u64,
     pub(super) startup_receipt_ref: &'a str,
     pub(super) service_lock_ref: &'a str,

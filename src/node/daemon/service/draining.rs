@@ -44,17 +44,16 @@ pub(super) fn note_shutdown_drain(
 pub(super) fn finish_service_run(
     input: super::serving::FinishServiceInput<'_>,
 ) -> crate::error::Result<super::outcomes::ControlServe> {
-    let decision = if input.run.diagnostics.is_empty() {
-        "pass"
-    } else {
-        "deny"
-    };
+    // An orderly stop at the stop marker is recorded as a diagnostic but is not a denial.
+    let is_denied = input.run.diagnostics.iter().any(|diagnostic| diagnostic != super::ticking::STOP_MARKER_OBSERVED);
+    let decision = if is_denied { "deny" } else { "pass" };
     let receipt_value = super::services::service_run_receipt_value(&super::services::ServiceRunReceiptValueInput {
         decision,
         startup_receipt_ref: input.startup_receipt_ref,
         service_lock_ref: Some(input.service_lock_ref),
         topic: input.topic,
         max_ticks: input.max_ticks,
+        tick_interval_ms: input.tick_interval_ms,
         max_requests_per_tick: input.max_requests_per_tick,
         ticks: input.run.ticks,
         heartbeat_receipt_refs: &input.run.heartbeat_receipt_refs,
@@ -122,6 +121,7 @@ pub(super) fn denied_duplicate_service_run(
         service_lock_ref: Some(&service_lock_ref),
         topic: input.topic,
         max_ticks: input.max_ticks,
+        tick_interval_ms: input.tick_interval_ms,
         max_requests_per_tick: input.max_requests_per_tick,
         ticks: 0,
         heartbeat_receipt_refs: &[],

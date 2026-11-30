@@ -10,6 +10,15 @@ pub(super) const HEALTH_FILE: &str = "health-receipt.preserves";
 
 pub(super) const SHUTDOWN_FILE: &str = "shutdown-receipt.preserves";
 
+/// The latest denied unclean-run classification; a denial changes nothing else in the root.
+pub(super) const UNCLEAN_RUN_DENIAL_FILE: &str = "unclean-run-classification-denial.preserves";
+
+pub(super) const NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA: &str = "molten.node.unclean-run-classification.v1";
+
+/// Present when the root selects native service hosting, whose hosted services act outside the
+/// root.
+pub(super) const NATIVE_HOSTING_SELECTOR: &str = "service-host-startup";
+
 pub(super) const CONTROL_STATUS_FILE: &str = "status-control-receipt.preserves";
 
 pub(super) const CONTROL_STOP_FILE: &str = "stop-control-receipt.preserves";
@@ -54,6 +63,11 @@ pub const DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS: u64 = 1;
 
 pub const DEFAULT_CONTROL_SERVICE_TICKS: u64 = 1;
 
+/// Default wait between idle control-service ticks for direct CLI use.
+pub const DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS: u64 = 1_000;
+
+pub(super) const MAX_CONTROL_SERVICE_TICK_INTERVAL_MS: u64 = 60_000;
+
 pub const DEFAULT_CONTROL_LIVE_LISTENER_EVENTS: u64 = 1;
 
 pub const DEFAULT_CONTROL_LIVE_LISTENER_TIMEOUT_MS: u64 = 250;
@@ -79,6 +93,10 @@ const _: () = assert!(MAX_CONTROL_SERVICE_TICKS > 0);
 const _: () = assert!(DEFAULT_CONTROL_SERVICE_TICKS > 0);
 
 const _: () = assert!(DEFAULT_CONTROL_SERVICE_TICKS <= MAX_CONTROL_SERVICE_TICKS);
+
+const _: () = assert!(DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS > 0);
+
+const _: () = assert!(DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS <= MAX_CONTROL_SERVICE_TICK_INTERVAL_MS);
 
 const _: () = assert!(MAX_CONTROL_LIVE_LISTENER_EVENTS > 0);
 
