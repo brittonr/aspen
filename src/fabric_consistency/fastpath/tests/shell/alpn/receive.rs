@@ -26,7 +26,7 @@ async fn received(fast: &mut Fast) -> Option<Frame> {
     let undecodable = fast.undecodable();
     let wait = async {
         loop {
-            if let Some(frame) = fast.receive_frame() {
+            if let Some(frame) = fast.receive_frame().expect("a live ingress receives") {
                 return Some(frame);
             }
             if fast.undecodable() > undecodable {
@@ -49,7 +49,7 @@ async fn iroh_fast_path_receives_its_authenticated_sender_frame_over_loopback() 
     fast.send_frame(&sent).await.expect("acknowledged fast-path frame");
     assert_eq!(received(&mut fast).await, Some(sent));
     assert_eq!(fast.undecodable(), 0);
-    assert!(fast.receive_frame().is_none(), "one send delivers one frame");
+    assert!(fast.receive_frame().expect("a live ingress receives").is_none(), "one send delivers one frame");
 }
 
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]

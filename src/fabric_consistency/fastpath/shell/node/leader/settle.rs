@@ -9,6 +9,7 @@ type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type PathResult = molten_fastpath_core::acceleration::tether::PathResult;
 type Decision = molten_fastpath_core::quorate::StableViewDecision;
 type Observation = molten_fastpath_core::acceleration::muster::AckObservation;
+type FastOutcome = molten_fastpath_core::acceleration::helm::gauge::FastOutcome;
 
 impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter> super::FastPathNode<D, B, R> {
     /// Record one replica's acknowledgement. An acknowledgement of another view stays in the
@@ -48,6 +49,13 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         match (commit, decision) {
             (Some(commit), _) => self.commit_fast(request_ref, &bound, &result, commit.position),
             (None, Decision::Fallback(reason)) if is_complete => {
+                let is_conflict = reason == molten_fastpath_core::quorate::FallbackReason::Conflict;
+                let outcome = if is_conflict {
+                    FastOutcome::Conflict
+                } else {
+                    FastOutcome::Fallback
+                };
+                self.observe_attempt(request_ref, outcome);
                 self.count_fallback(super::FallbackClass::Attempt(reason));
                 self.end_attempt(request_ref);
             }
@@ -73,6 +81,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         let Ok(position) = u64::try_from(position) else {
             return self.set_fault(super::NodeFault::Ledger);
         };
+        self.observe_attempt(request_ref, FastOutcome::Committed);
         self.end_attempt(request_ref);
         if let Err(issue) = self.gate.record_fast_commit(&bound.identity) {
             return self.set_fault(super::NodeFault::Recovery(issue));
@@ -92,7 +101,9 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         let Some(waiter) = self.lead.as_mut().and_then(|lead| lead.waiting.remove(request_ref)) else {
             return;
         };
+        self.observe_attempt(request_ref, FastOutcome::Fallback);
         self.end_attempt(request_ref);
+        self.observe_path(request_ref, super::PathOutcome::Original);
         self.counters.original_commits = self.counters.original_commits.saturating_add(1);
         if waiter.is_original_only {
             let delivery = molten_fastpath_core::acceleration::tether::ExtensionDelivery {

@@ -23,12 +23,16 @@ pub trait ProposalBuffer {
     fn release(&mut self) -> Vec<super::QueuedProposal>;
 }
 
-/// The routing decision port; `HelmRouter` binds it to the routing profile.
+/// The routing decision port; `HelmRouter` binds it to the routing profile and its telemetry.
 pub trait FastPathRouter {
     fn route(
         &mut self,
         availability: molten_fastpath_core::acceleration::compose::PathAvailability,
     ) -> molten_fastpath_core::acceleration::helm::RouteDecision;
+
+    /// Measured telemetry at `tick` of the service's time port; a router that reads none ignores
+    /// it.
+    fn observe(&mut self, _tick: u64, _observations: &[molten_fastpath_core::acceleration::helm::gauge::Observation]) {}
 }
 
 /// The order-preserving buffer: proposals leave in exactly the order they entered.

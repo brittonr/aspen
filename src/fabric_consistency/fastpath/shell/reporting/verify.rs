@@ -5,7 +5,8 @@
 //! The verifier needs nothing but the directory: it re-derives every record ref from the bytes,
 //! the ledger ref from the record refs, binds every record to the one admission record, requires
 //! every non-claim, and re-checks each recovery record (resumed view ahead, distinct recovered
-//! operations within the envelope's recovery bound, the marker after the recovered set).
+//! operations within the envelope's recovery bound, the marker after the recovered set) and each
+//! rollback record (both refs present, the acceleration left disabled).
 
 use preserves::ValueImpl;
 
@@ -20,6 +21,7 @@ const MANIFEST_ARITY: usize = 5;
 const ENVELOPE_ARITY: usize = 3;
 const RECORD_ARITY: usize = 5;
 const RECOVERY_ARITY: usize = 6;
+const ROLLBACK_ARITY: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RunIssue {
@@ -32,6 +34,7 @@ pub enum RunIssue {
     RecordRefMismatch(usize),
     RecordUnreadable(usize),
     Recovery(usize, Issue),
+    Rollback(usize, Issue),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,6 +179,7 @@ impl RecordChecks {
             issues.push(RunIssue::NonClaimMissing(sequence));
         }
         issues.extend(self.recovery_issues(&fields[3])?.into_iter().map(|issue| RunIssue::Recovery(sequence, issue)));
+        issues.extend(rollback_issues(&fields[3])?.into_iter().map(|issue| RunIssue::Rollback(sequence, issue)));
         Ok(issues)
     }
 
@@ -207,6 +211,27 @@ impl RecordChecks {
         .flatten()
         .collect())
     }
+}
+
+/// The rollback record's own checks, re-derived from its canonical fields: a rollback that leaves
+/// the acceleration enabled, or names no posture or reason, does not verify.
+fn rollback_issues(payload: &Value) -> crate::error::Result<Vec<Issue>> {
+    let Some(fields) = payload.collect_simple_record("rollback", Some(ROLLBACK_ARITY)) else {
+        return Ok(Vec::new());
+    };
+    let fields: Vec<Value> = fields.iter().collect();
+    let posture_ref = super::codec::string_of(&fields[0], "rollback posture ref")?;
+    let reason_ref = super::codec::string_of(&fields[1], "rollback reason ref")?;
+    let disabled = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::symbol("disabled"))?;
+    let is_disabled = crate::preserves_rail::canonical_bytes((&fields[3]).into())? == disabled;
+    Ok([
+        posture_ref.trim().is_empty().then_some(Issue::EmptyField("rollback posture ref")),
+        reason_ref.trim().is_empty().then_some(Issue::EmptyField("rollback reason ref")),
+        (!is_disabled).then_some(Issue::RollbackEnables),
+    ]
+    .into_iter()
+    .flatten()
+    .collect())
 }
 
 /// The record's admission link: the `none` symbol, or `<some ref>`.

@@ -22,7 +22,7 @@ type Effect = crate::fabric_consistency::raft::ReplicaEffect;
 type State = crate::fabric_consistency::raft::ReplicaState;
 type Group = crate::fabric_consistency::Group;
 type Ports = crate::fabric_consistency::raft::ReplicaPortBundle<Quiet, Outbox, Quiet, Quiet, Quiet>;
-type Replica = crate::fabric_consistency::raft::ScopedLiveReplica<Ports>;
+pub(super) type Replica = crate::fabric_consistency::raft::ScopedLiveReplica<Ports>;
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
@@ -34,6 +34,8 @@ pub(super) type Service =
 pub(super) const LEADER: &str = "node-a";
 const MAX_ROUTING_ROUNDS: usize = 16;
 const INBOX_CAPACITY: usize = 1;
+/// The health and resource sampling interval of every service the tests start.
+pub(super) const SAMPLE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(1);
 
 /// A fresh node-state root whose storage namespace a test reads as often as it needs.
 pub(super) struct Storage {
@@ -71,6 +73,10 @@ fn group() -> Group {
 fn start_plan(group: &Group, bindings: Vec<String>) -> crate::fabric_consistency::raft::ReplicaStartPlan {
     let state = crate::fabric_consistency::raft::tests::started_state(group, LEADER);
     let timer_ref = state.active_election_timer_ref.clone();
+    let voters = state.membership.voter_count().expect("an admitted static voter count");
+    let production_admission_ref = crate::fabric_consistency::raft::production_admission_decision_for(voters)
+        .expect("production decision")
+        .receipt_ref;
     crate::fabric_consistency::raft::ReplicaStartPlan {
         state,
         service_id: group.service_id.clone(),
@@ -85,9 +91,7 @@ fn start_plan(group: &Group, bindings: Vec<String>) -> crate::fabric_consistency
         ],
         port_binding_refs: bindings,
         production_admitted: false,
-        production_admission_ref: crate::fabric_consistency::raft::production_admission_decision()
-            .expect("production decision")
-            .receipt_ref,
+        production_admission_ref,
     }
 }
 
@@ -132,7 +136,11 @@ pub(super) struct Cluster {
 impl Cluster {
     /// Start node A and elect it leader of the first term.
     pub(super) async fn elected() -> Self {
-        let group = group();
+        Self::elected_in(group()).await
+    }
+
+    /// Start node A of `group`, three or five static voters, and elect it leader of the first term.
+    pub(super) async fn elected_in(group: Group) -> Self {
         let bindings = (0..molten_raft_core::admission::REQUIRED_REPLICA_PORT_COUNT)
             .map(|index| super::test_ref(&format!("cluster-fabric-binding-{index}")))
             .collect();
@@ -246,17 +254,30 @@ pub(super) fn start(
     decision: &Decision,
     descriptor: Descriptor,
     replica: &Replica,
-    (storage, wire): (&Storage, &Recording),
+    bound: (&Storage, &Recording),
 ) -> Service {
-    let ports = crate::fabric_consistency::fastpath::shell::FastPathPorts {
+    let ports = ports(descriptor, bound, super::FixedRoute::fast(), std::time::Instant::now);
+    Service::start(decision, replica, ports).expect("fast-path service start")
+}
+
+/// The ports of a service on `storage` and the recorded `wire`, routed by `router`, whose time
+/// port reads `clock`.
+pub(super) fn ports<R>(
+    descriptor: Descriptor,
+    (storage, wire): (&Storage, &Recording),
+    router: R,
+    clock: fn() -> std::time::Instant,
+) -> crate::fabric_consistency::fastpath::shell::FastPathPorts<Recording, R, super::Fifo> {
+    crate::fabric_consistency::fastpath::shell::FastPathPorts {
         descriptor,
         service_profile_ref: super::test_ref("cluster-service-profile"),
         storage: storage.scope(),
         transport: wire.clone(),
-        router: super::FixedRoute::fast(),
+        router,
         buffer: super::Fifo::default(),
-    };
-    Service::start(decision, replica, ports).expect("fast-path service start")
+        clock,
+        sample_interval: SAMPLE_INTERVAL,
+    }
 }
 
 /// Submit `operation` through `service` and drive the service and the cluster until it resolves.

@@ -1,6 +1,8 @@
 //! One bounded turn of the fast-path service: client submissions, delivered frames, the base
 //! replica's new state, and every effect the node answers with, executed in order. Base proposals
-//! go to the replica exactly as the node releases them.
+//! go to the replica exactly as the node releases them. Each measured outcome reaches the routing
+//! port as its effect runs, and the turn ends with a health and resource sample when one is due,
+//! all stamped by the time port.
 
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type State = crate::fabric_consistency::raft::ReplicaState;
@@ -9,26 +11,34 @@ const MAX_EFFECT_ROUNDS: usize = 64;
 const MAX_FRAMES_PER_STEP: usize = 256;
 
 impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> super::FastPathService<T, R, B> {
-    /// One bounded turn of the service.
+    /// One bounded turn of the service. An error is a failed shell: its supervisor stops it and
+    /// the service carries on as the original path. The routing port first moves to the time
+    /// port's current tick, so every routing decision of the turn judges staleness at now.
     pub async fn step<P: super::BaseReplica>(&mut self, replica: &mut P) -> crate::error::Result<()> {
-        if self.active.is_none() {
-            self.observe_inactive(replica.base_state());
+        match self.active.as_mut() {
+            Some(active) => active.node.observe_telemetry(self.telemetry.tick(), &[]),
+            None => self.observe_inactive(replica.base_state()),
         }
         self.take_submissions(replica).await;
         match self.active.as_mut() {
             Some(active) => {
                 for _ in 0..MAX_FRAMES_PER_STEP {
-                    let Some(frame) = active.transport.receive_frame() else {
+                    let Some(frame) = active.transport.receive_frame()? else {
                         break;
                     };
                     active.node.on_frame(frame)?;
                 }
-                let observed = super::observe_base(replica.base_state(), active.node.observed_index());
+                let state = replica.base_state();
+                let observed = super::observe_base(state, active.node.observed_index());
                 active.node.observe_base(&observed)?;
+                self.base_index = state.commit_index;
+                self.base_term = state.current_term;
             }
             None => self.observe_inactive(replica.base_state()),
         }
-        self.run_effects(replica).await
+        self.run_effects(replica).await?;
+        self.feed_router();
+        Ok(())
     }
 
     async fn take_submissions<P: super::BaseReplica>(&mut self, replica: &mut P) {
@@ -40,11 +50,12 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
                 let _refused = submission.reply.send(Outcome::Denied);
                 continue;
             };
-            if self.replies.contains_key(&request_ref) {
+            if self.is_draining || self.replies.contains_key(&request_ref) {
                 let _refused = submission.reply.send(Outcome::Retryable);
                 continue;
             }
             self.replies.insert(request_ref.clone(), submission.reply);
+            self.telemetry.submitted(&request_ref);
             let super::FastPathOperation {
                 operation,
                 command,
@@ -78,15 +89,18 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             .log
             .iter()
             .filter(|entry| entry.index > self.base_index && entry.index <= state.commit_index)
+            .filter(|entry| self.replies.contains_key(&entry.request_ref))
             .map(|entry| entry.request_ref.clone())
             .collect();
         for request_ref in committed {
+            let _measured = self.telemetry.committed_original(&request_ref);
             self.resolve(&request_ref, Outcome::Committed);
         }
         self.base_index = self.base_index.max(state.commit_index);
         if state.current_term > self.base_term {
             self.base_term = state.current_term;
-            for (_, reply) in std::mem::take(&mut self.replies) {
+            for (request_ref, reply) in std::mem::take(&mut self.replies) {
+                self.telemetry.forget(&request_ref);
                 let _uncertain = reply.send(Outcome::Uncertain);
             }
         }
@@ -96,13 +110,43 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         for _ in 0..MAX_EFFECT_ROUNDS {
             let effects = self.active.as_mut().map(|active| active.node.drain_effects()).unwrap_or_default();
             if effects.is_empty() {
-                return Ok(());
+                break;
             }
             for effect in effects {
                 self.execute(effect, replica).await?;
             }
         }
         Ok(())
+    }
+
+    /// Hand the routing port a health and resource sample when one is due: healthy while no fault
+    /// stopped fast attempts and the proposer promise holds, and the in-flight count capped at its
+    /// bound.
+    // r[impl molten.consensus.fast_path_acceleration.adaptive_policy]
+    fn feed_router(&mut self) {
+        let Some(active) = self.active.as_mut() else {
+            return;
+        };
+        let node = &active.node;
+        let is_healthy = node.fault().is_none() && !node.is_order_broken();
+        let bound = node.config().resources.max_inflight_fast_attempts;
+        let inflight = super::capped_inflight(node.inflight_attempts(), bound);
+        let observations = self.telemetry.sample(is_healthy, inflight, bound);
+        if !observations.is_empty() {
+            active.node.observe_telemetry(self.telemetry.tick(), &observations);
+        }
+    }
+
+    /// Hand the routing port one measured outcome of the leader as soon as it is observed.
+    // r[impl molten.consensus.fast_path_acceleration.adaptive_policy]
+    fn route_measured(&mut self, observation: &super::PathObservation) {
+        let Some(measured) = self.telemetry.observe_path(observation) else {
+            return;
+        };
+        let tick = self.telemetry.tick();
+        if let Some(active) = self.active.as_mut() {
+            active.node.observe_telemetry(tick, &[measured]);
+        }
     }
 
     async fn execute<P: super::BaseReplica>(
@@ -131,6 +175,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             super::NodeEffect::Evidence(payload) => {
                 self.ledger.append(*payload)?;
             }
+            super::NodeEffect::Observed(observation) => self.route_measured(&observation),
         }
         Ok(())
     }

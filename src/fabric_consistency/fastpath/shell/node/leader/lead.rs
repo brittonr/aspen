@@ -13,6 +13,7 @@ type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Delivery = molten_fastpath_core::acceleration::tether::ExtensionDelivery;
 type Acceptance = molten_fastpath_core::acceleration::accept::Acceptance;
 type Message = super::super::FastPathMessage;
+type Purpose = molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose;
 
 /// One accepted command between its acceptance and its base `Propose`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +29,7 @@ pub struct QueuedProposal {
 pub(super) struct Attempt {
     pub(super) collector: Collector,
     pub(super) acknowledged: usize,
+    pub(super) purpose: Purpose,
 }
 
 pub(super) struct Waiter {
@@ -256,9 +258,13 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             return self.count_fallback(super::FallbackClass::Attempt(reason));
         };
         let availability = self.availability();
-        if self.fault.is_some() || !self.router.route(availability).attempts_fast_path() {
+        let route = self.fault.is_none().then(|| self.router.route(availability));
+        self.last_route = route.or(self.last_route);
+        let Some(route) = route.filter(molten_fastpath_core::acceleration::helm::RouteDecision::attempts_fast_path)
+        else {
             return self.count_fallback(super::FallbackClass::RoutedOriginalOnly);
-        }
+        };
+        let purpose = super::attempt_purpose(&route);
         let inflight = self.lead.as_ref().map_or(0, |lead| lead.attempts.len());
         let is_within_bound =
             usize::try_from(self.config.resources.max_inflight_fast_attempts).is_ok_and(|bound| inflight < bound);
@@ -285,6 +291,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             lead.attempts.insert(queued.request_ref.clone(), Attempt {
                 collector,
                 acknowledged,
+                purpose,
             });
         }
         self.decide_attempt(&queued.request_ref);
