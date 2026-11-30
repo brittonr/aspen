@@ -1,10 +1,18 @@
-# Operator decision 5 as amended (2026-11-29): the declared production environment for
-# `live-raft-static-v1`. Three static voters, each an isolated Cloud Hypervisor guest on its own
-# physical host and routed /24 VM subnet; the subnets reach each other over static host routes
-# across the one 192.168.1.0/24 LAN, with no NAT. A policy for this environment binds
-# `failure_model_ref` to the `blake3:` of this declaration's canonical JSON; the policy check
-# recomputes it. Declaring the environment admits nothing: the registration still lists no policy,
-# and no policy admits without a signed operator approval.
+# Operator decision 5 as amended (2026-11-29, amended again 2026-11-30 at R3): the declared
+# production environment for `live-raft-static-v1`. Three static voters, each an isolated Cloud
+# Hypervisor guest on its own physical host and routed /24 VM subnet; the subnets reach each other
+# over static host routes across the one 192.168.1.0/24 LAN, with no NAT. A policy for this
+# environment binds `failure_model_ref` to the `blake3:` of this declaration's canonical JSON; the
+# policy check recomputes it. Declaring the environment admits nothing: the registration still
+# lists no policy, and no policy admits without a signed operator approval.
+#
+# The 2026-11-30 amendment records the deployed cohort (onix-core `molten-raft-cohort.json`): the
+# guest addresses are `.21`, the guest images live on ext4 NVMe (britton-desktop, aspen1) and on
+# ZFS zroot (aspen3), and the controller is the operator's account holding RAM copies of the
+# client key and the coordination operator key. The RTT bound was raised after the first idle
+# measurement (2026-11-30T21:36Z, 600 pings per ordered member pair): p99 0.73-7.20 ms, the pairs
+# with molten-vm-bd1 at 6.8-7.2 ms; max 60.3 ms (molten-vm-a3-1 to molten-vm-bd1) and 54.9 ms
+# (molten-vm-a1-1 to molten-vm-bd1). The method still requires a measurement under campaign load.
 let Declaration = import "../declaration.ncl" in
 let Guest = {
   hypervisor = "cloud-hypervisor",
@@ -24,37 +32,37 @@ in
     {
       member = "molten-vm-bd1",
       node_id = "node:molten-vm-bd1",
-      address = "172.16.0.10",
+      address = "172.16.0.21",
       vm_subnet = "172.16.0.0/24",
       physical_host = "britton-desktop",
       physical_address = "192.168.1.252",
       physical_interface = "enp13s0",
-      hardware = "guest on Ryzen 9 9950X3D workstation; virtio-blk backed by ZFS datapool",
-      co_tenancy = ["operator-workstation", "underclass-gateway", "campaign-controller"],
+      hardware = "guest on Ryzen 9 9950X3D workstation; virtio-blk image on ext4 NVMe",
+      co_tenancy = ["operator-workstation", "underclass-gateway", "campaign-controller", "agent-swarm"],
     }
     & Guest,
     {
       member = "molten-vm-a1-1",
       node_id = "node:molten-vm-a1-1",
-      address = "172.16.1.10",
+      address = "172.16.1.21",
       vm_subnet = "172.16.1.0/24",
       physical_host = "aspen1",
       physical_address = "192.168.1.239",
       physical_interface = "enp191s0",
-      hardware = "guest on Ryzen AI MAX+ 395",
-      co_tenancy = ["buildbot", "radicle-ci", "swarm-news"],
+      hardware = "guest on Ryzen AI MAX+ 395; virtio-blk image on ext4 NVMe",
+      co_tenancy = ["buildbot", "radicle-ci", "swarm-news", "agent-swarm"],
     }
     & Guest,
     {
       member = "molten-vm-a3-1",
       node_id = "node:molten-vm-a3-1",
-      address = "172.16.2.10",
+      address = "172.16.2.21",
       vm_subnet = "172.16.2.0/24",
       physical_host = "aspen3",
       physical_address = "192.168.1.132",
       physical_interface = "eth0",
-      hardware = "guest on Ryzen AI MAX+ 395 laptop; virtio-blk backed by ZFS zroot; wired USB ethernet only",
-      co_tenancy = ["interactive-agent", "laptop"],
+      hardware = "guest on Ryzen AI MAX+ 395 laptop; virtio-blk image on ZFS zroot, sync=standard; wired USB ethernet only",
+      co_tenancy = ["interactive-agent", "laptop", "agent-swarm"],
     }
     & Guest,
   ],
@@ -65,12 +73,12 @@ in
     nat = "none",
     membership = "static-voters",
     controller = "britton-desktop",
-    controller_access = "separate system user on the britton-desktop host holding only the client key; keeps public TCP to every guest during subnet partitions",
+    controller_access = "operator account on the britton-desktop host holding RAM-only copies of the client key and the coordination operator key for the campaign; keeps public TCP to every guest during subnet partitions",
     excluded_links = ["wan", "tailnet", "usb4", "aspen1-thunderbolt-10.10.10.0/24", "aspen3-wlan0", "vm-bridges-to-other-guests"],
   },
   rtt_bound = {
-    p99_ms = 5,
-    max_ms = 50,
+    p99_ms = 10,
+    max_ms = 100,
     method = [
       "ping -c 600 -i 0.1 <peer guest> from inside each guest, per ordered member pair, idle and under campaign load",
       "ip -4 route get <peer guest> on each guest and physical host shows the declared static route via the owner's LAN address",
@@ -83,12 +91,12 @@ in
     usage = "grant and approval windows only; Raft timing uses ticks; grants are backdated 60 s for skew",
   },
   failure_model = {
-    process-crash-and-restart = "the Molten service inside a guest is SIGKILLed or stopped cleanly and restarts from that guest's durable state",
-    vm-power-loss = "the Cloud Hypervisor process of a guest is killed; only writes the guest saw flushed survive, and the guest restarts from them",
-    vm-reboot = "a guest reboots cleanly or by reset and recovers from its own durable state",
+    process-crash-and-restart = "molten-coordination.service inside a guest is SIGKILLed or stopped cleanly and restarts from that guest's durable state; the node daemon molten.service restarts after an unclean stop only through its receipted classification (uncleanRestart = classify), and otherwise only after an operator classifies the interrupted run",
+    vm-power-loss = "the Cloud Hypervisor process of a guest is killed; only writes the guest saw flushed survive and the guest boots from them; its node daemon classifies the interrupted run and restarts automatically only when no control work, open job or adapter with unknown effects was pending, otherwise an operator classifies it before coordination recovers",
+    vm-reboot = "a guest reboots cleanly and recovers from its own durable state; a reset without a clean shutdown is vm-power-loss",
     subnet-partition = "traffic between VM subnets is cut, symmetric or one-way, at a host's forwarding path and healed within the campaign bound; no message forgery",
-    durable-virtio-blk = "each guest's state lives on a virtio-blk disk whose cache mode honours guest flushes, backed by host storage with sync enabled",
-    physical-host-failure = "covered only as VM power loss of that host's one guest: one voter per host, flushes reach sync-enabled host storage, and the host's other duties are not cohort state; physical disk loss stays out of model",
+    durable-virtio-blk = "each guest's state lives on a virtio-blk disk whose cache mode honours guest flushes; ext4 on NVMe (britton-desktop, aspen1) and ZFS with sync=standard (aspen3) both honour fsync",
+    physical-host-failure = "covered only as VM power loss of that host's one guest, with the same node daemon classification or operator step: one voter per host, flushes reach host storage that honours fsync, and the host's other duties are not cohort state; physical disk loss stays out of model",
     no-byzantine = "every guest runs the admitted binding under its source trust and keys are honest",
     non-adversarial-clocks = "guest clocks within 1 s of each other",
     minority-loss-tolerance = "loss of 1 of 3 voters",
@@ -115,8 +123,13 @@ in
     "no-disk-loss-recovery",
     "physical-host-failure-evidenced-only-as-vm-power-loss",
     "coordination-operator-key-held-by-members",
+    "controller-holds-coordination-operator-key-during-campaigns",
     "co-tenant-physical-hosts",
     "admission-scoped-to-onix-home-lan-3vm-v1-only",
     "collaboration-scope-and-fast-path-stay-denied",
+    "bounded-resources-covers-the-coordination-unit-only",
+    "register-workload-runs-start-from-an-operator-wiped-cohort",
+    "stale-epoch-replay-across-cohort-incarnations-not-covered",
+    "node-daemon-unclean-restart-only-when-classified",
   ],
 } | Declaration.Declaration
