@@ -5382,6 +5382,43 @@
                     fi
                   done < "$TMPDIR/routing-cases.txt"
 
+                  # Benchmark profiles are loopback, environment-unbound non-claims whose thresholds
+                  # stay unaccepted (H1, H3). The Rust harness mirror (fastpath/bench/profile.rs)
+                  # uses exactly these workloads, and every negative benchmark case fails while both
+                  # unmodified controls pass.
+                  # r[verify molten.consensus.fast_path_acceleration.production_admission]
+                  # r[verify molten.consensus.fast_path_acceleration.nonclaims]
+                  benchmark=config/consensus-fastpath/benchmark-profile.ncl
+                  negative_benchmark=config/consensus-fastpath/benchmark-negative.ncl
+                  expected_negative_benchmark_cases=40
+                  nickel typecheck "$benchmark"
+                  nickel export --format json "$benchmark" > "$TMPDIR/benchmark.json"
+                  jq -e '[.[]] | length == 1 and all(
+                    .environment.kind == "loopback"
+                    and .environment.binding == "unbound"
+                    and .environment.environment_ref == "loopback-experimental-v1"
+                    and .claim == "non-claim"
+                    and .thresholds.status == "unaccepted"
+                    and .replica_count == 3
+                    and .fault_schedule == "minority-partition"
+                    and .arms.adaptive.tick_micros == 1000
+                  )' "$TMPDIR/benchmark.json"
+                  jq -e '.loopback_smoke.workload == {"latency_operations": 4, "batch_operations": 4, "hot_key_every": 2}
+                    and .loopback_smoke.warmup_operations == 1
+                    and .loopback_smoke.duration.max_arm_seconds == 120' "$TMPDIR/benchmark.json"
+                  jq -e '.adaptive_loopback.identity.routing_id == "adaptive-loopback-routing-v1"' "$TMPDIR/routing.json"
+                  nickel export --format json "$negative_benchmark" --field control > "$TMPDIR/benchmark-control.json"
+                  printf 'std.record.fields (import "%s/%s")\n' "$PWD" "$negative_benchmark" > "$TMPDIR/benchmark-cases.ncl"
+                  nickel export --format json "$TMPDIR/benchmark-cases.ncl" \
+                    | jq -r '.[] | select(. != "control")' > "$TMPDIR/benchmark-cases.txt"
+                  test "$(wc -l < "$TMPDIR/benchmark-cases.txt")" = "$expected_negative_benchmark_cases"
+                  while read -r case; do
+                    if nickel export --format json "$negative_benchmark" --field "$case" > "$TMPDIR/negative.json" 2> "$TMPDIR/negative.stderr"; then
+                      echo "negative benchmark profile unexpectedly passed: $case" >&2
+                      exit 1
+                    fi
+                  done < "$TMPDIR/benchmark-cases.txt"
+
                   # The pure core reads no ambient time, files, or environment at all; the live shell
                   # takes its clock as an injected `fn() -> Instant` port, so outside its test-only
                   # `tests/` and `bench/` modules it never calls `Instant::now` or reads the system
@@ -6022,6 +6059,14 @@
                   fi
                   grep -Fxq 'nextest-profile-missing-member:ci:molten-core' "$out/planted-scope.txt"
                   grep -Fxq 'nextest-profile-missing-member:deterministic:molten-core' "$out/planted-scope.txt"
+                  # The fast-path aggregate suite (task 17) selects the fast-path kernel crate and
+                  # every `fastpath` module of `molten`, and the benchmark runs hold every thread.
+                  # r[verify molten.consensus.fast_path_acceleration.validation]
+                  cargo nextest show-config version --user-config-file none --profile fastpath > "$out/fastpath.txt"
+                  grep -A $profile_block_context '^\[profile.fastpath\]' .config/nextest.toml | grep '^default-filter = ' > "$out/fastpath-filter.txt"
+                  grep -Fxq "default-filter = 'package(molten-fastpath-core) | (package(molten) & test(/fastpath::/))'" "$out/fastpath-filter.txt"
+                  grep -A 3 'live_process::fastpath::bench::run::' .config/nextest.toml | grep -Fxq 'threads-required = "num-test-threads"'
+                  printf 'cargo nextest run --workspace --profile fastpath\n' > $out/fastpath-command.txt
                   printf 'nextest-profile-matrix decision=pass diagnostics=none\n' > $out/nextest-profile-matrix.txt
                   printf 'cargo nextest run --profile ci\n' > $out/ci-command.txt
                   printf 'cargo nextest run --profile deterministic\n' > $out/deterministic-command.txt

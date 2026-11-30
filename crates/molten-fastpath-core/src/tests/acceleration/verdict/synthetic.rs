@@ -63,6 +63,8 @@ fn benchmark() -> crate::acceleration::verdict::BenchmarkDecision {
         thresholds_ref: THRESHOLDS.to_owned(),
         non_regression: crate::acceleration::verdict::ThresholdOutcome::Met,
         benefit: crate::acceleration::verdict::ThresholdOutcome::Met,
+        thresholds: crate::acceleration::ledger::ThresholdStatus::Accepted,
+        environment: crate::acceleration::ledger::BenchmarkEnvironment::RttBound,
     }
 }
 

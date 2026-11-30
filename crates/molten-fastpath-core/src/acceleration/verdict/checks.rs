@@ -69,6 +69,10 @@ pub(super) fn benchmark_issues(
         is_out_of_scope.then_some(Issue::BenchmarkOutOfScope),
         (verdict.non_regression != super::ThresholdOutcome::Met).then_some(Issue::BenchmarkRegression),
         (verdict.benefit != super::ThresholdOutcome::Met).then_some(Issue::BenchmarkNoBenefit),
+        (verdict.thresholds != crate::acceleration::ledger::ThresholdStatus::Accepted)
+            .then_some(Issue::BenchmarkThresholdsUnaccepted),
+        (verdict.environment == crate::acceleration::ledger::BenchmarkEnvironment::Loopback)
+            .then_some(Issue::BenchmarkLoopback),
     ]
     .into_iter()
     .flatten()

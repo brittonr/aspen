@@ -99,10 +99,12 @@ fn inconsistent_aggregate_windows_reject() {
 #[test]
 fn unbaselined_benchmarks_and_enabling_rollbacks_reject() {
     let mut unbaselined = super::fixtures::benchmark();
-    unbaselined.arms.remove(&crate::acceleration::ledger::BenchmarkArm::AccelerationDisabled);
+    unbaselined
+        .runs
+        .retain(|run| run.arm != crate::acceleration::ledger::BenchmarkArm::AccelerationDisabled);
     assert_rejects(Payload::Benchmark(unbaselined), Issue::BaselineMissing);
     let mut unmeasured = super::fixtures::benchmark();
-    unmeasured.arms.remove(&crate::acceleration::ledger::BenchmarkArm::Adaptive);
+    unmeasured.runs.retain(|run| run.arm != crate::acceleration::ledger::BenchmarkArm::Adaptive);
     unmeasured.verdict = crate::acceleration::ledger::BenchmarkVerdict::Benefit;
     assert_rejects(Payload::Benchmark(unmeasured), Issue::AccelerationArmMissing);
     let mut unthresholded = super::fixtures::benchmark();

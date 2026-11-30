@@ -2,7 +2,8 @@
 //! binds every field it records, a fast-commit range stays one bounded record, and each malformed
 //! payload is rejected offline.
 
-mod fixtures;
+pub(super) mod fixtures;
+mod measure;
 mod rejections;
 
 type Material = crate::acceleration::ledger::Material;

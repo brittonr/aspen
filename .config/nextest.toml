@@ -31,6 +31,21 @@ slow-timeout = { period = "60s", terminate-after = 4, grace-period = "10s" }
 filter = 'package(molten) & test(/fabric_consistency::raft::live_process::quintet::/)'
 slow-timeout = { period = "60s", terminate-after = 3, grace-period = "10s" }
 
+# Reviewed budget for the loopback benchmark runs: four arms, each a fresh three-process cluster.
+# They hold every test thread, so nothing else runs beside them and skews their diagnostic numbers.
+[[profile.default.overrides]]
+filter = 'package(molten) & test(/fabric_consistency::raft::live_process::fastpath::bench::run::/)'
+threads-required = "num-test-threads"
+slow-timeout = { period = "60s", terminate-after = 8, grace-period = "10s" }
+
+# Reviewed budget for the supervised fast-path loopback suite: three or five replica processes,
+# each with the fast-path service beside it, over real Iroh and Redb. A scenario that SIGKILLs a
+# voter waits out one 10 s transport timeout on every later base send round to it, and the
+# restart scenarios run two process generations. One scenario per test, no retry.
+[[profile.default.overrides]]
+filter = 'package(molten) & test(/fabric_consistency::raft::live_process::fastpath::/)'
+slow-timeout = { period = "60s", terminate-after = 5, grace-period = "10s" }
+
 # The CI and deterministic aggregates select every workspace member through `all()`, so a new
 # kernel joins them without an edit; `scripts/ci-coverage.py nextest-scope` (run by the
 # `nextest-config` and `ci-coverage-audit` flake checks) evaluates each filter per member and
@@ -112,3 +127,16 @@ inherits = "ci"
 default-filter = 'package(molten) & test(/dogfood|soak|release/)'
 global-timeout = "60m"
 junit = { path = "junit.xml", report-name = "molten-dogfood-soak", store-failure-output = true, store-success-output = false }
+
+# The consensus fast-path aggregate suite (add-consensus-fast-path-acceleration task 17): every
+# positive and negative suite of the pure kernels in `molten-fastpath-core` (descriptors, base
+# ordering prerequisites, conflict contract, dual-path identity, recovery, adaptive policy,
+# evidence, non-claims, production-admission denial) and every `fastpath` module of `molten`: the
+# shell and its ports, rollback and operator status, the deterministic simulation, the
+# distinct-process live failure tests, and the loopback benchmark smoke run. Zero retries.
+[profile.fastpath]
+inherits = "default"
+default-filter = 'package(molten-fastpath-core) | (package(molten) & test(/fastpath::/))'
+test-threads = 4
+global-timeout = "45m"
+junit = { path = "junit.xml", report-name = "molten-fastpath", store-failure-output = true, store-success-output = false }

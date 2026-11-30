@@ -11,10 +11,16 @@ pub enum EvidenceIssue {
     BaselineMissing,
     /// A benefit verdict without a measured acceleration arm.
     AccelerationArmMissing,
+    /// A benchmark record claims a benefit or non-regression instead of staying a non-claim.
+    BenchmarkClaimed,
     CommitCountOutOfRange,
     CommitRangeInverted,
     DuplicateRecoveredOperation,
+    /// A benchmark record measures one arm twice.
+    DuplicateArm,
     EmptyField(&'static str),
+    /// A benchmark record binds an environment or names an RTT-bound one; none is declared (H1).
+    EnvironmentBound,
     EmptyTally,
     EpochRegressed,
     LatencyInverted,
@@ -25,6 +31,8 @@ pub enum EvidenceIssue {
     ResourceOverEnvelope,
     /// A rollback that does not leave the acceleration disabled.
     RollbackEnables,
+    /// A benchmark record names an accepted threshold set; no operator accepted one (H3).
+    ThresholdAccepted,
     ViewNotAhead,
     WindowInverted,
     ZeroCount,
@@ -40,10 +48,13 @@ impl core::fmt::Display for EvidenceIssue {
             Self::AdmissionLink => "admission-link",
             Self::AggregateInconsistent => "aggregate-inconsistent",
             Self::BaselineMissing => "baseline-missing",
+            Self::BenchmarkClaimed => "benchmark-claimed",
             Self::CommitCountOutOfRange => "commit-count-out-of-range",
             Self::CommitRangeInverted => "commit-range-inverted",
             Self::DuplicateRecoveredOperation => "duplicate-recovered-operation",
+            Self::DuplicateArm => "duplicate-arm",
             Self::EmptyTally => "empty-tally",
+            Self::EnvironmentBound => "environment-bound",
             Self::EpochRegressed => "epoch-regressed",
             Self::LatencyInverted => "latency-inverted",
             Self::MarkerPrecedesRecoveredSet => "marker-precedes-recovered-set",
@@ -51,6 +62,7 @@ impl core::fmt::Display for EvidenceIssue {
             Self::RecoverySetUnbounded => "recovery-set-unbounded",
             Self::ResourceOverEnvelope => "resource-over-envelope",
             Self::RollbackEnables => "rollback-enables",
+            Self::ThresholdAccepted => "threshold-accepted",
             Self::ViewNotAhead => "view-not-ahead",
             Self::WindowInverted => "window-inverted",
             Self::ZeroCount => "zero-count",
@@ -120,7 +132,7 @@ fn payload_issues(
         super::EvidencePayload::AggregateHealth(window) => {
             window_issues(window, resources).into_iter().flatten().collect()
         }
-        super::EvidencePayload::Benchmark(benchmark) => benchmark_issues(benchmark).into_iter().flatten().collect(),
+        super::EvidencePayload::Benchmark(benchmark) => super::measure::benchmark_issues(benchmark),
         super::EvidencePayload::Rollback(rollback) => rollback_issues(rollback).into_iter().flatten().collect(),
     }
 }
@@ -208,29 +220,6 @@ fn window_issues(
         is_overcounted.then_some(EvidenceIssue::AggregateInconsistent),
         is_latency_inverted.then_some(EvidenceIssue::LatencyInverted),
         is_over_envelope.then_some(EvidenceIssue::ResourceOverEnvelope),
-    ]
-}
-
-fn benchmark_issues(benchmark: &super::BenchmarkDecision) -> [Option<EvidenceIssue>; 5] {
-    let has_baseline = benchmark.arms.contains(&super::BenchmarkArm::Base)
-        && benchmark.arms.contains(&super::BenchmarkArm::AccelerationDisabled);
-    let has_acceleration_arm = benchmark.arms.contains(&super::BenchmarkArm::FixedAttempt)
-        || benchmark.arms.contains(&super::BenchmarkArm::Adaptive);
-    let is_unmeasured_benefit = benchmark.verdict == super::BenchmarkVerdict::Benefit && !has_acceleration_arm;
-    [
-        benchmark
-            .benchmark_profile_ref
-            .trim()
-            .is_empty()
-            .then_some(EvidenceIssue::EmptyField("benchmark profile ref")),
-        benchmark
-            .thresholds_ref
-            .trim()
-            .is_empty()
-            .then_some(EvidenceIssue::EmptyField("benchmark thresholds ref")),
-        benchmark.run_ref.trim().is_empty().then_some(EvidenceIssue::EmptyField("benchmark run ref")),
-        (!has_baseline).then_some(EvidenceIssue::BaselineMissing),
-        is_unmeasured_benefit.then_some(EvidenceIssue::AccelerationArmMissing),
     ]
 }
 

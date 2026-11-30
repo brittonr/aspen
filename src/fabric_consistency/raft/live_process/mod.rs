@@ -13,6 +13,13 @@ mod receipt;
 mod recovered;
 
 mod quintet;
+// The supervised fast path's distinct-process suite exists only where the experimental loopback
+// harness selection of operator decision D1 compiles. Its files carry no traceability markers: the
+// inherited-debt guard does not follow a module declared inside a macro invocation, so markers
+// there would count as uncompiled.
+molten_fastpath_core::with_loopback_harness! {
+    mod fastpath;
+}
 use receipt::*;
 
 /// The voter count of the three-voter (`live-raft-static-v1`) distinct-process harness.

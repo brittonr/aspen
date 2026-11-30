@@ -19,13 +19,13 @@
 ## Phase 4: Adaptive routing and evidence
 
 - [x] [serial] Define typed Nickel routing profiles with named observation windows, attempt/probe bounds, resource thresholds, topology inputs, conflict observations, and backoff behavior; implement a pure decision core and thin telemetry shell. r[molten.consensus.fast_path_acceleration.adaptive_policy]
-- [ ] [parallel] Emit bounded profile/group admission, fast-commit range, fallback, recovery, view/epoch, aggregate health/resource, and benchmark evidence without per-message authority receipts. r[molten.consensus.fast_path_acceleration.evidence]
+- [x] [parallel] Emit bounded profile/group admission, fast-commit range, fallback, recovery, view/epoch, aggregate health/resource, and benchmark evidence without per-message authority receipts. r[molten.consensus.fast_path_acceleration.evidence]
 - [x] [parallel] Add operator status and dry-run enable/disable workflows that distinguish base-path health, fast-path health, three-node availability limits, current routing decision, recovery state, resource use, evidence refs, and non-claims. r[molten.consensus.fast_path_acceleration.evidence] r[molten.consensus.fast_path_acceleration.nonclaims]
 
 ## Phase 5: Simulation, live failure, and performance admission
 
 - [x] [serial] [depends:fabric-whole-system-simulation] Run the same acceleration core through deterministic simulation for conflict, fallback, mixed-view, leader-failure-after-reply, stale-conflict, partition, quorum loss, crash/restart, interrupted recovery, cascading recovery, resource exhaustion, cancellation, and drain schedules. r[molten.consensus.fast_path_acceleration.production_admission]
-- [ ] [depends:fast-path-acceleration-recovery] Add distinct-process live tests for fast/original convergence, original-only equivalence, partitions, proposer crash, durable restart, recovery markers, stale-epoch fencing, and three-node/five-node availability. r[molten.consensus.fast_path_acceleration.production_admission] r[molten.consensus.fast_path_acceleration.validation]
+- [x] [depends:fast-path-acceleration-recovery] Add distinct-process live tests for fast/original convergence, original-only equivalence, partitions, proposer crash, durable restart, recovery markers, stale-epoch fencing, and three-node/five-node availability. r[molten.consensus.fast_path_acceleration.production_admission] r[molten.consensus.fast_path_acceleration.validation]
 - [ ] [depends:fast-path-acceleration-live-tests] Add environment-scoped benchmarks comparing base, acceleration-disabled, fixed-attempt diagnostic, and adaptive profiles across latency, throughput, tail latency, CPU, memory, network, contention, locality, and failure recovery; record accepted thresholds in typed policy rather than code. r[molten.consensus.fast_path_acceleration.production_admission]
 - [ ] [depends:fast-path-acceleration-benchmarks] Add fail-closed production admission requiring the exact live base profile, model/simulation/live evidence, conflict-domain coverage, original-path non-regression, bounded recovery/resource impact, measured workload benefit, operator approval, and rollback posture. r[molten.consensus.fast_path_acceleration.production_admission]
 
@@ -264,3 +264,36 @@ Tests are in `operator/fastpath/tests{,/actions}`, plus `an_operator_disable_thr
     - the ambient-dependency guard, which `f76fb5d83` fixes;
     - one run of `live_reliability::publicfixtures::lost_acknowledged_writes_remain_acknowledged_before_empty_public_reads`, which completed `Info` instead of `Ok`. That test is untouched by this merge, and it then passed 30 of 30 isolated runs.
   - No `hegel_chunk_store_determinism` timeout occurred.
+
+## Verification (2026-11-30, slices G2 and H: live tests, benchmarks, aggregate suite)
+
+**Commits.** `b0de6346e` (distinct-process live tests) and `ea37ff8fb` (benchmarks, verdict input, aggregate suite), merged onto `575fb5fce`. The only conflict was the benchmark block in `flake.nix`, which this side lacked; both sides already carried the same ambient-dependency guard.
+
+**Task 14 (checked).** `fabric_consistency::raft::live_process::fastpath`, compiled only with the D1 loopback selection: 12 tests across three- and five-process loopback clusters. Each child is a `ScopedLiveReplica` over its own Redb root with `FastPathSupervisor`, the fast-path ALPN and its own fast-acceptance table, and the parent drives children through numbered command files with bounded, fail-closed waits on published canonical state.
+
+- Convergence, with a forged non-leader `Accept` and a swapped `Accept` pair refused.
+- Disabled-descriptor equivalence: base evidence and health hashes, log and answers equal an unshelled base run, with zero fast frames and no table.
+- Partition and heal; proposer crash with marker gating; durable restart with the tables kept (the commit survives) and with the followers' tables deleted (it is lost everywhere).
+- Stale-term, stale-epoch, foreign-group and non-leader frames refused.
+- Availability: with three nodes and one down there is no fast commit while the base keeps committing; with five nodes the fast path survives one loss and not two.
+- leviathan: three sequential runs 12/12 and one run beside the existing `live_process` suite 24/24, with no flakes.
+
+**Task 11 (checked).** The bounded ledger now also carries canonical benchmark records. The ledger and the offline verifier refuse a benchmark record that claims a benefit or non-regression, names an accepted threshold, or binds an environment, alongside the admission, fast-commit, fallback, recovery, view, aggregate and rollback records already listed above.
+
+**Task 15 (open).** Typed profiles `config/consensus-fastpath/benchmark-{contracts,profile,negative}.ncl` (40 negative cases in `checks.consensus-fastpath-model-profile`) and a harness at `raft::live_process::fastpath::bench` run the base, acceleration-disabled, fixed-attempt and adaptive arms on the loopback cluster and record latency p50/p99/max, throughput, CPU, peak memory, loopback network bytes, contention and partition-recovery time. Every record is loopback, environment-unbound and non-claim, with thresholds `unaccepted` and an inconclusive verdict. The smoke run is sized to the live node's 128-record uncompacted log; a longer run needs log compaction first. The benefit claim needs the RTT-bound environment (H1) and threshold acceptance needs the operator (H3).
+
+**Task 16 (open).** `verdict::benchmark_input` feeds the benchmark record into the production verdict. Unaccepted thresholds, a loopback benchmark, a missing operator approval (H3) and a missing base production receipt (H1) each deny with their own reason; only the synthetic pure-test cohort admits. Positive admission needs H1 and H3.
+
+**Task 17 (open).** The nextest profile `fastpath`, run with `--workspace`, aggregates every positive and negative fast-path suite (304 passed); `checks.nextest-config` reads it back. Its production-admission suite covers denial only until task 16 can admit.
+
+**Task 18 (open).** The gates below pass; sync and archive stay blocked on H1 and H3.
+
+**Non-claims.** Loopback distinct-process evidence is not cross-host or production evidence. Benchmark numbers are diagnostic only: no benefit, no accepted threshold, no production admission.
+
+**Traceability.** The live and benchmark suites are D1-gated: `raft::live_process::fastpath` is declared inside `with_loopback_harness!`, and the inherited-debt guard does not follow a module declared inside a macro invocation, so markers there count as uncompiled (the first rail on the merge reported nine such files). Their `r[verify ...]` markers were removed rather than raising the guard's zero baseline; the compiled shell and core tests keep the requirements' markers. Accepted-requirement counts are unchanged (3,248 requirements, 1,274 referenced, 779 covered, 2,469 uncovered).
+
+**Commands on the merged tree** (leviathan unless marked):
+
+- `cargo nextest run --workspace --profile fastpath`: 304 passed, two slow (the five-process availability test at 70 s and the proposer-crash test at 66 s).
+- `anix flake check -L --keep-going`: every check passed except `inherited-tracey-debt`, which reported the nine uncompiled marker files above; its `molten` nextest ran 4,887 tests, all passed, 43 skipped. After the marker removal, `anix build .#checks.x86_64-linux.inherited-tracey-debt` passes with `uncompiled_marker_files=0`.
+- Local: `cargo fmt --all --check` exits 0.

@@ -13,6 +13,9 @@
 //! `ConsensusEngineOperatorApproval`; the shell owns its canonical Preserves value and ref.
 
 mod checks;
+mod intake;
+
+pub use intake::benchmark_input;
 
 /// The one loopback environment the experimental acceleration profiles bind. It is never a
 /// declared production environment.
@@ -81,6 +84,10 @@ pub struct BenchmarkDecision {
     pub thresholds_ref: alloc::string::String,
     pub non_regression: ThresholdOutcome,
     pub benefit: ThresholdOutcome,
+    /// Whether an operator accepted `thresholds_ref` (H3); an unaccepted set never admits.
+    pub thresholds: crate::acceleration::ledger::ThresholdStatus,
+    /// Where the benchmark ran; a loopback run measures no declared environment (H1).
+    pub environment: crate::acceleration::ledger::BenchmarkEnvironment,
 }
 
 /// An operator's approval of one threshold policy for one exact acceleration descriptor, valid
@@ -147,6 +154,10 @@ pub enum ProductionIssue {
     BenchmarkOutOfScope,
     BenchmarkRegression,
     BenchmarkNoBenefit,
+    /// The benchmark was measured against a threshold set no operator accepted (H3).
+    BenchmarkThresholdsUnaccepted,
+    /// The benchmark ran on loopback, not in a declared RTT-bound environment (H1).
+    BenchmarkLoopback,
     RollbackUndeclared,
     RollbackMismatch,
     ApprovalMissing,
@@ -176,6 +187,8 @@ impl core::fmt::Display for ProductionIssue {
             Self::BenchmarkOutOfScope => "benchmark-out-of-scope",
             Self::BenchmarkRegression => "benchmark-regression",
             Self::BenchmarkNoBenefit => "benchmark-no-benefit",
+            Self::BenchmarkThresholdsUnaccepted => "benchmark-thresholds-unaccepted",
+            Self::BenchmarkLoopback => "benchmark-loopback",
             Self::RollbackUndeclared => "rollback-undeclared",
             Self::RollbackMismatch => "rollback-mismatch",
             Self::ApprovalMissing => "approval-missing",

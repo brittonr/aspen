@@ -6,7 +6,9 @@
 //! the ledger ref from the record refs, binds every record to the one admission record, requires
 //! every non-claim, and re-checks each recovery record (resumed view ahead, distinct recovered
 //! operations within the envelope's recovery bound, the marker after the recovered set) and each
-//! rollback record (both refs present, the acceleration left disabled).
+//! rollback record (both refs present, the acceleration left disabled), and each benchmark record
+//! (a loopback, environment-unbound, non-claim run against an unaccepted threshold set, with no
+//! benefit or non-regression verdict).
 
 use preserves::ValueImpl;
 
@@ -34,6 +36,7 @@ pub enum RunIssue {
     RecordRefMismatch(usize),
     RecordUnreadable(usize),
     Recovery(usize, Issue),
+    Benchmark(usize, Issue),
     Rollback(usize, Issue),
 }
 
@@ -180,6 +183,7 @@ impl RecordChecks {
         }
         issues.extend(self.recovery_issues(&fields[3])?.into_iter().map(|issue| RunIssue::Recovery(sequence, issue)));
         issues.extend(rollback_issues(&fields[3])?.into_iter().map(|issue| RunIssue::Rollback(sequence, issue)));
+        issues.extend(benchmark_issues(&fields[3])?.into_iter().map(|issue| RunIssue::Benchmark(sequence, issue)));
         Ok(issues)
     }
 
@@ -232,6 +236,36 @@ fn rollback_issues(payload: &Value) -> crate::error::Result<Vec<Issue>> {
     .into_iter()
     .flatten()
     .collect())
+}
+
+/// The benchmark record's labels, re-derived from its canonical fields: any label other than the
+/// loopback non-claim one (an inconclusive or regression verdict, `loopback`,
+/// `environment-unbound`, `non-claim`, `unaccepted`) does not verify.
+// r[impl molten.consensus.fast_path_acceleration.nonclaims]
+fn benchmark_issues(payload: &Value) -> crate::error::Result<Vec<Issue>> {
+    let Some(fields) = payload.collect_simple_record("benchmark", None) else {
+        return Ok(Vec::new());
+    };
+    let fields: Vec<Value> = fields.iter().collect();
+    let [_, _, _, _, verdict, environment, binding, claim, thresholds] = fields.as_slice() else {
+        return Err(crate::error::Failure::invalid_harness("benchmark record has the wrong arity"));
+    };
+    let is_claim =
+        is_symbol(verdict, "benefit")? || is_symbol(verdict, "non-regression")? || !is_symbol(claim, "non-claim")?;
+    let is_bound = !is_symbol(environment, "loopback")? || !is_symbol(binding, "environment-unbound")?;
+    Ok([
+        is_claim.then_some(Issue::BenchmarkClaimed),
+        (!is_symbol(thresholds, "unaccepted")?).then_some(Issue::ThresholdAccepted),
+        is_bound.then_some(Issue::EnvironmentBound),
+    ]
+    .into_iter()
+    .flatten()
+    .collect())
+}
+
+fn is_symbol(value: &Value, symbol: &'static str) -> crate::error::Result<bool> {
+    let expected = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::symbol(symbol))?;
+    Ok(crate::preserves_rail::canonical_bytes(value.into())? == expected)
 }
 
 /// The record's admission link: the `none` symbol, or `<some ref>`.

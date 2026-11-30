@@ -11,9 +11,21 @@
 
 mod canon;
 mod checks;
+mod measure;
 
 pub use canon::Material;
 pub use checks::EvidenceIssue;
+pub use measure::ArmRun;
+pub use measure::BenchmarkArm;
+pub use measure::BenchmarkClaim;
+pub use measure::BenchmarkDecision;
+pub use measure::BenchmarkEnvironment;
+pub use measure::BenchmarkVerdict;
+pub use measure::Contention;
+pub use measure::EnvironmentBinding;
+pub use measure::LatencyProfile;
+pub use measure::RunMetrics;
+pub use measure::ThresholdStatus;
 
 pub const EVIDENCE_SCHEMA: &str = "molten.consensus.fastpath-acceleration-evidence.v1";
 
@@ -165,33 +177,6 @@ pub struct AggregateWindow {
     pub base_latency: LatencySummary,
     pub availability: crate::acceleration::compose::PathAvailability,
     pub peaks: ResourcePeaks,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum BenchmarkArm {
-    Base,
-    AccelerationDisabled,
-    FixedAttempt,
-    Adaptive,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BenchmarkVerdict {
-    NonRegression,
-    Benefit,
-    Regression,
-    Inconclusive,
-}
-
-/// A benchmark decision against typed thresholds; it never proves performance outside the
-/// measured environment, which the record's non-claims keep explicit.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BenchmarkDecision {
-    pub benchmark_profile_ref: alloc::string::String,
-    pub thresholds_ref: alloc::string::String,
-    pub run_ref: alloc::string::String,
-    pub arms: alloc::collections::BTreeSet<BenchmarkArm>,
-    pub verdict: BenchmarkVerdict,
 }
 
 /// A rollback: the enablement posture moves to disabled under the descriptor's rollback posture.
