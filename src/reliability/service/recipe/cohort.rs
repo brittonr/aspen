@@ -38,6 +38,9 @@ pub struct Description {
     pub schema: String,
     pub run_id: String,
     pub extension_id: String,
+    /// BLAKE3 of the signed runtime binding's `binding.json` (`molten-nix-source-binding-v2`), the
+    /// ref each node's source admission reports. Those bytes name the build attestation by
+    /// `provenance_ref`, so the cohort pins the attestation without carrying it.
     pub source_binding_ref: String,
     pub workload: crate::live_reliability::profile::Register,
     pub tick_ms: u64,

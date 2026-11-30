@@ -72,14 +72,34 @@ rotate, or collect observation windows.
 }
 ```
 
-The selected trust file must name this exact output, its signer, binding, policy, and profile. It is authenticated startup evidence, not authority. A fixture signer or synthetic grant is not a supported operator configuration.
+The selected trust file must name this exact output, its signer, binding, policy, and profile. It is authenticated startup evidence, not authority. A fixture signer or synthetic grant is not a supported operator configuration. The module refuses a build attestation output as `package`.
+
+### Provenance: runtime binding and build attestation
+
+`packages.<system>.molten-startup-source-binding` is one hermetic derivation (`nix/startup-source-binding.nix`, producer profile `molten-nix-source-binding-v2`) with two outputs. The operator signs both with the source-signer key.
+
+- **Runtime binding (`out`, shipped to nodes).** `bin/`, `policy`, `profile`, the gate cohorts and receipts, `binding.json`, and `runtime-closure`: the measured listing of the candidate's runtime closure, the paths its binaries load. `binding.json` names the attestation only by `provenance_ref`, the BLAKE3 of the attestation's `build-closure` bytes. The derivation's `outputChecks` refuse a reference from `out` to the attestation or to a candidate or gate derivation, and `checks.<system>.startup-source-binding-runtime-closure` requires that `out`'s whole closure contains no `.drv`, equals its listing plus itself, and stays under the declared size bound.
+- **Build attestation (`attestation`, `packages.<system>.molten-startup-source-attestation`, never deployed).** The six measured build, compiler and runtime graphs, `build-closure` with a BLAKE3 NAR identity for every build input, `candidate.drv`, and `attestation.json`, which names the candidate, source, toolchain, policy and profile identities. Its closure is the whole build closure (about 78.5 GiB and 21,249 paths at 2026-11-30), so it stays on the build or approval host.
+
+Node startup verifies, by itself: the output signature by the selected key; `binding.json` against the trust selection; the retained policy, profile and runtime-closure bytes; the executing ELF bytes; the gate cohorts and the Octet receipt; that the output's signed Nix closure is exactly its runtime listing plus itself; and the NAR identity of every listed runtime path. It records `node-source-binding-validation-v2` with the producer profile and `provenance_ref`. It never reads the build closure. That the binary was built from the attested source, toolchain and closure is taken on the operator's signature; re-measuring the build closure on a node would only show that the node's copy of the build inputs is intact.
+
+The approval host checks the build provenance before it signs or approves:
+
+```sh
+molten source-binding verify-attestation \
+  --nix "$(command -v nix)" --public-key "$(cat source-signer.pub)" \
+  --runtime /nix/store/…-molten-node-source-binding-v2 \
+  --attestation /nix/store/…-molten-node-source-binding-v2-attestation \
+  --rebuild --out attestation-verification.preserves
+```
+
+It authenticates both outputs by the key, requires the runtime output's closure to be its listing, requires `provenance_ref` to name the attestation's `build-closure` bytes and the attestation's candidate to be the binding's, checks that both `bin/molten` copies are the bound executable, and NAR-measures every runtime and build path. `--rebuild` also rebuilds the candidate derivation (`nix build --rebuild`) and requires bit-identical outputs: the one check that does not rest on the signer. The `node-source-attestation-verification-v1` record it writes is approval evidence only; it grants no startup admission and no production authority.
 
 ### Packaged consumers without the module
 
 A downstream system that runs `molten` directly, such as an OnixOS service unit, needs the same inputs as the module:
 
-- **Executable.** Use `bin/molten` from the signed binding output. That is `packages.<system>.molten-startup-source-binding`, or, for a VM guest that cannot carry the full build closure, its runtime-only profile `packages.<system>.molten-guest-runtime-binding`. Startup measures `/proc/self/exe` and admits only the executable bytes the binding measured. `packages.<system>.molten` (`default`) is the candidate that the binding compiles and copies into its `bin/`. Pin the binding output, not the candidate, so that the executable and the trust file's `output` name one selected store path.
-  - `molten-guest-runtime-binding` is runtime-only. Its admission measures the node binary, its runtime cohort and the gate cohort, and omits the build and compiler closure. It therefore carries no build provenance and no production authority. Use it for VM guests and campaigns, and use `molten-startup-source-binding` wherever build provenance is required.
+- **Executable.** Use `bin/molten` from the signed runtime binding, `packages.<system>.molten-startup-source-binding`. The same output serves hosts and VM guests: its closure is the candidate runtime closure, not the build closure. Startup measures `/proc/self/exe` and admits only the executable bytes the binding measured. `packages.<system>.molten` (`default`) is the candidate that the binding compiles and copies into its `bin/`. Pin the binding output, not the candidate, so that the executable and the trust file's `output` name one selected store path. Never deploy the attestation output.
 - **Trust.** Install the operator-selected `source-gate-trust.json` (schema `molten-node-source-trust-v1`) in the initialized state root before `node run`. It names the absolute `nix` verifier, the exact binding output, the signer's public key, and the binding, policy and profile refs. The output must be signed by that key.
 - **Verifier.** The `nix` named in the trust file must support `nix-command` and the `blake3-hashes` feature.
 - **State root.** Pass an explicit absolute `--state-root` to every command: `node init` once with `--node-id`, then `node run`, `node serve` and `node stop`.
@@ -164,12 +184,13 @@ derivation, separately from the retained VM execution below.
 `nixosModules.molten-coordination` beside `nixosModules.molten` into a complete
 NixOS system with and without a production-admission selection. It refuses a
 partial selection, a missing cohort or seed, a seed given as a Nix path
-literal, a key directory outside `/run`, a second package, an invalid member
+literal, a key directory outside `/run`, a second package, a build attestation
+selected as the node package, an invalid member
 name and a disabled node service. It also checks the declared limits, the
 copied hardening, the unit dependencies and the daily timer.
 
 `checks.x86_64-linux.nixos-vm-molten-coordination` boots three VMs from one
-fixture cohort with the runtime-only guest binding, a build-local binding
+fixture cohort with the v2 runtime binding, a build-local binding
 signature and build-generated cohort keys (operator decision 4's disposable
 campaign material). Every member must reach a quorum-ready
 `reliability service status`. The test then renews one member's grant and

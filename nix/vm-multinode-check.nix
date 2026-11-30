@@ -6,8 +6,9 @@
 # listener actually receives. The check passes only when `molten test nixos-vm shard-run` derives a
 # pass from the canonical receipts (identity-bound node receipts, the A-to-B send and receive
 # receipts, child receipts) and `aggregate` admits that shard; no log or stdout text gates it.
-# `sourceBinding` is the runtime-only guest profile, so admission here is not full build
-# provenance, and the VM-local signer proves the startup mechanism, not operator independence.
+# `sourceBinding` is the v2 runtime binding: admission measures its runtime closure and records the
+# attestation's `provenance_ref`; the VM-local signer proves the startup mechanism, not operator
+# independence.
 let
   vmNode = name: {
     imports = [ (moltenVmNodeModule sourceBinding name) ];

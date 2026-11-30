@@ -1,3 +1,10 @@
+#[derive(Debug, clap::Subcommand)]
+pub(crate) enum Runtime {
+    Config {
+        #[arg(long)]
+        config: std::path::PathBuf,
+    },
+}
 
 #[cfg(test)]
 mod tests {

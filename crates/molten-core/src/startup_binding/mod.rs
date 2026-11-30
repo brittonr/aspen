@@ -1,16 +1,18 @@
 //! Exact-candidate admission. Authentication and byte measurement belong to the shell.
 
+pub mod attestation;
 mod lineage;
 // Facade for the internal `lineage` module.
 pub mod closure {
     pub use super::lineage::*;
 }
 
-pub const SCHEMA: &str = "molten-node-source-binding-v1";
-pub const PRODUCER_PROFILE: &str = "molten-nix-source-binding-v1";
-/// Guest profile: the retained closure is the runtime cohort only. It is not full build provenance.
+pub const SCHEMA: &str = "molten-node-source-binding-v2";
+/// The one admitted producer: a hermetic derivation whose runtime output ships to nodes and whose
+/// build attestation stays with the approval host. Every other producer, including the retired
+/// `molten-nix-source-binding-v1` and `molten-nix-guest-runtime-binding-v1`, is unsupported.
 // r[impl molten.startup_binding.guest_profile]
-pub const GUEST_RUNTIME_PRODUCER_PROFILE: &str = "molten-nix-guest-runtime-binding-v1";
+pub const PRODUCER_PROFILE: &str = "molten-nix-source-binding-v2";
 pub const REQUIRED_ROLES: [&str; 4] = [
     "primary-cohort",
     "library-cohort",
@@ -36,6 +38,8 @@ pub struct Binding {
     pub toolchain_ref: alloc::string::String,
     pub policy_ref: alloc::string::String,
     pub profile_ref: alloc::string::String,
+    /// BLAKE3 content ref of the attestation's `build-closure` bytes; never its store path.
+    pub provenance_ref: alloc::string::String,
     pub artifacts: alloc::vec::Vec<Artifact>,
 }
 
@@ -74,11 +78,12 @@ pub enum Issue {
 // r[impl molten.audit_f02.candidate_binding]
 // r[impl molten.audit_f02.real_evidence]
 // r[impl molten.startup_binding.refresh]
+// r[impl molten.startup_binding.runtime_profile]
 pub fn admit(binding: &Binding, selected: &Selection, observed: &Observation<'_>) -> Result<(), Issue> {
     if binding.schema != SCHEMA {
         return Err(Issue::UnsupportedSchema);
     }
-    if binding.producer_profile != PRODUCER_PROFILE && binding.producer_profile != GUEST_RUNTIME_PRODUCER_PROFILE {
+    if binding.producer_profile != PRODUCER_PROFILE {
         return Err(Issue::UnsupportedProducer);
     }
     validate_identities(binding, selected, observed)?;
@@ -108,6 +113,7 @@ fn validate_identities(binding: &Binding, selected: &Selection, observed: &Obser
         binding.toolchain_ref.as_str(),
         binding.policy_ref.as_str(),
         binding.profile_ref.as_str(),
+        binding.provenance_ref.as_str(),
         selected.binding_ref.as_str(),
         selected.policy_ref.as_str(),
         selected.profile_ref.as_str(),

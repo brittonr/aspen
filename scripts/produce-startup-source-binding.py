@@ -1,15 +1,27 @@
 #!/usr/bin/env python3
-"""Measure an executed Nix candidate and its retained gate cohort; never sign or self-trust."""
+"""Measure an executed Nix candidate and its retained gate cohort; never sign or self-trust.
+
+Writes two outputs of one hermetic derivation (`molten-nix-source-binding-v2`): the runtime binding
+`$out`, which nodes admit, and the build attestation `$attestation`, which the approval host keeps.
+`$out` names the attestation only by `provenance_ref`, the BLAKE3 of its `build-closure` bytes.
+"""
 import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
 
 MAX_FILES = 4096
 MAX_BYTES = 256 * 1024 * 1024
+MAX_PATHS = 65536
+ROLES = ["candidate-build", "candidate-compiler", "candidate-runtime", "gate-build", "gate-compiler", "gate-runtime"]
+RUNTIME_ROLES = ["candidate-runtime"]
+BUILD_SCHEMA = "molten-measured-build-closure-v1"
+RUNTIME_SCHEMA = "molten-measured-runtime-closure-v1"
+STORE_HASH = re.compile(rb"[0-9abcdfghijklmnpqrsvwxyz]{32,}")
 
 
 def digest_stream(feed):
@@ -68,29 +80,34 @@ def nar_ref(path):
     return digest_stream(feed)
 
 
-def measured_closure(graphs, output):
-    paths = set()
+def read_graphs(attrs_file):
+    """The six exportReferencesGraph closures, delivered as path-info JSON by structured attrs."""
+    attrs = json.loads(Path(attrs_file).read_text())
+    graphs = {}
+    for role in ROLES:
+        members = sorted({info["path"] for info in attrs[role]})
+        if not members or len(members) > MAX_PATHS:
+            raise RuntimeError(f"empty or unbounded {role} dependency graph")
+        if any(Path(path).parent != Path("/nix/store") for path in members):
+            raise RuntimeError("build graph contains a non-root store path")
+        graphs[role] = members
+    return graphs
+
+
+def write_closure(output, schema, file, roles, graphs, nar_refs):
+    """Writes each role's graph file and the measured union, as `closure::validate` re-reads them."""
     records = []
-    for role, graph in graphs:
-        members = set()
-        if graph.stat().st_size > 64 * 1024 * 1024:
-            raise RuntimeError("build graph byte bound exceeded")
-        for line in graph.read_text().splitlines():
-            if line.startswith("/nix/store/"):
-                path = Path(line)
-                if path.parent != Path("/nix/store"):
-                    raise RuntimeError("build graph contains a non-root store path")
-                members.add(path)
-        if not members:
-            raise RuntimeError(f"empty {role} dependency graph")
-        paths.update(members)
-        if len(paths) > 65536:
-            raise RuntimeError("build closure path bound exceeded")
-        shutil.copy2(graph, output.parent / (role + "-closure"))
-        records.append(dict(role=role, graph_ref=file_ref(graph), paths=[str(path) for path in sorted(members)]))
-    measured = [{"path": str(path), "nar_ref": nar_ref(path)} for path in sorted(paths)]
-    output.write_text(json.dumps({"schema": "molten-measured-build-closure-v1", "graphs": records, "paths": measured},
-                                sort_keys=True, separators=(",", ":")) + "\n")
+    union = set()
+    for role in roles:
+        graph = output / (role + "-closure")
+        graph.write_text("".join(path + "\n" for path in graphs[role]))
+        records.append(dict(role=role, graph_ref=file_ref(graph), paths=graphs[role]))
+        union.update(graphs[role])
+    measured = [{"path": path, "nar_ref": nar_refs[path]} for path in sorted(union)]
+    target = output / file
+    target.write_text(json.dumps({"schema": schema, "graphs": records, "paths": measured},
+                                 sort_keys=True, separators=(",", ":")) + "\n")
+    return file_ref(target)
 
 
 def copy_binaries(candidate, output):
@@ -117,10 +134,33 @@ def copy_binaries(candidate, output):
         shutil.copy2(member, output / "bin" / member.name)
 
 
+def require_runtime_references(output, attestation, graphs):
+    """Scans `$out` the way Nix scans references; every referenced input must be a listed runtime path.
+
+    This refuses a reference to the attestation, to any derivation or to any other build-time path
+    before Nix registers the output.
+    """
+    known = {Path(path).name[:32]: path for role in ROLES for path in graphs[role]}
+    known[Path(attestation).name[:32]] = attestation
+    listed = set(graphs["candidate-runtime"])
+    referenced = set()
+    for member in sorted(output.rglob("*")):
+        if member.is_file() and not member.is_symlink():
+            for run in STORE_HASH.finditer(member.read_bytes()):
+                text = run.group().decode("ascii")
+                referenced.update(known[text[i:i + 32]] for i in range(len(text) - 31) if text[i:i + 32] in known)
+    unlisted = sorted(referenced - listed)
+    if unlisted:
+        raise RuntimeError("runtime output references unlisted build paths: " + ", ".join(unlisted[:8]))
+
+
 def produce(args):
     output = Path(os.environ["out"])
+    attestation = Path(os.environ["attestation"])
+    attestation.mkdir(parents=True)
+    graphs = read_graphs(args.attrs)
+    nar_refs = {path: nar_ref(Path(path)) for path in sorted({path for role in ROLES for path in graphs[role]})}
     copy_binaries(args.candidate, output)
-    executable = output / "bin/molten"
     shutil.copytree(args.gates / "primary", output / "primary", symlinks=True)
     shutil.copytree(args.gates / "library", output / "library", symlinks=True)
     artifacts = []
@@ -130,25 +170,27 @@ def produce(args):
                        ("remediation-receipt", "remediation-plan.preserves")]:
         shutil.copy2(args.gates / name, output / name)
         artifacts.append({"role": role, "content_ref": file_ref(output / name)})
-    graphs = [("candidate-build", args.closure), ("candidate-compiler", args.compiler_closure),
-              ("candidate-runtime", args.runtime_closure), ("gate-build", args.gate_closure),
-              ("gate-compiler", args.gate_compiler_closure), ("gate-runtime", args.gate_runtime_closure)]
-    measured_closure(graphs, output / "build-closure")
-    shutil.copy2(args.derivation, output / "candidate.drv")
     shutil.copy2(args.policy, output / "policy")
     shutil.copy2(args.profile, output / "profile")
-    binding = dict(schema="molten-node-source-binding-v1", producer_profile="molten-nix-source-binding-v1",
-                   executable_ref=file_ref(executable), source_ref=nar_ref(args.source),
-                   dependencies_ref=file_ref(output / "build-closure"), toolchain_ref=nar_ref(args.toolchain),
-                   policy_ref=file_ref(output / "policy"), profile_ref=file_ref(output / "profile"),
-                   artifacts=artifacts)
+    provenance_ref = write_closure(attestation, BUILD_SCHEMA, "build-closure", ROLES, graphs, nar_refs)
+    dependencies_ref = write_closure(output, RUNTIME_SCHEMA, "runtime-closure", RUNTIME_ROLES, graphs, nar_refs)
+    shutil.copy2(args.derivation, attestation / "candidate.drv")
+    identity = dict(executable_ref=file_ref(output / "bin/molten"), source_ref=nar_ref(args.source),
+                    toolchain_ref=nar_ref(args.toolchain), policy_ref=file_ref(output / "policy"),
+                    profile_ref=file_ref(output / "profile"))
+    manifest = dict(identity, schema="molten-source-build-attestation-v1", build_closure_ref=provenance_ref,
+                    derivation_ref=file_ref(attestation / "candidate.drv"), derivation=str(args.derivation),
+                    candidate=str(args.candidate))
+    (attestation / "attestation.json").write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n")
+    binding = dict(identity, schema="molten-node-source-binding-v2", producer_profile="molten-nix-source-binding-v2",
+                   dependencies_ref=dependencies_ref, provenance_ref=provenance_ref, artifacts=artifacts)
     (output / "binding.json").write_text(json.dumps(binding, sort_keys=True, separators=(",", ":")) + "\n")
+    require_runtime_references(output, str(attestation), graphs)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ["candidate", "source", "gates", "toolchain", "closure", "compiler-closure", "runtime-closure",
-                 "gate-closure", "gate-compiler-closure", "gate-runtime-closure", "derivation", "policy", "profile"]:
+    for name in ["attrs", "candidate", "source", "gates", "toolchain", "derivation", "policy", "profile"]:
         parser.add_argument("--" + name, type=Path, required=True)
     produce(parser.parse_args())
 

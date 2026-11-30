@@ -128,6 +128,8 @@ mod voucher_port;
 mod cli_receipts {
     pub(crate) use super::voucher_port::*;
 }
+#[path = "cli/ops/sourcebinding.rs"]
+mod cli_source_binding;
 include!("cliports.rs");
 #[path = "cli/workflow/remote.rs"]
 mod mesh_port;

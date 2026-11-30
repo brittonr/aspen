@@ -37,6 +37,7 @@ fn fixture_source(scenarios: &[Scenario]) -> (ReadbackSource, preserves::IOValue
         toolchain_ref: reference("test toolchain"),
         policy_ref: reference("test policy"),
         profile_ref: reference("test source profile"),
+        provenance_ref: reference("test build attestation closure"),
         artifacts: Vec::new(),
     };
     let validation = crate::preserves_rail::record("qualification-test-source-fixture-v1", Vec::new());

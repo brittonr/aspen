@@ -174,6 +174,27 @@ fn independent_lowerings_share_configuration_and_differ_only_in_validity() {
     }
 }
 
+// r[verify molten.startup_binding.runtime_profile]
+#[test]
+fn every_grant_and_the_policy_bind_the_runtime_binding_ref_and_never_a_store_path() {
+    let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
+    let cohort = cohort();
+    let lowered = super::cohort::lower(&cohort, &keys(), now).unwrap();
+    let allowed = std::collections::BTreeSet::from([cohort.source_binding_ref.clone()]);
+    assert_eq!(lowered.policy.allowed_source_bindings, allowed);
+    for name in NAMES {
+        assert_eq!(lowered.grants[name].source_binding_ref, cohort.source_binding_ref);
+    }
+    for selected in [
+        "/nix/store/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr-molten-node-source-binding-v2",
+        "/nix/store/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr-molten-node-source-binding-v2-attestation",
+    ] {
+        let mut by_path = cohort.clone();
+        by_path.source_binding_ref = selected.into();
+        assert!(super::cohort::lower(&by_path, &keys(), now).is_err(), "{selected}");
+    }
+}
+
 #[test]
 fn lowered_grant_admits_every_lifecycle_command_and_status_only_as_a_probe() {
     let now = crate::live_reliability::authority::wall_clock_ms().unwrap();

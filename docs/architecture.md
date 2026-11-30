@@ -731,11 +731,14 @@ Persistence must preserve authority graphs. Object snapshots should not be able 
 
 Normal node startup (`node run`, `run-loop`, `serve`) admits the current executable before
 layout, restart or lifecycle effects. The loader reads an independently provisioned
-`source-gate-trust.json`, authenticates the signed Nix producer output with the selected key
-through an environment-cleared daemon-store verifier, rehashes every store root in the six
-measured closure graphs (candidate and Octet gate build, compiler and runtime) in bounded
-batches, re-measures the retained Octet cohorts, policy and profile, and requires
-`/proc/self/exe` to equal the bound ELF. Only that path yields the opaque
+`source-gate-trust.json`, authenticates the signed runtime output of the Nix producer
+(`molten-nix-source-binding-v2`) with the selected key through an environment-cleared
+daemon-store verifier, requires that output's signed Nix closure to be exactly its measured
+candidate runtime closure, rehashes every listed store root in bounded batches, re-measures the
+retained Octet cohorts, policy and profile, and requires `/proc/self/exe` to equal the bound ELF.
+The build attestation (the six candidate and Octet gate build, compiler and runtime graphs)
+stays on the approval host, which checks it with `molten source-binding verify-attestation`;
+the node records only its `provenance_ref`. Only that path yields the opaque
 `ValidatedNodeSourceGate`; `verify_selected_node_output_with_root` checks a selected output
 for authoring without granting current-process admission. Source admission grants no group,
 port, observer or effect authority. See `docs/node-state-filesystem-authority.md`.

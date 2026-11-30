@@ -130,9 +130,9 @@ pub(super) fn admit(input: Input<'_>) -> Result<Source> {
     // the trust record must be installed after init creates the root and before run reads it.
     let (output, trust) = selection(input.source_trust)?;
     root.write_new(&molten::node_state::RelativePath::parse("source-gate-trust.json")?, &trust)?;
-    // An independently provisioned cohort cache avoids re-measuring the same immutable
-    // closure in every guest. The exact accepted key is still checked against the actual
-    // output, trust, binding, executable, build-closure and all six retained graphs.
+    // An independently provisioned cohort cache avoids re-measuring the same immutable runtime
+    // closure in every guest. The exact accepted key is still checked against the actual output,
+    // trust, binding, executable, `runtime-closure` and its retained runtime graph.
     if let Some(cache) = input.closure_cache {
         let bytes = std::fs::read(cache).map_err(|error| format!("closure cache: {error}"))?;
         if bytes.len() > 4_096 {

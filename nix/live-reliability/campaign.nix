@@ -1,6 +1,6 @@
 # legacyPackages.x86_64-linux.moltenLiveReliability: the OnixOS disposable live campaign
 # (`lib.x86_64-linux.moltenLiveReliability` from a caller-supplied OnixOS source) over Aspen's signed
-# guest runtime binding. Three Molten VMs plus a controller on one KVM host; every key is generated
+# v2 runtime binding. Three Molten VMs plus a controller on one KVM host; every key is generated
 # inside the run and each secret stays on its owner. OnixOS is private, so it is never an Aspen flake
 # input: scripts/live-reliability-campaign.sh pins the revision and NAR hash, fetches the source and
 # calls this. Evidence is single-host, disposable and experimental: it is not production trust,

@@ -75,8 +75,10 @@ let
 in
 assert evaluates { } { };
 assert evaluates { } { productionAdmission = selected; };
+assert evaluates { package = moltenPkg // { outputName = "out"; }; } { };
 # Partial production-admission selections, a missing input, a seed given as a Nix path literal (which
-# would enter the store), persistent key copies, a second package, and a disabled node are refused.
+# would enter the store), persistent key copies, a second package, a build attestation selected as the
+# node package, and a disabled node are refused.
 assert !evaluates { } { productionAdmission.environment = selected.environment; };
 assert !evaluates { } { productionAdmission = builtins.removeAttrs selected [ "approvalFile" ]; };
 assert !evaluates { } { cohortFile = null; };
@@ -84,6 +86,7 @@ assert !evaluates { } { operatorKeyFile = null; };
 assert !evaluates { } { probeKeyFile = ./molten-coordination-module-eval.nix; };
 assert !evaluates { } { keysDir = "/var/lib/molten-cohort/keys"; };
 assert !evaluates { } { package = pkgs.hello; };
+assert !evaluates { package = moltenPkg // { outputName = "attestation"; }; } { };
 assert !evaluates { enable = false; } { };
 assert !evaluates { } { member = "Node_A"; };
 assert serve.serviceConfig.MemoryMax == "4G";

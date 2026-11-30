@@ -43,7 +43,7 @@ let metadata | BaselineMetadata = {
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
   requirements = 3248,
-  referenced = 1274,
+  referenced = 1275,
   covered = 779,
   uncovered = 2469,
   dangling = 0,
@@ -131,6 +131,10 @@ let metadata | BaselineMetadata = {
   # `molten.fabric_transport.receive_gate` and `molten.fabric_transport.direct_stream_bounds` (3,248). All three
   # carry compiled `impl` and `verify` markers in the direct-stream transport and its separate-process suite, so
   # referenced rose to 1,274, covered rose to 779, and the 2,469-entry baseline is unchanged.
+  # `split-source-binding-runtime-and-attestation` moved the `molten.startup_binding.guest_producer` `impl`
+  # marker from the extensionless `scripts/make-guest-runtime-binding` (never scanned) into
+  # `nix/startup-source-binding.nix`, so referenced rose to 1,275. A `nix/` marker is a cross-reference only, so
+  # covered and the 2,469-entry baseline are unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

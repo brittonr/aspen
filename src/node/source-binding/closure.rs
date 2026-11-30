@@ -1,29 +1,35 @@
-//! Actual NAR measurement and completeness checks for both compiler/build cohorts.
+//! Actual NAR measurement and completeness checks for one profile-declared measured closure.
 
-pub(super) fn validate(root: &cap_std::fs::Dir, trust: &super::Trust) -> crate::error::Result<()> {
-    let bytes = super::measure::read(root, "build-closure", molten_core::startup_binding::closure::MAX_CLOSURE_BYTES)?;
-    let closure: molten_core::startup_binding::closure::Closure =
-        serde_json::from_slice(&bytes).map_err(|error| super::invalid(format!("measured build closure: {error}")))?;
-    let mut graphs = Vec::with_capacity(molten_core::startup_binding::closure::ROLES.len());
-    for role in molten_core::startup_binding::closure::ROLES {
+/// Parses the profile's retained closure and checks it against the retained graph bytes.
+pub(super) fn read(
+    root: &cap_std::fs::Dir,
+    profile: &molten_core::startup_binding::closure::Profile,
+) -> crate::error::Result<molten_core::startup_binding::closure::Closure> {
+    let bytes = super::measure::read(root, profile.file, molten_core::startup_binding::closure::MAX_CLOSURE_BYTES)?;
+    let measured: molten_core::startup_binding::closure::Closure =
+        serde_json::from_slice(&bytes).map_err(|error| super::invalid(format!("measured closure: {error}")))?;
+    let mut graphs = Vec::with_capacity(profile.roles.len());
+    for role in profile.roles {
         graphs.push(read_graph(root, role)?);
     }
-    molten_core::startup_binding::closure::validate(&closure, &graphs)
-        .map_err(|issue| super::invalid(format!("incomplete measured build closure: {issue:?}")))?;
-    for batch in closure.paths.chunks(super::process::HASH_BATCH) {
-        let paths: Vec<std::path::PathBuf> = batch.iter().map(|measured| measured.path.clone().into()).collect();
-        let bytes = super::process::hash_batch(trust, &paths)?;
-        let text = std::str::from_utf8(&bytes)
-            .map_err(|error| super::invalid(format!("NAR measurement is not UTF-8: {error}")))?;
-        let lines: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
-        if lines.len() != batch.len() {
+    molten_core::startup_binding::closure::validate(&measured, &graphs, profile)
+        .map_err(|issue| super::invalid(format!("incomplete measured {}: {issue:?}", profile.file)))?;
+    Ok(measured)
+}
+
+/// NAR-measures every listed path through the store and requires each recorded identity.
+pub(super) fn measure(
+    store: &dyn super::store::Store,
+    measured: &molten_core::startup_binding::closure::Closure,
+) -> crate::error::Result<()> {
+    for batch in measured.paths.chunks(super::process::HASH_BATCH) {
+        let paths: Vec<std::path::PathBuf> = batch.iter().map(|entry| entry.path.clone().into()).collect();
+        let digests = store.nar_refs(&paths)?;
+        if digests.len() != batch.len() {
             return Err(super::invalid("NAR measurement batch returned the wrong number of digests"));
         }
-        for (measured, result) in batch.iter().zip(lines) {
-            let digest = result.strip_prefix("blake3:").unwrap_or(result);
-            if format!("blake3:{digest}") != measured.nar_ref {
-                return Err(super::invalid(format!("source build NAR identity mismatch: {}", measured.path)));
-            }
+        if let Some((entry, _)) = batch.iter().zip(&digests).find(|(entry, digest)| entry.nar_ref != **digest) {
+            return Err(super::invalid(format!("source NAR identity mismatch: {}", entry.path)));
         }
     }
     Ok(())

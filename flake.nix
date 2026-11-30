@@ -1939,17 +1939,18 @@
           moltenVmNodeModule = moltenVmNodeModule;
         };
 
-        # VM guests trust the runtime-only guest profile: the node binary, its runtime cohort and
-        # the gate cohort, not the full binding's retained 85 GB build closure.
-        guestRuntimeBinding = import ./nix/guest-runtime-binding.nix {
-          inherit pkgs;
-          fullBinding = startupSourceBinding;
-        };
-
+        # VM guests admit the runtime output of the v2 binding: its Nix closure is the candidate
+        # runtime closure only. The build attestation (`startupSourceBinding.attestation`) never
+        # enters a guest store.
         vmMultinodeCheck = import ./nix/vm-multinode-check.nix {
           inherit pkgs sourceForConfigChecks;
-          sourceBinding = guestRuntimeBinding;
+          sourceBinding = startupSourceBinding;
           moltenVmNodeModule = moltenVmNodeModule;
+        };
+
+        # The runtime output's whole closure contains no derivation and stays under its bound.
+        startupSourceBindingRuntimeClosureCheck = import ./nix/startup-source-binding-closure-check.nix {
+          inherit pkgs startupSourceBinding;
         };
 
         vmMoltenModule = import ./nix/vm-molten-module.nix {
@@ -2102,7 +2103,7 @@
                 revision = onixosRevision;
                 narHash = onixosNarHash;
               };
-              binding = guestRuntimeBinding;
+              binding = startupSourceBinding;
               revision = moltenRevision;
               narHash = moltenNarHash;
               nickel = nickelPackage;
@@ -2113,9 +2114,11 @@
         packages = {
           default = moltenPkg;
           molten = moltenPkg;
+          # Runtime binding (`out`): what nodes and VM guests admit and carry.
           molten-startup-source-binding = startupSourceBinding;
-          # Runtime-only guest profile of the same binding, for VM nodes that cannot carry the full build closure.
-          molten-guest-runtime-binding = guestRuntimeBinding;
+          # Build attestation: kept on the build or approval host, verified by
+          # `molten source-binding verify-attestation`, never deployed.
+          molten-startup-source-attestation = startupSourceBinding.attestation;
           onixos-molten-readiness-verifier = moltenReadinessVerifier;
           molten-node-host = moltenNodeHostPkg;
           molten-release-policy = releasePolicyPkg;
@@ -5995,10 +5998,13 @@
             # Real execution: two independently signed, source-admitted Aspen nodes (see the file).
             nixos-vm-multinode = vmMultinodeCheck;
 
+            # The runtime binding's closure has no derivation and stays under its declared bound.
+            startup-source-binding-runtime-closure = startupSourceBindingRuntimeClosureCheck;
+
             # Real execution: three source-admitted members of one fixture cohort reach coordination quorum.
             nixos-vm-molten-coordination = import ./nix/vm-molten-coordination.nix {
               inherit pkgs sourceForConfigChecks;
-              binding = guestRuntimeBinding;
+              binding = startupSourceBinding;
               nickel = nickelPackage;
               moltenModule = self.nixosModules.molten;
               coordinationModule = self.nixosModules.molten-coordination;

@@ -1,16 +1,16 @@
-//! Cohort-local cache of a successful full closure validation.
+//! Cohort-local cache of a successful declared-closure NAR measurement.
 //!
 //! Nix store paths are immutable and the key binds the exact output, trust key,
-//! binding, selected executable, and every retained closure input. The cache
-//! cannot stand in for signature, executable, or retained-input checks; those
-//! still run on every invocation. A missing or mismatched cache re-runs the
-//! full NAR closure measurement.
+//! binding, selected executable, and every retained closure input of the
+//! declared profile. The cache cannot stand in for signature, executable,
+//! output-closure or retained-input checks; those still run on every
+//! invocation. A missing or mismatched cache re-runs the NAR measurement.
 
 use super::*;
 
 const CACHE_DIR: &str = "cache";
 const CACHE_PATH: &str = "cache/source-closure-validation.json";
-const CACHE_SCHEMA: &str = "molten-source-closure-cache-v1";
+const CACHE_SCHEMA: &str = "molten-source-closure-cache-v2";
 const CACHE_MAX_BYTES: u64 = 4_096;
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -24,25 +24,27 @@ struct Entry {
 pub(super) fn key(
     output: &cap_std::fs::Dir,
     trust: &Trust,
+    profile: &molten_core::startup_binding::closure::Profile,
     binding_ref: &str,
     executing_ref: &str,
 ) -> crate::error::Result<String> {
-    let mut retained = Vec::with_capacity(molten_core::startup_binding::closure::ROLES.len() + 1);
+    let mut retained = Vec::with_capacity(profile.roles.len() + 1);
     retained.push(crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(&read(
         output,
-        "build-closure",
+        profile.file,
         molten_core::startup_binding::closure::MAX_CLOSURE_BYTES,
     )?)));
-    for role in molten_core::startup_binding::closure::ROLES {
+    for role in profile.roles {
         retained.push(crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(&read(
             output,
             &format!("{role}-closure"),
             molten_core::startup_binding::closure::MAX_GRAPH_BYTES,
         )?)));
     }
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten-source-closure-cache-key-v1", vec![
+    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten-source-closure-cache-key-v2", vec![
         crate::preserves_rail::string(trust.output.to_string_lossy().as_ref()),
         crate::preserves_rail::string(&trust.public_key),
+        crate::preserves_rail::string(profile.schema),
         crate::preserves_rail::string(binding_ref),
         crate::preserves_rail::string(executing_ref),
         crate::preserves_rail::sequence(retained),

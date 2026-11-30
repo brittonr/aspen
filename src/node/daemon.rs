@@ -8,6 +8,8 @@
 mod ingress;
 #[path = "source-binding/mod.rs"]
 mod source_binding;
+pub use source_binding::AttestationInput;
+pub use source_binding::AttestationVerification;
 pub use source_binding::AuthenticatedGate;
 pub use source_binding::GateValidation;
 pub use source_binding::SelectedNodeOutputValidation;
@@ -15,6 +17,7 @@ pub use source_binding::authenticated_gate_with_root;
 pub use source_binding::gate_validation_with_root;
 pub use source_binding::start_runtime_with_root;
 pub use source_binding::verify_selected_node_output_with_root;
+pub use source_binding::verify_source_attestation;
 
 #[path = "daemon/workflow/acking.rs"]
 mod acking;

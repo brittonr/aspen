@@ -60,7 +60,11 @@ in
       type = lib.types.nullOr lib.types.package;
       default = null;
       example = lib.literalExpression "inputs.molten.packages.${pkgs.system}.default";
-      description = "Molten package to run. The flake does not assume a nixpkgs package name.";
+      description = ''
+        Molten package to run. With source admission this is the signed runtime binding
+        (`packages.<system>.molten-startup-source-binding`), never its build attestation, which
+        stays on the build or approval host. The flake does not assume a nixpkgs package name.
+      '';
     };
 
     nodeId = lib.mkOption {
@@ -128,6 +132,10 @@ in
       {
         assertion = cfg.package != null;
         message = "services.molten.package must be set to the exact Molten package for the selected profile";
+      }
+      {
+        assertion = cfg.package == null || (cfg.package.outputName or "out") != "attestation";
+        message = "services.molten.package must be the runtime binding; the build attestation is never deployed";
       }
       {
         assertion = cfg.sourceTrustFile != null;

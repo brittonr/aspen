@@ -216,8 +216,9 @@ three Molten VMs and one controller on one KVM host. Run it explicitly with
 [`campaign.ncl`](../config/live-reliability/campaign.ncl): the register profile over the cohort's public endpoints
 and one temporary partition of the first member from the other two.
 
-- **Producer.** `moltenPackage` is `packages.x86_64-linux.molten-guest-runtime-binding`, the exact signed raw
-  producer. A build-only key signs that output's Nix path-info fingerprint and is discarded
+- **Producer.** `moltenPackage` is `packages.x86_64-linux.molten-startup-source-binding`, the exact signed runtime
+  binding (`out` of `molten-nix-source-binding-v2`; its build attestation never enters a guest). A build-only key
+  signs that output's Nix path-info fingerprint and is discarded
   ([`live-reliability-sign-binding.py`](../scripts/live-reliability-sign-binding.py)); each guest imports the
   signature with `nix store copy-sigs`, and every node's `source-gate-trust.json` names that output, the build-time
   public key and the binding, policy and profile refs.

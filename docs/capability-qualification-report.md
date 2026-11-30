@@ -18,7 +18,8 @@ The input names:
 
 - `source_ref`: exact signed producer source NAR identity, not an unverifiable Git label;
 - `build_ref`: measured executing ELF content identity;
-- `dependency_closure_ref`: the complete retained measured build closure;
+- `dependency_closure_ref`: the retained measured runtime closure (`runtime-closure`) of the signed runtime
+  binding; the build closure is attested separately through the binding's `provenance_ref`;
 - `feature_set`: actual compiled Cargo features (an empty list means none, not `default`);
 - `execution_profile`, `adapter_refs`, `platform`, and `environment`;
 - `source_root_path`: an independently provisioned source-trust root used for readback;

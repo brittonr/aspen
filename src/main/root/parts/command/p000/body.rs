@@ -40,6 +40,10 @@ pub(super) enum Top {
         #[command(subcommand)]
         command: crate::cli_reliability::Command,
     },
+    SourceBinding {
+        #[command(subcommand)]
+        command: crate::cli_source_binding::Command,
+    },
     Federation {
         #[command(subcommand)]
         command: crate::cli_federation::Command,
@@ -125,14 +129,6 @@ pub(crate) enum Evidence {
         role: String,
         #[arg(long)]
         run_directory: std::path::PathBuf,
-    },
-}
-
-#[derive(Debug, clap::Subcommand)]
-pub(crate) enum Runtime {
-    Config {
-        #[arg(long)]
-        config: std::path::PathBuf,
     },
 }
 

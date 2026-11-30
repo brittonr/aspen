@@ -143,7 +143,7 @@ impl Scenario {
             .expect("plan json");
         let source_artifact =
             bytes(&serde_json::json!({"schema":"onixos.live-source-artifact.v1","run_id":"molten-live-run",
-            "build_ref":"/nix/store/molten-guest-runtime-binding","inventory_ref":"nixos-test-driver:molten",
+            "build_ref":"/nix/store/molten-startup-source-binding","inventory_ref":"nixos-test-driver:molten",
             "profile":super::digest(&profile),"product_profile":super::digest(&product_profile),
             "product_executable":reference("molten executable"),"plan":super::digest(&plan),
             "checkers":[reference("checker image")]}));

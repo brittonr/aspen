@@ -1,14 +1,33 @@
 //! Capability-rooted normal-startup evidence. The trust file is operator authority, not evidence.
+//!
+//! A node admits the runtime output of `molten-nix-source-binding-v2` and measures only its
+//! declared runtime closure. The build attestation is verified off-node by
+//! [`verify_source_attestation`].
 // r[impl molten.audit_f02.real_evidence]
 // r[impl molten.startup_binding.refresh]
 
+mod admission;
+#[path = "approval/attestation.rs"]
+mod attestation;
 mod closure;
 #[path = "closure-cache.rs"]
 mod closure_cache;
 mod measure;
 mod process;
 #[cfg(test)]
+#[path = "tests/split-fixture.rs"]
+mod split_fixture;
+#[cfg(test)]
+#[path = "tests/split-tests.rs"]
+mod split_tests;
+mod store;
+#[cfg(test)]
+#[path = "tests/tests.rs"]
 pub(super) mod tests;
+
+pub use attestation::AttestationInput;
+pub use attestation::AttestationVerification;
+pub use attestation::verify_source_attestation;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -18,6 +37,15 @@ struct Trust {
     output: std::path::PathBuf,
     public_key: String,
     selection: molten_core::startup_binding::Selection,
+}
+
+impl Trust {
+    fn verifier(&self) -> process::Verifier<'_> {
+        process::Verifier {
+            nix: &self.nix,
+            public_key: &self.public_key,
+        }
+    }
 }
 
 /// Evidence from actual source admission, not an activation or authority credential.
@@ -63,7 +91,7 @@ impl AuthenticatedGate {
         &self.gate_value
     }
 
-    /// Ref of the `node-source-binding-validation-v1` record that admitted the binding.
+    /// Ref of the `node-source-binding-validation-v2` record that admitted the binding.
     pub fn validation_ref(&self) -> &str {
         &self.validation_ref
     }
@@ -113,7 +141,7 @@ pub struct SelectedNodeOutputValidation {
 pub fn verify_selected_node_output_with_root(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::error::Result<SelectedNodeOutputValidation> {
-    let selected = load_measured(root, Measurement::SelectedOutput)?;
+    let selected = admission::load_measured(root, Measurement::SelectedOutput)?;
     let value = crate::preserves_rail::record("node-selected-source-binding-validation-v1", vec![
         crate::preserves_rail::string("selected-output-only-no-current-process-admission"),
         crate::preserves_rail::string(&selected.binding_ref),
@@ -159,121 +187,23 @@ pub fn start_runtime_with_root(
 }
 
 pub(super) fn load(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Accepted> {
-    load_measured(root, Measurement::CurrentProcess)
+    admission::load_measured(root, Measurement::CurrentProcess)
 }
 
-fn load_measured(root: &crate::node_state::DirectoryRoot, measurement: Measurement) -> crate::error::Result<Accepted> {
-    let path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
-    let trust_bytes = root.read(&path, 16_384)?;
-    let trust: Trust =
-        serde_json::from_slice(&trust_bytes).map_err(|error| invalid(format!("source trust selection: {error}")))?;
-    validate_trust(&trust)?;
-    let output = cap_std::fs::Dir::open_ambient_dir(&trust.output, cap_std::ambient_authority())
-        .map_err(crate::error::Failure::from)?;
-    let binding_bytes = measure::read(&output, "binding.json", 65_536)?;
-    let binding: molten_core::startup_binding::Binding =
-        serde_json::from_slice(&binding_bytes).map_err(|error| invalid(format!("source binding: {error}")))?;
-    validate_retained_inputs(&output, &binding)?;
-    let binding_ref = crate::preserves_rail::content_ref_from_bytes(&binding_bytes);
-    let (artifacts, gate_bytes) = measure_artifacts(&output)?;
-    // A node-root cache is not a trust source. Reauthenticate both producer and executing bytes
-    // even when the signed output declares the narrower guest runtime cohort.
-    // r[impl molten.startup_binding.guest_admission]
-    let executing_ref = match measurement {
-        Measurement::CurrentProcess => measure::executing_ref()?,
-        Measurement::SelectedOutput => measure::selected_executable_ref(&output)?,
-    };
-    process::authenticate(&trust)?;
-    molten_core::startup_binding::admit(&binding, &trust.selection, &molten_core::startup_binding::Observation {
-        binding_ref: &binding_ref,
-        executing_ref: &executing_ref,
-        authenticated_output: true,
-        artifacts: &artifacts,
-    })
-    .map_err(|issue| invalid(format!("source binding admission denied: {issue:?}")))?;
-    let closure_key = closure_cache::key(&output, &trust, &binding_ref, &executing_ref)?;
-    if !closure_cache::is_valid(root, &closure_key) {
-        closure::validate(&output, &trust)?;
-        closure_cache::record(root, &closure_key);
-    }
-    let gate_text = std::str::from_utf8(&gate_bytes)
-        .map_err(|error| invalid(format!("produced gate receipt is not UTF-8: {error}")))?;
-    let gate_value = crate::preserves_rail::parse_text(gate_text)?;
-    let gate_ref = crate::octet_gate::validate_produced_octet_gate_receipt(&gate_value)?;
-    accepted(binding_ref, gate_ref, gate_value, &executing_ref)
-}
-
-fn validate_retained_inputs(
-    root: &cap_std::fs::Dir,
-    binding: &molten_core::startup_binding::Binding,
-) -> crate::error::Result<()> {
-    for (path, expected) in [
-        ("policy", binding.policy_ref.as_str()),
-        ("profile", binding.profile_ref.as_str()),
-        ("build-closure", binding.dependencies_ref.as_str()),
-    ] {
-        let bytes = measure::read(root, path, 16_777_216)?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != expected {
-            return Err(invalid(format!("source binding retained {path} identity mismatch")));
-        }
-    }
-    Ok(())
-}
-
-fn validate_trust(trust: &Trust) -> crate::error::Result<()> {
-    if trust.schema != "molten-node-source-trust-v1" || !trust.nix.is_absolute() {
-        return Err(invalid("unsupported source trust or non-absolute verifier capability"));
-    }
-    if trust.public_key.split_whitespace().count() != 1 || !trust.public_key.contains(':') {
-        return Err(invalid("source trust requires one independently selected full public key"));
-    }
-    if trust.output.parent() != Some(std::path::Path::new("/nix/store")) {
+/// Only one exact immutable store output can carry a binding or an attestation.
+fn validate_output_path(output: &std::path::Path) -> crate::error::Result<()> {
+    if output.parent() != Some(std::path::Path::new("/nix/store")) {
         return Err(invalid("source binding must name one exact immutable Nix store output"));
     }
     Ok(())
 }
 
-fn measure_artifacts(
-    root: &cap_std::fs::Dir,
-) -> crate::error::Result<(Vec<molten_core::startup_binding::Artifact>, Vec<u8>)> {
-    let mut artifacts = Vec::with_capacity(molten_core::startup_binding::REQUIRED_ROLES.len());
-    for (role, directory) in [("primary-cohort", "primary"), ("library-cohort", "library")] {
-        artifacts.push(molten_core::startup_binding::Artifact {
-            role: role.to_string(),
-            content_ref: measure::cohort_ref(root, directory)?,
-        });
+/// One independently selected full public key, never a list or a bare key name.
+fn validate_public_key(public_key: &str) -> crate::error::Result<()> {
+    if public_key.split_whitespace().count() != 1 || !public_key.contains(':') {
+        return Err(invalid("source trust requires one independently selected full public key"));
     }
-    let gate = measure::read(root, "gate-receipt.preserves", 1_048_576)?;
-    let remediation = measure::read(root, "remediation-plan.preserves", 1_048_576)?;
-    for (role, bytes) in [("gate-receipt", &gate), ("remediation-receipt", &remediation)] {
-        artifacts.push(molten_core::startup_binding::Artifact {
-            role: role.to_string(),
-            content_ref: crate::preserves_rail::content_ref_from_bytes(bytes),
-        });
-    }
-    Ok((artifacts, gate))
-}
-
-fn accepted(
-    binding_ref: String,
-    gate_ref: String,
-    gate_value: preserves::IOValue,
-    executing_ref: &str,
-) -> crate::error::Result<Accepted> {
-    let validation_value = crate::preserves_rail::record("node-source-binding-validation-v1", vec![
-        crate::preserves_rail::string("molten-node-source-binding-v1"),
-        crate::preserves_rail::string(&binding_ref),
-        crate::preserves_rail::string(executing_ref),
-        crate::preserves_rail::string(&gate_ref),
-    ]);
-    let validation_ref = crate::preserves_rail::canonical_hash(&validation_value)?;
-    Ok(Accepted {
-        binding_ref,
-        gate_ref,
-        gate_value,
-        validation_ref,
-        validation_value,
-    })
+    Ok(())
 }
 
 fn invalid(message: impl Into<String>) -> crate::error::Failure {

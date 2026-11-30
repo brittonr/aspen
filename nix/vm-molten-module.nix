@@ -2,7 +2,7 @@
 
 pkgs.testers.runNixOSTest {
   name = "molten-module";
-  # Source admission remeasures the retained build closure on each start.
+  # Source admission remeasures the runtime binding's declared runtime closure on each start.
   # This profile supplies 8 vCPUs/8 GiB; both 3600-second startup waits and
   # the 7200-second aggregate driver bound remain unchanged.
   globalTimeout = 7200;

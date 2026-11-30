@@ -73,6 +73,7 @@ pub(crate) fn run() -> molten::error::Result<()> {
         Some(command::Top::Node { command }) => crate::cli_node::run(command),
         Some(command::Top::AddressableActor { command }) => molten::addressable_actor::command::run(command),
         Some(command::Top::Reliability { command }) => crate::cli_reliability::run(command),
+        Some(command::Top::SourceBinding { command }) => crate::cli_source_binding::run(command),
         Some(command::Top::Federation { command }) => crate::cli_federation::run(command),
         #[cfg(feature = "spacewasm-pilot")]
         Some(command::Top::Spacewasm { command }) => crate::cli_pilots::spacewasm::run(command),

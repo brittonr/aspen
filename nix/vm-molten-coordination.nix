@@ -9,9 +9,12 @@
 
 # Three VMs boot `nixosModules.molten` and `nixosModules.molten-coordination` from one test cohort
 # and reach a quorum-ready `reliability service status` on every member. The test also renews a
-# grant, loses and regains quorum, and checks the declared limits and copied hardening.
-# Fixture only, per operator decision 4 for disposable campaigns: `binding` is the runtime-only
-# guest profile, signature.nix signs it with a build-local key, and the cohort keys below are
+# grant, loses and regains quorum, and checks the declared limits and copied hardening. Last, as
+# the unprivileged `molten` user, it shows that the source gate's signature check runs in the Nix
+# client against the selected key, and that startup refuses a signature named like the selected
+# key but made by a different secret key.
+# Fixture only, per operator decision 4 for disposable campaigns: `binding` is the v2 runtime
+# binding, signature.nix signs it with a build-local key, and the cohort keys below are
 # generated in the build. None of this is operator trust, production admission or release evidence.
 let
   lib = pkgs.lib;
@@ -211,5 +214,49 @@ pkgs.testers.runNixOSTest {
     for machine in [node_b, node_c]:
         machine.succeed("systemctl start molten-coordination.service")
     quorum(machines)
+
+    # r[verify molten.startup_binding.authentication]
+    # The source gate checks the output signature in the client, against the selected key. The
+    # daemon ignores the unprivileged molten user's `trusted-public-keys` and its own configuration
+    # does not trust the fixture key, so only the client-side check can admit the binding.
+    nix = "${pkgs.nix}/bin/nix --extra-experimental-features nix-command"
+    selected = node_a.succeed("cat ${signature}/public-key").strip()
+    key_name = selected.split(":", 1)[0]
+    node_a.fail(f"{nix} config show trusted-public-keys | grep -F {key_name}")
+    # A different secret key under the selected key's name.
+    node_a.succeed(f"{nix} key generate-secret --key-name {key_name} > /root/other-source-key.sec")
+    other = node_a.succeed(f"{nix} key convert-secret-to-public < /root/other-source-key.sec").strip()
+    assert other.startswith(f"{key_name}:") and other != selected, other
+
+    def store_verify(key):
+        return (
+            f"runuser -u molten -- env -i {nix} --store daemon --offline --option trusted-public-keys {key}"
+            ' --option extra-trusted-public-keys "" --option secret-key-files "" --option substituters ""'
+            " store verify --sigs-needed 1 ${binding} 2>&1"
+        )
+
+    admitted = node_a.succeed(store_verify(selected))
+    assert "ignoring the client-specified setting 'trusted-public-keys'" in admitted, admitted
+    refused = node_a.fail(store_verify(other))
+    assert "is untrusted" in refused, refused
+
+    # The node gate as the molten user: selecting the other key leaves the binding with only a
+    # signature named like the selected key but made by a different secret key, and startup refuses it.
+    probe = "/var/lib/molten-source-probe"
+    node_a.succeed(f"install -d -m 0700 -o molten -g molten {probe} {probe}/state {probe}/evidence")
+    node_a.succeed(
+        f"runuser -u molten -- ${molten} node init --state-root {probe}/state --node-id node:source-probe"
+        f" --config-out {probe}/evidence/config.preserves --identity-receipt-out {probe}/evidence/identity.preserves"
+    )
+    trust = f"{probe}/state/source-gate-trust.json"
+    node_a.succeed(
+        f"sed 's|\"public_key\":\"[^\"]*\"|\"public_key\":\"{other}\"|' ${signature}/source-gate-trust.json > {trust}"
+        f" && grep -qF '\"public_key\":\"{other}\"' {trust} && chown molten:molten {trust} && chmod 0600 {trust}"
+    )
+    run = f"runuser -u molten -- ${molten} node run --state-root {probe}/state 2>&1"
+    denied = node_a.fail(run)
+    assert "source verifier denied" in denied, denied
+    node_a.succeed(f"install -m 0600 -o molten -g molten ${signature}/source-gate-trust.json {trust}")
+    node_a.succeed(run)
   '';
 }

@@ -56,8 +56,30 @@ fn verifier_process_executes_the_selected_binary_under_valid_bounds() {
         },
     };
     // The real process boundary must accept its own limits; only the program's exit decides.
-    let stdout = super::process::run(&trust, &["path-info", "--json"]).expect("verifier process executes");
+    let stdout = trust.verifier().run(&["path-info", "--json"], &trust.output).expect("verifier process executes");
     assert!(stdout.starts_with(b"verified "), "{}", String::from_utf8_lossy(&stdout));
+}
+
+// r[verify molten.startup_binding.authentication]
+// r[verify molten.startup_binding.runtime_closure]
+#[test]
+fn path_info_requires_the_selected_signature_and_returns_the_recorded_closure() {
+    let output = std::path::Path::new(super::split_fixture::RUNTIME);
+    let row = |signatures: serde_json::Value| {
+        let mut rows = serde_json::Map::new();
+        rows.insert(super::split_fixture::RUNTIME.into(), serde_json::json!({ "ca": null, "signatures": signatures }));
+        rows.insert(super::split_fixture::GLIBC.into(), serde_json::json!({ "ca": null, "signatures": [] }));
+        serde_json::to_vec(&rows).expect("path-info JSON")
+    };
+    let mut closure =
+        super::process::authenticated_closure(&row(serde_json::json!(["operator:sig"])), output, "operator:pub")
+            .expect("signed by the selected key");
+    closure.sort();
+    assert_eq!(closure, [super::split_fixture::GLIBC, super::split_fixture::RUNTIME]);
+    let other = super::process::authenticated_closure(&row(serde_json::json!(["other:sig"])), output, "operator:pub");
+    assert!(format!("{:?}", other.expect_err("other signer")).contains("independently selected key"));
+    let unsigned = super::process::authenticated_closure(&row(serde_json::Value::Null), output, "operator:pub");
+    assert!(format!("{:?}", unsigned.expect_err("unsigned")).contains("no real signatures"));
 }
 
 // r[verify molten.startup_binding.authentication]
@@ -92,21 +114,24 @@ fn closure_cache_key_binds_every_measurement_input() {
     let workspace = crate::test_support::process_workspace("source-closure-cache-key").expect("isolated workspace");
     let output_path = workspace.join("output");
     std::fs::create_dir(&output_path).expect("output directory");
-    std::fs::write(output_path.join("build-closure"), b"closure").expect("closure input");
-    for role in molten_core::startup_binding::closure::ROLES {
+    let profile = &molten_core::startup_binding::closure::RUNTIME;
+    std::fs::write(output_path.join(profile.file), b"closure").expect("closure input");
+    for role in profile.roles {
         std::fs::write(output_path.join(format!("{role}-closure")), role.as_bytes()).expect("graph input");
     }
     let output = cap_std::fs::Dir::open_ambient_dir(&output_path, cap_std::ambient_authority()).expect("output dir");
     let trust = trust_for(&output_path, "key:a");
-    let base = super::closure_cache::key(&output, &trust, "binding-a", "executing-a").expect("key");
-    assert_ne!(base, super::closure_cache::key(&output, &trust, "binding-b", "executing-a").expect("key"));
-    assert_ne!(base, super::closure_cache::key(&output, &trust, "binding-a", "executing-b").expect("key"));
-    assert_ne!(
-        base,
-        super::closure_cache::key(&output, &trust_for(&output_path, "key:b"), "binding-a", "executing-a").expect("key")
-    );
-    std::fs::write(output_path.join("build-closure"), b"changed").expect("changed closure input");
-    assert_ne!(base, super::closure_cache::key(&output, &trust, "binding-a", "executing-a").expect("key"));
+    let key = |trust: &super::Trust, binding: &str, executing: &str| {
+        super::closure_cache::key(&output, trust, profile, binding, executing).expect("key")
+    };
+    let base = key(&trust, "binding-a", "executing-a");
+    assert_ne!(base, key(&trust, "binding-b", "executing-a"));
+    assert_ne!(base, key(&trust, "binding-a", "executing-b"));
+    assert_ne!(base, key(&trust_for(&output_path, "key:b"), "binding-a", "executing-a"));
+    std::fs::write(output_path.join(profile.file), b"changed").expect("changed closure input");
+    assert_ne!(base, key(&trust, "binding-a", "executing-a"));
+    std::fs::write(output_path.join("candidate-runtime-closure"), b"changed").expect("changed graph input");
+    assert_ne!(base, key(&trust, "binding-a", "executing-a"));
 }
 
 /// Test-only accepted source over the synthetic gate receipt; no producer is authenticated.

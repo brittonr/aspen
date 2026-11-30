@@ -28,7 +28,7 @@ in
   };
   build = {
     inventory_ref = "nixos-test-driver:molten-live-reliability";
-    build_ref = "molten-guest-runtime-binding";
+    build_ref = "molten-startup-source-binding";
     deployment_entrypoint = "nixos-test-driver";
   };
   adapter = {

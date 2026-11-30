@@ -1,0 +1,152 @@
+//! Startup admission of the signed runtime output: trust selection, retained inputs, executing
+//! bytes, the declared runtime closure, gate cohorts and the Octet receipt.
+
+use super::store::Store;
+
+/// Bound for one retained policy, profile or runtime-closure file.
+const RETAINED_MAX_BYTES: u64 = 16_777_216;
+
+pub(super) fn load_measured(
+    root: &crate::node_state::DirectoryRoot,
+    measurement: super::Measurement,
+) -> crate::error::Result<super::Accepted> {
+    let path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
+    let trust_bytes = root.read(&path, 16_384)?;
+    let trust: super::Trust = serde_json::from_slice(&trust_bytes)
+        .map_err(|error| super::invalid(format!("source trust selection: {error}")))?;
+    validate_trust(&trust)?;
+    let store = trust.verifier();
+    let output = store.open(&trust.output)?;
+    let (binding, binding_ref, profile) = read_retained(&output)?;
+    let (artifacts, gate_bytes) = measure_artifacts(&output)?;
+    // A node-root cache is not a trust source. Reauthenticate both producer and executing bytes
+    // on every start; only the runtime closure's NAR measurement may be cached.
+    // r[impl molten.startup_binding.guest_admission]
+    let executing_ref = match measurement {
+        super::Measurement::CurrentProcess => super::measure::executing_ref()?,
+        super::Measurement::SelectedOutput => super::measure::selected_executable_ref(&output)?,
+    };
+    let output_closure = store.authenticate(&trust.output)?;
+    molten_core::startup_binding::admit(&binding, &trust.selection, &molten_core::startup_binding::Observation {
+        binding_ref: &binding_ref,
+        executing_ref: &executing_ref,
+        authenticated_output: true,
+        artifacts: &artifacts,
+    })
+    .map_err(|issue| super::invalid(format!("source binding admission denied: {issue:?}")))?;
+    let measured = runtime_closure(&output, &trust.output, profile, &output_closure)?;
+    let closure_key = super::closure_cache::key(&output, &trust, profile, &binding_ref, &executing_ref)?;
+    if !super::closure_cache::is_valid(root, &closure_key) {
+        super::closure::measure(&store, &measured)?;
+        super::closure_cache::record(root, &closure_key);
+    }
+    let gate_text = std::str::from_utf8(&gate_bytes)
+        .map_err(|error| super::invalid(format!("produced gate receipt is not UTF-8: {error}")))?;
+    let gate_value = crate::preserves_rail::parse_text(gate_text)?;
+    let gate_ref = crate::octet_gate::validate_produced_octet_gate_receipt(&gate_value)?;
+    accepted(&binding, binding_ref, gate_ref, gate_value, &executing_ref)
+}
+
+/// Parses `binding.json`, selects the closure its producer profile declares, and checks the
+/// retained policy, profile and closure bytes against the binding.
+pub(super) fn read_retained(
+    output: &cap_std::fs::Dir,
+) -> crate::error::Result<(
+    molten_core::startup_binding::Binding,
+    String,
+    &'static molten_core::startup_binding::closure::Profile,
+)> {
+    let bytes = super::measure::read(output, "binding.json", 65_536)?;
+    let binding: molten_core::startup_binding::Binding =
+        serde_json::from_slice(&bytes).map_err(|error| super::invalid(format!("source binding: {error}")))?;
+    let profile = molten_core::startup_binding::closure::declared(&binding.producer_profile)
+        .ok_or_else(|| super::invalid("source binding admission denied: UnsupportedProducer"))?;
+    for (path, expected) in [
+        ("policy", binding.policy_ref.as_str()),
+        ("profile", binding.profile_ref.as_str()),
+        (profile.file, binding.dependencies_ref.as_str()),
+    ] {
+        let retained = super::measure::read(output, path, RETAINED_MAX_BYTES)?;
+        if crate::preserves_rail::content_ref_from_bytes(&retained) != expected {
+            return Err(super::invalid(format!("source binding retained {path} identity mismatch")));
+        }
+    }
+    Ok((binding, crate::preserves_rail::content_ref_from_bytes(&bytes), profile))
+}
+
+/// The declared closure, checked against its graphs and against the output's signed Nix closure:
+/// a reference to an unlisted path, a derivation or the attestation is refused.
+// r[impl molten.startup_binding.runtime_closure]
+pub(super) fn runtime_closure(
+    output: &cap_std::fs::Dir,
+    output_path: &std::path::Path,
+    profile: &molten_core::startup_binding::closure::Profile,
+    output_closure: &[String],
+) -> crate::error::Result<molten_core::startup_binding::closure::Closure> {
+    let measured = super::closure::read(output, profile)?;
+    molten_core::startup_binding::closure::validate_output_closure(
+        &measured,
+        &output_path.to_string_lossy(),
+        output_closure,
+    )
+    .map_err(|issue| super::invalid(format!("signed output closure differs from its runtime listing: {issue:?}")))?;
+    Ok(measured)
+}
+
+fn validate_trust(trust: &super::Trust) -> crate::error::Result<()> {
+    if trust.schema != "molten-node-source-trust-v1" || !trust.nix.is_absolute() {
+        return Err(super::invalid("unsupported source trust or non-absolute verifier capability"));
+    }
+    super::validate_public_key(&trust.public_key)?;
+    super::validate_output_path(&trust.output)
+}
+
+fn measure_artifacts(
+    root: &cap_std::fs::Dir,
+) -> crate::error::Result<(Vec<molten_core::startup_binding::Artifact>, Vec<u8>)> {
+    let mut artifacts = Vec::with_capacity(molten_core::startup_binding::REQUIRED_ROLES.len());
+    for (role, directory) in [("primary-cohort", "primary"), ("library-cohort", "library")] {
+        artifacts.push(molten_core::startup_binding::Artifact {
+            role: role.to_string(),
+            content_ref: super::measure::cohort_ref(root, directory)?,
+        });
+    }
+    let gate = super::measure::read(root, "gate-receipt.preserves", 1_048_576)?;
+    let remediation = super::measure::read(root, "remediation-plan.preserves", 1_048_576)?;
+    for (role, bytes) in [("gate-receipt", &gate), ("remediation-receipt", &remediation)] {
+        artifacts.push(molten_core::startup_binding::Artifact {
+            role: role.to_string(),
+            content_ref: crate::preserves_rail::content_ref_from_bytes(bytes),
+        });
+    }
+    Ok((artifacts, gate))
+}
+
+/// The validation record names the producer profile and the attestation's `provenance_ref`, so
+/// evidence can tell which provenance a runtime admission rests on without dereferencing the
+/// binding.
+// r[impl molten.startup_binding.validation_record]
+pub(super) fn accepted(
+    binding: &molten_core::startup_binding::Binding,
+    binding_ref: String,
+    gate_ref: String,
+    gate_value: preserves::IOValue,
+    executing_ref: &str,
+) -> crate::error::Result<super::Accepted> {
+    let validation_value = crate::preserves_rail::record("node-source-binding-validation-v2", vec![
+        crate::preserves_rail::string(&binding.schema),
+        crate::preserves_rail::string(&binding.producer_profile),
+        crate::preserves_rail::string(&binding_ref),
+        crate::preserves_rail::string(executing_ref),
+        crate::preserves_rail::string(&gate_ref),
+        crate::preserves_rail::string(&binding.provenance_ref),
+    ]);
+    let validation_ref = crate::preserves_rail::canonical_hash(&validation_value)?;
+    Ok(super::Accepted {
+        binding_ref,
+        gate_ref,
+        gate_value,
+        validation_ref,
+        validation_value,
+    })
+}

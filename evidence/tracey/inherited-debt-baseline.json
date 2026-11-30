@@ -30,7 +30,7 @@
     "revision": "9842cc6453a00ed943a866549bb4307c8502d575",
     "uncovered": 1930
   },
-  "referenced": 1274,
+  "referenced": 1275,
   "requirement_root": ".cairn/specs",
   "requirements": 3248,
   "scanner": "tools/tracey/inherited_debt_guard.rs",

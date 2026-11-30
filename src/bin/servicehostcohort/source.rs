@@ -39,14 +39,17 @@ pub(super) fn prepare(args: &super::Arguments) -> molten::error::Result<Prepared
         .map_err(molten::error::Failure::from)?;
     let (callback_ref, callback_size, header) = publish_elf(&root, &output, args.profile.executable())?;
     let (kind_ref, target_ref) = elf(&root, &header)?;
-    let closure_ref = closure(&output, &validation)?;
-    let provenance_ref = record(&root, "signed-nix-native-provenance-v1", vec![
+    let (closure_ref, attestation_ref) = closure(&output, &validation)?;
+    // The selected output is the runtime binding; `attestation_ref` is its build attestation's
+    // `provenance_ref`, which the approval host verifies off-node.
+    let provenance_ref = record(&root, "signed-nix-native-provenance-v2", vec![
         molten::preserves_rail::string(selected),
         molten::preserves_rail::string(&validation.binding_ref),
         molten::preserves_rail::string(&validation.selected_output_validation_ref),
         molten::preserves_rail::string(args.profile.executable()),
         molten::preserves_rail::string(&callback_ref),
         molten::preserves_rail::string(&closure_ref),
+        molten::preserves_rail::string(&attestation_ref),
     ])?;
     let materialization_ref = record(&root, "owned-native-materialization-v1", vec![
         molten::preserves_rail::string(&callback_ref),
@@ -97,17 +100,18 @@ fn create_root(args: &super::Arguments) -> molten::error::Result<molten::node_st
     Ok(root)
 }
 
+/// The binding's runtime-closure ref and its build attestation's `provenance_ref`.
 fn closure(
     output: &cap_std::fs::Dir,
     validation: &molten::node_daemon::SelectedNodeOutputValidation,
-) -> molten::error::Result<String> {
+) -> molten::error::Result<(String, String)> {
     let binding_bytes = read_capability(output, "binding.json", 65_536)?;
     if molten::preserves_rail::content_ref_from_bytes(&binding_bytes) != validation.binding_ref {
         return Err(super::invalid("selected immutable source binding changed during authoring"));
     }
     let binding: molten::core_api::startup_binding::Binding = serde_json::from_slice(&binding_bytes)
         .map_err(|_| super::invalid("verified source binding cannot be decoded"))?;
-    Ok(binding.dependencies_ref)
+    Ok((binding.dependencies_ref, binding.provenance_ref))
 }
 
 pub(super) fn record(

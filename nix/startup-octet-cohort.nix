@@ -92,14 +92,18 @@ let
       '';
     });
   };
+  # Octet records its `--artifact-dir` in `command.txt`. The runs write under the build directory
+  # and are then copied, so the retained cohort never names this output's store path and a runtime
+  # binding that ships the cohort does not reference the gate output.
   startupRuns = ''
+    mkdir -p "$NIX_BUILD_TOP/octet"
     export CARGO_TARGET_DIR="$NIX_BUILD_TOP/primary-target"
     # Cargo subcommand dispatch records the canonical `cargo octet check` command the gate admits.
-    cargo octet check --artifact-dir "$out/primary"
+    cargo octet check --artifact-dir "$NIX_BUILD_TOP/octet/primary"
     export CARGO_TARGET_DIR="$NIX_BUILD_TOP/library-target"
-    cargo octet check -p molten --artifact-dir "$out/library" -- --lib
+    cargo octet check -p molten --artifact-dir "$NIX_BUILD_TOP/octet/library" -- --lib
     cmp Cargo.lock ${source}/Cargo.lock
-    python3 - ${provider.cargo-octet}/bin/cargo-octet "$out/primary/object-corpus-receipt.json" <<'PY'
+    python3 - ${provider.cargo-octet}/bin/cargo-octet "$NIX_BUILD_TOP/octet/primary/object-corpus-receipt.json" <<'PY'
     import pathlib
     import subprocess
     import sys
@@ -109,6 +113,7 @@ let
         raise SystemExit("missing actual Rust object corpus")
     subprocess.run([sys.argv[1], "object", "corpus", "receipt", "--output", sys.argv[2], *files], check=True)
     PY
+    cp -R "$NIX_BUILD_TOP/octet/primary" "$NIX_BUILD_TOP/octet/library" "$out/"
   '';
 in
 octetPkgs.runCommand name

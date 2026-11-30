@@ -149,7 +149,7 @@ in
       type = lib.types.nullOr lib.types.package;
       default = node.package;
       defaultText = lib.literalExpression "config.services.molten.package";
-      description = "Molten binding output. It must be the node daemon's package: source admission measures one executable.";
+      description = "Molten runtime binding output. It must be the node daemon's package: source admission measures one executable.";
     };
 
     member = lib.mkOption {
