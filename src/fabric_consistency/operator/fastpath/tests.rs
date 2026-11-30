@@ -64,6 +64,7 @@ fn snapshot(selection: Selection, admission: Admission, is_active: bool) -> Snap
         send_failures: 1,
         fault: None,
         is_order_promise_broken: false,
+        route: is_active.then(route),
         evidence_ref: test_ref("ledger"),
         evidence_records: 7,
         is_production_admitted: false,
@@ -76,7 +77,7 @@ fn snapshot(selection: Selection, admission: Admission, is_active: bool) -> Snap
 
 fn status(selection: Selection, admission: Admission, is_active: bool) -> super::FastPathStatus {
     let snapshot = snapshot(selection, admission, is_active);
-    super::fast_path_status(&snapshot, is_active.then(route), &denial_ref()).expect("fast-path status")
+    super::fast_path_status(&snapshot, &denial_ref()).expect("fast-path status")
 }
 
 // r[verify molten.consensus.fast_path_acceleration.evidence]
@@ -127,8 +128,7 @@ fn status_readback_shows_each_field() {
 #[test]
 fn fast_health_separates_faults_from_availability() {
     let harness = || snapshot(Selection::ExperimentalLoopbackHarness, Admission::Admitted, true);
-    let health =
-        |snapshot: &Snapshot| super::fast_path_status(snapshot, None, &denial_ref()).expect("status").fast_health;
+    let health = |snapshot: &Snapshot| super::fast_path_status(snapshot, &denial_ref()).expect("status").fast_health;
     let mut available = harness();
     available.availability = Some(Availability {
         base_available: true,
@@ -148,21 +148,23 @@ fn fast_health_separates_faults_from_availability() {
 #[test]
 fn status_refuses_production_claims_and_substituted_receipts() {
     let good = snapshot(Selection::ExperimentalLoopbackHarness, Admission::Admitted, true);
-    let refuse = |snapshot: &Snapshot, route: Option<Route>, receipt: &str| {
-        super::fast_path_status(snapshot, route, receipt).expect_err("refused status").to_string()
+    let refuse = |snapshot: &Snapshot, receipt: &str| {
+        super::fast_path_status(snapshot, receipt).expect_err("refused status").to_string()
     };
-    assert!(refuse(&good, None, &test_ref("substituted-receipt")).contains("production denial"));
+    assert!(refuse(&good, &test_ref("substituted-receipt")).contains("production denial"));
     let mut admitted = good.clone();
     admitted.is_production_admitted = true;
-    assert!(refuse(&admitted, None, &denial_ref()).contains("production denial"));
+    assert!(refuse(&admitted, &denial_ref()).contains("production denial"));
     let mut overclaimed = good.clone();
     overclaimed.non_claims.remove("no-production-admission");
-    assert!(refuse(&overclaimed, None, &denial_ref()).contains("non-claim"));
-    let inactive = snapshot(Selection::Production, Admission::Denied, false);
-    assert!(refuse(&inactive, Some(route()), &denial_ref()).contains("routing decision"));
+    assert!(refuse(&overclaimed, &denial_ref()).contains("non-claim"));
+    let mut inactive = snapshot(Selection::Production, Admission::Denied, false);
+    super::fast_path_status(&inactive, &denial_ref()).expect("an inactive status without a route");
+    inactive.route = Some(route());
+    assert!(refuse(&inactive, &denial_ref()).contains("routing decision"));
     let mut unbound = good;
     unbound.evidence_ref = "ledger".to_owned();
-    refuse(&unbound, None, &denial_ref());
+    refuse(&unbound, &denial_ref());
 
     let bound = status(Selection::ExperimentalLoopbackHarness, Admission::Admitted, true);
     let mut substituted = bound.clone();

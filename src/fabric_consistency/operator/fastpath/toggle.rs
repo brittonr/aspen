@@ -89,6 +89,21 @@ pub trait FastPathOperatorEffects {
     fn disable(&mut self, rollback: &Rollback) -> crate::error::Result<String>;
 }
 
+/// The operator rolls back through the supervisor that owns the service, so a rolled-back service
+/// stays original-only and is never restarted.
+// r[impl molten.consensus.fast_path_acceleration.evidence]
+impl<T, R, B, F> FastPathOperatorEffects for crate::fabric_consistency::fastpath::shell::FastPathSupervisor<T, R, B, F>
+where
+    T: crate::fabric_consistency::fastpath::shell::FastPathTransport,
+    R: crate::fabric_consistency::fastpath::shell::FastPathRouter,
+    B: crate::fabric_consistency::fastpath::shell::ProposalBuffer,
+    F: FnMut() -> crate::error::Result<crate::fabric_consistency::fastpath::shell::FastPathPorts<T, R, B>>,
+{
+    fn disable(&mut self, rollback: &Rollback) -> crate::error::Result<String> {
+        Self::disable(self, rollback)
+    }
+}
+
 /// Preflight enabling acceleration for the service `status` reads back.
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]
 pub fn plan_enable_acceleration(status: &Status, dry_run: bool) -> crate::error::Result<AccelerationPreflight> {

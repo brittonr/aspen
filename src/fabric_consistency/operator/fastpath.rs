@@ -85,17 +85,13 @@ pub struct FastPathStatus {
     pub non_claims: Vec<String>,
 }
 
-/// The operator status of `snapshot`, with the node's last routing decision `route`, bound to the
-/// production denial receipt `production_admission_ref`
+/// The operator status of `snapshot`, whose `route` is the node's last routing decision, bound to
+/// the production denial receipt `production_admission_ref`
 /// (`raft::production_admission_decision().receipt_ref`).
 // r[impl molten.consensus.fast_path_acceleration.evidence]
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]
-pub fn fast_path_status(
-    snapshot: &Snapshot,
-    route: Option<Route>,
-    production_admission_ref: &str,
-) -> crate::error::Result<FastPathStatus> {
-    validate_snapshot(snapshot, route, production_admission_ref)?;
+pub fn fast_path_status(snapshot: &Snapshot, production_admission_ref: &str) -> crate::error::Result<FastPathStatus> {
+    validate_snapshot(snapshot, production_admission_ref)?;
     Ok(FastPathStatus {
         node_id: snapshot.node_id.clone(),
         selection: snapshot.selection,
@@ -110,7 +106,7 @@ pub fn fast_path_status(
         fast_health: fast_health(snapshot),
         path_availability: snapshot.availability,
         is_every_replica_required: snapshot.is_every_replica_required,
-        route,
+        route: snapshot.route,
         recovery_phase: snapshot.recovery_phase.clone(),
         resources: FastPathResourceUse {
             envelope: snapshot.resources,
@@ -144,11 +140,7 @@ fn verify_production_denial(admitted: bool, decision_ref: &str) -> crate::error:
     ))
 }
 
-fn validate_snapshot(
-    snapshot: &Snapshot,
-    route: Option<Route>,
-    production_admission_ref: &str,
-) -> crate::error::Result<()> {
+fn validate_snapshot(snapshot: &Snapshot, production_admission_ref: &str) -> crate::error::Result<()> {
     verify_production_denial(snapshot.is_production_admitted, production_admission_ref)?;
     let is_missing_non_claim = molten_fastpath_core::acceleration::blueprint::required_non_claims()
         .iter()
@@ -156,7 +148,7 @@ fn validate_snapshot(
     if is_missing_non_claim {
         return Err(crate::error::Failure::invalid_harness("fast-path status lacks a required non-claim"));
     }
-    if route.is_some() && !snapshot.is_active {
+    if snapshot.route.is_some() && !snapshot.is_active {
         return Err(crate::error::Failure::invalid_harness("an inactive fast path reports a routing decision"));
     }
     crate::preserves_rail::validate_content_ref(&snapshot.evidence_ref)

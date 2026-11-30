@@ -1,8 +1,9 @@
 //! Rollback, aggregate evidence, and routing from measured telemetry at the service: disabling a
-//! service falls back to the original path and appends a rollback record the offline verifier
-//! accepts, a forged or flipped rollback record fails verification, an aggregate window carries
-//! the latency the time port measured, and a helm-routed leader attempts the fast path only once
-//! its measured telemetry is fresh.
+//! service, directly or as the operator's rollback effect through its supervisor, falls back to the
+//! original path and appends a rollback record the offline verifier accepts, a forged or flipped
+//! rollback record fails verification, an aggregate window carries the latency the time port
+//! measured, and a helm-routed leader attempts the fast path only once its measured telemetry is
+//! fresh.
 
 use super::cluster::Cluster;
 use super::cluster::Recording;
@@ -194,6 +195,37 @@ molten_fastpath_core::with_loopback_harness! {
         assert_eq!((status.restarts, status.service.is_active), (0, false));
         let operation = super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
         assert_eq!(super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
+    }
+
+    /// An operator disable executed through the supervisor, as the operator's rollback effect,
+    /// rolls the live service back and appends the rollback record the offline verifier accepts.
+    // r[verify molten.consensus.fast_path_acceleration.evidence]
+    #[tokio::test]
+    async fn an_operator_disable_through_the_supervisor_appends_a_verified_rollback() {
+        let cluster = Cluster::elected().await;
+        let (storage, wire) = (Storage::new(), Recording::default());
+        let (descriptor, decision) = loopback();
+        let mut supervisor = super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
+        assert!(supervisor.status().expect("status").service.is_active);
+        let posture = crate::fabric_consistency::AccelerationPosture::of(&descriptor);
+        let preflight = crate::fabric_consistency::plan_disable_acceleration(&posture, false, "operator-rollback-drill")
+            .expect("disable preflight");
+        let execution = crate::fabric_consistency::execute_acceleration_action(&preflight, &mut supervisor)
+            .expect("operator disable");
+        assert_eq!(execution.status, crate::fabric_consistency::ExecutionStatus::Applied);
+        let status = supervisor.status().expect("status");
+        assert_eq!(status.phase, crate::fabric_consistency::fastpath::shell::SupervisionPhase::RolledBack);
+        assert_eq!((status.service.is_active, status.service.inactive_reason), (false, Some(Reason::RolledBack)));
+        let entry = supervisor.service().ledger().entries().last().expect("rollback record");
+        assert_eq!(execution.effect_ref.as_deref(), Some(entry.record_ref.as_str()));
+        let crate::fabric_consistency::AccelerationSubject::Disable(planned) = &preflight.subject else {
+            panic!("a disable preflight carries its rollback");
+        };
+        assert_eq!(entry.record.payload, Payload::Rollback(planned.clone()));
+        let run = Storage::new();
+        crate::fabric_consistency::fastpath::shell::write_run(&run.scope(), supervisor.service().ledger()).expect("write");
+        let verification = crate::fabric_consistency::fastpath::shell::verify_run(&run.scope()).expect("verify");
+        assert!(verification.is_valid(), "{:?}", verification.issues);
     }
 
     /// A helm-routed leader routes original-only while health or base-latency telemetry is
