@@ -12,15 +12,15 @@
 
 ## Phase 3: Live acceleration shell and recovery
 
-- [ ] [serial] [depends:fabric-consistency-service-runtime] Implement the supervised fast-path shell over admitted transport, durable state, time, membership, placement, fencing, resource, and base-engine ports without changing extension state semantics. r[molten.consensus.fast_path_acceleration.dual_path]
+- [x] [serial] [depends:fabric-consistency-service-runtime] Implement the supervised fast-path shell over admitted transport, durable state, time, membership, placement, fencing, resource, and base-engine ports without changing extension state semantics. r[molten.consensus.fast_path_acceleration.dual_path]
 - [x] [depends:fast-path-acceleration-shell] Implement same-view superquorums, all-active-proposer promises, original-path fallback, independent acceleration views, recovery-set agreement, recovery/no-op markers, accepted-set carry-forward, and recovery-before-new-view admission. r[molten.consensus.fast_path_acceleration.recovery]
-- [ ] [parallel] Add static-membership three-replica and five-replica service profiles and explicit denial for dynamic membership, leadership transfer, Byzantine faults, interactive transactions, cross-group atomicity, and unsupported read/command classes. r[molten.consensus.fast_path_acceleration.compatibility] r[molten.consensus.fast_path_acceleration.nonclaims]
+- [x] [parallel] Add static-membership three-replica and five-replica service profiles and explicit denial for dynamic membership, leadership transfer, Byzantine faults, interactive transactions, cross-group atomicity, and unsupported read/command classes. r[molten.consensus.fast_path_acceleration.compatibility] r[molten.consensus.fast_path_acceleration.nonclaims]
 
 ## Phase 4: Adaptive routing and evidence
 
-- [ ] [serial] Define typed Nickel routing profiles with named observation windows, attempt/probe bounds, resource thresholds, topology inputs, conflict observations, and backoff behavior; implement a pure decision core and thin telemetry shell. r[molten.consensus.fast_path_acceleration.adaptive_policy]
+- [x] [serial] Define typed Nickel routing profiles with named observation windows, attempt/probe bounds, resource thresholds, topology inputs, conflict observations, and backoff behavior; implement a pure decision core and thin telemetry shell. r[molten.consensus.fast_path_acceleration.adaptive_policy]
 - [ ] [parallel] Emit bounded profile/group admission, fast-commit range, fallback, recovery, view/epoch, aggregate health/resource, and benchmark evidence without per-message authority receipts. r[molten.consensus.fast_path_acceleration.evidence]
-- [ ] [parallel] Add operator status and dry-run enable/disable workflows that distinguish base-path health, fast-path health, three-node availability limits, current routing decision, recovery state, resource use, evidence refs, and non-claims. r[molten.consensus.fast_path_acceleration.evidence] r[molten.consensus.fast_path_acceleration.nonclaims]
+- [x] [parallel] Add operator status and dry-run enable/disable workflows that distinguish base-path health, fast-path health, three-node availability limits, current routing decision, recovery state, resource use, evidence refs, and non-claims. r[molten.consensus.fast_path_acceleration.evidence] r[molten.consensus.fast_path_acceleration.nonclaims]
 
 ## Phase 5: Simulation, live failure, and performance admission
 
@@ -175,3 +175,92 @@ Still missing:
 - `scripts/no-std-kernel-plans.sh --check` and `scripts/git-source-hashes.sh --check`: both pass.
 - `anix build` of `checks.x86_64-linux.{fastpath-loopback-release-guard,molten-core-no-std,inherited-tracey-debt}`: all three built.
 - Local: `python3 scripts/ci-coverage.py ignored-tests` exits 0, and strict `cairn validate` reports `valid: true`.
+
+## Verification (2026-11-30, wave 2: supervised shell, telemetry, rollback evidence and operator)
+
+**Commits.** On top of `molten` `6168b9f41`:
+
+- merge `1a9116f42` brings `4e3e49084` (supervision, the time port, telemetry, rollback evidence and the service profiles);
+- merge `bd2db11ef` brings `a084ec7eb` (operator status and the enable and disable workflows);
+- `d0a5041ee` wires the two seams between them. `fast_path_status` now reads the routing decision from the snapshot's `route` field rather than a caller argument. `FastPathSupervisor` implements `FastPathOperatorEffects`, so an operator disable rolls back through the supervisor that owns the service, and that service is never restarted. The snapshot has no `telemetry` field, so the operator tests' snapshot helper gains only a `route` default.
+- `f76fb5d83` scopes the ambient-dependency guard in `checks.consensus-fastpath-model-profile`, which the merged shell failed. The guard forbade naming `std::time::Instant` anywhere under `src/fabric_consistency/fastpath`, but the shell's time port is an injected `fn() -> Instant`. The guard text is shared verbatim with the benchmark branch. Now:
+  - `crates/molten-fastpath-core/src` keeps the full pattern: `flux_profiler`, `enable_profiler`, `std::fs`, `std::env` and `std::time::Instant`;
+  - `src/fabric_consistency/fastpath` refuses `flux_profiler`, `enable_profiler`, `std::fs`, `std::env`, `Instant::now` and `SystemTime`, except under `tests/` and `bench/`. The shell may therefore name `Instant` only as the port's type, and production clock wiring stays outside `fastpath/`;
+  - a planted-file negative fixture proves the shell guard catches `Instant::now` in a shell file and ignores it in a test-only module.
+
+No manifest or lock changed.
+
+**Task 7 (checked).** This closes the two gaps the slice E section listed:
+
+- **Supervision.** `FastPathSupervisor` (`shell/supervision/`) owns the service and steps it through `tick`, which never fails and never blocks the base replica.
+  - A failed step, including a fast-path transport receive error, falls back to the original path at once, and the pending fast-path answers become `Uncertain`.
+  - After the typed `SupervisionPolicy` backoff, it restarts from the durable fast-acceptance table. Too many failures within the restart window leave the service original-only.
+  - Drain, stop and rollback are graceful.
+- **Time.** `FastPathPorts` carries an injected monotonic clock, capped at a 100-year horizon, and a sample interval. Windows, latency, backoff and drain deadlines all read that clock; the core reads none.
+
+Transport (the Iroh ALPN), the durable Redb table, and the membership, placement, fencing, resource and base-replica bindings were already in place from slice E. `molten-raft-core` transitions are unchanged.
+
+Tests are in `fastpath/tests/shell/supervised/{restart,drain,mesh}` and `tests/shell/caps`.
+
+**Task 9 (checked).** `fastpath/tests/shell/supervised/profiles` covers the service profiles:
+
+- the three- and five-replica profiles each start beside a live Raft group of their own voter count, and the five-replica profile runs live;
+- a profile beside the other voter count is denied;
+- on both profiles, each unsupported capability is denied at start: dynamic membership, leadership transfer, Byzantine faults, interactive transactions, cross-group atomicity, and unsupported command and read classes;
+- a profile that leaves a denial undeclared is denied;
+- a denied service opens no table, sends no frame, records its denial, and serves the original path.
+
+**Task 10 (checked).** Slice B supplied the typed Nickel routing profiles and the pure `helm` core. The thin telemetry shell (`shell/telemetry/`) now measures fast and base latency, conflicts, fallbacks, health and resource use in bounded rings, and feeds them to `HelmRouter` at ticks of the time port. The status snapshot reports the last route decision.
+
+Tests are in `fastpath/tests/shell/supervised/gauges` and in `rollback`'s helm-routed leader test. Missing or stale telemetry routes original-only or denies, saturation backs off, and fresh measured telemetry lets one bounded probe through.
+
+**Task 11 (left unchecked).** Everything except benchmark evidence is now emitted:
+
+- aggregate windows carry measured fast and base latency;
+- `disable(&RollbackEvidence)` appends a rollback record, and the offline verifier re-checks it;
+- a forged rollback is rejected as `RollbackEnables`, and a flipped byte as `RecordRefMismatch`.
+
+The task's text also names benchmark evidence. That belongs to task 15, which is still open, and it is the only reason task 11 stays open.
+
+**Task 12 (checked).** `operator/fastpath.rs` maps the shell's `FastPathStatusSnapshot` to `FastPathStatus`, and it is the only place that does. The status reports:
+
+- base and fast health, and `path_availability`;
+- the three-replica limit;
+- the routing decision, taken from the snapshot;
+- the recovery phase and resource use;
+- the evidence ref and record count, and the non-claims;
+- `production_admitted: false`, bound to the live Raft denial receipt through `is_production_denial`.
+
+The status is refused if it is bound to another receipt, claims production, drops a required non-claim, or reports a route while inactive.
+
+`Action::{EnableAcceleration, DisableAcceleration}` follow the preflight pattern:
+
+- Enable never applies. Live and production selections always deny. It reaches `DryRun` only for an admitted, active loopback-harness service.
+- Disable, the rollback, is never denied.
+
+Tests are in `operator/fastpath/tests{,/actions}`, plus `an_operator_disable_through_the_supervisor_appends_a_verified_rollback`. That test executes an operator disable through the supervisor and checks three things: the supervisor reaches `RolledBack`, the appended record is the planned rollback with the execution's effect ref, and the offline verifier accepts the run.
+
+**Non-claims.**
+
+- **No production admission.** Every live and production selection still denies, and `production_admitted` stays false and bound to the denial receipt. The experimental loopback selection is compiled only under `test-fixtures`.
+- **No benefit claim.** The measured latency samples come from loopback tests on a scripted clock and support no performance claim.
+- **Benchmarks deferred.** Benchmark records and thresholds are deferred to task 15.
+- **Blockers unchanged.** H1 and H3 still block production admission, any benefit claim, sync and archive.
+
+**Commands.** All run on leviathan except where marked local. The cargo runs below used `d0a5041ee`; `f76fb5d83` changes only the flake guard and one doc comment.
+
+- `cargo test -p molten --lib` with these filters, 0 failed and 0 ignored in each:
+  - `fabric_consistency::fastpath`: 89 passed;
+  - `fabric_consistency::operator`: 12 passed;
+  - `fabric_consistency::raft::iroh`: 21 passed;
+  - `fabric_simulation::fastpath`: 35 passed.
+- `cargo test -p molten-fastpath-core`: 142 passed. With `--features test-fixtures`: 144 passed.
+- `cargo clippy --workspace --all-targets -- -D warnings` and `cargo clippy -p molten-fastpath-core --all-targets --features test-fixtures -- -D warnings`: both exit 0.
+- `cargo octet check` with `-p` for all 21 workspace members and `--artifact-dir target/octet`: `Status: clean`, 0 findings.
+- Local: `cargo fmt --all --check` exits 0, `python3 scripts/ci-coverage.py ignored-tests` exits 0, and strict `cairn validate` reports `valid: true`.
+- `anix build -L --rebuild .#checks.x86_64-linux.fastpath-loopback-release-guard`: exit 0.
+- `anix flake check -L --keep-going` on `f76fb5d83`, with this section in the tree: exit 0. Its `molten` nextest ran 4,860 tests, all passed, with 43 skipped.
+  - An earlier rail on `d0a5041ee` failed in two places:
+    - the ambient-dependency guard, which `f76fb5d83` fixes;
+    - one run of `live_reliability::publicfixtures::lost_acknowledged_writes_remain_acknowledged_before_empty_public_reads`, which completed `Info` instead of `Ok`. That test is untouched by this merge, and it then passed 30 of 30 isolated runs.
+  - No `hegel_chunk_store_determinism` timeout occurred.
