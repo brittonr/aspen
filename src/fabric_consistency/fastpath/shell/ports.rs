@@ -11,8 +11,9 @@ pub type FastPathSendFuture<'a> = std::pin::Pin<Box<dyn Future<Output = crate::e
 pub trait FastPathTransport {
     fn send_frame<'a>(&'a mut self, frame: &'a super::FastPathFrame) -> FastPathSendFuture<'a>;
 
-    /// The next delivered frame, if one is already queued.
-    fn receive_frame(&mut self) -> Option<super::FastPathFrame>;
+    /// The next delivered frame, if one is already queued. An error is a failed transport: the
+    /// supervisor stops the shell and the service falls back to the original path.
+    fn receive_frame(&mut self) -> crate::error::Result<Option<super::FastPathFrame>>;
 }
 
 /// Everything an admitted fast path binds; a service that is not admitted touches none of it.
@@ -24,6 +25,10 @@ pub struct FastPathPorts<T, R, B> {
     pub transport: T,
     pub router: R,
     pub buffer: B,
+    /// The time port: the monotonic clock every telemetry tick, window, and deadline reads.
+    pub clock: fn() -> std::time::Instant,
+    /// How often health and resource telemetry is sampled for the router; at least one tick.
+    pub sample_interval: std::time::Duration,
 }
 
 /// The durable acceptance table over the replica's Redb storage.
@@ -66,10 +71,12 @@ impl super::AcceptanceDurability for RedbAcceptance {
     }
 }
 
-/// Routing from the typed routing profile over the shell's bounded telemetry window.
+/// Routing from the typed routing profile over the shell's bounded telemetry window, which the
+/// service feeds measured telemetry at ticks of its time port.
 pub struct HelmRouter {
     profile: molten_fastpath_core::acceleration::helm::course::RoutingProfile,
     window: molten_fastpath_core::acceleration::helm::gauge::TelemetryWindow,
+    regressed: u64,
 }
 
 impl HelmRouter {
@@ -77,11 +84,24 @@ impl HelmRouter {
         profile: molten_fastpath_core::acceleration::helm::course::RoutingProfile,
         window: molten_fastpath_core::acceleration::helm::gauge::TelemetryWindow,
     ) -> Self {
-        Self { profile, window }
+        Self {
+            profile,
+            window,
+            regressed: 0,
+        }
+    }
+
+    pub fn window(&self) -> &molten_fastpath_core::acceleration::helm::gauge::TelemetryWindow {
+        &self.window
     }
 
     pub fn window_mut(&mut self) -> &mut molten_fastpath_core::acceleration::helm::gauge::TelemetryWindow {
         &mut self.window
+    }
+
+    /// Observations refused because their tick ran behind the window's.
+    pub fn regressed(&self) -> u64 {
+        self.regressed
     }
 }
 
@@ -91,6 +111,15 @@ impl super::FastPathRouter for HelmRouter {
         availability: molten_fastpath_core::acceleration::compose::PathAvailability,
     ) -> molten_fastpath_core::acceleration::helm::RouteDecision {
         molten_fastpath_core::acceleration::helm::route(&self.profile, &self.window, availability)
+    }
+
+    // r[impl molten.consensus.fast_path_acceleration.adaptive_policy]
+    fn observe(&mut self, tick: u64, observations: &[molten_fastpath_core::acceleration::helm::gauge::Observation]) {
+        let mut refused = u64::from(self.window.advance(tick).is_err());
+        for observation in observations {
+            refused = refused.saturating_add(u64::from(self.window.observe(tick, *observation).is_err()));
+        }
+        self.regressed = self.regressed.saturating_add(refused);
     }
 }
 
@@ -136,13 +165,15 @@ impl FastPathTransport for IrohFastPath {
         })
     }
 
-    fn receive_frame(&mut self) -> Option<super::FastPathFrame> {
-        let received = self.inbound.try_next()?;
+    fn receive_frame(&mut self) -> crate::error::Result<Option<super::FastPathFrame>> {
+        let Some(received) = self.inbound.try_next() else {
+            return Ok(None);
+        };
         match super::decode_frame(&received.payload) {
-            Ok(frame) if frame.from == received.peer_id => Some(frame),
+            Ok(frame) if frame.from == received.peer_id => Ok(Some(frame)),
             _ => {
                 self.undecodable = self.undecodable.saturating_add(1);
-                None
+                Ok(None)
             }
         }
     }

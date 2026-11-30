@@ -120,12 +120,14 @@ impl ReplicaTransportEffects for Outbox {
     }
 }
 
-/// The fast-path wire of a service under test. Its counters are shared, so they still read back
-/// after an inactive service dropped the transport it was handed.
+/// The fast-path wire of a service under test. Its counters and its failure switch are shared, so
+/// they still read back after an inactive service dropped the transport it was handed, and a
+/// restarted service's wire fails or recovers with them.
 #[derive(Debug, Clone, Default)]
 pub(in super::super) struct Recording {
     sent: std::rc::Rc<std::cell::Cell<usize>>,
     polled: std::rc::Rc<std::cell::Cell<usize>>,
+    is_failing: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
 impl Recording {
@@ -135,6 +137,11 @@ impl Recording {
 
     pub(in super::super) fn polled(&self) -> usize {
         self.polled.get()
+    }
+
+    /// Make every later receive fail, as a dead fast-path ingress would, or recover.
+    pub(in super::super) fn set_failing(&self, is_failing: bool) {
+        self.is_failing.set(is_failing);
     }
 }
 
@@ -147,8 +154,13 @@ impl crate::fabric_consistency::fastpath::shell::FastPathTransport for Recording
         Box::pin(async { Ok(()) })
     }
 
-    fn receive_frame(&mut self) -> Option<crate::fabric_consistency::fastpath::shell::FastPathFrame> {
+    fn receive_frame(
+        &mut self,
+    ) -> crate::error::Result<Option<crate::fabric_consistency::fastpath::shell::FastPathFrame>> {
         self.polled.set(self.polled.get().saturating_add(1));
-        None
+        if self.is_failing.get() {
+            return Err(crate::error::Failure::invalid_harness("injected fast-path ingress failure"));
+        }
+        Ok(None)
     }
 }

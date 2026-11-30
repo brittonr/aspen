@@ -14,10 +14,20 @@
 //! evidence exactly as it is without the shell. No status, evidence, or decision here admits
 //! production or claims a benefit.
 //!
+//! Supervision (`supervision/`): a [`FastPathSupervisor`] owns the service and steps it itself on
+//! the replica owner's turns, restarts a failed shell after a bounded backoff from its typed
+//! [`SupervisionPolicy`], keeps the original path serving while it is down or once its restart
+//! budget is spent, and drains and stops it gracefully. A failed shell never blocks base Raft.
+//!
+//! Time and telemetry (`telemetry/`): the service reads one injected monotonic clock, its time
+//! port. Every telemetry window, latency sample, backoff, and drain deadline is a tick of it. The
+//! telemetry shell measures fast and base commit latency, conflicts and fallbacks, and resource
+//! use in bounded rings, feeds them to the routing port, and summarizes them into aggregate
+//! evidence. Those samples describe the environment that ran the shell and support no latency or
+//! benefit claim (the descriptor's `no-performance-proof` non-claim).
+//!
 //! Limits: one shell instance tracks at most [`MAX_TRACKED_OPERATIONS`] session operations and then
-//! fails closed to the original path (no fast acceptance or attempt; the base engine alone). The
-//! shell measures no latency: aggregate health windows carry zero latency samples, so nothing here
-//! supports a latency or benefit claim (the descriptor's `no-performance-proof` non-claim).
+//! fails closed to the original path (no fast acceptance or attempt; the base engine alone).
 
 #![allow(
     tigerstyle::non_trait_imports,
@@ -26,19 +36,30 @@
 )]
 
 // Source files are grouped by responsibility: the frame codec and wire under `framing/`, evidence,
-// status, and the offline verifier under `reporting/`; the module paths stay flat.
+// status, and the offline verifier under `reporting/`, supervision under `supervision/`, and the
+// time port and telemetry under `telemetry/`; the module paths stay flat.
 mod activation;
 mod base;
+#[path = "telemetry/clock.rs"]
+mod clock;
 #[path = "framing/codec.rs"]
 mod codec;
 mod drive;
 #[path = "reporting/evidence.rs"]
 mod evidence;
+#[path = "supervision/lifecycle.rs"]
+mod lifecycle;
 mod node;
+#[path = "supervision/policy.rs"]
+mod policy;
 mod ports;
 mod service;
 #[path = "reporting/status.rs"]
 mod status;
+#[path = "supervision/supervisor.rs"]
+mod supervisor;
+#[path = "telemetry/rings.rs"]
+mod telemetry;
 #[path = "reporting/verify.rs"]
 mod verify;
 #[path = "framing/wire.rs"]
@@ -46,14 +67,18 @@ mod wire;
 
 pub use activation::*;
 pub use base::*;
+pub use clock::*;
 pub use codec::MAX_FAST_PATH_VIEW_OPERATIONS;
 pub use codec::record_bytes;
 pub use codec::record_of;
 pub use codec::request_ref;
 pub use evidence::*;
 pub use node::*;
+pub use policy::*;
 pub use ports::*;
 pub use service::*;
 pub use status::*;
+pub use supervisor::*;
+pub use telemetry::*;
 pub use verify::*;
 pub use wire::*;

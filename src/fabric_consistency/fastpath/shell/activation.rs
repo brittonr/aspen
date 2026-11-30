@@ -20,7 +20,19 @@ pub enum InactiveReason {
     CompositeMismatch,
     /// The descriptor's fan-out bound cannot reach every replica.
     FanoutBelowReplicas,
+    /// The live shell failed; its supervisor backs off before restarting it.
+    ShellFailed,
+    /// The live shell failed more often than its supervision policy allows; it never restarts.
+    RestartBudgetExhausted,
+    /// An operator rollback disabled the acceleration.
+    RolledBack,
+    /// The service drained or stopped; it takes no new submissions.
+    Stopped,
 }
+
+/// What an admitted fast path binds when it opens: the replica's storage, the fast-path transport,
+/// the routing port, and the proposal buffer.
+pub(super) type Bound<'a, T, R, B> = (&'a molten_node_host::node_state::Scope, T, R, B);
 
 /// The composite a live shell may run beside `state`, or why it must stay inactive.
 // r[impl molten.consensus.fast_path_acceleration.production_admission]
@@ -48,8 +60,30 @@ pub(super) fn activation<'a>(
     Ok(composite)
 }
 
+/// The live node beside `state` over `bound`, or why the service stays inactive. Only an active
+/// node opens the fast-acceptance table; an inactive outcome drops every bound port unused.
+pub(super) fn activate<T, R: super::FastPathRouter, B: super::ProposalBuffer>(
+    decision: &Decision,
+    descriptor: &Descriptor,
+    state: &State,
+    bound: Bound<'_, T, R, B>,
+) -> crate::error::Result<Result<super::service::Active<T, R, B>, InactiveReason>> {
+    let (storage, transport, router, buffer) = bound;
+    let composite = match activation(decision, descriptor, state) {
+        Ok(composite) => composite,
+        Err(reason) => return Ok(Err(reason)),
+    };
+    let (durability, config, origin) = open_node(composite, state, descriptor, storage)?;
+    let node = super::FastPathNode::open(config, (durability, buffer, router), origin)?;
+    Ok(Ok(super::service::Active {
+        node,
+        transport,
+        send_failures: 0,
+    }))
+}
+
 /// Open the fast-acceptance table and restore the node's last view from it.
-pub(super) fn open_node(
+fn open_node(
     composite: &Composite,
     state: &State,
     descriptor: &Descriptor,

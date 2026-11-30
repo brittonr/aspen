@@ -7,7 +7,12 @@
 //! - (8) disabled-path equivalence against a scoped live replica: `disabled`;
 //! - the 65,536-operation tracking bound failing closed to the original path: `limits`;
 //! - the wire, the fast-path ALPN, and the evidence run directory: `wire`, `alpn`, `evidence`;
-//! - an admitted loopback-harness service end to end, only where D1 compiles it: `harness`.
+//! - an admitted loopback-harness service end to end, only where D1 compiles it: `harness`;
+//! - supervision (crash, restart, budget exhaustion, drain), the time port and telemetry feeding
+//!   the router, rollback and aggregate evidence, and the three- and five-replica service profiles'
+//!   explicit denials: `restart`, `drain`, `gauges`, `rollback`, `profiles`, over the fixtures
+//!   `rig` and `mesh`;
+//! - the time port's horizon and the telemetry shell's resource caps: `caps`.
 
 #![allow(
     tigerstyle::non_trait_imports,
@@ -19,22 +24,38 @@
     reason = "synthetic scenario logs grow only over bounded routing rounds and fixed workloads"
 )]
 
-// The per-risk test files live under `shell/risks/`; the fixtures (`cluster`, `solo`) and the
-// wire, ALPN, evidence, and harness tests stay in `shell/`. The module paths stay flat.
+// The per-risk test files live under `shell/risks/` and the supervised-service tests and their
+// fixtures under `shell/supervised/`; the fixtures (`cluster`, `solo`) and the wire, ALPN,
+// evidence, harness, and cap tests stay in `shell/`. The module paths stay flat.
 mod alpn;
+mod caps;
 mod cluster;
 #[path = "shell/risks/disabled.rs"]
 mod disabled;
+#[path = "shell/supervised/drain.rs"]
+mod drain;
 #[path = "shell/risks/durable.rs"]
 mod durable;
 mod evidence;
+#[path = "shell/supervised/gauges.rs"]
+mod gauges;
 mod harness;
 #[path = "shell/risks/limits.rs"]
 mod limits;
+#[path = "shell/supervised/mesh.rs"]
+mod mesh;
 #[path = "shell/risks/order.rs"]
 mod order;
+#[path = "shell/supervised/profiles.rs"]
+mod profiles;
 #[path = "shell/risks/recovery.rs"]
 mod recovery;
+#[path = "shell/supervised/restart.rs"]
+mod restart;
+#[path = "shell/supervised/rig.rs"]
+mod rig;
+#[path = "shell/supervised/rollback.rs"]
+mod rollback;
 mod solo;
 #[path = "shell/risks/views.rs"]
 mod views;

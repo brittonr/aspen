@@ -18,11 +18,13 @@ mod recover;
 mod seams;
 #[path = "leader/settle.rs"]
 mod settle;
+mod signals;
 #[path = "leader/tally.rs"]
 mod tally;
 
 pub use lead::QueuedProposal;
 pub use seams::*;
+pub use signals::*;
 
 type Operation = molten_fastpath_core::quorate::OperationIdentity;
 type Command = molten_fastpath_core::acceleration::charter::BoundCommand;
@@ -69,40 +71,7 @@ pub enum NodeEffect {
     Propose(super::BaseProposal),
     Deliver(molten_fastpath_core::acceleration::tether::ExtensionDelivery),
     Evidence(Box<Payload>),
-}
-
-/// Why the shell stopped routing new fast attempts; acceptance, recovery, and gating continue.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum NodeFault {
-    TrackingBound,
-    FencingChanged,
-    CompactedBeforeObserved,
-    RecoverySetOverEnvelope,
-    Ledger,
-    Recovery(molten_fastpath_core::succession::RecoveryIssue),
-    Acceptance(molten_fastpath_core::acceleration::accept::AcceptanceIssue),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct NodeCounters {
-    pub accepted: u64,
-    pub acknowledged: u64,
-    pub withheld: u64,
-    pub persist_failures: u64,
-    pub frames_sent: u64,
-    pub frames_received: u64,
-    pub frames_rejected: u64,
-    pub fast_commits: u64,
-    pub original_commits: u64,
-    pub duplicates_suppressed: u64,
-    pub recovered: u64,
-    pub recovered_duplicates: u64,
-    pub order_violations: u64,
-    pub held: u64,
-    pub fallbacks: u64,
-    pub conflicts: u64,
-    /// Submissions past the tracking bound, proposed to the base engine alone.
-    pub original_only: u64,
+    Observed(PathObservation),
 }
 
 /// Fast commits and fallbacks of the open view, flushed as evidence when the view closes.
@@ -139,6 +108,7 @@ pub struct FastPathNode<D, B, R> {
     reachable: std::collections::BTreeSet<String>,
     tally: Tally,
     peak_inflight: u32,
+    last_route: Option<molten_fastpath_core::acceleration::helm::RouteDecision>,
     effects: Vec<NodeEffect>,
     counters: NodeCounters,
     fault: Option<NodeFault>,
@@ -177,6 +147,7 @@ impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode
             reachable: std::iter::once(config.node_id.clone()).collect(),
             tally: Tally::default(),
             peak_inflight: 0,
+            last_route: None,
             effects: Vec::new(),
             counters: NodeCounters::default(),
             fault: None,

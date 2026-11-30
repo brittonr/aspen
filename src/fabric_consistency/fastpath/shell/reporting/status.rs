@@ -30,6 +30,8 @@ pub struct FastPathStatusSnapshot {
     pub send_failures: u64,
     pub fault: Option<super::NodeFault>,
     pub is_order_promise_broken: bool,
+    /// The routing decision of the latest routed attempt; `None` while inactive or before one.
+    pub route: Option<molten_fastpath_core::acceleration::helm::RouteDecision>,
     pub evidence_ref: String,
     pub evidence_records: usize,
     /// Always false: no fast-path decision admits production.
@@ -75,6 +77,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             send_failures: self.active.as_ref().map_or(0, |active| active.send_failures),
             fault: node.and_then(super::FastPathNode::fault).cloned(),
             is_order_promise_broken: node.is_some_and(super::FastPathNode::is_order_broken),
+            route: node.and_then(super::FastPathNode::last_route),
             evidence_ref: self.ledger.ledger_ref()?,
             evidence_records: self.ledger.entries().len(),
             is_production_admitted: false,
@@ -82,30 +85,30 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         })
     }
 
-    /// Record one aggregate health window over caller-supplied ticks: attempts, fast commits,
-    /// fallbacks, conflicts, availability, and resource peaks. Latency is not measured by the
-    /// shell, so both latency summaries carry no samples.
+    /// Record one aggregate health window, from the previous window's end to now on the time port:
+    /// the window's attempts, fast commits, fallbacks, and conflicts, its measured fast and base
+    /// latency samples, availability, and resource peaks. The latency samples are whatever this
+    /// environment measured; they support no performance claim.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
-    pub fn record_aggregate(&mut self, window_ref: &str, ticks: (u64, u64)) -> crate::error::Result<Option<String>> {
+    pub fn record_aggregate(&mut self, window_ref: &str) -> crate::error::Result<Option<String>> {
         let Some(node) = self.active.as_ref().map(|active| &active.node) else {
             return Ok(None);
         };
+        let measured = self.telemetry.take_window()?;
         let counters = node.counters();
-        let empty = molten_fastpath_core::acceleration::ledger::LatencySummary {
-            samples: 0,
-            p50_micros: 0,
-            p99_micros: 0,
-        };
+        let since = std::mem::replace(&mut self.aggregated, counters);
+        let fast_commits = counters.fast_commits.saturating_sub(since.fast_commits);
+        let fallbacks = counters.fallbacks.saturating_sub(since.fallbacks);
         let window = molten_fastpath_core::acceleration::ledger::AggregateWindow {
             window_ref: window_ref.to_owned(),
-            first_tick: ticks.0,
-            last_tick: ticks.1,
-            attempts: counters.fast_commits.saturating_add(counters.fallbacks),
-            fast_commits: counters.fast_commits,
-            fallbacks: counters.fallbacks,
-            conflicts: counters.conflicts,
-            fast_latency: empty,
-            base_latency: empty,
+            first_tick: measured.first_tick,
+            last_tick: measured.last_tick,
+            attempts: fast_commits.saturating_add(fallbacks),
+            fast_commits,
+            fallbacks,
+            conflicts: counters.conflicts.saturating_sub(since.conflicts),
+            fast_latency: measured.fast_latency,
+            base_latency: measured.base_latency,
             availability: node.availability(),
             peaks: molten_fastpath_core::acceleration::ledger::ResourcePeaks {
                 inflight_fast_attempts: node.peak_inflight(),
@@ -137,8 +140,8 @@ pub(super) fn evidence_scope(
     }
 }
 
-/// The running replica's binding, read from its state.
-pub(super) fn replica_binding(
+/// The running replica's binding, read from its state: what a service profile must declare.
+pub fn replica_binding(
     descriptor: &Descriptor,
     state: &State,
 ) -> molten_fastpath_core::acceleration::compose::berth::ReplicaBinding {

@@ -66,6 +66,11 @@ pub struct FastPathService<T, R, B> {
     pub(super) base_index: u64,
     pub(super) base_term: u64,
     pub(super) ledger: super::FastPathLedger,
+    pub(super) telemetry: super::FastPathTelemetry,
+    /// The node counters the last aggregate window closed at.
+    pub(super) aggregated: super::NodeCounters,
+    /// Draining: new submissions are refused as retryable while pending ones settle.
+    pub(super) is_draining: bool,
 }
 
 impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> FastPathService<T, R, B> {
@@ -87,7 +92,10 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             transport,
             router,
             buffer,
+            clock,
+            sample_interval,
         } = ports;
+        let telemetry = super::FastPathTelemetry::new(super::FastPathClock::new(clock), sample_interval)?;
         let mut ledger = super::FastPathLedger::new(
             super::status::evidence_scope(&descriptor, &service_profile_ref, state),
             descriptor.resources,
@@ -98,18 +106,9 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         let admission =
             molten_fastpath_core::acceleration::ledger::AdmissionEvidence::observe(decision, selection, &binding);
         ledger.append(Payload::Admission(admission))?;
-        let (inactive, active) = match super::activation::activation(decision, &descriptor, state) {
-            Ok(composite) => {
-                let (durability, config, origin) =
-                    super::activation::open_node(composite, state, &descriptor, &storage)?;
-                let node = super::FastPathNode::open(config, (durability, buffer, router), origin)?;
-                let active = Active {
-                    node,
-                    transport,
-                    send_failures: 0,
-                };
-                (None, Some(active))
-            }
+        let bound = (&storage, transport, router, buffer);
+        let (inactive, active) = match super::activation::activate(decision, &descriptor, state, bound)? {
+            Ok(active) => (None, Some(active)),
             Err(reason) => (Some(reason), None),
         };
         let (sender, submissions) = tokio::sync::mpsc::channel(MAX_FAST_PATH_SUBMISSIONS);
@@ -125,6 +124,9 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             base_index: state.commit_index,
             base_term: state.current_term,
             ledger,
+            telemetry,
+            aggregated: super::NodeCounters::default(),
+            is_draining: false,
         })
     }
 
@@ -149,7 +151,20 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         self.active.as_ref().map(|active| &active.transport)
     }
 
+    /// The service's measured telemetry.
+    pub fn telemetry(&self) -> &super::FastPathTelemetry {
+        &self.telemetry
+    }
+
+    /// The active node's routing port, when the fast path runs.
+    pub fn router(&self) -> Option<&R> {
+        self.active.as_ref().map(|active| active.node.router())
+    }
+
     pub(super) fn resolve(&mut self, request_ref: &str, outcome: Outcome) {
+        if outcome != Outcome::Committed {
+            self.telemetry.forget(request_ref);
+        }
         if let Some(reply) = self.replies.remove(request_ref) {
             let _delivered = reply.send(outcome);
         }
