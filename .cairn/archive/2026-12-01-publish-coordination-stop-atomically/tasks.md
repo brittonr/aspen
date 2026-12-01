@@ -12,7 +12,7 @@
 
 ## Phase 3: Validation
 
-- [ ] [serial] Run the new tests before and after the fix, `cargo test -p molten-node-host`, Clippy, Octet, `checks.inherited-tracey-debt` and strict Cairn validation with the three gates; then sync and archive. r[molten.consensus.coordination_stop_publication]
+- [x] [serial] Run the new tests before and after the fix, `cargo test -p molten-node-host`, Clippy, Octet, `checks.inherited-tracey-debt` and strict Cairn validation with the three gates; then sync and archive. r[molten.consensus.coordination_stop_publication]
 
 ## Verification (2026-12-01, R4 worktree on `9b6747e17`)
 
@@ -22,3 +22,12 @@
 - `anix build -L .#checks.x86_64-linux.inherited-tracey-debt`: `verdict=pass`.
 - `cairn validate --strict` and `cairn gate proposal|design|tasks publish-coordination-stop-atomically`: pass.
 - After review (ReviewStopPublication), with the serve loop's missed control ticks delayed and the two tests added: when `control::stop` temporarily writes its request in place, `stop_publishes_its_request_without_rewriting_a_file_a_reader_holds` fails (the held reader sees `stop`'s new request). With the fix restored, `aremote 'cargo test -p molten --lib control::tests'` passes 4 of 4, including the parseable-request reset. Clippy is clean, Octet reports `Status: clean` with 0 findings, and strict Cairn with the three gates passes.
+
+## Verification (2026-12-01, Aspen R4 integration)
+
+On the integrated R4 tree (the five R4 changes merged on `9b6747e17`):
+
+- `cargo fmt --all --check`: clean. Strict `cairn validate` and the proposal, design and tasks gates of every current change: pass.
+- `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings. `aremote 'cargo nextest run --profile ci'`: 2955 passed, 43 skipped.
+- `anix build --keep-going` of all 138 `checks.x86_64-linux.*`: 137 built, including `inherited-tracey-debt`, `nixos-vm-molten-coordination` and `nixos-vm-multinode`. `cap-std-store-authority` rejected the ambient `std::fs` calls of the new chunk-store repair tests in `src/chunk/store/layout/tests.rs`. After they moved to `layout/tests/repair.rs` (`650bef04a`), `cap-std-store-authority`, `cap-std-test-workspaces` and `clippy` build, the 8 `blocks::layout` tests pass and Octet stays clean.
+- `anix run .#nixos-vm-molten-module`: passed.

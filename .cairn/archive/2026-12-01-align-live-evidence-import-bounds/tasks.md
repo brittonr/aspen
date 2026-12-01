@@ -21,7 +21,7 @@
 
 ## Phase 5: Validation
 
-- [ ] [serial] Run the focused tests before and after the fix, the full `nextest` CI profile, Clippy, Octet, the Tracey check, `checks.live-reliability-profiles` and strict Cairn validation; then sync and archive. r[molten.testing.live_reliability_import_bounds]
+- [x] [serial] Run the focused tests before and after the fix, the full `nextest` CI profile, Clippy, Octet, the Tracey check, `checks.live-reliability-profiles` and strict Cairn validation; then sync and archive. r[molten.testing.live_reliability_import_bounds]
 
 ## Verification (2026-12-01, EvidenceBounds, base `9b6747e17`)
 
@@ -46,3 +46,12 @@
 - `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings.
 - `cargo fmt --all --check`: clean.
 - `cairn validate --strict` and `cairn gate proposal|design|tasks align-live-evidence-import-bounds`: pass.
+
+## Verification (2026-12-01, Aspen R4 integration)
+
+On the integrated R4 tree (the five R4 changes merged on `9b6747e17`):
+
+- `cargo fmt --all --check`: clean. Strict `cairn validate` and the proposal, design and tasks gates of every current change: pass.
+- `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings. `aremote 'cargo nextest run --profile ci'`: 2955 passed, 43 skipped, including `a_claimed_port_cannot_be_claimed_again_until_its_claim_drops`, which flaked twice under `cargo test`.
+- `anix build --keep-going` of all 138 `checks.x86_64-linux.*`: 137 built, including `inherited-tracey-debt` and `live-reliability-profiles`. `cap-std-store-authority` rejected the ambient `std::fs` calls of the new chunk-store repair tests in `src/chunk/store/layout/tests.rs`. After they moved to `layout/tests/repair.rs` (`650bef04a`), `cap-std-store-authority`, `cap-std-test-workspaces` and `clippy` build, the 8 `blocks::layout` tests pass and Octet stays clean.
+- Not run: a live import of the snapshot catch-up campaign; it reruns on the R4 cohort.
