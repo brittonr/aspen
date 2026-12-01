@@ -66,7 +66,7 @@ pub(super) fn finish_service_run(
         diagnostics: &input.run.diagnostics,
     })?;
     let service_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         input.state_root,
         &super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
         &receipt_value,
@@ -134,7 +134,7 @@ pub(super) fn denied_duplicate_service_run(
         diagnostics: &diagnostics,
     })?;
     let service_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         state_root,
         &super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
         &receipt_value,

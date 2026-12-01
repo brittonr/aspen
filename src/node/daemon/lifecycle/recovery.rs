@@ -264,5 +264,5 @@ fn write_classified_restart_health(
         replay_is_eligible: false,
         diagnostics: &[],
     })?;
-    super::storage::write_preserves(root, &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?, &value)
+    super::storage::publish_preserves(root, &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?, &value)
 }

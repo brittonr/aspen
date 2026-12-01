@@ -111,6 +111,9 @@ pub(super) fn fixed_node_path(value: &str) -> crate::error::Result<crate::node_s
     crate::node_state::RelativePath::parse(value)
 }
 
+/// Writes an evidence record in place, without synchronization: a power cut within the page-cache
+/// writeback window can leave it empty. Only for records no later start or serve run reads to
+/// classify the previous run, admit a restart or bound a supervised serve run.
 pub(super) fn write_preserves(
     root: &crate::node_state::DirectoryRoot,
     path: &crate::node_state::RelativePath,
@@ -119,10 +122,57 @@ pub(super) fn write_preserves(
     root.write(path, crate::preserves_rail::to_text(value)?.as_bytes())
 }
 
+/// Replaces a record a later start reads through a synchronized stage renamed onto the leaf, so a
+/// power cut leaves the previous or the new whole record, never an empty one.
+// r[impl molten.node.restart_record_publication]
+pub(super) fn publish_preserves(
+    root: &crate::node_state::DirectoryRoot,
+    path: &crate::node_state::RelativePath,
+    value: &preserves::IOValue,
+) -> crate::error::Result<()> {
+    root.publish(path, crate::preserves_rail::to_text(value)?.as_bytes())
+}
+
+/// Creates a record a later start reads through a synchronized stage linked onto the leaf: a power
+/// cut leaves it absent or whole, and an existing record is never replaced.
+// r[impl molten.node.restart_record_publication]
+pub(super) fn publish_new_preserves(
+    root: &crate::node_state::DirectoryRoot,
+    path: &crate::node_state::RelativePath,
+    value: &preserves::IOValue,
+) -> crate::error::Result<()> {
+    root.publish_new(path, crate::preserves_rail::to_text(value)?.as_bytes())
+}
+
+/// Reads a record. An empty or undecodable record, as an in-place write cut by a power loss leaves
+/// it, fails as a torn record naming its path, distinctly from a record that decodes.
+// r[impl molten.node.restart_record_publication]
 pub(super) fn read_preserves(
     root: &crate::node_state::DirectoryRoot,
     path: &crate::node_state::RelativePath,
 ) -> crate::error::Result<preserves::IOValue> {
-    let text = root.read_to_string(path, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
+    decode_preserves(&path.display(), root.read(path, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?)
+}
+
+/// Decodes the bytes of the record at `path` as [`read_preserves`] does, naming a torn record.
+// r[impl molten.node.restart_record_publication]
+pub(super) fn decode_preserves(
+    path: &dyn std::fmt::Display,
+    bytes: Vec<u8>,
+) -> crate::error::Result<preserves::IOValue> {
+    if bytes.is_empty() {
+        return Err(torn_record(path, "empty (0 bytes)"));
+    }
+    let length = bytes.len();
+    let text = String::from_utf8(bytes).map_err(|error| {
+        crate::error::Failure::invalid_harness(format!(
+            "torn node-state record {path}: undecodable ({length} bytes): not UTF-8: {error}"
+        ))
+    })?;
     crate::preserves_rail::parse_text(&text)
+        .map_err(|error| torn_record(path, &format!("undecodable ({length} bytes): {error}")))
+}
+
+fn torn_record(path: &dyn std::fmt::Display, condition: &str) -> crate::error::Failure {
+    crate::error::Failure::Preserves(format!("torn node-state record {path}: {condition}"))
 }

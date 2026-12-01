@@ -17,7 +17,7 @@ pub(super) fn write_ingress_envelope_and_verify(
     envelope: &super::transits::ControlIngressEnvelope,
 ) -> crate::error::Result<()> {
     let path = super::paths::control_ingress_envelope_path(topic, &envelope.envelope_ref)?;
-    super::storage::write_preserves(root, &path, &envelope.value)?;
+    super::storage::publish_preserves(root, &path, &envelope.value)?;
     let read_value = super::storage::read_preserves(root, &path)?;
     let read_envelope = super::delivery::parse_control_ingress_envelope(&read_value)?;
     if read_envelope.envelope_ref != envelope.envelope_ref {

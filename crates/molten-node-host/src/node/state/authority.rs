@@ -237,7 +237,13 @@ impl DirectoryRoot {
     /// Replace one regular file atomically through a synchronized stage renamed onto the leaf: a
     /// concurrent reader observes the previous or the new content, never a truncated file.
     pub fn publish(&self, path: &super::locator::RelativePath, bytes: &[u8]) -> crate::error::Result<()> {
-        super::publication::replace_regular_file(&self.inner.dir, path.as_path(), bytes)
+        super::publication::records::replace_regular_file(&self.inner.dir, path.as_path(), bytes)
+    }
+
+    /// Create one regular file through a synchronized stage linked onto the leaf: a crash leaves
+    /// the leaf absent or whole, and an existing leaf is never replaced.
+    pub fn publish_new(&self, path: &super::locator::RelativePath, bytes: &[u8]) -> crate::error::Result<()> {
+        super::publication::records::publish_new_regular_file(&self.inner.dir, path.as_path(), bytes)
     }
 
     pub fn try_exists(&self, path: &super::locator::RelativePath) -> crate::error::Result<bool> {
@@ -248,8 +254,9 @@ impl DirectoryRoot {
         super::filesystem::entry_kind_optional(&self.inner.dir, path.as_path())
     }
 
+    /// Remove one regular file and synchronize its directory, so a crash cannot restore it.
     pub fn remove_regular_file(&self, path: &super::locator::RelativePath) -> crate::error::Result<()> {
-        super::filesystem::remove_regular_file(&self.inner.dir, path.as_path())
+        super::publication::records::remove_settled_file(&self.inner.dir, path.as_path())
     }
 
     pub fn create_dir_all(&self, path: &super::locator::RelativePath) -> crate::error::Result<()> {

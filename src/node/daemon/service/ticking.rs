@@ -208,10 +208,10 @@ fn process_service_loop(
 
 fn pending_ingress_envelope_refs(
     state_root: &crate::node_state::DirectoryRoot,
-    topic: &str,
+    topic_name: &str,
 ) -> crate::error::Result<Vec<String>> {
     let ingress = state_root.control_ingress()?;
-    let topic = ingress.open_subdir(&crate::node_state::RelativePath::parse(topic)?)?;
+    let topic = ingress.open_subdir(&crate::node_state::RelativePath::parse(topic_name)?)?;
     let entries = topic.list_entries()?;
     if entries.len() > super::settings::MAX_PENDING_CONTROL_REQUESTS {
         return Err(crate::error::Failure::invalid_harness("node control ingress pending envelope bound exceeded"));
@@ -222,10 +222,10 @@ fn pending_ingress_envelope_refs(
             continue;
         }
         let bytes = topic.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-        let text = String::from_utf8(bytes).map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("node control ingress envelope is not UTF-8: {error}"))
-        })?;
-        let value = crate::preserves_rail::parse_text(&text)?;
+        let value = super::storage::decode_preserves(
+            &format_args!("{}/{topic_name}/{}", super::settings::CONTROL_INGRESS_DIR, entry.name),
+            bytes,
+        )?;
         let envelope = super::delivery::parse_control_ingress_envelope(&value)?;
         if !state_root.try_exists(&super::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?)? {
             envelope_refs.push(envelope.envelope_ref);

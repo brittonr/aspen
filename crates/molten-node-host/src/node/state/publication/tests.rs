@@ -172,6 +172,8 @@ fn a_pre_existing_file_at_a_lock_name_is_reused_but_never_deleted_or_rewritten()
     assert!(stages(&fresh).is_empty());
 }
 
+#[path = "tests/interruption.rs"]
+mod interruption;
 #[path = "tests/ownership.rs"]
 mod ownership;
 #[path = "tests/replacement.rs"]

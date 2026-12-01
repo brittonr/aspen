@@ -77,6 +77,24 @@ fn unparsable_ingress_envelope_holds_a_run_that_failed_on_its_first_tick() {
 }
 
 #[test]
+fn a_torn_ingress_envelope_is_named_when_it_ends_the_run() {
+    // r[verify molten.node.restart_record_publication]
+    let root = super::mailbox::initialized_control_root("node-torn-envelope", "node:torn-envelope");
+    let topic = super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC;
+    let directory = root.join(super::super::settings::CONTROL_INGRESS_DIR).join(topic);
+    std::fs::create_dir_all(&directory).expect("ingress topic");
+    std::fs::write(directory.join("torn.envelope.preserves"), b"").expect("tear an envelope");
+    let served = super::clock::serve_paced(
+        &super::clock::serve_input(&root, 3600, INTERVAL_MS),
+        &super::clock::ManualWait::new(),
+    )
+    .expect("failed serve");
+    assert_denied_after(&served, 1);
+    let torn = format!("torn node-state record control/iroh-ingress/{topic}/torn.envelope.preserves: empty (0 bytes)");
+    assert!(receipt_text(&served).contains(&torn), "{}", receipt_text(&served));
+}
+
+#[test]
 fn unreadable_stop_marker_holds_a_run_to_its_interval() {
     // r[verify molten.node.control_service_denied_run_pacing]
     let root = super::mailbox::initialized_control_root("node-held-bad-marker", "node:held-bad-marker");

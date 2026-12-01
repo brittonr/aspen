@@ -33,9 +33,19 @@ impl Drop for LeafLock {
 /// leaf's lock kind holds a linked lock at a time. The lock file's bytes are never read or written.
 // r[impl molten.runtime_spine.admission_and_capability_hardening]
 pub(crate) fn lock_leaf(parent: &cap_std::fs::Dir, leaf_name: &str, kind: &str) -> crate::error::Result<LeafLock> {
+    lock_leaf_reporting(parent, leaf_name, kind, &crate::error::Failure::from)
+}
+
+/// [`lock_leaf`], reporting a failed open of the lock file through `open_failure`.
+pub(super) fn lock_leaf_reporting(
+    parent: &cap_std::fs::Dir,
+    leaf_name: &str,
+    kind: &str,
+    open_failure: &dyn Fn(std::io::Error) -> crate::error::Failure,
+) -> crate::error::Result<LeafLock> {
     let name = super::artifact_name(leaf_name, kind);
     for _ in 0..super::LEAF_LOCK_ATTEMPTS {
-        let Some((file, is_created_by_holder)) = open_lock_file(parent, &name)? else {
+        let Some((file, is_created_by_holder)) = open_lock_file(parent, &name, open_failure)? else {
             continue;
         };
         let locked = file.metadata().map_err(crate::error::Failure::from)?;
@@ -147,7 +157,11 @@ fn remove_if_present(parent: &cap_std::fs::Dir, name: &str) -> crate::error::Res
 /// Creates the lock file exclusively, or opens an existing one without truncating it; `None` when
 /// the existing file vanished between the two attempts. The flag reports whether this call created
 /// it.
-fn open_lock_file(parent: &cap_std::fs::Dir, name: &str) -> crate::error::Result<Option<(std::fs::File, bool)>> {
+fn open_lock_file(
+    parent: &cap_std::fs::Dir,
+    name: &str,
+    open_failure: &dyn Fn(std::io::Error) -> crate::error::Failure,
+) -> crate::error::Result<Option<(std::fs::File, bool)>> {
     let mut create = cap_std::fs::OpenOptions::new();
     create.read(true).write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
     #[cfg(unix)]
@@ -158,14 +172,14 @@ fn open_lock_file(parent: &cap_std::fs::Dir, name: &str) -> crate::error::Result
     match parent.open_with(name, &create) {
         Ok(file) => return Ok(Some((file.into_std(), true))),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-        Err(error) => return Err(crate::error::Failure::from(error)),
+        Err(error) => return Err(open_failure(error)),
     }
     let mut existing = cap_std::fs::OpenOptions::new();
     existing.read(true).write(true).follow(cap_fs_ext::FollowSymlinks::No);
     match parent.open_with(name, &existing) {
         Ok(file) => Ok(Some((file.into_std(), false))),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(crate::error::Failure::from(error)),
+        Err(error) => Err(open_failure(error)),
     }
 }
 

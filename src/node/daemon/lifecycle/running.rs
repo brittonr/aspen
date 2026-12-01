@@ -123,7 +123,7 @@ fn run_local_with_source(
         let path = super::paths::node_leaf_path("receipts", &format!("adapter-start-{}.preserves", adapter.name))?;
         super::storage::write_preserves(root, &path, value)?;
     }
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::STARTUP_FILE)?,
         &run.startup_receipt.value,
@@ -184,7 +184,7 @@ pub(super) fn status_local_node_with_request(
         diagnostics: &[],
     })?;
     let health_ref = crate::preserves_rail::canonical_hash(&health_value)?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?,
         &health_value,

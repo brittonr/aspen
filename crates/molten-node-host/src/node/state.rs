@@ -39,16 +39,19 @@ fn invalid(message: impl Into<String>) -> crate::error::Failure {
     crate::error::Failure::invalid_harness(message.into())
 }
 
-/// Test-only hook at the lock boundary, so a regression can force a contender to the exact point
-/// where it is about to block. Compiled only for this crate's tests or the dev-only `test-seams`
-/// feature; the hook stays installed on its thread until replaced or cleared and sees each lock
-/// name.
+/// Test-only hooks at the lock boundary and at the commit point of a staged publication, so a
+/// regression can force a contender to the exact point where it is about to block, or fail a
+/// publication where a power cut would leave it unfinished. Compiled only for this crate's tests or
+/// the dev-only `test-seams` feature; each hook stays installed on its thread until replaced or
+/// cleared and sees each lock or leaf name.
 #[cfg(any(test, feature = "test-seams"))]
 pub mod publication_seam {
     type Hook = Box<dyn FnMut(&str)>;
+    type Interrupt = Box<dyn FnMut(&str) -> bool>;
 
     thread_local! {
         static BEFORE_LOCK: std::cell::RefCell<Option<Hook>> = const { std::cell::RefCell::new(None) };
+        static BEFORE_COMMIT: std::cell::RefCell<Option<Interrupt>> = const { std::cell::RefCell::new(None) };
     }
 
     /// Installs `hook` for leaf-lock acquisitions on the current thread.
@@ -72,5 +75,35 @@ pub mod publication_seam {
                 }
             });
         }
+    }
+
+    /// Installs `hook` for staged publications on the current thread. It sees each leaf name after
+    /// the leaf's stage is written and synchronized and before the stage is linked or renamed onto
+    /// the leaf; returning `true` fails the publication there and leaves the stage, as a power cut
+    /// at that point would.
+    pub fn set_interrupt(hook: impl FnMut(&str) -> bool + 'static) {
+        BEFORE_COMMIT.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+    }
+
+    /// Removes the current thread's interruption hook.
+    pub fn clear_interrupt() {
+        BEFORE_COMMIT.with(|slot| *slot.borrow_mut() = None);
+    }
+
+    pub(super) fn before_commit(leaf_name: &str) -> crate::error::Result<()> {
+        let Some(mut hook) = BEFORE_COMMIT.with(|slot| slot.borrow_mut().take()) else {
+            return Ok(());
+        };
+        let is_interrupted = hook(leaf_name);
+        BEFORE_COMMIT.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            if slot.is_none() {
+                *slot = Some(hook);
+            }
+        });
+        if is_interrupted {
+            return Err(super::invalid(format!("node state publication {leaf_name} interrupted before commit")));
+        }
+        Ok(())
     }
 }

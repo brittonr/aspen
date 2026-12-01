@@ -42,6 +42,8 @@ mod origins;
 mod paced;
 #[path = "reconcile/peers.rs"]
 mod peers;
+#[path = "lifecycle/powercuts.rs"]
+mod powercuts;
 #[path = "probes/probes.rs"]
 mod probes;
 #[path = "services/profiling.rs"]

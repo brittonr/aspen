@@ -4,6 +4,8 @@ use cap_fs_ext::OpenOptionsFollowExt;
 
 #[path = "publication/exclusion.rs"]
 pub(super) mod exclusion;
+#[path = "publication/records.rs"]
+pub(super) mod records;
 
 pub use exclusion::LeafLock;
 
@@ -64,18 +66,6 @@ pub(super) fn write_new_regular_file(
     sync_directory(&parent)
 }
 
-/// Replaces a node-state file within the node-state size bound, without following a symlink leaf;
-/// see `publish_regular_file`.
-// r[impl molten.consensus.coordination_stop_publication]
-pub(super) fn replace_regular_file(
-    dir: &cap_std::fs::Dir,
-    path: &std::path::Path,
-    bytes: &[u8],
-) -> crate::error::Result<()> {
-    super::filesystem::validate_write_size(bytes, super::MAX_NODE_STATE_FILE_BYTES)?;
-    publish_regular_file(dir, path, bytes, None, Replacement::Replace)
-}
-
 /// How a staged publication treats an existing destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Replacement {
@@ -118,17 +108,32 @@ pub(crate) fn publish_regular_file(
     })
 }
 
-/// Publishes `bytes` so a crash leaves the destination absent, unchanged, or holding all of `bytes`
-/// with `unix_mode`, never a truncated or partially written file. The payload goes to a stage in
-/// the destination directory and is synchronized, then linked (no replacement) or renamed
-/// (replacement) onto the leaf, and the directory is synchronized. A failure after the leaf changed
-/// is reported as an uncertain outcome.
-// r[impl molten.crypto_identity.atomic_key_publication]
+/// How a publication reports a failed open of its lock, stage or leaf, given the leaf's path.
+type OpenFailure = fn(&std::path::Path, std::io::Error) -> crate::error::Failure;
+
+/// Publishes `bytes` with [`publish_staged`], reporting every I/O failure untyped.
 pub(crate) fn publish_staged_file(
     dir: &cap_std::fs::Dir,
     path: &std::path::Path,
     bytes: &[u8],
     options: PublishOptions,
+) -> crate::error::Result<()> {
+    publish_staged(dir, path, bytes, options, |_path, error| crate::error::Failure::from(error))
+}
+
+/// Publishes `bytes` so a crash leaves the destination absent, unchanged, or holding all of `bytes`
+/// with `unix_mode`, never a truncated or partially written file. The payload goes to a stage in
+/// the destination directory and is synchronized, then linked (no replacement) or renamed
+/// (replacement) onto the leaf, and the directory is synchronized. A failure after the leaf changed
+/// is reported as an uncertain outcome; a failed open of the lock, the stage or the leaf through
+/// `open_failure`.
+// r[impl molten.crypto_identity.atomic_key_publication]
+fn publish_staged(
+    dir: &cap_std::fs::Dir,
+    path: &std::path::Path,
+    bytes: &[u8],
+    options: PublishOptions,
+    open_failure: OpenFailure,
 ) -> crate::error::Result<()> {
     let PublishOptions {
         unix_mode,
@@ -144,10 +149,11 @@ pub(crate) fn publish_staged_file(
     if is_reserved_artifact_name(leaf_name) {
         return Err(super::invalid(format!("node state publication leaf {leaf_name} uses a reserved name")));
     }
-    let _publication = exclusion::lock_leaf(&parent, leaf_name, PUBLICATION_LOCK_KIND)?;
+    let reported = |error| open_failure(path, error);
+    let _publication = exclusion::lock_leaf_reporting(&parent, leaf_name, PUBLICATION_LOCK_KIND, &reported)?;
     match parent.symlink_metadata(leaf) {
         Ok(_) if replacement == Replacement::NoReplace => {
-            return Err(super::invalid(format!("node state publication {} already exists", path.display())));
+            return Err(already_exists(path));
         }
         Ok(metadata) => {
             if super::enumeration::entry_kind(&metadata.file_type()) != super::authority::EntryKind::RegularFile {
@@ -168,15 +174,22 @@ pub(crate) fn publish_staged_file(
             STAGE_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ),
     );
-    if let Err(error) = write_stage(&parent, &stage, bytes, unix_mode) {
+    if let Err(error) = write_stage(&parent, &stage, bytes, unix_mode, &reported) {
         return Err(discard_stage(&parent, &stage, error));
     }
+    #[cfg(any(test, feature = "test-seams"))]
+    super::publication_seam::before_commit(leaf_name)?;
     let committed = match replacement {
         Replacement::NoReplace => parent.hard_link(&stage, &parent, leaf),
         Replacement::Replace => parent.rename(&stage, &parent, leaf),
     };
     if let Err(error) = committed {
-        return Err(discard_stage(&parent, &stage, crate::error::Failure::from(error)));
+        // A leaf another writer linked after the check above is refused like one found there.
+        let failure = match error.kind() {
+            std::io::ErrorKind::AlreadyExists if replacement == Replacement::NoReplace => already_exists(path),
+            _ => reported(error),
+        };
+        return Err(discard_stage(&parent, &stage, failure));
     }
     let settled = match replacement {
         Replacement::NoReplace => parent.remove_file(&stage).map_err(crate::error::Failure::from),
@@ -190,11 +203,16 @@ pub(crate) fn publish_staged_file(
     })
 }
 
+fn already_exists(path: &std::path::Path) -> crate::error::Failure {
+    super::invalid(format!("node state publication {} already exists", path.display()))
+}
+
 fn write_stage(
     parent: &cap_std::fs::Dir,
     stage: &str,
     bytes: &[u8],
     unix_mode: Option<u32>,
+    open_failure: &dyn Fn(std::io::Error) -> crate::error::Failure,
 ) -> crate::error::Result<()> {
     let mut options = cap_std::fs::OpenOptions::new();
     options.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
@@ -205,7 +223,7 @@ fn write_stage(
     }
     #[cfg(not(unix))]
     let _unused_mode = unix_mode;
-    let mut file = parent.open_with(stage, &options).map_err(crate::error::Failure::from)?;
+    let mut file = parent.open_with(stage, &options).map_err(open_failure)?;
     file.write_all(bytes).map_err(crate::error::Failure::from)?;
     file.sync_all().map_err(crate::error::Failure::from)
 }

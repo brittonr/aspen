@@ -103,7 +103,7 @@ pub(super) fn denied_restart_attempt(
         diagnostics: &diagnostics,
     })?;
     let service_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         state_root,
         &super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
         &receipt_value,
@@ -155,7 +155,7 @@ pub(super) fn start_service_run(
             .try_exists(&crate::node_state::RelativePath::parse(super::settings::NATIVE_HOSTING_SELECTOR)?)?,
     })?;
     let service_lock_ref = crate::preserves_rail::canonical_hash(&lock_value)?;
-    super::storage::write_preserves(
+    super::storage::publish_new_preserves(
         state_root,
         &crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?,
         &lock_value,

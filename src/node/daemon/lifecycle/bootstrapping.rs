@@ -47,22 +47,22 @@ pub fn init_local_with_root(
             resource_refs,
             effect_profile_refs,
         })?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::CONFIG_FILE)?,
         &profile_resolution.config_value,
     )?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::PROFILE_RESOLUTION_FILE)?,
         &profile_resolution.resolution_value,
     )?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::IDENTITY_RECEIPT_FILE)?,
         &identity_resolution.receipt_value,
     )?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::IDENTITY_FILE)?,
         &identity.value,
@@ -110,22 +110,22 @@ pub fn init_with_profile_and_root(
             profile_resolution.diagnostics.join("; ")
         )));
     }
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::CONFIG_FILE)?,
         &profile_resolution.config_value,
     )?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::PROFILE_RESOLUTION_FILE)?,
         &profile_resolution.resolution_value,
     )?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::IDENTITY_RECEIPT_FILE)?,
         &identity_resolution.receipt_value,
     )?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::IDENTITY_FILE)?,
         &identity.value,

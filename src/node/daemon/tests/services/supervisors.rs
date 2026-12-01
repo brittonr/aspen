@@ -120,6 +120,62 @@ fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
     .expect("write service lock");
 }
 
+fn serve_supervised(root: &std::path::Path, policy: &preserves::IOValue) -> crate::error::Result<ServeOutcome> {
+    super::super::serving::serve_control(&super::super::requests::ControlServeInput {
+        state_root: root,
+        topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        max_ticks: 1,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        max_requests_per_tick: 1,
+        supervisor_policy_value: Some(policy),
+        stop_marker: None,
+    })
+}
+
+type ServeOutcome = super::super::outcomes::ControlServe;
+
+fn service_run_receipts(root: &std::path::Path) -> usize {
+    std::fs::read_dir(root.join(super::super::settings::CONTROL_SERVICE_DIR))
+        .expect("service directory")
+        .filter(|entry| {
+            let name = entry.as_ref().expect("entry").file_name();
+            name.to_string_lossy().ends_with(".service-run-receipt.preserves")
+        })
+        .count()
+}
+
+#[test]
+fn a_cut_service_run_receipt_leaves_no_receipt_and_supervised_runs_continue() {
+    // r[verify molten.node.restart_record_publication]
+    let root = super::mailbox::initialized_control_root("node-cut-service-run-receipt", "node:cut-receipt");
+    let policy_refs = vec![super::super::storage::local_ref("node-control-supervisor-policy", "cut").expect("ref")];
+    let policy = recovering_policy(&policy_refs);
+    molten_node_host::node_state::publication_seam::set_interrupt(|name| {
+        name.ends_with(".service-run-receipt.preserves")
+    });
+    let cut = serve_supervised(&root, &policy);
+    molten_node_host::node_state::publication_seam::clear_interrupt();
+    let error = cut.expect_err("the power cut interrupts the receipt");
+    assert!(error.to_string().contains("interrupted before commit"), "{error}");
+    assert_eq!(service_run_receipts(&root), 0, "absent, not empty");
+
+    let next = serve_supervised(&root, &policy).expect("a later supervised run is not wedged");
+    assert_eq!(next.decision, "pass");
+    assert_eq!(service_run_receipts(&root), 1);
+}
+
+#[test]
+fn a_torn_service_run_receipt_is_named_when_it_denies_a_supervised_run() {
+    // r[verify molten.node.restart_record_publication]
+    let root = super::mailbox::initialized_control_root("node-torn-service-run-receipt", "node:torn-receipt");
+    let leaf = "legacy.service-run-receipt.preserves";
+    std::fs::write(root.join(super::super::settings::CONTROL_SERVICE_DIR).join(leaf), b"").expect("tear a receipt");
+    let policy_refs = vec![super::super::storage::local_ref("node-control-supervisor-policy", "torn").expect("ref")];
+    let error = serve_supervised(&root, &recovering_policy(&policy_refs)).expect_err("a torn receipt still denies");
+    let torn = format!("torn node-state record control/service/{leaf}: empty (0 bytes)");
+    assert!(error.to_string().contains(&torn), "{error}");
+}
+
 fn recovering_policy(policy_refs: &[String]) -> preserves::IOValue {
     super::super::supervision::control_supervisor_policy_value(&super::super::requests::ControlSupervisorPolicyInput {
         max_restarts: 1,

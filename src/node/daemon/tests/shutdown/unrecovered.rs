@@ -4,7 +4,7 @@ const RESTART_DENIED: &str = "node daemon restart denied: previous startup has n
 
 /// Restarts under `classify`, requires the restart error, and returns the denial's diagnostics
 /// after checking that the denial receipt is the only change to the root.
-fn denied_diagnostics(root: &std::path::Path) -> String {
+pub(super) fn denied_diagnostics(root: &std::path::Path) -> String {
     let before = super::snapshots::root_files(root);
     let error = super::unclean::restart(root, super::super::requests::UncleanRestart::Classify)
         .expect_err("classification denies");
@@ -114,7 +114,9 @@ fn classify_denies_a_service_lock_bound_to_another_startup() {
     let root = super::unclean::interrupted_root("node-unclean-foreign-lock");
     let other_startup = super::super::storage::local_ref("node-startup", "another run").expect("startup ref");
     super::unclean::write_killed_service_lock(&root, Some(&other_startup), false);
-    assert!(denied_diagnostics(&root).contains("service-lock-bound: control-service lock binds another startup"));
+    let diagnostics = denied_diagnostics(&root);
+    assert!(diagnostics.contains("service-lock-bound: control-service lock binds another startup"));
+    assert!(!diagnostics.contains("torn node-state record"), "a conflicting value is not torn: {diagnostics}");
     assert!(root.join(super::super::settings::CONTROL_SERVICE_LOCK_FILE).exists(), "a denial keeps the lock");
 }
 
@@ -124,7 +126,9 @@ fn classify_denies_a_malformed_service_lock() {
     let root = super::unclean::interrupted_root("node-unclean-malformed-lock");
     std::fs::write(root.join(super::super::settings::CONTROL_SERVICE_LOCK_FILE), b"<node-control-service-lock-v1")
         .expect("write malformed lock");
-    assert!(denied_diagnostics(&root).contains("service-lock-bound"));
+    let diagnostics = denied_diagnostics(&root);
+    let torn = "torn node-state record control/service/service.lock.preserves: undecodable (29 bytes)";
+    assert!(diagnostics.contains(&format!("service-lock-bound: preserves error: {torn}")), "{diagnostics}");
     assert!(root.join(super::super::settings::CONTROL_SERVICE_LOCK_FILE).exists(), "a denial keeps the lock");
 }
 

@@ -64,8 +64,50 @@ length as missing, so the copy repairs a true prefix and denies other short byte
 existing bytes keep the previous denial, and reads never repair. These publications use
 `StaleStages::Keep`: content directories are flat and unbounded, so they never read the
 directory to sweep stages an interrupted publication left (store scans skip stage names, and
-such stages stay until removed by hand). Import receipts, heartbeats and other node-state
-records are still written in place without synchronization.
+such stages stay until removed by hand). Import receipts and heartbeats are evidence no start
+reads; see the next section for the node-state records a start does read.
+
+## Records a later start reads
+
+`DirectoryRoot::write` is an in-place create-truncate-write without synchronization: a power
+cut inside the page-cache writeback window (30 s by default on ext4) can leave the file empty.
+The daemon therefore publishes every record a later start or serve run reads to admit a restart,
+classify the previous run or bound a supervised serve run with `storage::publish_preserves`
+(`DirectoryRoot::publish`: synchronized stage renamed onto the leaf, then directory
+synchronization): the init configuration, profile resolution, identity receipt and identity, the
+startup receipt, `control/current-run.preserves`, `control/node.lock.preserves`, the health
+receipt (written by `node status`, a clean restart and a classified restart), the run's
+classification and shutdown observations, the shutdown receipt, the
+`control/service/<ref>.service-run-receipt.preserves` receipts a supervised serve run counts and
+the `control/iroh-ingress/<topic>/<ref>.envelope.preserves` envelopes every serve tick scans. The
+control-service lock `control/service/service.lock.preserves` is created with
+`storage::publish_new_preserves` (`DirectoryRoot::publish_new`: synchronized stage linked onto the
+leaf without replacement), so a lock another run created after the absence check, or at the
+link itself, is never overwritten and the run fails with "already exists". A cut leaves each of
+these records absent, previous or new and whole. Stages carry the reserved `.stage.` prefix, so
+existence checks and reads see only committed records, and the next publication of the leaf
+sweeps a stage a cut left. At two fsyncs per publication and one per synchronized removal: init
+8, a first start 6, a clean restart 10, a classified restart 11 or 12, a serve-run start 2 (3
+with stale-lock recovery), a serve-run end 3, a denied serve run 2, a stop 5, a `node status` 2
+and each ingress envelope 2; an idle serve tick adds none.
+`DirectoryRoot::publish` and `publish_new` report a permission-denied open of the leaf's lock
+file, stage or commit as the typed `NodeStateWriteOpenDenied { path, errno }` naming the record,
+as `DirectoryRoot::write` reports its failed open. On a read-only state root the publication
+fails at the lock file before anything is created, so `node status` still fails with
+`NodeStatusHealthOpenDenied` (`errno` 13) and an unchanged tree, as the NixOS VM storage-fault
+check requires. `DirectoryRoot::remove_regular_file` synchronizes the parent directory after the
+unlink, so a cut cannot bring back a removed node lock, service lock, shutdown receipt or
+terminal observation beside records published after the removal.
+
+Everything else stays in place without synchronization: heartbeats, loop, dispatch, outbox,
+ingress and supervisor receipts, import receipts, adapter start and shutdown receipts, the
+source-binding validation, the status and stop control receipts and the unclean-run denial
+receipt. No start or serve run reads them to admit itself. Namespace removals
+(`Scope::remove_regular_file`, such as control inbox entries) are not synchronized.
+`storage::read_preserves`, and `storage::decode_preserves` for the supervised-run count and the
+ingress scan, report an empty record as `torn node-state record <path>: empty (0 bytes)` and one
+that does not decode as `torn node-state record <path>: undecodable (<n> bytes): …`. A legacy
+torn service-run receipt or envelope still fails the run, now naming the record.
 
 ## Async and nested-store authority
 

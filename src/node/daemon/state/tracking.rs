@@ -88,7 +88,7 @@ pub(super) fn begin_node_run_binding(
         previous_run_ref: previous.as_ref().map(|binding| binding.run_ref.as_str()),
     })?;
     let binding = crate::node_runtime::parse_node_run_binding(&value)?;
-    super::storage::write_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_FILE)?, &value)?;
+    super::storage::publish_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_FILE)?, &value)?;
     super::storage::import_artifact(root, &value)?;
     for terminal in [CURRENT_RUN_SHUTDOWN_FILE, CURRENT_RUN_CLASSIFICATION_FILE] {
         let terminal_path = super::storage::fixed_node_path(terminal)?;
@@ -164,7 +164,7 @@ pub(super) fn write_node_run_shutdown_observation(
     input: &crate::node_runtime::NodeRunShutdownObservationValueInput<'_>,
 ) -> crate::error::Result<()> {
     let value = crate::node_runtime::node_run_shutdown_observation_value(input)?;
-    super::storage::write_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?, &value)?;
+    super::storage::publish_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?, &value)?;
     super::storage::import_artifact(root, &value)?;
     Ok(())
 }
@@ -175,7 +175,7 @@ pub(super) fn write_node_run_classification_observation(
     root: &crate::node_state::DirectoryRoot,
     classification_value: &preserves::IOValue,
 ) -> crate::error::Result<()> {
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(CURRENT_RUN_CLASSIFICATION_FILE)?,
         classification_value,

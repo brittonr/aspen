@@ -81,7 +81,7 @@ pub(super) fn execute_shutdown_plan(
             diagnostics: &[],
         })?;
     let shutdown_ref = crate::preserves_rail::canonical_hash(&shutdown_value)?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::SHUTDOWN_FILE)?,
         &shutdown_value,

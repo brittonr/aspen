@@ -159,10 +159,10 @@ pub(super) fn count_prior_supervised_service_runs(
             continue;
         }
         let bytes = service.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-        let text = String::from_utf8(bytes).map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("node service receipt is not UTF-8: {error}"))
-        })?;
-        let value = crate::preserves_rail::parse_text(&text)?;
+        let value = super::storage::decode_preserves(
+            &format_args!("{}/{}", super::settings::CONTROL_SERVICE_DIR, entry.name),
+            bytes,
+        )?;
         if service_run_supervisor_policy_ref(&value)?.as_deref() == Some(supervisor_policy_ref) {
             count = count
                 .checked_add(1)

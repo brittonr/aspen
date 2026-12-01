@@ -148,7 +148,7 @@ fn verify_clean_restart(
             diagnostics: &[],
         })?;
     let health = crate::node_runtime::parse_node_health_receipt(&health_value)?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?,
         &health_value,

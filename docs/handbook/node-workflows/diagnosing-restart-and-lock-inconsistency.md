@@ -35,6 +35,29 @@ Record configuration, identity receipt, startup, shutdown, and active-lock prese
 
 **Stop condition:** a node whose root holds the `service-host-startup` selector always denies, because hosted native services act outside the state root. Its power loss stays an operator step.
 
+## Symptom: the classification names a torn record
+
+**Discriminating evidence:** a classification denial whose diagnostics contain `torn node-state record <path>: empty (0 bytes)` or `torn node-state record <path>: undecodable (<n> bytes)`, for example `startup-run-bound: preserves error: torn node-state record control/node.lock.preserves: empty (0 bytes)`. A supervised `node serve` that fails naming a torn `control/service/<ref>.service-run-receipt.preserves`, or a serve run whose ingress scan names a torn `control/iroh-ingress/<topic>/<ref>.envelope.preserves`, is the same condition. The record lost its bytes, typically to a power cut while an older binary wrote it in place; current binaries [publish](../../../src/node/daemon/state/storage.rs) every record a start or serve run reads through a synchronized stage, so a cut leaves the previous or the new whole record. A diagnostic without `torn`, such as `control-service lock binds another startup`, is a record that decodes to a conflicting value and belongs to the symptoms above. Every start repeats the same denial, and under the module systemd restarts it every `restartSeconds`.
+
+**Safe next action:** the torn record is not evidence of the run it would have recorded, so neither `classify` nor a hand edit can recover the root. Stop the unit and move the node root aside whole, keeping every file as incident evidence, then start the unit again: the module initializes a fresh root because no node config exists. Source-checked against the [module](../../../nix/modules/molten.nix) and the [coordination module](../../../nix/modules/molten-coordination.nix); not executed for this document.
+
+On a member that also runs the coordination module, the node root holds the member's Raft durable state too. Before moving the root aside, stop and mask `molten-coordination.service`, `molten-coordination-authority.service` and `molten-coordination-renew.timer`, so nothing starts coordination on the fresh root. Leave them masked until the cohort re-admits the member through its own procedure; that procedure resets all members together, never a subset, and unmasking happens only after it.
+
+```sh
+: "${STATE_DIR:?Set the node state root, for example /var/lib/molten}"
+# Coordination members only:
+systemctl stop molten-coordination-renew.timer molten-coordination.service molten-coordination-authority.service
+systemctl mask molten-coordination-renew.timer molten-coordination.service molten-coordination-authority.service
+# Every member:
+systemctl stop molten.service
+mv -- "$STATE_DIR" "$STATE_DIR.torn-$(date -u +%Y%m%dT%H%M%SZ)"
+systemctl start molten.service
+```
+
+The start script recreates the state directory with `install -d -m 0700` and runs `node init` when `config.preserves` is absent. For a custom `stateDir` whose parent the `molten` user cannot write, recreate it empty, owned by `molten` with mode `0700`, before the start. The fresh root resolves a new node identity and has no ledger, run or service history.
+
+**Stop condition:** do not truncate, delete or rewrite the torn file, copy records between roots, or initialize over the old root. Anything bound to the old root's identity or history (cohort membership, coordination state, retained evidence) must be re-established through its own procedure.
+
 ## Symptom: dispatch requires an active node lock
 
 **Discriminating evidence:** the dispatcher calls `require_active_lock` before selecting a pending request. Missing `control/node.lock.preserves` is distinct from an empty inbox. A stopped node normally has shutdown evidence and no active lock; an initialized node has neither startup nor shutdown. A denied startup can already have published a startup receipt before lock installation.
@@ -76,3 +99,4 @@ Preserve both run contexts and their original receipts. If an old completion is 
 - [Shutdown regression cases](../../../src/node/daemon/tests/shutdown/halts.rs)
 - [Current-run observations](../../../src/node/daemon/state/tracking.rs)
 - [Run-bound regression cases](../../../src/node/daemon/tests/shutdown/succession.rs)
+- [Power-cut and torn restart record regressions](../../../src/node/daemon/tests/lifecycle/powercuts.rs)

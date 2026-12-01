@@ -15,7 +15,7 @@ pub(super) fn write_active_lock(
 ) -> crate::error::Result<()> {
     let binding = super::tracking::begin_node_run_binding(root, startup_receipt_ref)?;
     let lock_value = active_lock_value(root, startup_receipt_ref, &binding.run_ref)?;
-    super::storage::write_preserves(
+    super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::CONTROL_LOCK_FILE)?,
         &lock_value,
