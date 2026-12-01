@@ -35,3 +35,5 @@ mod provision;
 mod register;
 #[path = "scenarios/replay.rs"]
 mod replay;
+#[path = "scenarios/survivor.rs"]
+mod survivor;

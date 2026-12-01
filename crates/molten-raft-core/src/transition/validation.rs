@@ -25,6 +25,7 @@ pub(super) fn validate_replica_state(
     sequence::validate_role(state)?;
     validate_completed_requests(state)?;
     validate_pending_reads(state)?;
+    election::quorum::validate(state)?;
     validate_election_timer(state, identity)?;
     if state.voted_for.as_ref().is_some_and(|voter| !state.membership.voters.contains(voter)) {
         return Err(crate::denial::ReplicaError::Denied("Raft vote target is outside admitted membership"));

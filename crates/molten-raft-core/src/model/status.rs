@@ -10,6 +10,19 @@ pub struct PendingReplicaRead {
     pub acknowledgements: alloc::collections::BTreeSet<String>,
 }
 
+/// A leader's record of which voters acknowledged its term, counted in its own heartbeats: the
+/// logical clock a leader has. Leader-volatile, like `next_index` and `match_index`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuorumContact {
+    /// The term this record belongs to; a record of any other term is no contact.
+    pub term: u64,
+    /// Heartbeat timeouts the leader has taken in `term`.
+    pub heartbeats: u64,
+    /// For each peer, the value of `heartbeats` when its latest current-term acknowledgement (a
+    /// granted vote, an append, read or snapshot response) arrived.
+    pub acknowledged: alloc::collections::BTreeMap<String, u64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplicaRejoin {
     Voter,
@@ -58,4 +71,5 @@ pub struct ReplicaState {
     pub next_index: alloc::collections::BTreeMap<String, u64>,
     pub match_index: alloc::collections::BTreeMap<String, u64>,
     pub quorum_confirmed_term: Option<u64>,
+    pub quorum_contact: Option<QuorumContact>,
 }

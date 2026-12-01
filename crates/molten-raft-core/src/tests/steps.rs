@@ -1,7 +1,8 @@
-//! Live protocol steps: replication, commit, snapshots, catch-up, timers, stale epochs, and the
-//! re-probing of pending reads.
+//! Live protocol steps: replication, commit, snapshots, catch-up, timers, stale epochs, the
+//! re-probing of pending reads, and a leader's quorum contact.
 
 mod acks;
+mod outage;
 mod pending;
 mod quintet;
 mod quorum;

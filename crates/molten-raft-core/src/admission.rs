@@ -175,6 +175,7 @@ pub fn initial_state(
         next_index: alloc::collections::BTreeMap::new(),
         match_index: alloc::collections::BTreeMap::new(),
         quorum_confirmed_term: None,
+        quorum_contact: None,
     })
 }
 

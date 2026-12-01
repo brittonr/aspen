@@ -1,3 +1,5 @@
+pub(super) mod quorum;
+
 use super::*;
 
 pub(super) struct VoteRequestInput {
@@ -81,6 +83,7 @@ pub(super) fn handle_timeout(
     next.next_index.clear();
     next.match_index.clear();
     next.quorum_confirmed_term = None;
+    next.quorum_contact = None;
 
     let mut effects = Vec::with_capacity(state.profile.max_effects_per_step);
     effects.push(ReplicaEffect::PersistHardState {
@@ -109,7 +112,9 @@ pub(super) fn handle_heartbeat_timeout(state: &ReplicaState) -> crate::denial::R
     if stale_timer_event(state, &ReplicaEvent::HeartbeatTimeout).is_some() {
         return finish(state.clone(), Vec::new());
     }
-    let next = state.clone();
+    let mut next = state.clone();
+    // r[impl molten.consensus.raft_leader_quorum_contact]
+    quorum::tick(&mut next)?;
     let mut effects = support::append_effects_for_all(&next)?;
     // The pending reads' repeated probes take what the step's effect bound leaves after the
     // appends and the heartbeat timer.
@@ -145,6 +150,7 @@ pub(super) fn handle_request_vote(
         transition.next.votes_received.clear();
         transition.next.pending_reads.clear();
         transition.next.quorum_confirmed_term = None;
+        transition.next.quorum_contact = None;
     }
     transition.effects.push(support::send_effect(
         &transition.next,
@@ -186,6 +192,7 @@ fn become_leader(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> 
     transition.next.quorum_confirmed_term = Some(transition.next.current_term);
     transition.next.next_index.clear();
     transition.next.match_index.clear();
+    quorum::begin(&mut transition.next);
     for voter in support::peers(&transition.next) {
         transition.next.next_index.insert(voter, next_log_index);
     }

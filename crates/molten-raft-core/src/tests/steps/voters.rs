@@ -7,7 +7,7 @@ const MEMBERS: [&str; MAX_STATIC_VOTER_COUNT] = [NODE_A, NODE_B, NODE_C, NODE_D,
 const MAX_DRAWN_DELIVERIES: usize = 12;
 
 /// Node A's peers in a group of `voters`.
-fn peers(voters: StaticVoterCount) -> &'static [&'static str] {
+pub(super) fn peers(voters: StaticVoterCount) -> &'static [&'static str] {
     &MEMBERS[1..voters.voter_total()]
 }
 
@@ -45,7 +45,7 @@ fn campaign(voters: StaticVoterCount, granting: &[&str]) -> (ReplicaState, Vec<R
 }
 
 /// Node A leads with every peer's vote; returns the leader and every peer.
-fn elected(voters: StaticVoterCount) -> (ReplicaState, Vec<ReplicaState>) {
+pub(super) fn elected(voters: StaticVoterCount) -> (ReplicaState, Vec<ReplicaState>) {
     let (leader, followers) = campaign(voters, peers(voters));
     assert_eq!(leader.role, ReplicaRole::Leader);
     (leader, followers)

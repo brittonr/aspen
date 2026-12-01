@@ -52,6 +52,14 @@ impl super::Host {
                 mode: crate::fabric_consistency::ReadMode::Linearizable,
             }
         };
+        // A cut-off leader would leave the operation to its deadline, holding the host's one
+        // serving slot, so it refuses it here: after the write fence has judged a signed write and
+        // before any replica effect. Writes are refused here, never in the Raft core, which must
+        // append every proposal at its next index for the consensus fast path.
+        // r[impl molten.consensus.reliability_leader_quorum_fail_fast]
+        if crate::fabric_consistency::raft::is_cut_off_leader(self.replica.state()) {
+            return super::denied(request, super::super::super::protocol::LEADER_WITHOUT_QUORUM.into());
+        }
         let outcome = self.replica.handle_event(event).await;
         if let Some(response) = super::operation_response(&mut self.fail_stop, request, outcome) {
             return response;
@@ -86,16 +94,39 @@ impl super::Host {
                 event = self.timers.recv() => {
                     let Some(event) = event else { return super::super::super::protocol::uncertain(request, "timer-closed".into()); };
                     if let Err(error) = self.apply(event).await { return super::super::super::protocol::uncertain(request, error.to_string()); }
+                    if let Some(response) = self.without_quorum(request, is_write) { return response; }
                 }
                 event = self.ingress.next() => {
                     match event {
                         Ok(event) => if let Err(error) = self.apply(event.event).await { return super::super::super::protocol::uncertain(request, error.to_string()); },
                         Err(error) => return super::super::super::protocol::uncertain(request, error.to_string()),
                     }
+                    if let Some(response) = self.without_quorum(request, is_write) { return response; }
                 }
                 _ = &mut expiry => return super::super::super::protocol::uncertain(request, "public-operation-deadline".into()),
             }
         }
+    }
+
+    /// The answer to an operation whose leader lost quorum contact while it waited, or `None` while
+    /// it keeps contact (or no longer leads, when the new term decides the operation). A write's
+    /// entry may still commit once a quorum returns, so it is uncertain; a read changes no state
+    /// and was not answered, so it fails definitely.
+    // r[impl molten.consensus.reliability_leader_quorum_fail_fast]
+    fn without_quorum(
+        &self,
+        request: &super::super::super::protocol::Request,
+        is_write: bool,
+    ) -> Option<super::super::super::protocol::Response> {
+        if !crate::fabric_consistency::raft::is_cut_off_leader(self.replica.state()) {
+            return None;
+        }
+        let diagnostic = super::super::super::protocol::LEADER_WITHOUT_QUORUM.to_owned();
+        Some(if is_write {
+            super::super::super::protocol::uncertain(request, diagnostic)
+        } else {
+            super::denied(request, diagnostic)
+        })
     }
 }
 

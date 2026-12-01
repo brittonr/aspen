@@ -1,0 +1,28 @@
+## Phase 1: Raft core
+
+- [x] [serial] Track a leader's quorum contact in its heartbeats (`ReplicaState::quorum_contact`, `transition/election/quorum.rs`: `begin` in `become_leader`, `tick` in `handle_heartbeat_timeout`, `record` before message dispatch, cleared wherever leadership ends, validated with the state) and refuse linearizable reads as retryable while `is_cut_off_leader` holds (`transition/client.rs`). `client::handle_proposal` is unchanged: a cut-off leader appends every proposal at its next index, because the consensus fast path assigns a command its position before proposing it. The window `acknowledgement_window` is the minimum election timeout rounded up to whole heartbeats. r[molten.consensus.raft_leader_quorum_contact]
+- [x] [parallel] Core tests in `tests/steps/outage.rs`: `a_leader_no_quorum_acknowledged_for_an_election_timeout_refuses_reads` (no-op committed before the leader goes silent), `a_cut_off_leader_still_appends_a_proposal_at_its_next_index`, `a_leader_a_quorum_keeps_acknowledging_serves_through_many_election_timeouts`, `once_the_followers_return_a_read_completes_within_one_heartbeat_round_after_many_refused_reads`, `hegel_a_leader_is_cut_off_exactly_when_no_quorum_answered_within_the_window` (reads refused exactly when cut off, proposals always appended). The write half of fail-fast is the host's (Phase 2). r[molten.consensus.raft_leader_quorum_contact]
+
+## Phase 2: Reliability host
+
+- [x] [serial] `runtime/operation.rs`: `perform` refuses at a cut-off leader with `protocol::LEADER_WITHOUT_QUORUM` (`leader-without-quorum-contact`, now a `pub const` in `public/protocol.rs`) after `require_write_fence` and just before `handle_event`, so a stale-term replay is still judged by the fence and a refused write is never proposed; `wait` answers a write uncertain and a read failed as soon as contact ends. Re-export `is_cut_off_leader` from `fabric_consistency::raft` and clear the record in the shell's quarantine and recovery resets and in the fast-path simulation's `membership::restarted`. r[molten.consensus.reliability_leader_quorum_fail_fast]
+- [x] [parallel] Harness scenario `scenarios/survivor.rs`: `a_leader_left_without_a_quorum_refuses_work_at_once_and_recovers_when_its_followers_return` (detection within 6 s from node A's first refusal, then no operation waits more than 5 s, half its deadline). r[molten.consensus.reliability_leader_quorum_fail_fast] r[molten.consensus.raft_leader_quorum_contact]
+- [x] [parallel] Fast-path order contract: `src/fabric_simulation/fastpath/tests/explore.rs` is unchanged from the base tree (`AcknowledgeBeforePersist` expects `[Recoverability]`). The first version refused proposals in the core and widened that expectation after five-voter seed 12 fired `CommittedOrderAgreement`; review showed a real violation (a refused, already fast-committed op-2 lost position 2 to op-3) and a no-defect sweep over seeds 48..1048 found 44 unsafe runs with the core refusal and 0 without. Both the widening and the core proposal refusal are removed; review finding 2 (refused markers and recovered commands never re-proposed) cannot occur because no proposal is refused. r[molten.consensus.raft_leader_quorum_contact]
+
+## Phase 3: Docs
+
+- [x] [parallel] `docs/distributed-system-fabric.md` (leader quorum contact; proposals still appended) and `docs/raft-tla.md` (the read guard only removes behaviours; no proposal is refused, so the argument holds for `AspenRaft.tla` and the fast-path model). r[molten.consensus.raft_leader_quorum_contact] r[molten.consensus.reliability_leader_quorum_fail_fast]
+
+## Phase 4: Validation
+
+- [ ] [serial] Repository-wide validation: the full `nextest` CI profile, Clippy, Octet, the Tracey check, the flake checks, the cohort majority-stop campaign rerun with the leader as survivor, strict Cairn validation; then review, sync and archive (parent). r[molten.consensus.raft_leader_quorum_contact] r[molten.consensus.reliability_leader_quorum_fail_fast]
+
+## Verification (2026-12-01, fail-fast-leader-without-quorum, after review)
+
+- Fix disabled (`is_cut_off_leader` returning false): `aremote 'cargo test -p molten-raft-core outage'` 1 passed, 4 failed (the read refusal, the next-index append test at its cut-off precondition, the return-after-outage test, the Hegel property; the quorum-kept test passes as it should); `aremote 'cargo test -p molten --lib -- harness::survivor'` failed: "node A refuses work once no quorum answers it".
+- `aremote 'cargo test -p molten-raft-core'`: 83 passed.
+- Scratch `scratch_review_wide_sweep` (no planted defect, seeds 48..1048) on the final code: unsafe runs Three steady 0, Three fault 0, Five steady 0, Five fault 0; the scratch test was then deleted and `explore.rs` is identical to the base tree.
+- `aremote 'cargo nextest run --profile ci -p molten -E "test(/fabric_consistency::raft|fabric_simulation|live_reliability|collaborationscope|replaycheck/)"'`: 427 passed, including the exploration tests with their planted-defect seeds (expectations unchanged) and `harness::survivor`.
+- `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean. `aremote 'cargo octet check --artifact-dir target/octet'`: 0 findings. `cargo fmt --all --check`: clean.
+- `cairn validate --strict` and `cairn gate proposal|design|tasks fail-fast-leader-without-quorum`: pass.
+- `anix build -L --keep-going .#checks.x86_64-linux.{production-raft-model,consensus-fastpath-model-parity,inherited-tracey-debt,nixos-vm-molten-coordination}`: all built (exit 0); fast-path parity 6 pass 0 fail, Tracey `verdict=pass` (baseline unchanged), VM script finished in 134.4 s.

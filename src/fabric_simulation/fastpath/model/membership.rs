@@ -96,6 +96,7 @@ pub(super) fn restarted(
     state.match_index.clear();
     state.pending_reads.clear();
     state.quorum_confirmed_term = None;
+    state.quorum_contact = None;
     state.last_applied = state.commit_index;
     state.election_timer_sequence = molten_raft_core::model::INITIAL_ELECTION_TIMER_SEQUENCE;
     state.active_election_timer_ref = crate::fabric_consistency::raft::CanonicalReplicaIdentity
