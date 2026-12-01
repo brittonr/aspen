@@ -149,3 +149,7 @@ fn request_ref(request: &super::super::super::protocol::Request) -> crate::error
         crate::preserves_rail::string(&value),
     ]))
 }
+
+#[cfg(test)]
+#[path = "readreftests.rs"]
+mod readreftests;

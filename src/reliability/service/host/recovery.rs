@@ -13,6 +13,13 @@ impl super::runtime::Host {
             Ok(deadline) => deadline,
             Err(error) => return super::super::protocol::uncertain(request, error.to_string()),
         };
+        // Each recovery's samples take read refs no earlier recovery of this host used. A reused
+        // ref meets an earlier recovery's read while that read is still pending at the leader and
+        // is refused as retryable, and acknowledgements are keyed by ref, so a late one for the
+        // earlier read would count toward this one.
+        // r[impl molten.consensus.reliability_recovery_read_refs]
+        let round = self.recovery_rounds;
+        self.recovery_rounds = round.wrapping_add(1);
         let mut observed = None;
         for sample in 0..required {
             let remaining = match deadline.remaining() {
@@ -27,10 +34,12 @@ impl super::runtime::Host {
             };
             let mut probe = request.clone();
             probe.deadline_ms = deadline_ms;
-            probe.operation = Some(serde_json::json!({
-                "id":format!("recovery-sample-{sample}"), "process":self.admission.profile.clients[0],
-                "function":"read", "object_key":self.replica.ports().application.handler().object_key(),
-            }));
+            probe.operation = Some(sample_operation(
+                round,
+                sample,
+                &self.admission.profile.clients[0],
+                self.replica.ports().application.handler().object_key(),
+            ));
             let response = self.perform(&probe, false).await;
             if response.outcome != super::super::protocol::Outcome::Ok {
                 return super::super::protocol::uncertain(request, "recovery-quorum-currentness-unavailable".into());
@@ -55,4 +64,12 @@ impl super::runtime::Host {
             None,
         )
     }
+}
+
+/// The quorum read of sample `sample` of recovery `round`, as `process` on `object_key`.
+pub(super) fn sample_operation(round: u64, sample: u32, process: &str, object_key: &str) -> serde_json::Value {
+    serde_json::json!({
+        "id":format!("recovery-{round}-sample-{sample}"), "process":process,
+        "function":"read", "object_key":object_key,
+    })
 }

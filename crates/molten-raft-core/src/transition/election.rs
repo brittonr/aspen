@@ -103,6 +103,7 @@ pub(super) fn handle_timeout(
 }
 
 // r[impl molten.consensus.raft_timer_lifecycle_safety]
+// r[impl molten.consensus.raft_pending_read_reprobe]
 pub(super) fn handle_heartbeat_timeout(state: &ReplicaState) -> crate::denial::Result<ReplicaTransition> {
     validation::ensure_running(state)?;
     if stale_timer_event(state, &ReplicaEvent::HeartbeatTimeout).is_some() {
@@ -110,6 +111,10 @@ pub(super) fn handle_heartbeat_timeout(state: &ReplicaState) -> crate::denial::R
     }
     let next = state.clone();
     let mut effects = support::append_effects_for_all(&next)?;
+    // The pending reads' repeated probes take what the step's effect bound leaves after the
+    // appends and the heartbeat timer.
+    let budget = next.profile.max_effects_per_step.saturating_sub(effects.len().saturating_add(1));
+    effects.extend(super::client::reprobe_pending_reads(&next, budget));
     effects.push(ReplicaEffect::ArmHeartbeatTimer);
     finish(next, effects)
 }

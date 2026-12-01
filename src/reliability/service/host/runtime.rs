@@ -45,6 +45,8 @@ pub struct Host {
     pub(super) observations: tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
     pub(super) context: super::session::Context,
     pub(super) fail_stop: FailStop,
+    /// Recoveries this host has run; each takes its quorum-read refs from its own round.
+    pub(super) recovery_rounds: u64,
 }
 
 /// Sticky fail-stop latch. A quarantined replica (`ReplicaExecutionOutcome::Failed`) or a failed
@@ -175,6 +177,7 @@ impl Host {
             observations: channels.1,
             context,
             fail_stop: FailStop::default(),
+            recovery_rounds: 0,
         }
     }
     pub fn observation(&self) -> crate::error::Result<super::diagnostics::HostObservation> {

@@ -144,3 +144,61 @@ fn five_voters_commit_with_two_down_and_catch_a_lagging_voter_up_from_a_snapshot
         assert_eq!(accepted.next.match_index.get(lagging), Some(&FIRST_PROPOSAL_INDEX));
     }
 }
+
+// r[verify molten.consensus.raft_pending_read_reprobe]
+#[test]
+fn a_heartbeat_reprobes_only_the_voters_that_have_not_acknowledged_a_read() {
+    let (leader, followers) = lead_without_d_and_e();
+    let proposal = apply_replica_event(&leader, ReplicaEvent::Propose {
+        request_ref: test_ref("five-voter-read-commit"),
+        command_ref: test_ref("five-voter-read-command"),
+        command_schema_ref: test_ref("five-voter-schema"),
+    })
+    .expect("leader proposal");
+    let mut leader = proposal.next.clone();
+    let mut replicas = Vec::with_capacity(followers.len());
+    for follower in &followers {
+        let replicated = apply_replica_event(follower, ReplicaEvent::Message {
+            envelope: sent_envelope_to(&proposal, &follower.node_id),
+        })
+        .expect("follower append");
+        leader = apply_replica_event(&leader, ReplicaEvent::Message {
+            envelope: sent_envelope_to(&replicated, NODE_A),
+        })
+        .expect("append response")
+        .next;
+        replicas.push(replicated.next);
+    }
+    let read_ref = test_ref("five-voter-read");
+    let read = apply_replica_event(&leader, ReplicaEvent::Read {
+        request_ref: read_ref.clone(),
+        mode: ReadMode::Linearizable,
+    })
+    .expect("leader read");
+    // Node B acknowledges; with A that is two of the three acknowledgements the quorum needs.
+    let acknowledged = apply_replica_event(&replicas[0], ReplicaEvent::Message {
+        envelope: sent_envelope_to(&read, NODE_B),
+    })
+    .expect("node B acknowledgement");
+    let partial = apply_replica_event(&read.next, ReplicaEvent::Message {
+        envelope: sent_envelope_to(&acknowledged, NODE_A),
+    })
+    .expect("partial acknowledgement");
+    assert!(
+        partial.next.pending_reads.contains_key(&read_ref),
+        "two of five acknowledgements keep the read pending"
+    );
+
+    let heartbeat = apply_replica_event(&partial.next, ReplicaEvent::HeartbeatTimeout).expect("leader heartbeat");
+    let reprobed: Vec<&str> = heartbeat
+        .effects
+        .iter()
+        .filter_map(|effect| match effect {
+            ReplicaEffect::Send { envelope } if matches!(envelope.message, Message::ReadProbe { .. }) => {
+                Some(envelope.to.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(reprobed, [NODE_C, NODE_D, NODE_E]);
+}

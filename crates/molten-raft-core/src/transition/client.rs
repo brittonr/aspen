@@ -84,26 +84,53 @@ fn read_outcome(
 
 fn begin_linearizable_read(state: &ReplicaState, request_ref: String) -> crate::denial::Result<ReplicaTransition> {
     let mut next = state.clone();
-    next.pending_reads.insert(request_ref.clone(), PendingReplicaRead {
+    let pending = PendingReplicaRead {
         request_ref: request_ref.clone(),
         term: state.current_term,
         required_index: state.commit_index,
         acknowledgements: alloc::collections::BTreeSet::from([state.node_id.clone()]),
-    });
-    let effects = support::peers(&next)
-        .into_iter()
-        .map(|peer| {
-            support::send_effect(&next, peer, Message::ReadProbe {
-                term: next.current_term,
-                leader_id: next.node_id.clone(),
-                request_ref: request_ref.clone(),
-                required_index: next.commit_index,
-                config_epoch: next.membership.config_epoch,
-                fencing_epoch: next.profile.fencing_epoch,
-            })
-        })
-        .collect();
+    };
+    let effects = support::peers(&next).into_iter().map(|peer| read_probe(&next, peer, &pending)).collect();
+    next.pending_reads.insert(request_ref, pending);
     finish(next, effects)
+}
+
+/// The leader's `ReadProbe` for `pending` to `peer`.
+fn read_probe(state: &ReplicaState, peer: String, pending: &PendingReplicaRead) -> ReplicaEffect {
+    support::send_effect(state, peer, Message::ReadProbe {
+        term: state.current_term,
+        leader_id: state.node_id.clone(),
+        request_ref: pending.request_ref.clone(),
+        required_index: pending.required_index,
+        config_epoch: state.membership.config_epoch,
+        fencing_epoch: state.profile.fencing_epoch,
+    })
+}
+
+/// The `ReadProbe`s of every current-term pending read again, to each peer that has not
+/// acknowledged it, at most `budget` of them.
+///
+/// A read's first probes go out once, when it starts. Without a repeat, a probe or acknowledgement
+/// lost to a partition holds the read pending until the term ends, and while it is pending its
+/// request ref is refused as retryable (and 128 such reads refuse every read). Each leader
+/// heartbeat repeats them, so the read completes once a quorum is reachable again. Reads go in
+/// request-ref order and peers in membership order, so a budget too small for all of them repeats
+/// the same prefix until those reads complete.
+// r[impl molten.consensus.raft_pending_read_reprobe]
+pub(super) fn reprobe_pending_reads(state: &ReplicaState, budget: usize) -> Vec<ReplicaEffect> {
+    let peers = support::peers(state);
+    state
+        .pending_reads
+        .values()
+        .filter(|pending| pending.term == state.current_term)
+        .flat_map(|pending| {
+            peers
+                .iter()
+                .filter(|peer| !pending.acknowledgements.contains(*peer))
+                .map(move |peer| read_probe(state, peer.clone(), pending))
+        })
+        .take(budget)
+        .collect()
 }
 
 pub(super) fn handle_create_snapshot(

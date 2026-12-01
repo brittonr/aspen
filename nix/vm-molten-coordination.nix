@@ -9,10 +9,11 @@
 
 # Three VMs boot `nixosModules.molten` and `nixosModules.molten-coordination` from one test cohort
 # and reach a quorum-ready `reliability service status` on every member. The test also renews a
-# grant, loses and regains quorum, and checks the declared limits and copied hardening. Last, as
-# the unprivileged `molten` user, it shows that the source gate's signature check runs in the Nix
-# client against the selected key, and that startup refuses a signature named like the selected
-# key but made by a different secret key.
+# grant, loses and regains quorum twice (the leader survives the first loss, a follower the
+# second), and checks the declared limits and copied hardening. Last, as the unprivileged `molten`
+# user, it shows that the source gate's signature check runs in the Nix client against the
+# selected key, and that startup refuses a signature named like the selected key but made by a
+# different secret key.
 # Fixture only, per operator decision 4 for disposable campaigns: `binding` is the v2 runtime
 # binding, signature.nix signs it with a build-local key, and the cohort keys below are
 # generated in the build. None of this is operator trust, production admission or release evidence.
@@ -165,6 +166,10 @@ pkgs.testers.runNixOSTest {
     node_c = vmNode "node-c";
   };
   testScript = ''
+    import base64
+    import json
+    import time
+
     machines = [node_a, node_b, node_c]
     status = "runuser -u molten -- ${molten} reliability service status --state-root /var/lib/molten"
     grant = "sha256sum /var/lib/molten/identity/coordination-grant.json"
@@ -206,14 +211,54 @@ pkgs.testers.runNixOSTest {
     assert node_a.succeed(grant) != before, "renewal kept the previous grant"
     quorum(machines)
 
+    # The leader every member reports to an unchallenged probe of its public endpoint. The answer
+    # is advisory; it only picks which members this test stops.
+    admission = json.loads(node_a.succeed("cat /var/lib/molten/identity/coordination-grant.json"))
+    admission = admission["grant"]["configuration"]["admission"]
+    by_node = {"node:node-a": node_a, "node:node-b": node_b, "node:node-c": node_c}
+
+    def reported_leader(endpoint):
+        request = {
+            "schema": "onixos.live-client.v1", "phase": "probe", "run_id": admission["run_id"],
+            "endpoint": endpoint, "operation": None, "deadline_ms": 5000, "profile": admission["profile"],
+        }
+        # The host reads newline-terminated request frames.
+        encoded = base64.b64encode((json.dumps(request) + "\n").encode()).decode()
+        host, port = endpoint.rsplit(":", 1)
+        code, answer = node_a.execute(
+            f"echo {encoded} | base64 -d > /tmp/probe.json && timeout 10 bash -c"
+            f" 'exec 3<>/dev/tcp/{host}/{port} && cat /tmp/probe.json >&3 && head -n1 <&3'"
+        )
+        return json.loads(answer).get("leader_id") if code == 0 and answer.strip() else None
+
+    def agreed_leader():
+        for _ in range(120):
+            leaders = {reported_leader(endpoint) for endpoint in admission["peers"].values()}
+            if len(leaders) == 1 and leaders <= by_node.keys():
+                return by_node[leaders.pop()]
+            time.sleep(1)
+        raise AssertionError("the members never agreed on a leader")
+
     # Losing two of three voters loses quorum; restarting them regains it.
-    for machine in [node_b, node_c]:
-        machine.succeed("systemctl stop molten-coordination.service")
-        machine.fail(status)
-    node_a.wait_until_fails(status, timeout=600)
-    for machine in [node_b, node_c]:
-        machine.succeed("systemctl start molten-coordination.service")
-    quorum(machines)
+    def lose_and_regain(down, survivor):
+        for machine in down:
+            machine.succeed("systemctl stop molten-coordination.service")
+            machine.fail(status)
+        survivor.wait_until_fails(status, timeout=600)
+        for machine in down:
+            machine.succeed("systemctl start molten-coordination.service")
+        quorum(machines)
+
+    # r[verify molten.consensus.raft_pending_read_reprobe]
+    # The leader survives: its readiness read during the outage reached no quorum, and once the
+    # followers rejoin its term it must become ready again.
+    leader = agreed_leader()
+    lose_and_regain([machine for machine in machines if machine is not leader], leader)
+    # A follower survives: the other follower stops first, then the leader, so the survivor never
+    # has the second vote it would need to lead.
+    leader = agreed_leader()
+    followers = [machine for machine in machines if machine is not leader]
+    lose_and_regain([followers[0], leader], followers[1])
 
     # r[verify molten.startup_binding.authentication]
     # The source gate checks the output signature in the client, against the selected key. The

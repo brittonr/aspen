@@ -23,6 +23,8 @@ mod failstop;
 mod hosts;
 #[path = "scenarios/locality.rs"]
 mod locality;
+#[path = "scenarios/majority.rs"]
+mod majority;
 #[path = "support/ports.rs"]
 mod ports;
 #[path = "support/process.rs"]

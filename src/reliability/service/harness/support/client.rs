@@ -58,6 +58,33 @@ impl Session {
         self.signed(self.unsigned(crate::live_reliability::protocol::Phase::Teardown, endpoint, None), 0)
     }
 
+    /// A signed recovery addressed to `endpoint`, answered within `deadline_ms`.
+    pub(super) fn recover(
+        &self,
+        endpoint: std::net::SocketAddr,
+        deadline_ms: u64,
+    ) -> crate::error::Result<crate::live_reliability::protocol::Request> {
+        let mut request = self.unsigned(crate::live_reliability::protocol::Phase::Recover, endpoint, None);
+        request.deadline_ms = deadline_ms;
+        self.signed(request, 0)
+    }
+
+    /// Retry fresh recoveries addressed to `endpoint` until one is answered ready.
+    pub(super) fn recovered(
+        &self,
+        endpoint: std::net::SocketAddr,
+        bound: std::time::Duration,
+    ) -> crate::error::Result<crate::live_reliability::protocol::Response> {
+        let last = std::cell::RefCell::new(None);
+        let answered = eventually(bound, "a recovery is answered", || {
+            let response = send(&self.recover(endpoint, DEADLINE_MS).ok()?, endpoint);
+            let is_answered = response.outcome == crate::live_reliability::protocol::Outcome::Ok;
+            last.replace(Some(response.clone()));
+            is_answered.then_some(response)
+        });
+        with_last_answer(answered, last.into_inner())
+    }
+
     /// The Raft term `endpoint` reports to an unchallenged probe, when it answers.
     pub(super) fn term(&self, endpoint: std::net::SocketAddr) -> Option<u64> {
         let probe = self.unsigned(crate::live_reliability::protocol::Phase::Probe, endpoint, None);
