@@ -73,6 +73,7 @@ fn selected_fault_without_observed_effect_and_teardown_gap_are_rejected() {
     expected.fault.profile.fault = crate::live_reliability::fault::Mechanism::ProcessRestart {
         endpoint: expected.admitted.profile().endpoints[0].clone(),
         down_ms: 1,
+        snapshot_catch_up: false,
     };
     expected.fault.effect_ref = Some(effect.clone());
     assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
@@ -248,7 +249,11 @@ fn majority_stop_requires_unacknowledged_writes_during_the_loss() {
 fn quorum_loss_is_required_of_majority_stop_only() {
     let (mut expected, mut evidence) = quorum_loss_fixture(0, "ok");
     let endpoint = expected.endpoints.iter().next().cloned().expect("endpoint");
-    expected.fault.profile.fault = crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, down_ms: 1 };
+    expected.fault.profile.fault = crate::live_reliability::fault::Mechanism::ProcessRestart {
+        endpoint,
+        down_ms: 1,
+        snapshot_catch_up: false,
+    };
     evidence.faults[0].mechanism = "process-restart".into();
     assert_eq!(super::import(&expected, &evidence).expect("restart").status, "bounded-valid");
 }

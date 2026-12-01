@@ -5,10 +5,7 @@
 type Mechanism = crate::live_reliability::fault::Mechanism;
 
 pub(super) fn workload(fault: crate::live_reliability::fault::Profile) -> super::config::Scenario {
-    super::config::Scenario::Workload {
-        fault,
-        snapshot_catch_up: false,
-    }
+    super::config::Scenario::Workload { fault }
 }
 
 /// Runs the driver and returns its outcome plus the provider effect log.
@@ -106,6 +103,7 @@ fn dry_run_campaigns_of_every_fault_kind_import_as_bounded_evidence() {
         Mechanism::ProcessRestart {
             endpoint: a.clone(),
             down_ms: 500,
+            snapshot_catch_up: false,
         },
         10_000,
     );
@@ -142,7 +140,11 @@ fn dry_run_campaigns_of_every_fault_kind_import_as_bounded_evidence() {
 fn residual_fault_table_or_inactive_unit_refuses_the_run_before_any_effect() {
     let endpoint = super::testsupport::endpoints()[0].clone();
     let admitted = super::testsupport::admitted(workload(super::testsupport::fault(
-        Mechanism::ProcessRestart { endpoint, down_ms: 500 },
+        Mechanism::ProcessRestart {
+            endpoint,
+            down_ms: 500,
+            snapshot_catch_up: false,
+        },
         10_000,
     )));
     let residual: super::simulated::Hook = Box::new(|_, action| {
@@ -162,7 +164,11 @@ fn residual_fault_table_or_inactive_unit_refuses_the_run_before_any_effect() {
 fn unobserved_fault_or_missing_readiness_is_stated_and_refused_at_intake() {
     let endpoint = super::testsupport::endpoints()[0].clone();
     let admitted = super::testsupport::admitted(workload(super::testsupport::fault(
-        Mechanism::ProcessRestart { endpoint, down_ms: 500 },
+        Mechanism::ProcessRestart {
+            endpoint,
+            down_ms: 500,
+            snapshot_catch_up: false,
+        },
         10_000,
     )));
     let readiness = super::testsupport::readiness_hook();
@@ -179,35 +185,20 @@ fn unobserved_fault_or_missing_readiness_is_stated_and_refused_at_intake() {
     assert_eq!(import(&admitted, &outcome).err(), Some("Readiness".to_owned()));
 }
 
-fn long_register(write_weight: u32) -> crate::live_reliability::profile::Register {
-    let mut register = super::testsupport::register();
-    (register.operations, register.control_operations, register.read_weight, register.write_weight) =
-        (3_072, 256, 1, write_weight);
-    register.evidence.max_events = 2 * 3_072;
-    register.evidence.max_uncertain = 64;
-    register
-}
-
-// r[verify molten.testing.live_cohort_campaign]
+// r[verify molten.consensus.live_catch_up_heal_deadline]
 #[test]
-fn snapshot_catch_up_needs_one_member_down_and_more_writes_than_the_snapshot_threshold() {
-    let plan = |register| {
-        let admitted = crate::live_reliability::profile::admit(&register).expect("admitted long register");
-        crate::live_reliability::generator::generate(&admitted).expect("plan")
-    };
-    let restart = Mechanism::ProcessRestart {
+fn driver_refuses_a_catch_up_restart_over_a_short_plan_before_any_effect() {
+    let restart = |snapshot_catch_up| Mechanism::ProcessRestart {
         endpoint: super::testsupport::endpoints()[0].clone(),
         down_ms: 500,
+        snapshot_catch_up,
     };
-    let writes = super::workload::require_snapshot_catch_up(&plan(long_register(15)), &restart).expect("catch-up plan");
-    assert!(writes > super::workload::SNAPSHOT_THRESHOLD_ENTRIES, "{writes}");
-    let short = super::workload::require_snapshot_catch_up(&plan(super::testsupport::register()), &restart);
-    assert!(short.is_err_and(|denial| denial.0.starts_with("snapshot-catch-up-writes:")));
-    let read_heavy = super::workload::require_snapshot_catch_up(&plan(long_register(1)), &restart);
-    assert!(read_heavy.is_err());
-    let partition = Mechanism::NoFault;
-    assert_eq!(
-        super::workload::require_snapshot_catch_up(&plan(long_register(15)), &partition).err(),
-        Some(super::Denial::new("snapshot-catch-up-needs-one-member-down"))
-    );
+    let mut catch_up = super::testsupport::admitted(workload(super::testsupport::fault(restart(false), 10_000)));
+    catch_up.config.scenario = workload(super::testsupport::fault(restart(true), 10_000));
+    let (outcome, effects) = drive(&catch_up, Some(super::testsupport::readiness_hook()));
+    let plan = crate::live_reliability::generator::generate(&catch_up.profile).expect("plan");
+    let writes = crate::live_reliability::fault::catch_up_writes(&plan);
+    let denial = super::Denial::new(format!("fault:catch-up-below-snapshot-threshold:{writes}"));
+    assert_eq!(outcome.err(), Some(denial));
+    assert!(!effects.contains("SIGKILL"), "{effects}");
 }

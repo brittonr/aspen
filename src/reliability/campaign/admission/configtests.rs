@@ -3,7 +3,6 @@
 fn no_fault() -> super::config::Scenario {
     super::config::Scenario::Workload {
         fault: super::testsupport::fault(crate::live_reliability::fault::Mechanism::NoFault, 10_000),
-        snapshot_catch_up: false,
     }
 }
 
@@ -79,7 +78,6 @@ fn scenario_inputs_are_admitted_against_the_cohort() {
     };
     let scenario = super::config::Scenario::Workload {
         fault: super::testsupport::fault(unknown, 10_000),
-        snapshot_catch_up: false,
     };
     assert!(super::config::admit(super::testsupport::config(scenario)).is_err_and(|d| d.0.starts_with("fault:")));
     let replay = |member: &str| super::config::Scenario::StaleEpochReplay { member: member.into() };
@@ -88,6 +86,54 @@ fn scenario_inputs_are_admitted_against_the_cohort() {
         super::config::admit(super::testsupport::config(replay("node-x"))).err().map(|d| d.0).as_deref(),
         Some("replay-member")
     );
+}
+
+fn restart(snapshot_catch_up: bool) -> crate::live_reliability::fault::Mechanism {
+    crate::live_reliability::fault::Mechanism::ProcessRestart {
+        endpoint: super::testsupport::endpoints()[0].clone(),
+        down_ms: 5_000,
+        snapshot_catch_up,
+    }
+}
+
+/// A one-hour heal deadline over the given workload, as a catch-up or a plain restart.
+fn whole_fault_phase(register: crate::live_reliability::profile::Register, snapshot_catch_up: bool) -> Option<String> {
+    let mut config = super::testsupport::config(super::config::Scenario::Workload {
+        fault: super::testsupport::fault(restart(snapshot_catch_up), 3_600_000),
+    });
+    config.profile = register;
+    super::config::admit(config).err().map(|denial| denial.0)
+}
+
+// r[verify molten.consensus.live_catch_up_heal_deadline]
+#[test]
+fn a_whole_fault_phase_heal_deadline_is_admitted_for_the_catch_up_restart_only() {
+    assert_eq!(whole_fault_phase(super::testsupport::long_register(15), true), None);
+    let unbounded = Some("fault:invalid-fault-bound".to_owned());
+    assert_eq!(whole_fault_phase(super::testsupport::long_register(15), false), unbounded);
+    let legacy = serde_json::json!({"kind":"workload","snapshot_catch_up":true,
+        "fault":super::testsupport::fault(restart(false), 10_000)});
+    assert!(serde_json::from_value::<super::config::Scenario>(legacy).is_err());
+}
+
+// r[verify molten.consensus.live_catch_up_heal_deadline]
+#[test]
+fn a_catch_up_restart_needs_more_fault_phase_writes_than_the_snapshot_threshold() {
+    let plan = |register| {
+        let admitted = crate::live_reliability::profile::admit(&register).expect("admitted register");
+        crate::live_reliability::generator::generate(&admitted).expect("plan")
+    };
+    let writes = crate::live_reliability::fault::catch_up_writes(&plan(super::testsupport::long_register(15)));
+    assert!(writes > crate::live_reliability::fault::SNAPSHOT_THRESHOLD_ENTRIES, "{writes}");
+    let short = Some("fault:catch-up-below-snapshot-threshold".to_owned());
+    for register in [super::testsupport::register(), super::testsupport::long_register(1)] {
+        assert_eq!(whole_fault_phase(register.clone(), true), short);
+        let mut plain = super::testsupport::config(super::config::Scenario::Workload {
+            fault: super::testsupport::fault(restart(false), 10_000),
+        });
+        plain.profile = register;
+        assert!(super::config::admit(plain).is_ok());
+    }
 }
 
 fn guest() -> (super::config::Selection, super::config::Host) {

@@ -2719,10 +2719,18 @@
                   # Real-host campaign selections (molten reliability campaign --config) over guests.
                   nickel export "$src/config/live-reliability/fixtures/cohort-campaign.ncl" --color never \
                     > "$out/cohort-campaigns.json"
+                  # Only the snapshot catch-up selection declares the catch-up heal deadline.
+                  cohort="$src/config/live-reliability/fixtures/cohort-campaign.ncl"
+                  selected() { nickel export "$cohort" --field "$1.scenario.fault.$2" --color never; }
+                  test "$(selected snapshot_catch_up heal_deadline_ms)" = 3600000
+                  test "$(selected snapshot_catch_up fault.snapshot_catch_up)" = true
+                  test "$(selected process_restart heal_deadline_ms)" = 120000
                   for name in restart_over_heal partition_over_heal restart_outside_cohort \
                     partition_overlap partition_incomplete short_recovery unsupported supplied_effect \
                     majority_stop_all majority_stop_minority majority_stop_outside_cohort \
-                    majority_stop_over_heal vm_reboot_over_heal vm_power_loss_over_heal
+                    majority_stop_over_heal vm_reboot_over_heal vm_power_loss_over_heal \
+                    restart_catch_up_heal restart_catch_up_mark catch_up_over_heal catch_up_unmarked \
+                    catch_up_long_recovery catch_up_outside_cohort catch_up_over_down catch_up_long_down
                   do
                     if nickel export "$fixture" --field "denied.$name" --color never > /dev/null 2> "$TMPDIR/negative.err"; then
                       echo "negative live reliability profile unexpectedly exported: $name" >&2

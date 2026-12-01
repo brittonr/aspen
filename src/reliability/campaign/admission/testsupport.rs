@@ -37,6 +37,17 @@ pub(super) fn register() -> crate::live_reliability::profile::Register {
     .expect("register profile")
 }
 
+/// A 3,072-operation plan; with `write_weight` 15 its fault phase writes more than the snapshot
+/// threshold.
+pub(super) fn long_register(write_weight: u32) -> crate::live_reliability::profile::Register {
+    let mut register = register();
+    (register.operations, register.control_operations, register.read_weight, register.write_weight) =
+        (3_072, 256, 1, write_weight);
+    register.evidence.max_events = 2 * 3_072;
+    register.evidence.max_uncertain = 64;
+    register
+}
+
 pub(super) fn fault(
     fault: crate::live_reliability::fault::Mechanism,
     heal_deadline_ms: u64,

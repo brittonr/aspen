@@ -165,6 +165,7 @@ fn a_reissued_grant_without_a_boot_cycle_of_that_member_is_denied() {
     let restart = admitted(Mechanism::ProcessRestart {
         endpoint: super::testsupport::endpoint("172.16.0.10"),
         down_ms: 500,
+        snapshot_catch_up: false,
     });
     let mut outcome = drive(&restart, super::testsupport::readiness_hook());
     assert!(convert(&restart, &outcome).is_ok(), "the unedited process restart converts");

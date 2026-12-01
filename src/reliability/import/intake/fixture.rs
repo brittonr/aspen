@@ -69,6 +69,7 @@ impl Scenario {
         let mechanism = crate::live_reliability::fault::Mechanism::ProcessRestart {
             endpoint: endpoint("192.168.1.1"),
             down_ms: 500,
+            snapshot_catch_up: false,
         };
         Self::new(fault, (mechanism, "process-restart", nodes))
     }

@@ -56,6 +56,10 @@ let FaultMilliseconds = Bounded 120000 in
 # A guest VM reboot or power loss outlasts the generic bound; only its heal deadline (and down time)
 # may reach this.
 let RebootMilliseconds = Bounded 600000 in
+# A snapshot catch-up restart holds its member down for the whole fault phase, an outage that grows
+# with the workload (620 s at R5); only its heal deadline may reach this
+# (`MAX_CATCH_UP_HEAL_DEADLINE_MS`).
+let CatchUpMilliseconds = Bounded 3600000 in
 let FaultProfileHealing = fun heal endpoints mechanism => std.contract.Sequence [{
   fault | mechanism,
   heal_deadline_ms | heal,
@@ -91,6 +95,20 @@ let FaultProfile = FaultProfileHealing FaultMilliseconds in
       kind | Prelude.contract (Prelude.is_exact_string "process-restart"),
       endpoint | String,
       down_ms | FaultMilliseconds,
+    },
+    Prelude.contract (fun profile =>
+      std.array.elem profile.fault.endpoint endpoints
+      && profile.fault.down_ms <= profile.heal_deadline_ms),
+  ],
+  # The snapshot catch-up restart: a process restart marked `snapshot_catch_up = true`, the only
+  # restart whose heal deadline may exceed the generic bound. A plain `ProcessRestart` admits
+  # neither the mark nor that deadline.
+  SnapshotCatchUp = fun endpoints => std.contract.Sequence [
+    FaultProfileHealing CatchUpMilliseconds endpoints {
+      kind | Prelude.contract (Prelude.is_exact_string "process-restart"),
+      endpoint | String,
+      down_ms | FaultMilliseconds,
+      snapshot_catch_up | Prelude.contract (fun value => value == true),
     },
     Prelude.contract (fun profile =>
       std.array.elem profile.fault.endpoint endpoints

@@ -7,6 +7,9 @@ mod support;
 #[path = "evidence/boundstests.rs"]
 mod bounds;
 
+#[path = "evidence/catchuptests.rs"]
+mod outage;
+
 // r[verify molten.testing.live_reliability_evidence]
 // r[verify molten.testing.live_reliability_boundary]
 #[test]

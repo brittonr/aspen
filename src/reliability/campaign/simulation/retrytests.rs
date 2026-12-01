@@ -252,6 +252,7 @@ fn r2_shaped_leader_kill_and_majority_stop_stay_within_the_deployed_uncertainty_
         Mechanism::ProcessRestart {
             endpoint: a.clone(),
             down_ms: 5_000,
+            snapshot_catch_up: false,
         },
         std::slice::from_ref(&a),
     );

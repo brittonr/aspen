@@ -46,6 +46,10 @@ let healing = fun heal => {
       endpoint = "node-c:7180",
       down_ms = 240000,
     },
+    snapshot_catch_up = Faults.snapshot_catch_up nodes (healing 3600000) {
+      endpoint = "node-a:7180",
+      down_ms = 5000,
+    },
   },
   denied = {
     restart_over_heal = Faults.process_restart nodes bounds { endpoint = "node-a:7180", down_ms = 11 },
@@ -74,5 +78,19 @@ let healing = fun heal => {
     majority_stop_over_heal = Faults.majority_stop nodes (healing 120001) { endpoints = majority, down_ms = 1 },
     vm_reboot_over_heal = Faults.vm_reboot nodes (healing 600001) { endpoint = "node-b:7180", down_ms = 1 },
     vm_power_loss_over_heal = Faults.vm_power_loss nodes (healing 600001) { endpoint = "node-c:7180", down_ms = 1 },
+    restart_catch_up_heal = Faults.process_restart nodes (healing 3600000) { endpoint = "node-a:7180", down_ms = 1 },
+    restart_catch_up_mark = Faults.process_restart nodes bounds {
+      endpoint = "node-a:7180", down_ms = 1, snapshot_catch_up = true,
+    },
+    catch_up_over_heal = Faults.snapshot_catch_up nodes (healing 3600001) { endpoint = "node-a:7180", down_ms = 1 },
+    catch_up_unmarked = (healing 3600000 & {
+      fault = { kind = "process-restart", endpoint = "node-a:7180", down_ms = 1, snapshot_catch_up = false },
+    }) | Contracts.SnapshotCatchUp nodes,
+    catch_up_long_recovery = Faults.snapshot_catch_up nodes {
+      heal_deadline_ms = 3600000, recovery_deadline_ms = 120001, stable_membership_ms = 10, final_read_deadline_ms = 10,
+    } { endpoint = "node-a:7180", down_ms = 1 },
+    catch_up_outside_cohort = Faults.snapshot_catch_up nodes (healing 3600000) { endpoint = "other:7180", down_ms = 1 },
+    catch_up_over_down = Faults.snapshot_catch_up nodes (healing 5000) { endpoint = "node-a:7180", down_ms = 5001 },
+    catch_up_long_down = Faults.snapshot_catch_up nodes (healing 3600000) { endpoint = "node-a:7180", down_ms = 120001 },
   },
 }

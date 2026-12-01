@@ -255,5 +255,13 @@ fn readiness_expectation_changes_with_source_bound_grant_configuration() {
     );
 }
 
+// The campaign model counts a catch-up restart's fault-phase writes against the node's threshold.
+// r[verify molten.consensus.live_catch_up_heal_deadline]
+#[test]
+fn the_campaign_snapshot_threshold_is_the_node_threshold() {
+    let node = u64::try_from(super::node::RELIABILITY_SNAPSHOT_THRESHOLD_ENTRIES).ok();
+    assert_eq!(node, Some(crate::live_reliability::fault::SNAPSHOT_THRESHOLD_ENTRIES));
+}
+
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/reliability/service/recipe/snapshot/install.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/reliability/service/recipe/admission.rs"));

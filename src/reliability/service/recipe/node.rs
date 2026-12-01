@@ -155,7 +155,7 @@ const RELIABILITY_MAX_CONCURRENT_CONNECTIONS: u64 = 16;
 const RELIABILITY_INGRESS_DELIVERIES_PER_WINDOW: u64 = 4096;
 const RELIABILITY_INGRESS_DELIVERY_WINDOW_MS: u64 = 1000;
 const RELIABILITY_MAX_LOG_ENTRIES: usize = 4096;
-const RELIABILITY_SNAPSHOT_THRESHOLD_ENTRIES: usize = RELIABILITY_MAX_LOG_ENTRIES / 2;
+pub(super) const RELIABILITY_SNAPSHOT_THRESHOLD_ENTRIES: usize = RELIABILITY_MAX_LOG_ENTRIES / 2;
 // Leave room for complete dedup state, snapshot metadata and the enclosing InstallSnapshot in
 // the selected 64-KiB protocol frame, including maximum-width long-running applied positions.
 const RELIABILITY_REQUEST_RETENTION_ENTRIES: u64 = 256;
