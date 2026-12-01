@@ -11,9 +11,19 @@
 
 ## Phase 3: VM check and docs
 
-- [ ] [serial] `nix/vm-molten-coordination.nix`: pick the leader from unchallenged probes' advisory `leader_id` (newline-framed requests), lose and regain quorum with the leader as the survivor, then with a follower (the other follower stops before the leader, so the survivor cannot lead). Written; checked when the VM check passes. r[molten.consensus.raft_pending_read_reprobe]
+- [x] [serial] `nix/vm-molten-coordination.nix`: pick the leader from unchallenged probes' advisory `leader_id` (newline-framed requests), lose and regain quorum with the leader as the survivor, then with a follower (the other follower stops before the leader, so the survivor cannot lead). r[molten.consensus.raft_pending_read_reprobe]
 - [x] [parallel] Map the heartbeat re-probe to `SendReadProbe` in `docs/raft-tla.md` and describe it under protocol liveness in `docs/distributed-system-fabric.md`. r[molten.consensus.raft_pending_read_reprobe] r[molten.consensus.reliability_recovery_read_refs]
 
 ## Phase 4: Validation
 
 - [ ] [serial] Run the new tests before and after the fix, the `molten-raft-core` suite, the full `nextest` CI profile, Clippy, Octet, the Tracey check, `checks.nixos-vm-molten-coordination` and strict Cairn validation; then sync and archive. r[molten.consensus.raft_pending_read_reprobe] r[molten.consensus.reliability_recovery_read_refs]
+
+## Verification (2026-12-01, R3 at `936111363`)
+
+- Before the fix (the new tests on `d85a43296`): the three core re-probe tests fail (no repeated probe; 3 effects instead of 6), and `harness::majority` fails after 60 s with `recovery-quorum-currentness-unavailable`, the VM symptom.
+- `aremote 'cargo test -p molten-raft-core'`: 78 passed. `aremote 'cargo test -p molten --lib -- readreftests harness::majority'`: 2 passed (the scenario in about 10 s).
+- `aremote 'cargo nextest run --profile ci'` on the integrated tree: 2910 passed, 43 skipped.
+- `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean. `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings.
+- `anix build -L .#checks.x86_64-linux.{nixos-vm-molten-coordination,molten-module-eval,consensus-production-admission-policy,live-reliability-profiles,inherited-tracey-debt,doc-links}`: all built; the VM script finished in 98 s. The surviving leader lost readiness after 31 s (its recovery read waited out its deadline) and regained it after the followers restarted; the surviving follower lost it after 2 s and regained it.
+- `cairn validate --strict` and `cairn gate proposal|design|tasks reprobe-pending-raft-reads`: pass.
+- Review (ReviewReadReprobe): one blocker (unframed VM probe request) and the should-fix (a unit test for per-round refs) are fixed; the survivor order and the rationale are corrected.
