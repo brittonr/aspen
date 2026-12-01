@@ -70,13 +70,13 @@ impl super::super::pacing::ServiceWaitPort for ManualWait {
     }
 }
 
-/// Serves through the injected clock instead of the live monotonic clock.
+/// Serves through the injected clock instead of the live monotonic clock, by the entry
+/// `serve_control` calls with the live clock.
 pub(super) fn serve_paced(
     input: &super::super::requests::ControlServeInput<'_>,
     clock: &ManualWait,
 ) -> crate::error::Result<super::super::outcomes::ControlServe> {
-    let root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::super::serving::serve_control_with_root(&root, input, clock)
+    super::super::serving::serve_control_with_wait(input, clock)
 }
 
 /// An idle-service input with no supervisor policy.

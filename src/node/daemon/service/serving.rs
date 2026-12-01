@@ -4,9 +4,37 @@ pub fn serve_control(
     input: &super::requests::ControlServeInput<'_>,
 ) -> crate::error::Result<super::outcomes::ControlServe> {
     admit_pacing(input)?;
+    serve_control_with_wait(input, &super::pacing::LiveServiceWait::open()?)
+}
+
+/// Serves one local run, then holds a run that returned its receipt early and idle (see
+/// `ended_early_idle`) until one tick interval after it began, so a caller that loops serve runs
+/// never restarts it at once. The stop marker ends the hold within one poll. A run that returns an
+/// error is not held.
+// r[impl molten.node.control_service_denied_run_pacing]
+pub(super) fn serve_control_with_wait(
+    input: &super::requests::ControlServeInput<'_>,
+    wait: &dyn super::pacing::ServiceWaitPort,
+) -> crate::error::Result<super::outcomes::ControlServe> {
+    let stop_marker = admit_pacing(input)?;
+    let started_ms = wait.now_ms();
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
-    serve_control_with_root(&state_root, input, &super::pacing::LiveServiceWait::open()?)
+    let served = serve_control_with_root(&state_root, input, wait)?;
+    if ended_early_idle(&served, input.max_ticks) {
+        let deadline_ms = started_ms.saturating_add(input.tick_interval_ms);
+        super::pacing::wait_for_stop(&state_root, stop_marker.as_ref(), wait, deadline_ms);
+    }
+    Ok(served)
+}
+
+/// Whether a run ended before its tick budget, not at the stop marker or a shutdown, having
+/// delivered no ingress and processed no request: a service-lock or restart-bound denial before any
+/// tick, a failed stop-marker scan, or an ingress scan or control loop that failed on a tick.
+fn ended_early_idle(served: &super::outcomes::ControlServe, max_ticks: u64) -> bool {
+    let has_done_work = !served.ingress_receipt_refs.is_empty() || !served.processed_request_refs.is_empty();
+    let has_run_out = served.has_stopped || served.ticks >= max_ticks;
+    !(has_done_work || has_run_out)
 }
 
 /// Refuses an out-of-range tick interval or a malformed stop marker before any effect.
@@ -18,6 +46,8 @@ pub(super) fn admit_pacing(
     input.stop_marker.map(crate::node_state::RelativePath::parse).transpose()
 }
 
+/// Serves one run without holding a run that ended early and idle; the live listener's single
+/// drain tick calls it directly.
 pub(super) fn serve_control_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::requests::ControlServeInput<'_>,

@@ -104,8 +104,39 @@ pub(super) fn wait_for_work(
 }
 
 pub(super) fn stop_marker_present(input: &super::serving::ServiceTickInput<'_>) -> crate::error::Result<bool> {
-    match input.stop_marker {
-        Some(marker) => input.state_root.try_exists(marker),
+    marker_present(input.state_root, input.stop_marker)
+}
+
+fn marker_present(
+    state_root: &crate::node_state::DirectoryRoot,
+    stop_marker: Option<&crate::node_state::RelativePath>,
+) -> crate::error::Result<bool> {
+    match stop_marker {
+        Some(marker) => state_root.try_exists(marker),
         None => Ok(false),
+    }
+}
+
+/// Waits until `deadline_ms`, polling every [`POLL_MS`] for the stop marker alone, after a run
+/// that ended before its tick budget without doing work and not at the stop marker. Pending work
+/// does not end this wait: the run could not serve it, and waking for it would start the next such
+/// run at once. A marker that cannot be read counts as absent, so the run is still held to its
+/// interval.
+// r[impl molten.node.control_service_denied_run_pacing]
+pub(super) fn wait_for_stop(
+    state_root: &crate::node_state::DirectoryRoot,
+    stop_marker: Option<&crate::node_state::RelativePath>,
+    wait: &dyn ServiceWaitPort,
+    deadline_ms: u64,
+) {
+    for _ in 0..MAX_WAIT_POLLS {
+        if marker_present(state_root, stop_marker).unwrap_or(false) {
+            return;
+        }
+        let remaining_ms = deadline_ms.saturating_sub(wait.now_ms());
+        if remaining_ms == 0 {
+            return;
+        }
+        wait.sleep_ms(remaining_ms.min(POLL_MS));
     }
 }

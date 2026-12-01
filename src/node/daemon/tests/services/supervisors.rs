@@ -33,18 +33,15 @@ fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
     })
     .expect("allowed restart");
     assert_eq!(restart_once.decision, "pass");
-    let restart_denied = super::super::serving::serve_control(&super::super::requests::ControlServeInput {
-        state_root: &root,
-        topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-        max_ticks: 1,
-        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
-        max_requests_per_tick: 1,
-        supervisor_policy_value: Some(&recover_policy),
-        stop_marker: None,
-    })
-    .expect("bounded restart denial");
+    // r[verify molten.node.control_service_denied_run_pacing]
+    let interval_ms = super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS;
+    let mut restart_input = super::clock::serve_input(&root, 1, interval_ms);
+    restart_input.supervisor_policy_value = Some(&recover_policy);
+    let restart_clock = super::clock::ManualWait::new();
+    let restart_denied = super::clock::serve_paced(&restart_input, &restart_clock).expect("bounded restart denial");
     assert_eq!(restart_denied.decision, "deny");
     assert_eq!(restart_denied.ticks, 0);
+    assert_eq!(restart_clock.now(), interval_ms, "a restart-bound denial is held to one interval");
     let restart_denied_text =
         crate::preserves_rail::to_text(&restart_denied.service_receipt_value).expect("restart denial receipt text");
     assert!(restart_denied_text.contains("restart attempts"));

@@ -26,6 +26,8 @@ mod halts;
 mod intakes;
 #[path = "probes/judgements.rs"]
 mod judgements;
+#[path = "shutdown/leftover.rs"]
+mod leftover;
 #[path = "services/loopbacks.rs"]
 mod loopbacks;
 #[path = "lifecycle/looping.rs"]

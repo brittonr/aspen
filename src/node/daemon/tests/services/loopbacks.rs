@@ -201,18 +201,14 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
     })
     .expect("submit pending request");
 
-    let served = super::super::serving::serve_control(&super::super::requests::ControlServeInput {
-        state_root: &root,
-        topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-        max_ticks: 1,
-        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
-        max_requests_per_tick: 1,
-        supervisor_policy_value: None,
-        stop_marker: None,
-    })
-    .expect("duplicate service denial");
+    // r[verify molten.node.control_service_denied_run_pacing]
+    let clock = super::clock::ManualWait::new();
+    let interval_ms = super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS;
+    let served =
+        super::clock::serve_paced(&super::clock::serve_input(&root, 1, interval_ms), &clock).expect("duplicate denial");
     assert_eq!(served.decision, "deny");
     assert_eq!(served.ticks, 0);
+    assert_eq!(clock.now(), interval_ms, "a pending request does not end the denied run's wait");
     assert!(served.processed_request_refs.is_empty());
     assert!(super::super::leases::next_pending_control_request(&root).expect("pending scan").is_some());
     let text = crate::preserves_rail::to_text(&served.service_receipt_value).expect("service receipt text");
