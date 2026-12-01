@@ -2183,7 +2183,6 @@ molten.testing.nixos_vm_fault_injection.network_fault_cleanup_validation
 molten.testing.nixos_vm_fault_injection.network_fault_executable_path
 molten.testing.nixos_vm_fault_injection.network_faults
 molten.testing.nixos_vm_fault_injection.restart_windows
-molten.testing.nixos_vm_fault_injection.storage_state_faults
 molten.testing.nixos_vm_fault_injection.unavailable_boundary
 molten.testing.nixos_vm_multinode.ci_gate
 molten.testing.nixos_vm_multinode.control_workflow

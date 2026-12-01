@@ -2217,7 +2217,6 @@ specification	source_area	class	requirement_id
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.nixos_vm_fault_injection.network_fault_executable_path
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.nixos_vm_fault_injection.network_faults
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.nixos_vm_fault_injection.restart_windows
-.cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.nixos_vm_fault_injection.storage_state_faults
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.nixos_vm_fault_injection.unavailable_boundary
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.nixos_vm_multinode.ci_gate
 .cairn/specs/testing-harness/spec.md	testing	accepted-implementation-unestablished	molten.testing.nixos_vm_multinode.control_workflow

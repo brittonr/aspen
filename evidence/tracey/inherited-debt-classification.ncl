@@ -48,20 +48,20 @@ let metadata | ClassificationMetadata = {
   classification_base_revision = "bfb7a7f4a1d19bc81a11624d019e7c183d5fdadc",
   baseline = {
     path = "evidence/tracey/inherited-debt-baseline.txt",
-    blake3 = "69dbb96f88668b1dd26a430b40796c0ea206c61494470791ababa32ed7638425",
-    entries = 2469,
+    blake3 = "b86b1dfca24b2f185a0311e2d2e3f64e10267992443609e6b0922e572e596741",
+    entries = 2468,
   },
   inventory = {
     path = "evidence/tracey/inherited-debt-classification.tsv",
-    blake3 = "04dce664fdb63fe4ace0db36be41f4c7995e8cfe8c034f67e737e3ad418cfb55",
+    blake3 = "9ae9c85e344c2c3eab487e3b74bfc9ceca8e168c8dde09ed315bc0a05489d693",
     summary_path = "evidence/tracey/inherited-debt-classification.md",
-    summary_blake3 = "f4238982172906c7046e89d6c35db3128585667671815123b214cebb6ae370e6",
-    entries = 2469,
+    summary_blake3 = "fcbfba3d061a1efcf4c6556c7a5a04fb6e2620bbbbe6d04092ff61166bc94079",
+    entries = 2468,
     specification_groups = 81,
     source_area_groups = 202,
   },
   classes = {
-    accepted_implementation_unestablished = 2469,
+    accepted_implementation_unestablished = 2468,
     implemented_missing_marker = 0,
     renamed_or_replaced = 0,
     obsolete_or_invalid = 0,
@@ -101,6 +101,11 @@ let metadata | ClassificationMetadata = {
       requirement_id = "molten.consensus.linearizable_reads",
       implementation_path = "src/fabric_consistency/raft/transition/client.rs",
       verification_path = "src/fabric_consistency/raft/parts/tests/p002/body.rs",
+    },
+    {
+      requirement_id = "molten.testing.nixos_vm_fault_injection.storage_state_faults",
+      implementation_path = "crates/molten-node-host/src/node/state/publication/records.rs",
+      verification_path = "src/node/daemon/tests/lifecycle/powercuts.rs",
     },
   ],
   direct_repair_manifests = [

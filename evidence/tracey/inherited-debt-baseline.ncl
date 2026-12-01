@@ -44,12 +44,12 @@ let metadata | BaselineMetadata = {
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
   requirements = 3260,
   referenced = 1287,
-  covered = 791,
-  uncovered = 2469,
+  covered = 792,
+  uncovered = 2468,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "69dbb96f88668b1dd26a430b40796c0ea206c61494470791ababa32ed7638425",
+  uncovered_list_blake3 = "b86b1dfca24b2f185a0311e2d2e3f64e10267992443609e6b0922e572e596741",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -144,6 +144,10 @@ let metadata | BaselineMetadata = {
   # `molten.artifacts.local_evidence_ledger.torn_member_repair`, `molten.chunk_store.torn_member_repair` and
   # `molten.testing.live_reliability_import_bounds`. All eight carry compiled `impl` and `verify` markers, so
   # referenced rose to 1,287, covered rose to 791, and the 2,469-entry baseline is unchanged.
+  # `publish-node-state-records-durably` (Aspen R5) gave the inherited
+  # `molten.testing.nixos_vm_fault_injection.storage_state_faults` a compiled `impl` marker on the typed
+  # storage-fault denial of staged node-state publication, next to its existing compiled `verify` markers, so
+  # covered rose to 792 and it left the debt list (2,468 entries).
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",
