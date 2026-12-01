@@ -64,6 +64,18 @@ pub(super) fn write_new_regular_file(
     sync_directory(&parent)
 }
 
+/// Replaces a node-state file within the node-state size bound, without following a symlink leaf;
+/// see `publish_regular_file`.
+// r[impl molten.consensus.coordination_stop_publication]
+pub(super) fn replace_regular_file(
+    dir: &cap_std::fs::Dir,
+    path: &std::path::Path,
+    bytes: &[u8],
+) -> crate::error::Result<()> {
+    super::filesystem::validate_write_size(bytes, super::MAX_NODE_STATE_FILE_BYTES)?;
+    publish_regular_file(dir, path, bytes, None, Replacement::Replace)
+}
+
 /// How a staged publication treats an existing destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Replacement {

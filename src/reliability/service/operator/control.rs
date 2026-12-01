@@ -1,6 +1,13 @@
 const ACTIVE: &str = "coordination-active.json";
 const STOP: &str = "coordination-stop.json";
 const BOOTSTRAP: &str = "coordination-bootstrap.preserves";
+/// Bound on one coordination document read back from the state root.
+const MAX_CONTROL_BYTES: u64 = 65_536;
+/// Consecutive serve-loop polls (100 ms apart) that may find an unparseable stop request before the
+/// host reports it. Every writer here publishes atomically, so this only absorbs a reader racing a
+/// writer outside this module (an earlier release's `stop`, manual tooling) without letting a
+/// request that stays corrupt go unreported; ten polls stay well inside `stop`'s 10 s deadline.
+const MAX_UNREADABLE_STOP_POLLS: u32 = 10;
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,7 +45,7 @@ pub(super) fn initialize(
     let bytes = crate::preserves_rail::canonical_bytes(&value)?;
     let path = path(BOOTSTRAP)?;
     if authority.root.try_exists(&path)? {
-        if authority.root.read(&path, 65_536)? != bytes {
+        if authority.root.read(&path, MAX_CONTROL_BYTES)? != bytes {
             return Err(crate::error::Failure::invalid_harness(
                 "existing coordination bootstrap differs from current authority",
             ));
@@ -51,7 +58,7 @@ pub(super) fn initialize(
 }
 
 pub(super) fn bootstrap_ref(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<String> {
-    let value = crate::preserves_rail::parse_canonical_bytes(&root.read(&path(BOOTSTRAP)?, 65_536)?)?;
+    let value = crate::preserves_rail::parse_canonical_bytes(&root.read(&path(BOOTSTRAP)?, MAX_CONTROL_BYTES)?)?;
     crate::preserves_rail::canonical_hash(&value)
 }
 
@@ -89,7 +96,7 @@ pub(super) fn started(
     let descriptor = serde_json::json!({"schema":"molten.coordination-endpoint.v1",
         "node_id":context.authorization.grant.node_id(), "endpoint":admission.endpoint.to_string(),
         "run_id":admission.run_id, "profile":admission.profile});
-    context.authorization.root.write(
+    context.authorization.root.publish(
         &path("coordination-endpoint.json")?,
         &serde_json::to_vec(&descriptor).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?,
     )
@@ -104,25 +111,64 @@ pub(super) fn publish(context: &super::session::Context, state: &str) -> crate::
         endpoint: context.authorization.grant.endpoint().into(),
         state: state.into(),
     };
-    context.authorization.root.write(
+    context.authorization.root.publish(
         &path(ACTIVE)?,
         &serde_json::to_vec(&active).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?,
     )
 }
 
-pub(super) fn should_stop(context: &super::session::Context) -> crate::error::Result<bool> {
-    let path = path(STOP)?;
-    if !context.authorization.root.try_exists(&path)? {
-        return Ok(false);
+/// The serve loop's view of the operator stop request across its polls.
+#[derive(Debug, Default)]
+pub(super) struct StopPoll {
+    unreadable_polls: u32,
+}
+
+impl StopPoll {
+    /// Whether a complete stop request for this process instance is published under the current
+    /// grant. A request that does not parse is no request for this poll, up to
+    /// `MAX_UNREADABLE_STOP_POLLS` consecutive polls; after that it is reported.
+    // r[impl molten.consensus.coordination_stop_publication]
+    pub(super) fn requested(
+        &mut self,
+        authority: &super::access::Authorization,
+        instance_ref: &str,
+    ) -> crate::error::Result<bool> {
+        let Some(request) = self.observe(&authority.root)? else {
+            return Ok(false);
+        };
+        if request.instance_ref != instance_ref {
+            return Ok(false);
+        }
+        authority.require("stop")?;
+        validate(authority, &request)?;
+        Ok(request.state == "stop-requested")
     }
-    let request: Active = serde_json::from_slice(&context.authorization.root.read(&path, 65_536)?)
-        .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?;
-    if request.instance_ref != context.instance_ref {
-        return Ok(false);
+
+    fn observe(&mut self, root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Option<Active>> {
+        let path = path(STOP)?;
+        if !root.try_exists(&path)? {
+            self.unreadable_polls = 0;
+            return Ok(None);
+        }
+        match serde_json::from_slice(&root.read(&path, MAX_CONTROL_BYTES)?) {
+            Ok(request) => {
+                self.unreadable_polls = 0;
+                Ok(Some(request))
+            }
+            Err(error) => self.unreadable(&error),
+        }
     }
-    context.authorization.require("stop")?;
-    validate(&context.authorization, &request)?;
-    Ok(request.state == "stop-requested")
+
+    fn unreadable(&mut self, error: &serde_json::Error) -> crate::error::Result<Option<Active>> {
+        self.unreadable_polls = self.unreadable_polls.saturating_add(1);
+        if self.unreadable_polls < MAX_UNREADABLE_STOP_POLLS {
+            return Ok(None);
+        }
+        Err(crate::error::Failure::invalid_harness(format!(
+            "coordination stop request unparseable for {} consecutive polls: {error}",
+            self.unreadable_polls
+        )))
+    }
 }
 
 pub(super) fn stop(authority: &super::access::Authorization) -> crate::error::Result<serde_json::Value> {
@@ -135,7 +181,7 @@ pub(super) fn stop(authority: &super::access::Authorization) -> crate::error::Re
         return Err(crate::error::Failure::invalid_harness("coordination host not in running state"));
     }
     active.state = "stop-requested".into();
-    authority.root.write(
+    authority.root.publish(
         &path(STOP)?,
         &serde_json::to_vec(&active).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?,
     )?;
@@ -154,7 +200,7 @@ pub(super) fn stop(authority: &super::access::Authorization) -> crate::error::Re
 }
 
 fn active(authority: &super::access::Authorization) -> crate::error::Result<Active> {
-    let value: Active = serde_json::from_slice(&authority.root.read(&path(ACTIVE)?, 65_536)?)
+    let value: Active = serde_json::from_slice(&authority.root.read(&path(ACTIVE)?, MAX_CONTROL_BYTES)?)
         .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?;
     validate(authority, &value)?;
     Ok(value)
@@ -177,3 +223,7 @@ fn validate(authority: &super::access::Authorization, value: &Active) -> crate::
 fn path(name: &str) -> crate::error::Result<crate::node_state::RelativePath> {
     crate::node_state::RelativePath::parse(name)
 }
+
+#[cfg(test)]
+#[path = "controltests.rs"]
+mod tests;

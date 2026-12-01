@@ -2,7 +2,7 @@
 //! unprovisioned.
 pub mod cohort;
 #[cfg(test)]
-mod cohorttests;
+pub(super) mod cohorttests;
 mod network;
 pub(super) mod node;
 #[cfg(test)]
