@@ -107,7 +107,70 @@ mod whole_fault_phase {
         };
         assert_eq!(hold(crate::fault::MAX_FAULT_BOUND_MS), Ok(()));
         assert_eq!(hold(crate::fault::MAX_FAULT_BOUND_MS + 1), Err(crate::fault::Issue::InvalidFaultBound));
-        assert_eq!(crate::fault::Issue::CatchUpBelowSnapshotThreshold.as_str(), "catch-up-below-snapshot-threshold");
+        let mut plain = restart(crate::fault::MAX_FAULT_BOUND_MS, false);
+        plain.fault = crate::fault::Mechanism::ProcessRestart {
+            endpoint: "a".into(),
+            down_ms: crate::fault::MAX_FAULT_BOUND_MS + 1,
+            snapshot_catch_up: false,
+        };
+        assert_eq!(crate::fault::admit(&plain, &three), Err(crate::fault::Issue::InvalidFaultBound));
+    }
+
+    fn operation(
+        phase: crate::generator::Phase,
+        function: crate::generator::Function,
+    ) -> crate::generator::PlannedOperation {
+        crate::generator::PlannedOperation {
+            id: "op".into(),
+            process: "client".into(),
+            function,
+            value: crate::generator::Value::Null,
+            endpoint: "a".into(),
+            phase,
+            object_key: "key".into(),
+        }
+    }
+
+    /// `fault_writes` fault-phase writes among control-phase writes, fault-phase reads and final
+    /// (control-phase) reads, none of which a down member misses as log entries.
+    fn plan(fault_writes: u64) -> crate::generator::OperationPlan {
+        let [fault, control] = [crate::generator::Phase::Fault, crate::generator::Phase::Control];
+        let [write, read] = [crate::generator::Function::Write, crate::generator::Function::Read];
+        let mut operations: alloc::vec::Vec<_> = (0..fault_writes).map(|_| operation(fault, write)).collect();
+        operations.extend((0..64).map(|_| operation(control, write)));
+        operations.extend((0..64).map(|_| operation(fault, read)));
+        operations.extend((0..3).map(|_| operation(control, read)));
+        crate::generator::OperationPlan {
+            schema: "synthetic".into(),
+            generator_ref: "synthetic".into(),
+            adapter_ref: "synthetic".into(),
+            model_ref: "synthetic".into(),
+            outcome_ref: "synthetic".into(),
+            seed: 0,
+            choices: alloc::vec::Vec::new(),
+            operations,
+        }
+    }
+
+    // r[verify molten.consensus.live_catch_up_heal_deadline]
+    #[test]
+    fn only_writes_a_down_member_misses_count_against_the_snapshot_threshold() {
+        let threshold = crate::fault::SNAPSHOT_THRESHOLD_ENTRIES;
+        let catch_up = crate::fault::Mechanism::ProcessRestart {
+            endpoint: "a".into(),
+            down_ms: 5_000,
+            snapshot_catch_up: true,
+        };
+        assert_eq!(crate::fault::catch_up_writes(&plan(threshold + 1)), threshold + 1);
+        assert_eq!(crate::fault::admit_plan(&catch_up, &plan(threshold + 1)), Ok(()));
+        let below = Err(crate::fault::Issue::CatchUpBelowSnapshotThreshold);
+        assert_eq!(crate::fault::admit_plan(&catch_up, &plan(threshold)), below);
+        let plain = crate::fault::Mechanism::ProcessRestart {
+            endpoint: "a".into(),
+            down_ms: 5_000,
+            snapshot_catch_up: false,
+        };
+        assert_eq!(crate::fault::admit_plan(&plain, &plan(0)), Ok(()));
     }
 
     #[test]

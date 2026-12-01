@@ -196,6 +196,9 @@ fn driver_refuses_a_catch_up_restart_over_a_short_plan_before_any_effect() {
     let mut catch_up = super::testsupport::admitted(workload(super::testsupport::fault(restart(false), 10_000)));
     catch_up.config.scenario = workload(super::testsupport::fault(restart(true), 10_000));
     let (outcome, effects) = drive(&catch_up, Some(super::testsupport::readiness_hook()));
-    assert_eq!(outcome.err(), Some(super::Denial::new("fault:catch-up-below-snapshot-threshold")));
+    let plan = crate::live_reliability::generator::generate(&catch_up.profile).expect("plan");
+    let writes = crate::live_reliability::fault::catch_up_writes(&plan);
+    let denial = super::Denial::new(format!("fault:catch-up-below-snapshot-threshold:{writes}"));
+    assert_eq!(outcome.err(), Some(denial));
     assert!(!effects.contains("SIGKILL"), "{effects}");
 }

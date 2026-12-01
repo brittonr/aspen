@@ -38,8 +38,10 @@ pub fn workload(session: &super::effects::Session<'_>) -> Result<Outcome, super:
     };
     let plan = crate::live_reliability::generator::generate(&admitted.profile)
         .map_err(|issue| super::Denial::new(format!("plan:{}", issue.as_str())))?;
-    crate::live_reliability::fault::admit_plan(&fault.fault, &plan)
-        .map_err(|issue| super::Denial::new(format!("fault:{}", issue.as_str())))?;
+    crate::live_reliability::fault::admit_plan(&fault.fault, &plan).map_err(|issue| {
+        let writes = crate::live_reliability::fault::catch_up_writes(&plan);
+        super::Denial::new(format!("fault:{}:{writes}", issue.as_str()))
+    })?;
     let selected = super::faults::select(admitted, &fault.fault)?;
     let statics = super::retained::statics(admitted, &plan, selected.as_ref())?;
     super::verify::preflight(session)?;

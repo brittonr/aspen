@@ -1,12 +1,12 @@
 ## Phase 1: Core admission
 
 - [x] [serial] `crates/molten-reliability-model-core/src/fault.rs`: `Mechanism::ProcessRestart` gains `snapshot_catch_up` (default false, omitted when false) and `Mechanism::is_snapshot_catch_up`; `MAX_CATCH_UP_HEAL_DEADLINE_MS` (= `profile::MAX_RECOVERY_TIMEOUT_MS`) and `heal_limit` give the catch-up restart its heal cap, VM outages theirs and every other fault the generic 120 s; a restart's `down_ms` stays within 120 s. `SNAPSHOT_THRESHOLD_ENTRIES`, `catch_up_writes` and `admit_plan` (`catch-up-below-snapshot-threshold`) hold the shared plan rule. r[molten.consensus.live_catch_up_heal_deadline]
-- [x] [parallel] Core tests in `src/tests/mod.rs` (`whole_fault_phase`): `only_a_catch_up_restart_may_declare_a_heal_deadline_beyond_the_generic_bound`, `a_catch_up_restart_keeps_every_other_bound`, `a_catch_up_restart_holds_its_member_within_the_generic_bound`, `catch_up_is_carried_by_a_process_restart_only_and_omitted_when_false`; `tests/fault.rs` `vm_outage_heal_deadline_may_reach_the_reboot_cap` (renamed). r[molten.consensus.live_catch_up_heal_deadline]
+- [x] [parallel] Core tests in `src/tests/mod.rs` (`whole_fault_phase`): `only_a_catch_up_restart_may_declare_a_heal_deadline_beyond_the_generic_bound`, `a_catch_up_restart_keeps_every_other_bound`, `a_catch_up_restart_holds_its_member_within_the_generic_bound` (also a plain restart's hold), `only_writes_a_down_member_misses_count_against_the_snapshot_threshold` (synthetic plan: 2,049 admitted, 2,048 refused; control-phase writes, fault-phase reads and final reads not counted), `catch_up_is_carried_by_a_process_restart_only_and_omitted_when_false`; `tests/fault.rs` `vm_outage_heal_deadline_may_reach_the_reboot_cap` (renamed). r[molten.consensus.live_catch_up_heal_deadline]
 
 ## Phase 2: Campaign
 
-- [x] [serial] `src/reliability/campaign/admission/config.rs`: `Scenario::Workload` holds only `fault`; `admit_workload_fault` applies `fault::admit` and then `fault::admit_plan` to the generated plan; `execution/driver.rs` applies `fault::admit_plan` again before any effect; `execution/workload.rs` no longer owns the threshold; `faulting/faults.rs` and every test that builds a restart name the new field; `src/reliability/model/fault.rs` re-exports the shared rule. r[molten.consensus.live_catch_up_heal_deadline]
-- [x] [parallel] Tests: `admission/configtests.rs` `a_whole_fault_phase_heal_deadline_is_admitted_for_the_catch_up_restart_only` (also refuses a scenario-level flag) and `a_catch_up_restart_needs_more_fault_phase_writes_than_the_snapshot_threshold`; `execution/drivertests.rs` `driver_refuses_a_catch_up_restart_over_a_short_plan_before_any_effect`; `testsupport::long_register` is shared. r[molten.consensus.live_catch_up_heal_deadline]
+- [x] [serial] `src/reliability/campaign/admission/config.rs`: `Scenario::Workload` holds only `fault`; `admit_workload_fault` applies `fault::admit` and, for a catch-up restart only, `fault::admit_plan` to the generated plan; `execution/driver.rs` applies `fault::admit_plan` again before any effect and names the write count in its denial; `execution/workload.rs` no longer owns the threshold; `faulting/faults.rs` and every test that builds a restart name the new field; `src/reliability/model/fault.rs` re-exports the shared rule. r[molten.consensus.live_catch_up_heal_deadline]
+- [x] [parallel] Tests: `admission/configtests.rs` `a_whole_fault_phase_heal_deadline_is_admitted_for_the_catch_up_restart_only` (also refuses a scenario-level flag) and `a_catch_up_restart_needs_more_fault_phase_writes_than_the_snapshot_threshold`; `service/recipe/tests.rs` `the_campaign_snapshot_threshold_is_the_node_threshold` (the recipe's `RELIABILITY_SNAPSHOT_THRESHOLD_ENTRIES`, now `pub(super)`, equals `fault::SNAPSHOT_THRESHOLD_ENTRIES`); `execution/drivertests.rs` `driver_refuses_a_catch_up_restart_over_a_short_plan_before_any_effect`; `testsupport::long_register` is shared. r[molten.consensus.live_catch_up_heal_deadline]
 
 ## Phase 3: Importer
 
@@ -47,3 +47,21 @@ Review fixes: the snapshot-threshold rule moved into core (`fault::SNAPSHOT_THRE
 - `cargo fmt --all --check`: clean.
 - `anix build -L .#checks.x86_64-linux.live-reliability-profiles .#checks.x86_64-linux.inherited-tracey-debt`: built; 22 denials, `verdict=pass`, `uncovered` = `baseline_entries` = 2468.
 - `cairn validate --strict` and `cairn gate proposal|design|tasks admit-snapshot-catch-up-heal-deadline`: pass.
+
+## Verification (2026-12-01, CatchUpBounds, re-review nits)
+
+Nits: campaign admission generates the plan only for a catch-up restart; the driver's denial names the fault-phase write count (`fault:catch-up-below-snapshot-threshold:<writes>`); a synthetic-plan boundary test replaces the `as_str` assert; a parity test ties `SNAPSHOT_THRESHOLD_ENTRIES` to the recipe; design notes the `invalid-fault-bound` outcome for a plain restart's over-bound hold. The parity test first read `service/recipe/node.rs` as text; the parent replaced it with `service/recipe/tests.rs` `the_campaign_snapshot_threshold_is_the_node_threshold`, which compares the constants (the recipe's is now `pub(super)`).
+
+- `aremote 'cargo test -p molten-reliability-model-core'`: 29 passed.
+- `aremote 'cargo test -p molten --lib live_reliability::'`: 192 passed (with the textual parity test, since replaced; see the next section).
+- `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean.
+- `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings.
+- `cargo fmt --all --check`: clean.
+- `cairn validate --strict` and `cairn gate proposal|design|tasks admit-snapshot-catch-up-heal-deadline`: pass.
+
+## Verification (2026-12-01, parent, parity test)
+
+- `aremote 'cargo test -p molten --lib live_reliability::'` with the constant-comparison test under its first name: 191 passed, 1 failed. The failure was `service::harness::ports::a_claimed_port_cannot_be_claimed_again_until_its_claim_drops`, which this change does not touch. Under `cargo test` every harness cluster in one process starts its port scan at the same candidate, so another cluster can claim the port the test has just released before the test claims it again; nextest runs each test in its own process, with a different start. Run alone it passed (below).
+- Octet then reported one `path_segment_repetition` warning on the test name, so the test is now `the_campaign_snapshot_threshold_is_the_node_threshold`.
+- `aremote 'cargo test -p molten --lib -- live_reliability::service::recipe::tests::the_campaign_snapshot_threshold_is_the_node_threshold live_reliability::service::harness::ports'`: 3 passed.
+- `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean. `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings. `cargo fmt --all --check`: clean.

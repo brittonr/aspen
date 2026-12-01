@@ -251,6 +251,9 @@ fn admit_workload_fault(
 ) -> Result<(), super::Denial> {
     let denial = |issue: crate::live_reliability::fault::Issue| super::Denial::new(format!("fault:{}", issue.as_str()));
     crate::live_reliability::fault::admit(fault, &admitted.endpoints()).map_err(denial)?;
+    if !fault.fault.is_snapshot_catch_up() {
+        return Ok(());
+    }
     let plan = crate::live_reliability::generator::generate(&admitted.profile)
         .map_err(|issue| super::Denial::new(format!("plan:{}", issue.as_str())))?;
     crate::live_reliability::fault::admit_plan(&fault.fault, &plan).map_err(denial)

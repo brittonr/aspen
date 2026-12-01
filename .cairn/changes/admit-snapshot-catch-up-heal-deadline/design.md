@@ -57,6 +57,7 @@ The snapshot catch-up run differs from every other restart. The driver holds the
 - **Config shape change:** a `molten.live-cohort-campaign.v1` selection that still carries the scenario-level `snapshot_catch_up` no longer parses. Selections are exported from `cohort-campaign.ncl` of the same revision for each run, so no retained artifact is re-read in that shape.
 - **Longer accepted disruption:** a catch-up run whose member stayed down for up to an hour imports. That is the scenario's purpose; every other restart and every other bound is unchanged.
 - **The cap is a choice:** a cohort slower than about 1.1 operations per second over the largest plan would still be denied. The R5 run took 620 s; an R3-speed run (the 74-minute campaign before the stopped-peer fix, whose outage alone was about 70 minutes) would exceed the cap and deny as `Fault`.
+- **Changed denial for long holds:** the `down_ms` guard covers every process restart, mirroring Nickel's `down_ms | FaultMilliseconds`, so a plain restart with `down_ms` over 120,000 now denies as `invalid-fault-bound` instead of `fault-duration-exceeds-heal-deadline`; it was denied before as well.
 
 ## Open questions
 
