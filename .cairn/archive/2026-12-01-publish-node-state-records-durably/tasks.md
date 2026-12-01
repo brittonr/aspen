@@ -25,7 +25,7 @@
 
 ## Phase 4: Validation
 
-- [ ] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.node.restart_record_publication]
+- [x] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.node.restart_record_publication]
 
 ## Verification (2026-12-01, publish-node-state-records-durably)
 
@@ -47,3 +47,9 @@
 - `anix build -L .#checks.x86_64-linux.molten-module-eval`: exit 0.
 - VM storage-fault check (`nix/vm-signed-source-check.nix`, not a flake check: exposed only as the opt-in app): `anix run .#nixos-vm-multinode-signed`: exit 0. Its storage fault was observed, not unavailable: `vm-faults/storage-attempt.log` reads `node status health write open denied path=health-receipt.preserves errno=13`, and `storage.receipt.preserves` records decision `deny`, host support `supported`, replay status `denial-observed-before-mutation`. The run used the tree with the health publication and removal syncs, before the serve-record and commit-race fixes, which do not touch the status health path.
 - `cargo fmt --all --check`: clean. `cairn validate --strict` and `cairn gate proposal|design|tasks publish-node-state-records-durably`: pass.
+
+## Verification (2026-12-01, Aspen R5 integration and cohort)
+
+- R5 (`b79168877`, this change on R4 `fa29cc29c`): `cargo fmt --all --check` clean; strict `cairn validate` passes; `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings; `aremote 'cargo nextest run --profile ci'`: 2969 passed, 43 skipped.
+- `anix build --keep-going` of all 138 `checks.x86_64-linux.*`: 137 built. `inherited-tracey-debt` reported `stale_baseline: molten.testing.nixos_vm_fault_injection.storage_state_faults`, which this change covers. The baseline moved to 792 covered and a 2,468-entry debt list (`b79168877`), and the check passes. `anix run .#nixos-vm-molten-module` and `anix run .#nixos-vm-multinode-signed` passed; the signed check observed the typed health-receipt denial.
+- Production cohort `onix-home-lan-3vm-v1` at R5: `r5-20261201-vm-power-loss` is `bounded-live-valid`. Its power cut came right after the `vm-reboot` run had restarted molten-vm-bd1's node, the timing that left R4's lock records empty and denied every start. At R5 the node was classified and restarted, and the member recovered.

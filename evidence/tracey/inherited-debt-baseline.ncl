@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3260,
-  referenced = 1287,
-  covered = 792,
+  requirements = 3262,
+  referenced = 1289,
+  covered = 794,
   uncovered = 2468,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -148,6 +148,10 @@ let metadata | BaselineMetadata = {
   # `molten.testing.nixos_vm_fault_injection.storage_state_faults` a compiled `impl` marker on the typed
   # storage-fault denial of staged node-state publication, next to its existing compiled `verify` markers, so
   # covered rose to 792 and it left the debt list (2,468 entries).
+  # Archiving `bound-stopped-peer-send-rounds` (Aspen R4) and `publish-node-state-records-durably` (R5),
+  # after the production cohort validated both, accepted `molten.consensus.raft_unreachable_peer_send_bound`
+  # and `molten.node.restart_record_publication` (3,262). Both carry compiled `impl` and `verify` markers, so
+  # referenced rose to 1,289, covered rose to 794, and the 2,468-entry baseline is unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

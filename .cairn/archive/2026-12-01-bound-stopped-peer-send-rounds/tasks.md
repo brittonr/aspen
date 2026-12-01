@@ -27,7 +27,7 @@
 
 ## Phase 4: Validation
 
-- [ ] [serial] Run the full `nextest` CI profile, Clippy, Octet, the Tracey check and strict Cairn validation on the integrated tree, rerun the production cohort's stopped-member fault and compare write latency with `r3-20261201-snapshot-catch-up`; then sync and archive. r[molten.consensus.raft_unreachable_peer_send_bound]
+- [x] [serial] Run the full `nextest` CI profile, Clippy, Octet, the Tracey check and strict Cairn validation on the integrated tree, rerun the production cohort's stopped-member fault and compare write latency with `r3-20261201-snapshot-catch-up`; then sync and archive. r[molten.consensus.raft_unreachable_peer_send_bound]
 
 ## Verification (2026-12-01, StoppedPeerRound, worktree on `9b6747e17`, after review ReviewStoppedPeer)
 
@@ -41,3 +41,16 @@
 - Before the fix (first review round, same dial-bound path): with `REPLICA_DIAL_TIMEOUT_DIVISOR = 1`, `a_peer_that_never_completes_its_dial_costs_the_round_only_the_dial_bound` failed with "the stopped peer held the round for 1s". With 4 it passes.
 - `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: exit 0, no warnings. `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings. `cargo fmt --all --check`: clean. Strict `cairn validate` and `cairn gate proposal|design|tasks bound-stopped-peer-send-rounds`: pass.
 - No multi-process latency assertion is added: the harness processes run on wall-clock time, so a per-round bound there would depend on host load (see design, Open questions).
+
+## Verification (2026-12-01, Aspen R4 integration and cohort)
+
+- R4 (`fa29cc29c`): `aremote 'cargo nextest run --profile ci'`: 2955 passed, 43 skipped. `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`. `anix build --keep-going` of all 138 checks built after two follow-ups: the chunk-store test move (`650bef04a`) and the Tracey baseline for the archived R4 requirements (`fa29cc29c`). That includes `clippy` and `inherited-tracey-debt`. Strict `cairn validate` passes.
+- Production cohort `onix-home-lan-3vm-v1`, stopped-member fault. `r5-20261201-snapshot-catch-up` ran R5 (`b79168877`), which contains this change unchanged. Its fault phase held molten-vm-bd1 stopped for 620 s, against 4,220 s in `r3-20261201-snapshot-catch-up`.
+
+  | Fault phase (bd1 stopped) | R3 | R5 |
+  |---|---|---|
+  | Successful writes, p50 | 4,551 ms | 743 ms |
+  | Successful writes, p90 | 7,860 ms | 1,289 ms |
+  | Successful reads, p50 | 2.2 s | 339 ms |
+
+  The R5 figures cover 1,724 writes. In the R5 control phase, with all three members up, writes took p50 461 ms. A stopped member now costs writes about 1.6× instead of about 7.5×.
