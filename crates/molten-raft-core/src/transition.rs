@@ -13,6 +13,8 @@ mod validation;
 pub mod wire;
 
 pub use election::StaleTimerEvent;
+pub use election::quorum::acknowledgement_window;
+pub use election::quorum::is_cut_off_leader;
 pub use election::stale_timer_event;
 
 use crate::model::*;
@@ -82,6 +84,7 @@ fn handle_message(
     {
         return finish_message(transition);
     }
+    election::quorum::record(&mut transition.next, &envelope.from, &message);
     message::dispatch(&mut transition, envelope.from, message)?;
     finish_message(transition)
 }
@@ -99,6 +102,7 @@ fn observe_higher_term(transition: &mut MessagePlan<'_>, term: u64) {
     transition.next.match_index.clear();
     transition.next.pending_reads.clear();
     transition.next.quorum_confirmed_term = None;
+    transition.next.quorum_contact = None;
     if let ReplicaRejoin::Recovering(round) = &mut transition.next.rejoin
         && round.fence_term.is_some()
     {

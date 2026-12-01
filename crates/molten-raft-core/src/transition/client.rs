@@ -30,6 +30,9 @@ pub(super) fn handle_proposal(
     if state.role != ReplicaRole::Leader {
         return proposal_outcome(state, request_ref, ProposalDisposition::Retryable, None);
     }
+    // A cut-off leader still appends: the consensus fast path assigns a command its log position
+    // before proposing it, so a refused proposal would hand that position to a later command. The
+    // reliability host refuses writes at a cut-off leader before proposing instead.
     if state.log.len() >= state.profile.max_log_entries {
         return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
     }
@@ -50,6 +53,12 @@ pub(super) fn handle_read(
         ReadMode::LocalStale => read_outcome(state, request_ref, mode, ReadDisposition::Local),
         ReadMode::Lease => read_outcome(state, request_ref, mode, ReadDisposition::Retryable),
         ReadMode::Linearizable if state.role != ReplicaRole::Leader => {
+            read_outcome(state, request_ref, mode, ReadDisposition::Retryable)
+        }
+        // r[impl molten.consensus.raft_leader_quorum_contact]
+        // Without quorum contact the read's probes would go unanswered: it is refused before it is
+        // recorded, so reads attempted during the outage never fill the pending-read bound.
+        ReadMode::Linearizable if election::quorum::is_cut_off_leader(state) => {
             read_outcome(state, request_ref, mode, ReadDisposition::Retryable)
         }
         ReadMode::Linearizable if state.pending_reads.contains_key(&request_ref) => {
@@ -192,6 +201,7 @@ pub(super) fn handle_stop(state: &ReplicaState) -> crate::denial::Result<Replica
     next.leader_id = None;
     next.pending_reads.clear();
     next.quorum_confirmed_term = None;
+    next.quorum_contact = None;
     finish(next, vec![ReplicaEffect::LifecycleChanged {
         lifecycle: ReplicaLifecycle::Stopped,
     }])

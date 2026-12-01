@@ -41,6 +41,7 @@ pub use molten_raft_core::ports::ReplicaPortBundle;
 pub use molten_raft_core::ports::ReplicaRuntimePortIdentity;
 pub use molten_raft_core::ports::validate_replica_runtime_identity_for_start;
 pub use molten_raft_core::transition::StaleTimerEvent;
+pub use molten_raft_core::transition::is_cut_off_leader;
 pub use molten_raft_core::transition::is_snapshot_due;
 pub use molten_raft_core::transition::stale_timer_event;
 pub use ports::*;

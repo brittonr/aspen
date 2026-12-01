@@ -79,6 +79,10 @@ pub const LEADER_NOT_OBSERVED: &str = "leader-not-observed";
 pub const LEADER_NOT_CURRENT: &str = "leader-not-current";
 /// A follower's connection to its observed leader never opened.
 pub const LEADER_UNREACHABLE: &str = "leader-unreachable";
+/// A leader no quorum acknowledged for an election timeout refused the operation before proposing
+/// or reading. Retryable: the leader keeps its term, and its next acknowledgement from a quorum
+/// restores service.
+pub const LEADER_WITHOUT_QUORUM: &str = "leader-without-quorum-contact";
 
 /// Whether `response` is a follower's routing denial: it sent nothing on, so no leader judged the
 /// request.

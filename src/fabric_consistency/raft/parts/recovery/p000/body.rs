@@ -186,6 +186,7 @@ fn reset_state(initial: &ReplicaState) -> crate::error::Result<ReplicaState> {
     state.next_index.clear();
     state.match_index.clear();
     state.quorum_confirmed_term = None;
+    state.quorum_contact = None;
     Ok(state)
 }
 

@@ -24,7 +24,7 @@ logs, nobody leading. Nothing about leaders, logs or commitment is assumed in
 | `election::handle_timeout` | `Timeout`, `SendRequestVote` | Candidate in the next term, votes for itself; RequestVote carries last index/term. |
 | `election::handle_request_vote` | `HandleRequestVote` | Grants only with no or the same vote and an up-to-date log (`candidate_log_is_up_to_date`). |
 | `election::handle_vote_response`, `become_leader`, `append_leader_noop` | `HandleVoteResponse` | Leader once `STATIC_QUORUM_COUNT` votes; `nextIndex` = last + 1 before the win appends its current-term no-op (Raft §5.4.2 and §8). A log at its bound (`MaxLogLen`, as for `ClientRequest`) appends none. Entries are terms only, so the no-op is an entry like any other here; the Rust kernel never applies or answers it as a command. |
-| `client::handle_proposal` | `ClientRequest` | Leader appends a current-term entry. |
+| `client::handle_proposal` | `ClientRequest` | Leader appends a current-term entry, also while cut off from a quorum (see below). |
 | `support::append_effect_for` | `SendAppend` | InstallSnapshot when `nextIndex` is at or below the snapshot boundary, else AppendEntries with `prev_log_term = term_at(...).unwrap_or(0)`. |
 | `replication::handle_append_entries`, `merge_entries`, `apply_leader_commit` | `HandleAppendEntries` | Steps down; rejects a mismatched previous entry; truncates the conflicting suffix; an overwrite at or below the commit index is an `Err` (the transition is rejected); commit = min(leader commit, last new index). |
 | `replication::handle_append_response`, `highest_quorum_index`, `apply_failed_response` | `HandleAppendResponse` | Monotonic `matchIndex`; commits only **current-term** entries replicated on a quorum; backoff `clamp(conflict_index, 1, next - 1)`. |
@@ -84,6 +84,24 @@ the same check.
 follower's log. The model does not encode that rejection as a guard: an `Err`
 loses the probe, which the lossy network already allows, so the checked
 behaviours cover the code both with and without that check.
+
+A leader cut off from a quorum (`election::quorum::is_cut_off_leader`: no
+quorum acknowledged its term within one minimum election timeout of its own
+heartbeats) refuses a linearizable `client::handle_read` as retryable, with no
+other effect. The model has no clock, so it leaves `ReadStart` without that
+guard: a stronger guard in the code only removes behaviours, and the refusal
+itself is a stutter step. A cut-off leader never refuses a proposal:
+`client::handle_proposal` appends at the next index exactly as `ClientRequest`
+does. The consensus fast path depends on that, because it assigns a command
+its log position before proposing it and `ConsensusFastPath.tla`'s
+`OriginalCommit` requires the Raft log to follow that order; a refused
+proposal would hand the position to a later command. So the argument holds for
+both `AspenRaft.tla` and the fast-path model. The reliability host refuses
+writes at a cut-off leader before it proposes them. The contact record
+(`ReplicaState::quorum_contact`) is leader-volatile, only the read refusal (and
+the reliability host's same check) reads it, and it changes no message, so
+neither model needs a new variable or action for it. There is no CheckQuorum
+step-down; a cut-off leader keeps its role and term.
 
 ## Running
 
