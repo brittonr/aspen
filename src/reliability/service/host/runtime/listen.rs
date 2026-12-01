@@ -42,6 +42,9 @@ impl super::Host {
         let mut connections =
             super::connections::Intake::new(self.admission.max_connections, std::time::Duration::from_secs(5))?;
         let mut control = tokio::time::interval(std::time::Duration::from_millis(100));
+        // After a stall the next polls stay 100 ms apart, so the stop poll's bound keeps its duration.
+        control.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut stop = super::super::control::StopPoll::default();
         loop {
             let incoming = tokio::select! {
                 event = self.timers.recv() => Incoming::Timer(event.ok_or_else(|| crate::error::Failure::invalid_harness("timer queue closed"))?),
@@ -52,7 +55,7 @@ impl super::Host {
                 }
                 admitted = connections.next() => Incoming::Client(admitted),
                 _ = control.tick() => {
-                    if super::super::control::should_stop(&self.context)? { return Ok(()); }
+                    if stop.requested(&self.context.authorization, &self.context.instance_ref)? { return Ok(()); }
                     self.context.require_production_current()?;
                     continue;
                 }

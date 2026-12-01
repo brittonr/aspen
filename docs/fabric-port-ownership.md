@@ -119,6 +119,12 @@ After explicit policy review and provisioning, the actual service lifecycle is
 `molten reliability service init|serve|status|stop --state-root ROOT`.
 Serve runs actual Iroh peer transport, rooted Redb recovery, admitted timers, the scoped live replica, and the
 bounded public socket. The endpoint descriptor is published as `ROOT/coordination-endpoint.json` after bind.
+The host publishes its state (`ROOT/coordination-active.json`: running, stopped or failed) and the endpoint
+descriptor, and `stop` publishes its request (`ROOT/coordination-stop.json`, bound to the serving process instance),
+by atomic replacement: a synchronized stage in the root is renamed onto the leaf, so a concurrent reader sees the
+previous or the new document, never a truncated one. The serve loop polls the stop request every 100 ms; a request
+that does not parse is no request for that poll, and after ten consecutive such polls the host fails with the parse
+error. After publishing its request, `stop` waits up to 10 s for the host to publish `stopped`.
 Outbound Raft frames egress from one persistent Iroh client endpoint (`ClientEndpoint`) bound once to the node's
 explicit `client_bind_addr` and owned by `ReplicaTransportPort`; each send dials and closes only its own connection
 within the transport timeout, so a send to a stopped voter never makes the next voter's send rebind that address.

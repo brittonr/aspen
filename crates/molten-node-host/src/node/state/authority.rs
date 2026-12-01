@@ -234,6 +234,12 @@ impl DirectoryRoot {
         super::publication::write_new_regular_file(&self.inner.dir, path.as_path(), bytes)
     }
 
+    /// Replace one regular file atomically through a synchronized stage renamed onto the leaf: a
+    /// concurrent reader observes the previous or the new content, never a truncated file.
+    pub fn publish(&self, path: &super::locator::RelativePath, bytes: &[u8]) -> crate::error::Result<()> {
+        super::publication::replace_regular_file(&self.inner.dir, path.as_path(), bytes)
+    }
+
     pub fn try_exists(&self, path: &super::locator::RelativePath) -> crate::error::Result<bool> {
         super::filesystem::entry_kind_optional(&self.inner.dir, path.as_path()).map(|kind| kind.is_some())
     }

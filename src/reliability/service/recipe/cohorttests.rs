@@ -143,6 +143,15 @@ fn provisioned(
     (workspace, root)
 }
 
+/// Member `node-a` of the test cohort, provisioned under a fresh root with its current signed
+/// grant.
+pub(in crate::live_reliability::service) fn provisioned_member(
+    label: &str,
+) -> (crate::test_support::ProcessWorkspace, crate::node_state::DirectoryRoot) {
+    let now = crate::live_reliability::authority::wall_clock_ms().unwrap();
+    provisioned(label, &super::cohort::lower(&cohort(), &keys(), now).unwrap(), "node-a")
+}
+
 // r[verify molten.testing.live_reliability_authority]
 // r[verify molten.testing.live_reliability_transport_key]
 #[test]
