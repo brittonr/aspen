@@ -32,3 +32,14 @@
 - Recovery wording corrected in the delta spec, proposal, design and `docs/distributed-system-fabric.md`: writes, reads and setup get the definite `fail`; a recovery's sample is refused the same way, so recovery answers uncertain (`recovery-quorum-currentness-unavailable`) at once. `protocol::LEADER_WITHOUT_QUORUM` documents the waiting case (proposed write uncertain, started read failed).
 - `harness::survivor` sends a write fenced to `first.term + 1` after detection and asserts it is denied by "fenced to Raft term", not `leader-without-quorum-contact`. With the cut-off check moved back before `require_write_fence` it failed ("the fence judges a stale write", diagnostic `leader-without-quorum-contact`); restored, it passes.
 - `aremote 'cargo test -p molten-raft-core outage'`: 5 passed. `aremote 'cargo test -p molten --lib -- harness::survivor'`: 1 passed. Clippy `-D warnings` clean, Octet 0 findings, `cargo fmt --all --check` clean, strict `cairn validate` and the three gates pass.
+
+## Verification (2026-12-01, R6 integration `249e20feb`)
+
+R6 is this change and `admit-snapshot-catch-up-heal-deadline` on R5, with the archives of `bound-stopped-peer-send-rounds` and `publish-node-state-records-durably`.
+
+- `aremote 'cargo nextest run --profile ci'`: 2979 passed, 43 skipped.
+- `aremote 'cargo octet check --artifact-dir target/octet'` and `aremote 'cargo octet check -p molten --artifact-dir target/octet-lib -- --lib'`: `Status: clean`, 0 findings each.
+- `anix build --keep-going` of all 138 `checks.x86_64-linux.*`, including `clippy` and `inherited-tracey-debt`: all built. `anix run .#nixos-vm-molten-module` and `anix run .#nixos-vm-multinode-signed`: exit 0.
+- `cargo fmt --all --check` and strict `cairn validate`: pass.
+- The startup source binding `molten-node-source-binding-v2` (`binding.json` `blake3:21de9e4b…09`, executable `blake3:3a2e1840…79`) and its attestation were built on leviathan and signed with `molten-source-signer-1`.
+- The review fixes (`fb31c0f4a`) change only docs, a doc comment and the survivor scenario, so the cohort runs `249e20feb`.

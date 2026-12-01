@@ -65,3 +65,13 @@ Nits: campaign admission generates the plan only for a catch-up restart; the dri
 - Octet then reported one `path_segment_repetition` warning on the test name, so the test is now `the_campaign_snapshot_threshold_is_the_node_threshold`.
 - `aremote 'cargo test -p molten --lib -- live_reliability::service::recipe::tests::the_campaign_snapshot_threshold_is_the_node_threshold live_reliability::service::harness::ports'`: 3 passed.
 - `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean. `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings. `cargo fmt --all --check`: clean.
+
+## Verification (2026-12-01, R6 integration `249e20feb`)
+
+R6 is this change and `fail-fast-leader-without-quorum` on R5, with the archives of `bound-stopped-peer-send-rounds` and `publish-node-state-records-durably`.
+
+- `aremote 'cargo nextest run --profile ci'`: 2979 passed, 43 skipped.
+- `aremote 'cargo octet check --artifact-dir target/octet'` and `aremote 'cargo octet check -p molten --artifact-dir target/octet-lib -- --lib'`: `Status: clean`, 0 findings each.
+- `anix build --keep-going` of all 138 `checks.x86_64-linux.*`, including `live-reliability-profiles`, `clippy` and `inherited-tracey-debt`: all built. `anix run .#nixos-vm-molten-module` and `anix run .#nixos-vm-multinode-signed`: exit 0.
+- `cargo fmt --all --check` and strict `cairn validate`: pass.
+- The startup source binding `molten-node-source-binding-v2` (`binding.json` `blake3:21de9e4b…09`, executable `blake3:3a2e1840…79`) and its attestation were built on leviathan and signed with `molten-source-signer-1`.
