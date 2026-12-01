@@ -26,7 +26,7 @@ A first version also refused proposals in the core and widened the fast-path exp
 - **Testing**: the `molten-raft-core` suite; the reliability harness scenarios; the Raft shell, fast-path simulation and replay-check suites; a no-defect fast-path sweep over seeds 48..1048; Clippy, Octet, `cargo fmt`; the flake checks `inherited-tracey-debt`, `production-raft-model`, `consensus-fastpath-model-parity` and `nixos-vm-molten-coordination`; strict Cairn validation and the three gates.
 - **Behaviour**:
   - A leader that has heard from no quorum for one election timeout (2 s at the reliability recipe's tick) to one heartbeat more refuses linearizable reads as retryable. It appends proposals as before. A leader a quorum answers is unchanged.
-  - The reliability host answers writes, reads, setup and recovery at such a leader at once with a definite `fail`, so an outage no longer stretches into a queue of deadline waits. A stale-term write replay is still judged by the write fence first.
+  - The reliability host answers writes, reads and setup at such a leader at once with a definite `fail`; a recovery's quorum-read sample is refused the same way, so the recovery answers uncertain (`recovery-quorum-currentness-unavailable`) at once. An outage no longer stretches into a queue of deadline waits. A stale-term write replay is still judged by the write fence first.
   - No wire, durable state or effect-ordering change: the contact record is leader-volatile and plans no effect.
 - **Rollout**: no protocol or schema change. Mixed members interoperate; the record is local to each leader.
 - **Non-claims**:

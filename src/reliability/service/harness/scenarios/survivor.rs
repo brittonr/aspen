@@ -21,6 +21,8 @@ const PER_OPERATION: std::time::Duration = std::time::Duration::from_secs(5);
 const CLIENTS: usize = 4;
 /// Each client's pause between operations.
 const PACE: std::time::Duration = std::time::Duration::from_millis(250);
+/// The write fence's denial of a write signed for another Raft term.
+const FENCED: &str = "fenced to Raft term";
 
 /// One operation sent during the outage: when it was sent, how long its answer took, and the
 /// answer.
@@ -46,6 +48,9 @@ fn a_leader_left_without_a_quorum_refuses_work_at_once_and_recovers_when_its_fol
     assert_eq!(first.leader, a, "the fast-ticking voter leads");
     let leader = cluster.endpoint(a);
     let batches = cluster.expect(signed_batches(&cluster.client, leader, first.term), "sign the outage load");
+    // A replayed write fenced to a later term: the write fence must judge it before the cut-off
+    // check, or a stale replay would count as fenced without the fence running.
+    let stale = cluster.expect(cluster.client.write(leader, super::cohort::VALUES[0], first.term + 1), "sign");
 
     for follower in [b, c] {
         let endpoint = cluster.endpoint(follower);
@@ -55,7 +60,8 @@ fn a_leader_left_without_a_quorum_refuses_work_at_once_and_recovers_when_its_fol
         assert!(exit.is_stopped(), "{follower} stops: {exit:?}");
     }
     let sent = load(leader, batches);
-    assert_fail_fast(&sent);
+    let fenced = super::client::send(&stale, leader);
+    assert_fail_fast(&sent, &fenced);
 
     for follower in [b, c] {
         let launched = cluster.launch(follower);
@@ -131,8 +137,9 @@ fn client_load(
 /// Node A notices within the detection bound, measured by its first refusal. From then on no
 /// operation waits more than half its deadline: one sent earlier ends when node A notices, and
 /// every later one is refused as retryable. No operation commits or reads without a quorum, and
-/// only a write node A accepted before it noticed is uncertain.
-fn assert_fail_fast(sent: &[Sent]) {
+/// only a write node A accepted before it noticed is uncertain. A stale-term write sent after
+/// detection is denied by the write fence, not by the cut-off check.
+fn assert_fail_fast(sent: &[Sent], fenced: &crate::live_reliability::protocol::Response) {
     let refusal = crate::live_reliability::protocol::LEADER_WITHOUT_QUORUM;
     let detected = sent
         .iter()
@@ -143,6 +150,8 @@ fn assert_fail_fast(sent: &[Sent]) {
     assert!(detected <= DETECTED, "node A noticed after {detected:?}");
     let refused_after = sent.iter().filter(|operation| operation.at >= detected).count();
     assert!(refused_after >= CLIENTS, "the load continued past detection: {} operations", sent.len());
+    assert!(super::client::is_denied_by(fenced, FENCED), "the fence judges a stale write: {fenced:?}");
+    assert!(!super::client::is_denied_by(fenced, refusal), "the fence runs first: {fenced:?}");
     for operation in sent {
         let response = &operation.response;
         let summary = format!("sent at {:?}, answered in {:?}: {response:?}", operation.at, operation.latency);
