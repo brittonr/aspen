@@ -1,6 +1,13 @@
 //! Identity and plan admission for external live reliability evidence.
 
+/// The absolute envelope comes from the register profile admission caps, so the importer admits
+/// every profile admission accepts. Values outside it deny as `Bounds` before any identity
+/// comparison; a per-run bound above the admitted profile's own bound denies as `Identity`.
+// r[impl molten.testing.live_reliability_import_bounds]
 pub(super) fn validate_identity(expected: &super::Expected, evidence: &super::Observed) -> Result<(), super::Issue> {
+    if !within_admission_caps(expected) || evidence.faults.len() > MAX_FAULT_OBSERVATIONS {
+        return Err(super::Issue::Bounds);
+    }
     let profile = expected.admitted.profile();
     if expected.endpoints != profile.endpoints.iter().cloned().collect()
         || expected.max_events as u64 > u64::from(profile.evidence.max_events)
@@ -11,15 +18,6 @@ pub(super) fn validate_identity(expected: &super::Expected, evidence: &super::Ob
         || expected.identities.get("model") != Some(&profile.model_ref)
     {
         return Err(super::Issue::Identity);
-    }
-    if !(1..=4096).contains(&expected.max_events)
-        || !(1..=8_388_608).contains(&expected.max_witness_bytes)
-        || !(1..=120_000).contains(&expected.max_recovery_ms)
-        || expected.endpoints.is_empty()
-        || expected.endpoints.len() > 64
-        || evidence.faults.len() > 64
-    {
-        return Err(super::Issue::Bounds);
     }
     if expected.identities != evidence.identities
         || expected.identities.len() > 32
@@ -37,4 +35,15 @@ pub(super) fn validate_identity(expected: &super::Expected, evidence: &super::Ob
         return Err(super::Issue::Plan);
     }
     Ok(())
+}
+
+/// Most fault observations one run may carry.
+const MAX_FAULT_OBSERVATIONS: usize = 64;
+
+fn within_admission_caps(expected: &super::Expected) -> bool {
+    (1..=u64::from(molten_reliability_model_core::profile::MAX_EVIDENCE_EVENTS)).contains(&(expected.max_events as u64))
+        && (1..=molten_reliability_model_core::profile::MAX_EVIDENCE_BYTES)
+            .contains(&(expected.max_witness_bytes as u64))
+        && (1..=molten_reliability_model_core::profile::MAX_RECOVERY_TIMEOUT_MS).contains(&expected.max_recovery_ms)
+        && (1..=molten_reliability_model_core::profile::MAX_ENDPOINTS).contains(&expected.endpoints.len())
 }

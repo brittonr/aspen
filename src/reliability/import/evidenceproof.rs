@@ -44,7 +44,7 @@ pub fn validate(
 ) -> Result<(), crate::live_reliability::evidence::Issue> {
     let issue = crate::live_reliability::evidence::Issue::Recovery;
     if endpoints.is_empty()
-        || endpoints.len() > 64
+        || endpoints.len() > molten_reliability_model_core::profile::MAX_ENDPOINTS
         || expected.len() != endpoints.len()
         || evidence.len() != endpoints.len()
     {

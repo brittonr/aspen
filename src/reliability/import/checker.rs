@@ -14,6 +14,19 @@ pub struct Admitted {
     pub max_bytes: usize,
 }
 
+impl Admitted {
+    /// The checker writes the whole compact history and reads its report back, each at most
+    /// `max_bytes`; a profile admits histories up to `MAX_EVIDENCE_BYTES`, so the cap is that one.
+    // r[impl molten.testing.live_reliability_import_bounds]
+    pub fn is_admissible(&self) -> bool {
+        self.executable.is_absolute()
+            && reference(&self.checker_ref)
+            && reference(&self.executable_blake3)
+            && (1..=120_000).contains(&self.timeout_ms)
+            && (1..=molten_reliability_model_core::profile::MAX_EVIDENCE_BYTES).contains(&(self.max_bytes as u64))
+    }
+}
+
 pub struct Files<'a> {
     pub root: &'a cap_std::fs::Dir,
     pub history: &'a serde_json::Value,
@@ -77,12 +90,7 @@ pub fn run_pair(
 #[cfg(target_os = "linux")]
 pub fn run(checker: &Admitted, files: &Files<'_>) -> Result<CheckedReport, String> {
     use std::os::fd::AsRawFd;
-    if !checker.executable.is_absolute()
-        || !reference(&checker.checker_ref)
-        || !reference(&checker.executable_blake3)
-        || !(1..=120_000).contains(&checker.timeout_ms)
-        || !(1..=8_388_608).contains(&checker.max_bytes)
-    {
+    if !checker.is_admissible() {
         return Err("checker-admission".into());
     }
     let executable = image::pin(checker)?;
@@ -112,8 +120,8 @@ pub fn run(checker: &Admitted, files: &Files<'_>) -> Result<CheckedReport, Strin
     }
     let report = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
     Ok(CheckedReport {
-        history_ref: canonical_ref(files.history)?,
-        report_ref: canonical_ref(&report)?,
+        history_ref: crate::live_reliability::evidence::document_ref(files.history)?,
+        report_ref: crate::live_reliability::evidence::document_ref(&report)?,
         checker_ref: checker.checker_ref.clone(),
         executable_blake3: checker.executable_blake3.clone(),
         report,
@@ -174,17 +182,25 @@ pub fn reference(value: &str) -> bool {
         .is_some_and(|v| v.len() == 64 && v.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
+/// JSON values a canonical projection takes outside admitted live evidence.
+pub const CANONICAL_VALUE_BUDGET: u64 = 100_000;
+
 /// Molten references are BLAKE3 over canonical packed Preserves, not JSON bytes.
 pub fn canonical_ref(value: &serde_json::Value) -> Result<String, String> {
     crate::preserves_rail::canonical_hash(&canonical_value(value)?).map_err(|e| e.to_string())
 }
 
 pub fn canonical_value(value: &serde_json::Value) -> Result<preserves::IOValue, String> {
-    let mut remaining = 100_000;
+    canonical_value_within(value, CANONICAL_VALUE_BUDGET)
+}
+
+/// [`canonical_value`] of a document of at most `budget` JSON values.
+pub fn canonical_value_within(value: &serde_json::Value, budget: u64) -> Result<preserves::IOValue, String> {
+    let mut remaining = budget;
     project(value, 0, &mut remaining)
 }
 
-fn project(value: &serde_json::Value, depth: usize, remaining: &mut usize) -> Result<preserves::IOValue, String> {
+fn project(value: &serde_json::Value, depth: usize, remaining: &mut u64) -> Result<preserves::IOValue, String> {
     if depth > 32 || *remaining == 0 {
         return Err("canonical-value-bound".into());
     }

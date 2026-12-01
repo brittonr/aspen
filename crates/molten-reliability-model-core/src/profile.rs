@@ -1,6 +1,18 @@
 // r[impl molten.consensus.live_register_profile]
 //! Exact, bounded admission for the single public service-registry register.
 
+/// Largest `evidence.max_events` [`admit`] accepts. `config/live-reliability/contracts.ncl` states
+/// the same bound, and the live evidence importer derives its absolute event bound from this one.
+pub const MAX_EVIDENCE_EVENTS: u32 = 131_072;
+/// Largest `evidence.max_bytes` (128 MiB) [`admit`] accepts; mirrored as for
+/// [`MAX_EVIDENCE_EVENTS`]. The importer's witness, checker and input byte bounds derive from it.
+pub const MAX_EVIDENCE_BYTES: u64 = 134_217_728;
+/// Largest `recovery.timeout_ms` (one hour) [`admit`] accepts; mirrored as for
+/// [`MAX_EVIDENCE_EVENTS`].
+pub const MAX_RECOVERY_TIMEOUT_MS: u64 = 3_600_000;
+/// Most endpoints a profile names; the importer's endpoint bounds derive from it.
+pub const MAX_ENDPOINTS: usize = 64;
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Register {
@@ -141,7 +153,7 @@ where F: FnOnce(&Register) -> Result<alloc::string::String, Issue> {
         || !unique(&profile.clients)
         || profile.clients.iter().any(|value| !bounded_name(value))
         || profile.endpoints.is_empty()
-        || profile.endpoints.len() > 64
+        || profile.endpoints.len() > MAX_ENDPOINTS
         || !unique(&profile.endpoints)
         || profile.endpoints.iter().any(|value| !bounded_name(value))
     {
@@ -152,7 +164,7 @@ where F: FnOnce(&Register) -> Result<alloc::string::String, Issue> {
         return Err(Issue::Model);
     }
     if profile.recovery.timeout_ms == 0
-        || profile.recovery.timeout_ms > 3_600_000
+        || profile.recovery.timeout_ms > MAX_RECOVERY_TIMEOUT_MS
         || profile.recovery.stable_membership_observations == 0
         || profile.recovery.stable_membership_observations > 1_024
         || !profile.recovery.require_all_endpoint_reads
@@ -181,10 +193,10 @@ fn validate_bounds(profile: &Register) -> Result<(), Issue> {
         || evidence.max_attempts_per_operation > 16
         || u64::from(profile.control_operations) + profile.endpoints.len() as u64 > u64::from(profile.operations)
         || u64::from(evidence.max_events) < attempts * 2
-        || evidence.max_events > 131_072
+        || evidence.max_events > MAX_EVIDENCE_EVENTS
         || u64::from(evidence.max_uncertain) > attempts
         || evidence.max_bytes == 0
-        || evidence.max_bytes > 134_217_728
+        || evidence.max_bytes > MAX_EVIDENCE_BYTES
         || evidence.checker_states == 0
         || evidence.checker_states > 1_000_000
         || evidence.checker_branches == 0
