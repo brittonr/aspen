@@ -71,6 +71,9 @@ mod executor_tests;
 #[path = "iroh/bundle.rs"]
 mod iroh_bundle_tests;
 #[cfg(test)]
+#[path = "iroh/tests/reachability.rs"]
+mod iroh_reachability_tests;
+#[cfg(test)]
 #[path = "iroh/tests.rs"]
 mod iroh_tests;
 #[cfg(test)]

@@ -1,23 +1,26 @@
 use super::*;
 
-/// Transport timeout of the leader's sends; the stalled peer holds its send this long.
-const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
-/// Bound on the live follower hearing the heartbeat: well inside one heartbeat interval and half
-/// the stalled peer's timeout, which a sequential round would have to wait out first.
+/// Transport timeout of the leader's sends. Its dial bound, a quarter of it, is how long the
+/// stopped peer can hold its send.
+const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
+/// The dial bound of [`SEND_TIMEOUT`]: the stopped peer's send ends by then.
+const DIAL_BOUND: std::time::Duration = std::time::Duration::from_secs(2);
+/// Bound on the live follower hearing the heartbeat: half the stopped peer's dial bound, which a
+/// sequential round would have to wait out first.
 const HEARTBEAT_BOUND: std::time::Duration = std::time::Duration::from_secs(1);
 /// Scheduling slack on a loaded host for the whole round.
 const ROUND_SLACK: std::time::Duration = std::time::Duration::from_secs(1);
 const STALLED_SECRET_BYTE: u8 = 41;
 const LIVE_SECRET_BYTE: u8 = 42;
 
-/// The leader's live ports: recording durability, time, application and control, and the real
-/// Iroh transport.
-struct LeaderPorts {
-    recording: super::super::executor_tests::RecordingPorts,
-    transport: ReplicaTransportPort,
+/// The leader's live ports: recording durability, time, application and control, and the
+/// transport under test (the real Iroh transport, or a scripted peer round).
+pub(in crate::fabric_consistency::raft) struct LeaderPorts<T = ReplicaTransportPort> {
+    pub(in crate::fabric_consistency::raft) recording: super::super::executor_tests::RecordingPorts,
+    pub(in crate::fabric_consistency::raft) transport: T,
 }
 
-impl ReplicaDurabilityEffects for LeaderPorts {
+impl<T> ReplicaDurabilityEffects for LeaderPorts<T> {
     fn persist_hard_state(
         &mut self,
         term: u64,
@@ -53,13 +56,13 @@ impl ReplicaDurabilityEffects for LeaderPorts {
     }
 }
 
-impl ReplicaTransportEffects for LeaderPorts {
+impl<T: ReplicaTransportEffects> ReplicaTransportEffects for LeaderPorts<T> {
     fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
         self.transport.send_round(envelopes)
     }
 }
 
-impl ReplicaTimeEffects for LeaderPorts {
+impl<T> ReplicaTimeEffects for LeaderPorts<T> {
     fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
         self.recording.arm_election_timer(timer_ref, arm)
     }
@@ -69,7 +72,7 @@ impl ReplicaTimeEffects for LeaderPorts {
     }
 }
 
-impl ReplicaApplicationEffects for LeaderPorts {
+impl<T> ReplicaApplicationEffects for LeaderPorts<T> {
     fn restore_snapshot(&mut self, snapshot: &ReplicaSnapshot) -> crate::error::Result<String> {
         self.recording.restore_snapshot(snapshot)
     }
@@ -79,7 +82,7 @@ impl ReplicaApplicationEffects for LeaderPorts {
     }
 }
 
-impl ReplicaControlEffects for LeaderPorts {
+impl<T> ReplicaControlEffects for LeaderPorts<T> {
     fn proposal_outcome(
         &mut self,
         request_ref: &str,
@@ -109,8 +112,8 @@ fn node_a_input(endpoint: crate::fabric_transport::Endpoint) -> crate::fabric_tr
     crate::fabric_transport::cross_process::tests::client_input_for(endpoint, super::super::tests::NODE_A)
 }
 
-/// Node B sorts first and stalls every send to it for the whole transport timeout; node C is live.
-/// The heartbeat reaches C while B's send is still pending, and the round ends within one timeout.
+/// Node B sorts first and is stopped, so its dial never completes; node C is live. The heartbeat
+/// reaches C while B's dial is still pending, and the round ends within B's dial bound.
 // r[verify molten.consensus.raft_replication_and_recovery_liveness]
 #[tokio::test]
 async fn a_stalled_voter_does_not_delay_the_leader_tick_to_a_live_follower() {
@@ -147,7 +150,7 @@ async fn a_stalled_voter_does_not_delay_the_leader_tick_to_a_live_follower() {
         matches!(received.event, ReplicaEvent::Message { ref envelope } if envelope.to == super::super::tests::NODE_C)
     );
     assert!(heard_after < HEARTBEAT_BOUND, "the live follower waited {heard_after:?} behind the stalled voter");
-    assert!(round < SEND_TIMEOUT + ROUND_SLACK, "the round took {round:?}");
+    assert!(round < DIAL_BOUND + ROUND_SLACK, "the round took {round:?}");
     let ReplicaExecutionOutcome::Applied(executed) = outcome else {
         panic!("a lost heartbeat keeps the leader's authority: {outcome:?}")
     };

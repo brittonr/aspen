@@ -5,7 +5,7 @@ mod budget;
 #[path = "tests/egress.rs"]
 mod egress;
 #[path = "tests/heartbeat.rs"]
-mod heartbeat;
+pub(super) mod heartbeat;
 #[path = "tests/malformed.rs"]
 mod malformed;
 #[path = "tests/teardown.rs"]

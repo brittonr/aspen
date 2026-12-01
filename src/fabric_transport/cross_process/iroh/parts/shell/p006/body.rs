@@ -62,39 +62,27 @@ impl ClientEndpoint {
         payload: &[u8],
         timeout: std::time::Duration,
     ) -> crate::error::Result<FrameEvidence> {
-        validate_client_input(&input, payload)?;
-        if !self.is_bound_input(&input) {
-            return Err(crate::error::Failure::invalid_harness(
-                "cross-process client input is not bound to this client endpoint's address and capability",
-            ));
-        }
-        let (dial_plan, mut session) = plan_client_session(&input, payload)?;
-        let endpoint_addr = endpoint_addr(&dial_plan)?;
-        let endpoint = match self.ready_endpoint(timeout).await {
-            Ok(endpoint) => endpoint,
-            Err(failure) => {
-                let _failed = finalize_failed_session(session, SessionTerminalClass::AdapterFailure)?;
-                return Err(failure);
-            }
-        };
-        let network = run_client_exchange(ClientExchangeInput {
-            endpoint: &endpoint,
-            endpoint_addr,
-            alpn: input.protocol.alpn.as_bytes(),
-            session: &mut session,
-            request_ref: &input.request_ref,
-            payload,
-            generation: input.protocol.generation,
-            timeout,
+        self.bind(timeout).await?.dial(input, payload, timeout).await?.exchange(payload, timeout).await
+    }
+
+    /// The local first step of [`Self::exchange_frame`]: the bound endpoint, bound now within
+    /// `timeout` when none is bound or the bound one closed. A caller can bound the dial that
+    /// follows apart from this local bind.
+    pub async fn bind(&self, timeout: std::time::Duration) -> crate::error::Result<BoundClient> {
+        Ok(BoundClient {
+            client: self.clone(),
+            endpoint: self.ready_endpoint(timeout).await?,
         })
-        .await;
+    }
+
+    /// Drop `endpoint` from the binding once it closed, so the next exchange rebuilds it.
+    async fn forget_closed_endpoint(&self, endpoint: &iroh::Endpoint) {
         if endpoint.is_closed() {
             let mut bound = self.endpoint.lock().await;
             if bound.as_ref().is_some_and(iroh::Endpoint::is_closed) {
                 *bound = None;
             }
         }
-        finish_client_exchange(&input, session, network)
     }
 
     /// The bound endpoint, or a new one when none is bound or the bound one closed. The lock

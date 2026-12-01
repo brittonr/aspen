@@ -123,6 +123,10 @@ Outbound Raft frames egress from one persistent Iroh client endpoint (`ClientEnd
 explicit `client_bind_addr` and owned by `ReplicaTransportPort`; each send dials and closes only its own connection
 within the transport timeout, so a send to a stopped voter never makes the next voter's send rebind that address.
 A closed endpoint is rebuilt with a bounded bind retry that fails as a classified transport failure.
+Each send binds the endpoint first; its dial (connect and handshake) is then bounded by a quarter of the transport
+timeout (`ReplicaSendBounds`), apart from its exchange, which keeps the whole timeout. A stopped voter's send fails
+as a tolerated transport failure at the dial bound; after two failed dials in a row the voter is not dialled again
+until one transport timeout later. A local bind failure never counts against a voter.
 The native node unit remains the separate current source/startup prerequisite; process faults target the real
 coordination unit, not only the local callback host.
 

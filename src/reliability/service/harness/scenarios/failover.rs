@@ -42,3 +42,24 @@ fn the_recipe_derives_a_peer_timeout_below_the_election_timeout_and_admission_de
         assert!(denied.to_string().contains(super::super::decoder::TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION), "{denied}");
     }
 }
+
+/// The recipe's timeout leaves a skipped follower's redial, dial and heartbeat (10 + 2.5 + 5
+/// ticks) below its 20-tick election minimum; a heartbeat of 7 ticks still fits, one of 8 does not.
+// r[verify molten.consensus.raft_unreachable_peer_send_bound]
+#[test]
+fn admission_denies_a_redial_dial_and_heartbeat_that_reach_the_election_timeout() {
+    let material = super::cohort::materialize(Default::default()).expect("recipe cohort");
+    for node in &material.nodes {
+        let parse = || -> super::super::Configuration {
+            serde_json::from_value(node.grant.configuration.clone()).expect("signed configuration")
+        };
+        let mut fitting = parse();
+        fitting.replica.heartbeat_ticks = 7;
+        super::super::decoder::admit_failover(&fitting).expect("19.5 of 20 ticks admitted");
+
+        let mut silent = parse();
+        silent.replica.heartbeat_ticks = 8;
+        let denied = super::super::decoder::admit_failover(&silent).expect_err("20.5 of 20 ticks");
+        assert!(denied.to_string().contains(super::super::decoder::REDIAL_NOT_BELOW_ELECTION), "{denied}");
+    }
+}

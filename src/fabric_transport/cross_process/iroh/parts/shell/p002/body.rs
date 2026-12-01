@@ -96,25 +96,28 @@ where
     })
 }
 
-struct ClientExchangeInput<'a> {
+struct ClientDialInput<'a> {
     endpoint: &'a iroh::Endpoint,
     endpoint_addr: iroh::EndpointAddr,
     alpn: &'a [u8],
     session: &'a mut CrossProcessSessionState,
-    request_ref: &'a str,
-    payload: &'a [u8],
     generation: u64,
     timeout: std::time::Duration,
 }
 
-async fn run_client_exchange(input: ClientExchangeInput<'_>) -> crate::error::Result<ClientNetworkFrame> {
-    let ClientExchangeInput {
+/// A client connection whose handshake authenticated the admitted descriptor identity.
+struct ClientConnection {
+    connection: iroh::endpoint::Connection,
+    remote_transport_identity_ref: String,
+}
+
+/// Dial and authenticate the admitted endpoint, and record the session as established.
+async fn dial_client_connection(input: ClientDialInput<'_>) -> crate::error::Result<ClientConnection> {
+    let ClientDialInput {
         endpoint,
         endpoint_addr,
         alpn,
         session,
-        request_ref,
-        payload,
         generation,
         timeout,
     } = input;
@@ -138,6 +141,34 @@ async fn run_client_exchange(input: ClientExchangeInput<'_>) -> crate::error::Re
     })
     .map_err(|issues| validation_error("cross-process client establishment", &issues))?
     .next;
+    Ok(ClientConnection {
+        connection,
+        remote_transport_identity_ref,
+    })
+}
+
+struct ClientFrameInput<'a> {
+    connection: ClientConnection,
+    session: &'a mut CrossProcessSessionState,
+    request_ref: &'a str,
+    payload: &'a [u8],
+    generation: u64,
+    timeout: std::time::Duration,
+}
+
+/// Carry one frame over an established client connection and await its acknowledgement.
+async fn run_client_frame(input: ClientFrameInput<'_>) -> crate::error::Result<ClientNetworkFrame> {
+    let ClientFrameInput {
+        connection: ClientConnection {
+            connection,
+            remote_transport_identity_ref,
+        },
+        session,
+        request_ref,
+        payload,
+        generation,
+        timeout,
+    } = input;
     let payload_bytes = u64::try_from(payload.len())
         .map_err(|_| crate::error::Failure::invalid_harness("cross-process payload size does not fit u64"))?;
     *session = apply_cross_process_session_command(session, &CrossProcessSessionCommand::QueueFrame {

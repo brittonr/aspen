@@ -1,8 +1,10 @@
 mod egress;
 mod fastpath;
 mod pump;
+mod round;
 
 pub use fastpath::*;
+pub use round::*;
 
 use super::*;
 
@@ -11,9 +13,7 @@ use super::*;
 #[derive(Debug)]
 pub struct ReplicaTransportPort {
     protocol_ref: String,
-    peers: std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>,
-    client: crate::fabric_transport::ClientEndpoint,
-    timeout: std::time::Duration,
+    fanout: PeerFanout<crate::fabric_transport::ClientEndpoint>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,18 +139,14 @@ impl ReplicaTransportPort {
                 "live Raft Iroh transport requires at least one admitted peer",
             ));
         }
-        if timeout.is_zero() {
-            return Err(crate::error::Failure::invalid_harness("live Raft Iroh transport timeout must be positive"));
-        }
+        let bounds = ReplicaSendBounds::from_transport_timeout(timeout)?;
         for peer in peers.keys() {
             egress::validate_peer_id(peer)?;
         }
         let client = egress::shared_client_endpoint(&peers)?;
         Ok(Self {
             protocol_ref,
-            peers,
-            client,
-            timeout,
+            fanout: PeerFanout::new(client, peers, bounds),
         })
     }
 
@@ -158,10 +154,13 @@ impl ReplicaTransportPort {
         &self.protocol_ref
     }
 
-    /// Send one envelope to its admitted peer and return the acknowledgement ref.
+    /// Send one envelope to its admitted peer, as a round of one, and return the acknowledgement
+    /// ref.
     pub async fn send(&mut self, envelope: &ReplicaMessageEnvelope) -> crate::error::Result<String> {
-        let (input, message) = egress::prepare_send(&self.peers, envelope)?;
-        egress::deliver(&self.client, input, &message, self.timeout).await
+        let mut results = self.fanout.send(&[envelope]).await;
+        results.pop().unwrap_or_else(|| {
+            Err(crate::error::Failure::invalid_harness("live Raft send round returned no result for an envelope"))
+        })
     }
 }
 
@@ -176,7 +175,7 @@ impl ReplicaIngressPump {
 
 impl ReplicaTransportEffects for ReplicaTransportPort {
     fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
-        Box::pin(egress::send_round(&self.client, &self.peers, envelopes, self.timeout))
+        self.fanout.send_round(envelopes)
     }
 }
 
