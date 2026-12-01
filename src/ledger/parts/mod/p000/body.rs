@@ -18,6 +18,8 @@ pub struct Import {
     pub artifact_ref: String,
     pub artifact_kind: String,
     pub receipt_value: preserves::IOValue,
+    /// The torn content member this import replaced, if it found one.
+    pub torn_repair: Option<TornMemberRepair>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,41 +49,6 @@ pub struct GcInput<'a> {
 pub fn import_artifact(root: &std::path::Path, artifact: &preserves::IOValue) -> crate::error::Result<Import> {
     let root = open_capability_ledger_root(root)?;
     import_artifact_with_root(&root, artifact)
-}
-
-pub fn import_artifact_with_root(
-    root: &CapabilityLedgerRoot,
-    artifact: &preserves::IOValue,
-) -> crate::error::Result<Import> {
-    ensure_dirs_with_root(root)?;
-    let artifact_ref = crate::preserves_rail::canonical_hash(artifact)?;
-    let artifact_kind = artifact_kind(artifact).to_string();
-    let bytes = crate::preserves_rail::canonical_bytes(artifact)?;
-    let path = content_store_path(&artifact_ref)?;
-    match root.root().entry_kind_optional(&path)? {
-        Some(crate::local_store::MemberKind::File) => {
-            let existing = root.root().read(&path)?;
-            let existing_value = crate::preserves_rail::parse_canonical_bytes(&existing)?;
-            let existing_ref = crate::preserves_rail::canonical_hash(&existing_value)?;
-            if existing_ref != artifact_ref {
-                return Err(crate::error::Failure::invalid_harness(format!(
-                    "ledger content path for {artifact_ref} contains corrupted bytes hashing to {existing_ref}"
-                )));
-            }
-        }
-        None => root.root().write(&path, &bytes)?,
-        Some(kind) => {
-            return Err(crate::error::Failure::invalid_harness(format!(
-                "ledger content path for {artifact_ref} must be a regular file, got {kind:?}"
-            )));
-        }
-    }
-    let receipt_value = import_receipt_value(&artifact_ref, &artifact_kind);
-    Ok(Import {
-        artifact_ref,
-        artifact_kind,
-        receipt_value,
-    })
 }
 
 pub fn export_artifact(

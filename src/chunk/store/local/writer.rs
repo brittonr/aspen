@@ -19,6 +19,9 @@ pub(super) struct FinalizeInput<'a> {
     pub(super) written: Written,
 }
 
+/// Stores one put chunk and reports whether it was a dedup hit. A torn chunk is repaired and is not
+/// a dedup hit; an existing chunk that is not a regular file or fails verification is denied with a
+/// `dedup-hit` receipt.
 fn ensure_part(
     root: &crate::blocks::CapabilityChunkRoot,
     chunk: &[u8],
@@ -26,28 +29,49 @@ fn ensure_part(
 ) -> crate::error::Result<(String, bool)> {
     let chunk_ref = crate::blocks::hash_chunk(chunk, chunk_size);
     let path = crate::blocks::layout::chunk_path(&chunk_ref)?;
-    if root.root().try_exists(&path)? {
-        if let Err(error) =
-            crate::blocks::integrity::verify_raw_chunk_file(root, &path, &chunk_ref, chunk.len() as u64, chunk_size)
-        {
-            let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
-                "dedup-hit",
-                None,
-                std::slice::from_ref(&chunk_ref),
-                error.to_string(),
-                vec![
-                    ("existing-chunk-hash-binding", "fail"),
-                    ("deny-corrupt-dedup-source", "pass"),
-                ],
-            );
-            crate::blocks::registry::receipt(root, &receipt_value)?;
-            return Err(error);
-        }
-        Ok((chunk_ref, true))
-    } else {
-        root.root().write(&path, chunk)?;
-        Ok((chunk_ref, false))
+    if let Some(kind) = root.root().entry_kind_optional(&path)?
+        && kind != crate::local_store::MemberKind::File
+    {
+        let error = crate::error::Failure::invalid_harness(format!(
+            "chunk store content path for {chunk_ref} must be a regular file, got {kind:?}"
+        ));
+        record_dedup_denial(root, &chunk_ref, &error)?;
+        return Err(error);
     }
+    let write = crate::blocks::layout::ImmutableWrite {
+        root,
+        receipt_root: root,
+        path: &path,
+        bytes: chunk,
+        expected_ref: &chunk_ref,
+    };
+    let member = crate::blocks::layout::store_member(&write, |existing| {
+        let verified =
+            crate::blocks::integrity::verify_existing_chunk(existing, &chunk_ref, chunk.len() as u64, chunk_size);
+        if let Err(error) = &verified {
+            record_dedup_denial(root, &chunk_ref, error)?;
+        }
+        verified
+    })?;
+    Ok((chunk_ref, member == crate::local_store::ContentMember::Existing))
+}
+
+fn record_dedup_denial(
+    root: &crate::blocks::CapabilityChunkRoot,
+    chunk_ref: &str,
+    error: &crate::error::Failure,
+) -> crate::error::Result<()> {
+    let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
+        "dedup-hit",
+        None,
+        &[chunk_ref.to_string()],
+        error.to_string(),
+        vec![
+            ("existing-chunk-hash-binding", "fail"),
+            ("deny-corrupt-dedup-source", "pass"),
+        ],
+    );
+    crate::blocks::registry::receipt(root, &receipt_value)
 }
 
 pub(super) fn write_put_parts(
@@ -146,10 +170,13 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::error::Result<crate
         });
     let manifest_ref = crate::preserves_rail::canonical_hash(&manifest_value)?;
     crate::blocks::layout::write_immutable_bytes(
-        input.root,
-        &crate::blocks::layout::manifest_path(&manifest_ref)?,
-        &crate::preserves_rail::canonical_bytes(&manifest_value)?,
-        &manifest_ref,
+        &crate::blocks::layout::ImmutableWrite {
+            root: input.root,
+            receipt_root: input.root,
+            path: &crate::blocks::layout::manifest_path(&manifest_ref)?,
+            bytes: &crate::preserves_rail::canonical_bytes(&manifest_value)?,
+            expected_ref: &manifest_ref,
+        },
         crate::preserves_rail::parse_canonical_bytes,
     )?;
     let receipt_chunk_refs = refs.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();

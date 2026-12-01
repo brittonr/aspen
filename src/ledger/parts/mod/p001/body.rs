@@ -189,29 +189,6 @@ fn retention_class(artifact_kind: &str) -> &'static str {
     }
 }
 
-pub fn import_receipt_value(artifact_ref: &str, artifact_kind: &str) -> preserves::IOValue {
-    crate::preserves_rail::record("ledger-import-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::EVIDENCE_LEDGER_IMPORT_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string("pass")]),
-        crate::preserves_rail::record("artifact-kind", vec![crate::preserves_rail::string(artifact_kind)]),
-        crate::preserves_rail::record("artifact", vec![crate::preserves_rail::string(artifact_ref)]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("canonical-content-hash"),
-                crate::preserves_rail::string("pass"),
-            ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("immutable-content"),
-                crate::preserves_rail::string("pass"),
-            ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("derived-index-ready"),
-                crate::preserves_rail::string("pass"),
-            ]),
-        ])]),
-    ])
-}
-
 const ARTIFACT_KIND_RECORDS: &[(&str, &str)] = include!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/src/ledger/parts/mod/artifacts/p000/body.rs"

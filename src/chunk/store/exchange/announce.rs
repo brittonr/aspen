@@ -30,12 +30,13 @@ fn write_head(input: HeadInput<'_>) -> crate::error::Result<String> {
         crate::blocks::registry::receipt(input.store_root, &receipt_value)?;
         return Err(crate::error::Failure::invalid_harness(message));
     }
-    crate::blocks::layout::write_immutable_blob(
-        input.iroh_root,
-        &crate::blocks::layout::iroh_blob_path(&manifest_blob_ref)?,
-        &manifest_bytes,
-        &manifest_blob_ref,
-    )?;
+    crate::blocks::layout::write_immutable_blob(&crate::blocks::layout::ImmutableWrite {
+        root: input.iroh_root,
+        receipt_root: input.store_root,
+        path: &crate::blocks::layout::iroh_blob_path(&manifest_blob_ref)?,
+        bytes: &manifest_bytes,
+        expected_ref: &manifest_blob_ref,
+    })?;
     Ok(manifest_blob_ref)
 }
 
@@ -68,12 +69,13 @@ fn write_parts(input: PartsInput<'_>) -> crate::error::Result<Vec<crate::blocks:
             }
         };
         let blob_ref = crate::blocks::integrity::hash_blob_bytes(&bytes);
-        crate::blocks::layout::write_immutable_blob(
-            input.iroh_root,
-            &crate::blocks::layout::iroh_blob_path(&blob_ref)?,
-            &bytes,
-            &blob_ref,
-        )?;
+        crate::blocks::layout::write_immutable_blob(&crate::blocks::layout::ImmutableWrite {
+            root: input.iroh_root,
+            receipt_root: input.store_root,
+            path: &crate::blocks::layout::iroh_blob_path(&blob_ref)?,
+            bytes: &bytes,
+            expected_ref: &blob_ref,
+        })?;
         crate::bounded::push(
             &mut chunk_blobs,
             crate::blocks::exchange::token::IrohChunkBlob {
@@ -106,10 +108,13 @@ fn finish_pass(input: FinishInput<'_>) -> crate::error::Result<crate::blocks::Ch
     );
     let ticket_ref = crate::preserves_rail::canonical_hash(&ticket_value)?;
     crate::blocks::layout::write_immutable_bytes(
-        input.iroh_root,
-        &crate::blocks::layout::iroh_ticket_path(&input.manifest.manifest_ref)?,
-        &crate::preserves_rail::canonical_bytes(&ticket_value)?,
-        &ticket_ref,
+        &crate::blocks::layout::ImmutableWrite {
+            root: input.iroh_root,
+            receipt_root: input.store_root,
+            path: &crate::blocks::layout::iroh_ticket_path(&input.manifest.manifest_ref)?,
+            bytes: &crate::preserves_rail::canonical_bytes(&ticket_value)?,
+            expected_ref: &ticket_ref,
+        },
         crate::preserves_rail::parse_canonical_bytes,
     )?;
     let ticket = format!("iroh-local-chunk:{}", input.manifest.manifest_ref);

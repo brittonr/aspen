@@ -161,10 +161,13 @@ fn store_metadata(
 ) -> crate::error::Result<String> {
     let metadata_ref = crate::preserves_rail::canonical_hash(metadata)?;
     crate::blocks::layout::write_immutable_bytes(
-        root,
-        &crate::blocks::layout::metadata_path(&metadata_ref)?,
-        &crate::preserves_rail::canonical_bytes(metadata)?,
-        &metadata_ref,
+        &crate::blocks::layout::ImmutableWrite {
+            root,
+            receipt_root: root,
+            path: &crate::blocks::layout::metadata_path(&metadata_ref)?,
+            bytes: &crate::preserves_rail::canonical_bytes(metadata)?,
+            expected_ref: &metadata_ref,
+        },
         crate::preserves_rail::parse_canonical_bytes,
     )?;
     Ok(metadata_ref)

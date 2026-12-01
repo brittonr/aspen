@@ -49,6 +49,8 @@ Deleting the lock supplies neither the missing shutdown nor its exact current-ru
 
 Under `--unclean-restart classify` the [recovery shell](../../../src/node/daemon/lifecycle/recovery.rs) instead gathers read-only evidence and records the outcome in `node-unclean-run-classification-v1`. It recovers only when the startup and current-run binding agree on an active run, no control request is pending, a leftover control-service lock binds that startup, the last health records no open job, and every started adapter's [declared crash class](../../../src/node/daemon/records/crashes.rs) is `stateless` or `durable-local`. A recovery becomes the run's terminal observation and the restart health binds it as a head; it is never a shutdown receipt, and the successor run links to the interrupted one. Any failed check writes only a denial receipt and returns the unchanged refusal. The classifier assumes no process of the previous run survives and that state-root reads that fail to parse or bind deny rather than repair; it does not establish that arbitrary interrupted states are repairable, and a node with native service hosting always denies. The [recovery](../../../src/node/daemon/tests/shutdown/unclean.rs) and [denial](../../../src/node/daemon/tests/shutdown/unrecovered.rs) regressions cover both paths.
 
+A restarted serve run re-imports the same heartbeat values as the interrupted one: a heartbeat binds the startup receipt, the service lock, the tick, the interval and the run's counters, and an idle run on the same startup reproduces all of them. A power loss that hit an older binary's in-place ledger write left a zero-length or truncated `ledger/content` member for such a heartbeat, and every later serve run failed at that tick on the strict existing-member check (`packed input ends inside a value`). The [ledger import](../../../src/ledger/parts/mod/p004/body.rs) now creates members through a synchronized no-replace stage and replaces a member whose bytes are a proper prefix of the canonical bytes, recording a `torn-member-repair` check and the torn length in the import receipt. Members holding any other bytes are still denied, and reads never repair.
+
 For a clean prior stop, restart first requires matching current-run completion and no active lock, then constructs restart-health evidence tied to startup, shutdown and current index refs. That decision must pass before the old shutdown/completion files are cleared and a successor run binding is published. This local mechanism does not prove that backups, external services or irreversible migrations can be replayed safely. Legacy receipts remain readable history but cannot supply missing run lineage.
 
 ## Recovery evidence extends beyond the daemon
@@ -63,7 +65,7 @@ The Cairn change [`eliminate-self-certifying-evidence-gates`](../../../.cairn/ar
 
 Suggested review follows the runbook's init/run/status/stop sequence in an isolated root and retains startup, health, shutdown, current-run, exact completion and runbook-check artifacts. Compare canonical refs and decisions, including a prior-run duplicate and a new admitted shutdown. Review denied admission separately from observation rejection, aggregate service denial and interrupted writes. For a cluster exercise, the [receipt-first harness](../../receipt-first-cluster-harness.md) preserves child lifecycle and cleanup evidence in its durable run directory.
 
-These are proposed verification activities, not commands executed for this article. No crash-consistency theorem, global liveness claim, automatic stale-state repair, or production readiness result follows from the inspected local mechanics.
+These are proposed verification activities, not commands executed for this article. No crash-consistency theorem, global liveness claim, automatic stale-state repair beyond the torn content-member replacement above, or production readiness result follows from the inspected local mechanics.
 
 ## Sources
 
@@ -76,3 +78,4 @@ These are proposed verification activities, not commands executed for this artic
 - [Canonical run and completion values](../../../src/node/parts/runtime/p009/body.rs)
 - [Capability-rooted observations and immutable completion readback](../../../src/node/daemon/state/tracking.rs)
 - [Current-run regression cases](../../../src/node/daemon/tests/shutdown/succession.rs)
+- [Torn heartbeat ledger member regression](../../../src/node/daemon/tests/shutdown/tearing.rs)

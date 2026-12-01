@@ -85,12 +85,25 @@ pub(crate) enum Replacement {
     Replace,
 }
 
-/// Publishes `bytes` so a crash leaves the destination absent, unchanged, or holding all of `bytes`
-/// with `unix_mode`, never a truncated or partially written file. The payload goes to a stage in
-/// the destination directory and is synchronized, then linked (no replacement) or renamed
-/// (replacement) onto the leaf, and the directory is synchronized. A failure after the leaf changed
-/// is reported as an uncertain outcome.
-// r[impl molten.crypto_identity.atomic_key_publication]
+/// Whether a publication first removes the stages interrupted publications of its leaf left behind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StaleStages {
+    /// Read the destination directory and remove them.
+    Sweep,
+    /// Leave them. For flat, unbounded content-addressed directories whose scans skip stage names,
+    /// where one directory read per member would make a bulk write quadratic.
+    Keep,
+}
+
+/// How one staged publication treats the destination and the directory around it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PublishOptions {
+    pub(crate) unix_mode: Option<u32>,
+    pub(crate) replacement: Replacement,
+    pub(crate) stale_stages: StaleStages,
+}
+
+/// Publishes `bytes` with [`publish_staged_file`], sweeping the leaf's stale stages first.
 pub(crate) fn publish_regular_file(
     dir: &cap_std::fs::Dir,
     path: &std::path::Path,
@@ -98,6 +111,30 @@ pub(crate) fn publish_regular_file(
     unix_mode: Option<u32>,
     replacement: Replacement,
 ) -> crate::error::Result<()> {
+    publish_staged_file(dir, path, bytes, PublishOptions {
+        unix_mode,
+        replacement,
+        stale_stages: StaleStages::Sweep,
+    })
+}
+
+/// Publishes `bytes` so a crash leaves the destination absent, unchanged, or holding all of `bytes`
+/// with `unix_mode`, never a truncated or partially written file. The payload goes to a stage in
+/// the destination directory and is synchronized, then linked (no replacement) or renamed
+/// (replacement) onto the leaf, and the directory is synchronized. A failure after the leaf changed
+/// is reported as an uncertain outcome.
+// r[impl molten.crypto_identity.atomic_key_publication]
+pub(crate) fn publish_staged_file(
+    dir: &cap_std::fs::Dir,
+    path: &std::path::Path,
+    bytes: &[u8],
+    options: PublishOptions,
+) -> crate::error::Result<()> {
+    let PublishOptions {
+        unix_mode,
+        replacement,
+        stale_stages,
+    } = options;
     let (parent, leaf) = super::filesystem::open_parent(dir, path, true)?;
     let leaf_name = leaf
         .to_str()
@@ -120,7 +157,9 @@ pub(crate) fn publish_regular_file(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(crate::error::Failure::from(error)),
     }
-    remove_stale_stages(&parent, leaf_name)?;
+    if stale_stages == StaleStages::Sweep {
+        remove_stale_stages(&parent, leaf_name)?;
+    }
     let stage = artifact_name(
         leaf_name,
         &format!(

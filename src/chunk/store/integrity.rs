@@ -56,15 +56,14 @@ fn verify_manifest_chunks_into(
     Ok(())
 }
 
-pub(super) fn verify_raw_chunk_file(
-    root: &crate::blocks::CapabilityChunkRoot,
-    path: &crate::local_store::Locator,
+/// Checks the bytes an existing chunk member holds against its ref and length.
+pub(super) fn verify_existing_chunk(
+    bytes: &[u8],
     chunk_ref: &str,
     length: u64,
     chunk_size: usize,
 ) -> crate::error::Result<()> {
-    let bytes = root.root().read(path)?;
-    verify_raw_chunk_bytes(&bytes, chunk_ref, length, chunk_size).map_err(|error| {
+    verify_raw_chunk_bytes(bytes, chunk_ref, length, chunk_size).map_err(|error| {
         crate::error::Failure::invalid_harness(format!("chunk store content path for {chunk_ref} is invalid: {error}"))
     })
 }

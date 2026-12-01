@@ -66,6 +66,8 @@ mod startup;
 mod succession;
 #[path = "services/supervisors.rs"]
 mod supervisors;
+#[path = "shutdown/tearing.rs"]
+mod tearing;
 #[path = "flows/transfers.rs"]
 mod transfers;
 #[path = "shutdown/unclean.rs"]
