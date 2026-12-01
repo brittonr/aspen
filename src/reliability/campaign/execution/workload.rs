@@ -2,10 +2,6 @@
 //! write is fenced to the term its endpoint reports to an unchallenged probe, every invocation is
 //! signed with a fresh nonce, and the response is validated before it enters the history.
 
-/// `RELIABILITY_SNAPSHOT_THRESHOLD_ENTRIES` in the live recipe: a lagging member must be sent a
-/// snapshot once more entries than this commit while it is down.
-pub const SNAPSHOT_THRESHOLD_ENTRIES: usize = 2_048;
-
 /// One wave's attempts plus every response that broke the client protocol.
 pub struct Wave {
     pub attempts: Vec<super::recorder::Attempt>,
@@ -230,27 +226,4 @@ pub(super) fn waves(
     concurrency: usize,
 ) -> impl Iterator<Item = &[crate::live_reliability::generator::PlannedOperation]> {
     plan.operations[range].chunks(concurrency.max(1))
-}
-
-/// Snapshot catch-up needs one member down (process restart) and more fault-phase writes than the
-/// snapshot threshold, so its log falls behind the leader's compacted prefix.
-pub(super) fn require_snapshot_catch_up(
-    plan: &crate::live_reliability::generator::OperationPlan,
-    fault: &crate::live_reliability::fault::Mechanism,
-) -> Result<usize, super::Denial> {
-    if !matches!(fault, crate::live_reliability::fault::Mechanism::ProcessRestart { .. }) {
-        return Err(super::Denial::new("snapshot-catch-up-needs-one-member-down"));
-    }
-    let writes = plan
-        .operations
-        .iter()
-        .filter(|operation| {
-            operation.phase == crate::live_reliability::generator::Phase::Fault
-                && operation.function == crate::live_reliability::generator::Function::Write
-        })
-        .count();
-    if writes <= SNAPSHOT_THRESHOLD_ENTRIES {
-        return Err(super::Denial::new(format!("snapshot-catch-up-writes:{writes}")));
-    }
-    Ok(writes)
 }

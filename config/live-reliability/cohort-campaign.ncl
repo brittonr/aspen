@@ -25,6 +25,16 @@ fun deployment =>
     final_read_deadline_ms = 30000,
   }
   in
+  # The snapshot catch-up restart holds its member down for the whole fault phase, which the
+  # workload drives (620 s at R5 for about 2,800 operations), so only its heal deadline reaches the
+  # catch-up cap; recovery, stability and the final read keep the generic bounds.
+  let catch_up_bounds = {
+    heal_deadline_ms = 3600000,
+    recovery_deadline_ms = 60000,
+    stable_membership_ms = 500,
+    final_read_deadline_ms = 30000,
+  }
+  in
   let campaign = fun name selected =>
     {
       schema = "molten.live-cohort-campaign.v1",
@@ -49,7 +59,7 @@ fun deployment =>
       scenario = selected,
     }
   in
-  let workload = fun name selected => campaign name { kind = "workload", fault = selected, snapshot_catch_up = false } in
+  let workload = fun name selected => campaign name { kind = "workload", fault = selected } in
   let molten = deployment.molten in
   {
     no_fault = workload "no-fault" (Faults.no_fault endpoints bounds),
@@ -65,11 +75,8 @@ fun deployment =>
     vm_reboot = workload "vm-reboot" (Faults.vm_reboot endpoints vm_bounds { endpoint = first.endpoint, down_ms = 5000 }),
     vm_power_loss = workload "vm-power-loss" (Faults.vm_power_loss endpoints vm_bounds { endpoint = first.endpoint, down_ms = 5000 }),
     snapshot_catch_up =
-      campaign "snapshot-catch-up" {
-        kind = "workload",
-        fault = Faults.process_restart endpoints bounds { endpoint = first.endpoint, down_ms = 5000 },
-        snapshot_catch_up = true,
-      },
+      workload "snapshot-catch-up"
+        (Faults.snapshot_catch_up endpoints catch_up_bounds { endpoint = first.endpoint, down_ms = 5000 }),
     stale_epoch_replay = campaign "stale-epoch-replay" { kind = "stale-epoch-replay", member = first.node },
     membership_probes =
       campaign "membership-probes" {

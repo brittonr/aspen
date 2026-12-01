@@ -210,18 +210,24 @@ that heal-to-recovery stays within the recovery deadline.
 
 For authoring, [`profile.ncl`](../config/live-reliability/profile.ncl) takes the measured product identities and the
 cohort's public endpoints.
-Pass the resulting `endpoints` and explicit millisecond bounds to `no_fault`, `process_restart`, `temporary_partition`,
-`majority_stop`, `vm_reboot`, or `vm_power_loss` in [`faults.ncl`](../config/live-reliability/faults.ncl).
-A restart, VM reboot or VM power loss also takes `{ endpoint, down_ms }`; a partition takes
+Pass the resulting `endpoints` and explicit millisecond bounds to `no_fault`, `process_restart`, `snapshot_catch_up`,
+`temporary_partition`, `majority_stop`, `vm_reboot`, or `vm_power_loss` in
+[`faults.ncl`](../config/live-reliability/faults.ncl).
+A restart, catch-up restart, VM reboot or VM power loss also takes `{ endpoint, down_ms }`; a partition takes
 `{ left, right, duration_ms }`; a majority stop takes `{ endpoints, down_ms }`, a strict majority of distinct cohort
 endpoints that leaves at least one survivor. Cohort members are Cloud Hypervisor guest VMs: a VM reboot is a guest
 `systemctl reboot`, and a VM power loss SIGKILLs the host's `cloud-hypervisor-<vm>` unit and holds it stopped for
 `down_ms` before starting it again. Either heals only when the guest returns under a new boot id.
 Export the chosen value into `fault.profile`.
 The contract rejects a disruption longer than the heal deadline. Every bound stays within 120 000 ms, except that
-a VM reboot's or power loss's heal deadline may reach 600 000 ms. A majority-stop import also requires some write
-invoked after the stop to complete before heal, with none of those writes acknowledged. The contract supplies neither
-an effect reference nor provider permission. The
+a VM reboot's or power loss's heal deadline may reach 600 000 ms and a snapshot catch-up restart's heal deadline may
+reach 3 600 000 ms (`MAX_CATCH_UP_HEAL_DEADLINE_MS`). The catch-up restart is a `process-restart` marked
+`snapshot_catch_up = true`: its member stays down for the whole fault phase, so its disruption grows with the
+workload (620 s at R5). No other restart may carry the mark or that deadline; its hold (`down_ms`) and other bounds
+stay within 120 000 ms. Campaign admission, the driver and the importer admit a catch-up restart only over a plan with
+more fault-phase writes than the 2048-entry snapshot threshold (`fault::admit_plan`), and the importer denies any
+other as `Fault`. A majority-stop import also requires some write invoked after the stop to complete before heal,
+with none of those writes acknowledged. The contract supplies neither an effect reference nor provider permission. The
 [authoring fixtures](../config/live-reliability/fixtures/fault-authoring.ncl) are synthetic;
 `nix build .#checks.x86_64-linux.live-reliability-profiles` checks their accepted exports and expected denials.
 
@@ -345,8 +351,9 @@ Other scenarios retain transcripts that the driver admits only when every check 
 - `resource-soak`: 1 Hz `systemctl show` samples judged against finite unit limits.
 
 The `snapshot_catch_up` workload in [`campaign.ncl`](../config/live-reliability/campaign.ncl) carries more fault-phase
-writes than the 2048-entry snapshot threshold. `--dry-run` drives an in-memory guest cohort and contacts no host; its
-summary says `mode = "dry-run"` and classifies the run `dry-run-complete` or `dry-run-incomplete`, never a
+writes than the 2048-entry snapshot threshold; the cohort's `snapshot_catch_up` selection pairs it with the catch-up
+restart, which is refused over any plan with fewer. `--dry-run` drives an in-memory guest cohort and contacts no host;
+its summary says `mode = "dry-run"` and classifies the run `dry-run-complete` or `dry-run-incomplete`, never a
 `bounded-live-*` class. `molten reliability evidence-bundle` assembles a
 `molten.production-evidence-bundle.v1`, whose `evidence.<class>` ref is the BLAKE3 of the canonical bundle. It refuses
 dry-run summaries. No campaign or bundle grants production admission.

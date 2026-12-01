@@ -7,13 +7,28 @@ pub const MAX_FAULT_BOUND_MS: u64 = 120_000;
 /// this.
 pub const MAX_REBOOT_HEAL_DEADLINE_MS: u64 = 600_000;
 
+/// A snapshot catch-up restart holds its member down for the whole fault phase, so its outage grows
+/// with the workload (620 s for about 2,800 fault-phase operations on the R5 cohort). Only its heal
+/// deadline may reach this: one hour, the register profile's recovery-timeout cap, which covers the
+/// largest admitted plan (4,096 operations) at about 1.1 operations per second.
+pub const MAX_CATCH_UP_HEAL_DEADLINE_MS: u64 = crate::profile::MAX_RECOVERY_TIMEOUT_MS;
+
+/// `RELIABILITY_SNAPSHOT_THRESHOLD_ENTRIES` in the live recipe: a member that misses more committed
+/// entries than this while it is down must be sent a snapshot.
+pub const SNAPSHOT_THRESHOLD_ENTRIES: u64 = 2_048;
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Mechanism {
     NoFault,
+    /// Stops the member serving `endpoint` for at least `down_ms`. `snapshot_catch_up` selects the
+    /// snapshot catch-up scenario, which holds the member down for the whole fault phase; only then
+    /// may the heal deadline reach [`MAX_CATCH_UP_HEAL_DEADLINE_MS`]. Omitted when false.
     ProcessRestart {
         endpoint: alloc::string::String,
         down_ms: u64,
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        snapshot_catch_up: bool,
     },
     TemporaryPartition {
         left: alloc::vec::Vec<alloc::string::String>,
@@ -37,6 +52,16 @@ pub enum Mechanism {
         endpoint: alloc::string::String,
         down_ms: u64,
     },
+}
+
+impl Mechanism {
+    /// The snapshot catch-up restart: a process restart held for the whole fault phase.
+    pub const fn is_snapshot_catch_up(&self) -> bool {
+        matches!(self, Self::ProcessRestart {
+            snapshot_catch_up: true,
+            ..
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -72,6 +97,7 @@ pub enum Issue {
     InvalidPartitionSides,
     IncompletePartitionCohort,
     InvalidMajoritySet,
+    CatchUpBelowSnapshotThreshold,
 }
 
 impl Issue {
@@ -85,6 +111,7 @@ impl Issue {
             Self::InvalidPartitionSides => "invalid-partition-sides",
             Self::IncompletePartitionCohort => "incomplete-partition-cohort",
             Self::InvalidMajoritySet => "invalid-majority-set",
+            Self::CatchUpBelowSnapshotThreshold => "catch-up-below-snapshot-threshold",
         }
     }
 }
@@ -107,7 +134,9 @@ pub fn admit(profile: &Profile, endpoints: &Endpoints) -> Result<(), Issue> {
     admit_bounds(profile)?;
     match &profile.fault {
         Mechanism::NoFault => Ok(()),
-        Mechanism::ProcessRestart { endpoint, down_ms }
+        // The catch-up restart's hold is a real timer; only its heal deadline outgrows the bound.
+        Mechanism::ProcessRestart { down_ms, .. } if *down_ms > MAX_FAULT_BOUND_MS => Err(Issue::InvalidFaultBound),
+        Mechanism::ProcessRestart { endpoint, down_ms, .. }
         | Mechanism::VmReboot { endpoint, down_ms }
         | Mechanism::VmPowerLoss { endpoint, down_ms } => {
             if !endpoints.contains(endpoint) {
@@ -133,15 +162,31 @@ pub fn admit(profile: &Profile, endpoints: &Endpoints) -> Result<(), Issue> {
     }
 }
 
-/// Every bound lies in `1..=MAX_FAULT_BOUND_MS`, except a guest VM reboot's or power loss's heal
-/// deadline.
+/// The writes a catch-up member misses: those `plan` issues in its fault phase.
+pub fn catch_up_writes(plan: &crate::generator::OperationPlan) -> u64 {
+    plan.operations
+        .iter()
+        .filter(|operation| {
+            operation.phase == crate::generator::Phase::Fault && operation.function == crate::generator::Function::Write
+        })
+        .fold(0_u64, |writes, _| writes.saturating_add(1))
+}
+
+/// A snapshot catch-up restart is admitted only over a plan with more fault-phase writes than
+/// [`SNAPSHOT_THRESHOLD_ENTRIES`], so its member falls behind the leader's compacted prefix and its
+/// whole-fault-phase heal deadline is earned. Every other fault admits any plan.
+// r[impl molten.consensus.live_catch_up_heal_deadline]
+pub fn admit_plan(fault: &Mechanism, plan: &crate::generator::OperationPlan) -> Result<(), Issue> {
+    if fault.is_snapshot_catch_up() && catch_up_writes(plan) <= SNAPSHOT_THRESHOLD_ENTRIES {
+        return Err(Issue::CatchUpBelowSnapshotThreshold);
+    }
+    Ok(())
+}
+
+/// Every bound lies in `1..=MAX_FAULT_BOUND_MS`, except the heal deadline of a guest VM reboot or
+/// power loss and of a snapshot catch-up restart.
 fn admit_bounds(profile: &Profile) -> Result<(), Issue> {
-    let is_vm_outage = matches!(profile.fault, Mechanism::VmReboot { .. } | Mechanism::VmPowerLoss { .. });
-    let heal_limit = if is_vm_outage {
-        MAX_REBOOT_HEAL_DEADLINE_MS
-    } else {
-        MAX_FAULT_BOUND_MS
-    };
+    let heal_limit = heal_limit(&profile.fault);
     if !(1..=heal_limit).contains(&profile.heal_deadline_ms) {
         return Err(Issue::InvalidFaultBound);
     }
@@ -158,6 +203,22 @@ fn admit_bounds(profile: &Profile) -> Result<(), Issue> {
         return Err(Issue::UnstableRecoveryBound);
     }
     Ok(())
+}
+
+/// The largest heal deadline `fault` may declare.
+// r[impl molten.consensus.live_catch_up_heal_deadline]
+const fn heal_limit(fault: &Mechanism) -> u64 {
+    match fault {
+        Mechanism::ProcessRestart {
+            snapshot_catch_up: true,
+            ..
+        } => MAX_CATCH_UP_HEAL_DEADLINE_MS,
+        Mechanism::VmReboot { .. } | Mechanism::VmPowerLoss { .. } => MAX_REBOOT_HEAL_DEADLINE_MS,
+        Mechanism::NoFault
+        | Mechanism::ProcessRestart { .. }
+        | Mechanism::TemporaryPartition { .. }
+        | Mechanism::MajorityStop { .. } => MAX_FAULT_BOUND_MS,
+    }
 }
 
 /// The stopped endpoints are distinct cohort members forming a strict majority with a survivor.

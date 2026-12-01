@@ -7,6 +7,7 @@ pub(super) fn validate_faults(
 ) -> Result<(), super::Issue> {
     let profile = &expected.fault.profile;
     crate::live_reliability::fault::admit(profile, &expected.endpoints).map_err(|_| super::Issue::Fault)?;
+    crate::live_reliability::fault::admit_plan(&profile.fault, &expected.plan).map_err(|_| super::Issue::Fault)?;
     let fault_events = events.iter().filter(|event| event["kind"] == "fault").count();
     let (mechanism, duration_ms) = match &profile.fault {
         crate::live_reliability::fault::Mechanism::NoFault => {

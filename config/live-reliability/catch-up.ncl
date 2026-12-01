@@ -3,8 +3,11 @@ let Contracts = import "contracts.ncl" in
 # 2813 fault-phase operations hold 2619 writes, more than the live recipe's snapshot threshold of
 # 2048 entries (`RELIABILITY_SNAPSHOT_THRESHOLD_ENTRIES`), so a member stopped for the fault waves
 # must be sent a snapshot on restart. `molten reliability campaign` re-checks the count for the
-# generated plan before any effect. Call with the measured identities and the cohort's public
-# endpoints in member order; the cohort deploys exactly one workload at a time.
+# generated plan before any effect. The member stays down for all 2813 operations (620 s at R5), so
+# the cohort selection (`cohort-campaign.ncl` `snapshot_catch_up`) pairs this workload with the
+# catch-up restart, whose heal deadline (`Contracts.SnapshotCatchUp`) covers that outage. Call with
+# the measured identities and the cohort's public endpoints in member order; the cohort deploys
+# exactly one workload at a time.
 fun identities cohort_endpoints =>
 {
   schema = "molten.live-register-profile.v1",

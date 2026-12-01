@@ -56,6 +56,7 @@ fn disruptive_duration_must_fit_heal_deadline() {
             crate::fault::Mechanism::ProcessRestart {
                 endpoint: "a".into(),
                 down_ms: duration_ms,
+                snapshot_catch_up: false,
             },
             crate::fault::Mechanism::TemporaryPartition {
                 left: alloc::vec!["a".into()],
@@ -75,6 +76,7 @@ fn cohort_bounds_unknown_endpoints_and_typed_issue_names_fail_closed() {
         fault: crate::fault::Mechanism::ProcessRestart {
             endpoint: "z".into(),
             down_ms: 5,
+            snapshot_catch_up: false,
         },
         heal_deadline_ms: 10,
         recovery_deadline_ms: 100,
@@ -165,7 +167,7 @@ fn vm_power_loss(endpoint: alloc::string::String, down_ms: u64) -> crate::fault:
 
 // r[verify molten.consensus.live_fault_profile]
 #[test]
-fn only_vm_outage_heal_deadline_may_exceed_the_generic_bound() {
+fn vm_outage_heal_deadline_may_reach_the_reboot_cap() {
     let three = endpoints();
     let outages: [fn(alloc::string::String, u64) -> crate::fault::Mechanism; 2] = [vm_reboot, vm_power_loss];
     for outage in outages {
@@ -191,6 +193,7 @@ fn only_vm_outage_heal_deadline_may_exceed_the_generic_bound() {
         restart.fault = crate::fault::Mechanism::ProcessRestart {
             endpoint: "b".into(),
             down_ms: 10,
+            snapshot_catch_up: false,
         };
         assert_eq!(crate::fault::admit(&restart, &three), unbounded);
         profile.fault = outage("z".into(), 10);

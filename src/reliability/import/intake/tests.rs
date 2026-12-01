@@ -135,6 +135,7 @@ fn effect_record_that_is_unobserved_or_held_differently_is_refused() {
     scenario.operator.fault.fault = crate::live_reliability::fault::Mechanism::ProcessRestart {
         endpoint: "192.168.1.1:7500".into(),
         down_ms: 400,
+        snapshot_catch_up: false,
     };
     assert_eq!(convert(&scenario).err(), Some(super::Issue::EffectHold));
 }

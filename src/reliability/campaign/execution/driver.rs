@@ -33,18 +33,13 @@ struct Run<'s, 'a> {
 // r[impl molten.testing.live_cohort_campaign]
 pub fn workload(session: &super::effects::Session<'_>) -> Result<Outcome, super::Denial> {
     let admitted = session.admitted;
-    let super::config::Scenario::Workload {
-        fault,
-        snapshot_catch_up,
-    } = &admitted.config.scenario
-    else {
+    let super::config::Scenario::Workload { fault } = &admitted.config.scenario else {
         return Err(super::Denial::new("scenario-is-not-a-workload"));
     };
     let plan = crate::live_reliability::generator::generate(&admitted.profile)
         .map_err(|issue| super::Denial::new(format!("plan:{}", issue.as_str())))?;
-    if *snapshot_catch_up {
-        super::workload::require_snapshot_catch_up(&plan, &fault.fault)?;
-    }
+    crate::live_reliability::fault::admit_plan(&fault.fault, &plan)
+        .map_err(|issue| super::Denial::new(format!("fault:{}", issue.as_str())))?;
     let selected = super::faults::select(admitted, &fault.fault)?;
     let statics = super::retained::statics(admitted, &plan, selected.as_ref())?;
     super::verify::preflight(session)?;

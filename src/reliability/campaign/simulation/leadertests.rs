@@ -11,6 +11,7 @@ fn restart_of_leader() -> super::config::Admitted {
         Mechanism::ProcessRestart {
             endpoint: super::testsupport::endpoints()[0].clone(),
             down_ms: 500,
+            snapshot_catch_up: false,
         },
         10_000,
     );

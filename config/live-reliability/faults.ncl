@@ -6,6 +6,10 @@ let Contracts = import "contracts.ncl" in
     (bounds & { fault = { kind = "no-fault" } }) | Contracts.NoFault endpoints,
   process_restart = fun endpoints bounds restart =>
     (bounds & { fault = restart & { kind = "process-restart" } }) | Contracts.ProcessRestart endpoints,
+  # The snapshot catch-up restart: its member stays down for the whole fault phase.
+  snapshot_catch_up = fun endpoints bounds restart =>
+    (bounds & { fault = restart & { kind = "process-restart", snapshot_catch_up = true } })
+    | Contracts.SnapshotCatchUp endpoints,
   temporary_partition = fun endpoints bounds partition =>
     (bounds & { fault = partition & { kind = "temporary-partition" } }) | Contracts.TemporaryPartition endpoints,
   majority_stop = fun endpoints bounds stop =>

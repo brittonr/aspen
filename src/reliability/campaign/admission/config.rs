@@ -86,11 +86,10 @@ pub struct Timing {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Scenario {
-    /// One fault (or none) over the whole plan, then intake, check and import.
+    /// One fault (or none) over the whole plan, then intake, check and import. A snapshot catch-up
+    /// run selects the catch-up process restart (`snapshot_catch_up` on its mechanism).
     Workload {
         fault: crate::live_reliability::fault::Profile,
-        /// Snapshot catch-up: more than the snapshot threshold of writes while one member is down.
-        snapshot_catch_up: bool,
     },
     /// Replay a captured signed write after failover and restart of `member`.
     StaleEpochReplay {
@@ -234,8 +233,7 @@ fn admit_timing(timing: &Timing) -> Result<(), super::Denial> {
 
 fn admit_scenario(admitted: &Admitted) -> Result<(), super::Denial> {
     match &admitted.config.scenario {
-        Scenario::Workload { fault, .. } => crate::live_reliability::fault::admit(fault, &admitted.endpoints())
-            .map_err(|issue| super::Denial::new(format!("fault:{}", issue.as_str()))),
+        Scenario::Workload { fault } => admit_workload_fault(admitted, fault),
         Scenario::StaleEpochReplay { member } => match admitted.host(member) {
             Some(_) => Ok(()),
             None => Err(super::Denial::new("replay-member")),
@@ -244,6 +242,18 @@ fn admit_scenario(admitted: &Admitted) -> Result<(), super::Denial> {
         Scenario::ResourceSoak { declared, redb } => admit_soak(admitted, declared, redb),
         Scenario::OperatorRecovery { steps } => super::runbook::admit(admitted, steps),
     }
+}
+
+/// The fault profile against the cohort, and a catch-up restart against the workload's plan.
+fn admit_workload_fault(
+    admitted: &Admitted,
+    fault: &crate::live_reliability::fault::Profile,
+) -> Result<(), super::Denial> {
+    let denial = |issue: crate::live_reliability::fault::Issue| super::Denial::new(format!("fault:{}", issue.as_str()));
+    crate::live_reliability::fault::admit(fault, &admitted.endpoints()).map_err(denial)?;
+    let plan = crate::live_reliability::generator::generate(&admitted.profile)
+        .map_err(|issue| super::Denial::new(format!("plan:{}", issue.as_str())))?;
+    crate::live_reliability::fault::admit_plan(&fault.fault, &plan).map_err(denial)
 }
 
 fn admit_soak(admitted: &Admitted, declared: &super::soak::Declared, redb: &str) -> Result<(), super::Denial> {

@@ -90,7 +90,7 @@ pub fn select(
     };
     Ok(Some(match mechanism {
         crate::live_reliability::fault::Mechanism::NoFault => return Ok(None),
-        crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, down_ms } => crash(
+        crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, down_ms, .. } => crash(
             "process-restart",
             "process_restart",
             "ssh_process",
