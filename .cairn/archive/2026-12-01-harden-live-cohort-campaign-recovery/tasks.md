@@ -26,7 +26,7 @@
 
 ## Phase 5: Validation
 
-- [ ] [serial] Run the focused tests, Clippy, Octet, the Tracey check and strict Cairn validation, then sync and archive. r[molten.testing.live_cohort_boot_cycle_readiness] r[molten.testing.live_cohort_leader_stability] r[molten.testing.live_cohort_bounded_retries] r[molten.consensus.reliability_probe_leader] r[molten.consensus.reliability_pre_effect_routing]
+- [x] [serial] Run the focused tests, Clippy, Octet, the Tracey check and strict Cairn validation, then sync and archive. r[molten.testing.live_cohort_boot_cycle_readiness] r[molten.testing.live_cohort_leader_stability] r[molten.testing.live_cohort_bounded_retries] r[molten.consensus.reliability_probe_leader] r[molten.consensus.reliability_pre_effect_routing]
 
 ## Verification (2026-11-30, harden-live-cohort-campaign-recovery)
 
@@ -38,3 +38,9 @@
 - `anix build -L .#checks.x86_64-linux.inherited-tracey-debt`: pass (dangling 0).
 - `cairn validate --strict` and `cairn gate proposal|design|tasks harden-live-cohort-campaign-recovery`: pass.
 - The final task stays open: sync and archive belong to the integration owner.
+
+## Verification (2026-12-01, Aspen R6, parent)
+
+- Operator decision (2026-12-01): this change no longer depends on `admit-live-raft-production-cohort` (`cairn change depend remove`), so the R6-validated chain can archive; `molten.testing.live_cohort_campaign`, which these requirements extend, stays in that active change with its operator tasks.
+- On `molten` `5e99a6778` (R6 plus docs and the archive of `admit-snapshot-catch-up-heal-deadline`): `aremote 'cargo nextest run --profile ci'` 2979 passed, 43 skipped; `aremote 'cargo clippy --workspace --all-targets -- -D warnings'` clean; `aremote 'cargo octet check --artifact-dir target/octet'` `Status: clean`, 0 findings.
+- On the production cohort at R6 (`249e20feb`, onix-core `3eac9215`), every campaign this change hardens came back `bounded-live-valid`: no-fault, temporary-partition, process-restart, majority-stop (twice), vm-reboot, vm-power-loss, stale-epoch-replay, membership-probes, snapshot catch-up and operator-recovery (`r6-20261201-*`).

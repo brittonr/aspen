@@ -1,6 +1,7 @@
 {
-  "depends_on": ["admit-live-raft-production-cohort"],
-  "groups": ["current"],
+  "groups": [
+    "current"
+  ],
   "status": "current",
   "workflow_profile": {
     "id": "spec-driven",

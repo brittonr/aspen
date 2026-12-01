@@ -1422,3 +1422,96 @@ r[molten.consensus.live_catch_up_heal_deadline] The live fault profile MUST iden
 - GIVEN a catch-up restart declaring a heal deadline above the cap, an observed disruption beyond its declared deadline, a hold or a recovery deadline above 120,000 ms, or a plan with no more fault-phase writes than the snapshot threshold
 - WHEN fault admission, campaign admission or import runs
 - THEN it is refused, and import denies it as `Fault`.
+
+### Requirement: Unchallenged probes report the observed leader
+r[molten.consensus.reliability_probe_leader] A reliability host MUST answer an unchallenged public probe with its current Raft term and, once it observes one, the leader it observes. A challenged probe MUST carry neither. Both answers are advisory and unsigned and MUST NOT be taken as evidence. A response without the leader MUST still parse.
+
+#### Scenario: Only an unchallenged probe carries the leader
+- GIVEN a host that observes a leader
+- WHEN it answers an unchallenged and a challenged probe
+- THEN only the unchallenged answer names the term and the leader.
+
+#### Scenario: Earlier responses still parse
+- GIVEN a response serialized without the leader
+- WHEN a client parses it
+- THEN it parses with no leader, and a response with the leader round-trips.
+
+### Requirement: Forwards that send nothing are pre-effect denials
+r[molten.consensus.reliability_pre_effect_routing] A reliability host that is not the leader MUST answer a public operation it cannot forward, because it observes no admitted leader, records itself as leader, or cannot open a connection to the leader it observes, as a definite pre-effect denial (`fail` with `pre_effect_denial`), with the diagnostic `leader-not-observed`, `leader-not-current` or `leader-unreachable`. A forward lost after its connection opened MUST stay uncertain. Replay checks MUST NOT count such a routing denial as a judged replay.
+
+#### Scenario: A follower without a leader denies before any effect
+- GIVEN a follower that observes no leader, an unadmitted leader, or itself as leader
+- WHEN a signed write arrives
+- THEN it answers `fail` with `pre_effect_denial`, which the client accepts as a conformant denial.
+
+#### Scenario: A forward to a dead leader denies before any effect
+- GIVEN a follower that still observes a leader whose endpoint refuses connections
+- WHEN it forwards an operation
+- THEN it answers `fail` with `pre_effect_denial` and `leader-unreachable`, while a forward lost after its connection opened answers `info`.
+
+### Requirement: Pending reads are probed again until they complete
+r[molten.consensus.raft_pending_read_reprobe] A Raft leader MUST send the `ReadProbe` of each pending current-term linearizable read again on every heartbeat, to each voter that has not acknowledged it, within the step's admitted effect bound, until the read completes or the term ends. A probe or acknowledgement lost to a partition MUST NOT keep a read pending once a quorum is reachable again.
+
+#### Scenario: A read whose probes were lost completes once a follower answers
+- GIVEN a leader whose pending read's probes reached no follower
+- WHEN a heartbeat fires and a follower acknowledges the repeated probe
+- THEN the read completes as current, and a new read under its request ref starts instead of being refused.
+
+#### Scenario: Re-probes stay within the effect bound and skip voters that acknowledged
+- GIVEN a three-voter leader at the minimum effect bound with three pending reads, and a five-voter leader with a read one voter acknowledged
+- WHEN each heartbeat fires
+- THEN the first heartbeat's probes fill exactly the effects its appends and timer leave, in request-ref order, and the second's go only to the voters that have not acknowledged.
+
+#### Scenario: The leader survives a majority stop
+- GIVEN a three-member cohort whose leader stayed up while both followers stopped
+- WHEN the followers restart and rejoin its term
+- THEN every member becomes quorum-ready again.
+
+### Requirement: Each recovery reads under fresh request refs
+r[molten.consensus.reliability_recovery_read_refs] A reliability host MUST take the quorum-read samples of each recovery under request refs that no earlier recovery of that host process used, so that an earlier recovery's read still pending at the leader cannot refuse a later recovery and a late acknowledgement for it cannot count toward one.
+
+#### Scenario: A surviving leader recovers after its followers restart
+- GIVEN a three-host cohort whose leader answered a recovery as uncertain while both followers were down
+- WHEN the followers restart and rejoin the leader's term
+- THEN a later recovery through the leader answers ready, in the term the leader led before the outage.
+
+#### Scenario: Recovery rounds and samples never share a ref
+- GIVEN three recovery rounds of three samples each
+- WHEN the host derives each sample's request ref
+- THEN all nine refs differ.
+
+### Requirement: A leader without quorum contact refuses reads it cannot complete and still appends every proposal
+r[molten.consensus.raft_leader_quorum_contact] A Raft leader MUST record, in its own heartbeats, when each peer last acknowledged its term (the votes that elected it and every current-term append, read or snapshot response). While, counting itself, no quorum of voters acknowledged within one minimum election timeout rounded up to whole heartbeats, the leader is cut off and MUST refuse every new linearizable read as retryable before recording a pending read or sending a probe. A cut-off leader MUST still append every proposal it would otherwise accept at its next log index: the consensus fast path assigns a command its log position before proposing it, so a refused proposal would hand that position to a later command. The leader MUST keep its role, term, heartbeats and pending-read re-probes, and the first acknowledgements that again form a quorum MUST restore service. A leader that a quorum keeps acknowledging MUST serve as before.
+
+#### Scenario: A leader no quorum acknowledged for an election timeout refuses reads
+- GIVEN a three- or five-voter leader that committed its no-op, after which its peers stopped answering
+- WHEN one election timeout of heartbeats has passed, and then one heartbeat more
+- THEN a linearizable read starts at the first point, and at the second it is refused as retryable with no other effect, in the same term and role.
+
+#### Scenario: A cut-off leader still appends a proposal at its next index
+- GIVEN a cut-off three- or five-voter leader
+- WHEN a proposal reaches it
+- THEN it appends the proposal at its next log index.
+
+#### Scenario: A leader a quorum keeps acknowledging is unaffected
+- GIVEN a leader exactly a quorum answers on every heartbeat, through three election timeouts
+- WHEN a client proposes and reads
+- THEN the proposal is appended and the read completes as current.
+
+#### Scenario: Reads refused during an outage do not delay reads after it
+- GIVEN a leader that lost contact with a read pending and then refused more reads than the pending-read bound
+- WHEN its followers answer its next heartbeat
+- THEN contact returns, the earlier read completes, and a new read completes on its first probes.
+
+### Requirement: A reliability host fails fast at a leader without quorum contact
+r[molten.consensus.reliability_leader_quorum_fail_fast] A reliability host whose replica leads cut off from a quorum MUST refuse every public write, read and setup that needs the replica after the write fence has judged a signed write and before any replica effect, with the definite, retryable diagnostic `leader-without-quorum-contact`; writes are refused here and never proposed. A recovery's quorum-read samples MUST be refused the same way, so the recovery answers uncertain (`recovery-quorum-currentness-unavailable`) at once. An operation already awaiting the replica when the leader loses contact MUST be answered at once: a write as uncertain, because its entry may still commit, and a read as a failure, because it changes no state and was not answered.
+
+#### Scenario: A leader left alone by a majority stop answers every operation promptly
+- GIVEN a three-host cohort whose leader stayed up while both followers stopped, held for six minimum election timeouts under four concurrent clients
+- WHEN the clients write and read through the leader
+- THEN no operation waits more than half its deadline once the leader noticed, only writes accepted before it noticed are uncertain, and every operation sent once it noticed is refused with `leader-without-quorum-contact`.
+
+#### Scenario: The leader serves again once its followers return
+- GIVEN that cohort after the outage
+- WHEN both followers restart
+- THEN recovery and a linearizable read answer within the recovery bound; when each restarted follower hears the leader before its election timer fires, the leader serves them in the term it led before the outage.

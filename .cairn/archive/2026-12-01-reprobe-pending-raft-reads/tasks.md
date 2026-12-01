@@ -16,7 +16,7 @@
 
 ## Phase 4: Validation
 
-- [ ] [serial] Run the new tests before and after the fix, the `molten-raft-core` suite, the full `nextest` CI profile, Clippy, Octet, the Tracey check, `checks.nixos-vm-molten-coordination` and strict Cairn validation; then sync and archive. r[molten.consensus.raft_pending_read_reprobe] r[molten.consensus.reliability_recovery_read_refs]
+- [x] [serial] Run the new tests before and after the fix, the `molten-raft-core` suite, the full `nextest` CI profile, Clippy, Octet, the Tracey check, `checks.nixos-vm-molten-coordination` and strict Cairn validation; then sync and archive. r[molten.consensus.raft_pending_read_reprobe] r[molten.consensus.reliability_recovery_read_refs]
 
 ## Verification (2026-12-01, R3 at `936111363`)
 
@@ -27,3 +27,9 @@
 - `anix build -L .#checks.x86_64-linux.{nixos-vm-molten-coordination,molten-module-eval,consensus-production-admission-policy,live-reliability-profiles,inherited-tracey-debt,doc-links}`: all built; the VM script finished in 98 s. The surviving leader lost readiness after 31 s (its recovery read waited out its deadline) and regained it after the followers restarted; the surviving follower lost it after 2 s and regained it.
 - `cairn validate --strict` and `cairn gate proposal|design|tasks reprobe-pending-raft-reads`: pass.
 - Review (ReviewReadReprobe): one blocker (unframed VM probe request) and the should-fix (a unit test for per-round refs) are fixed; the survivor order and the rationale are corrected.
+
+## Verification (2026-12-01, Aspen R6, parent)
+
+- On `molten` `5e99a6778`: `aremote 'cargo test -p molten-raft-core'` 83 passed; `aremote 'cargo nextest run --profile ci'` 2979 passed, 43 skipped; Clippy clean; Octet `Status: clean`, 0 findings.
+- `anix build -L .#checks.x86_64-linux.nixos-vm-molten-coordination` on that tree: built, and the VM script finished in 78 s.
+- On the production cohort at R6, `r6-20261201-majority-stop` and `r6-20261201-majority-stop-leader-survivor` were `bounded-live-valid`: after the outage every member was ready within 13 s of the heal, and no recovery waited out its deadline.
