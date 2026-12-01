@@ -49,9 +49,11 @@ impl ExplicitNodeTransport {
     /// A member's transport with election bounds derived from its tick, send bound and the
     /// live-cluster heartbeat, checked against the admitted time profile.
     ///
-    /// While a peer is down, a leader's send round lasts the full send bound and only then
-    /// re-arms its heartbeat, so followers hear from it once per send bound plus heartbeat
-    /// period; while any node's round is blocked, the other nodes' election timers keep running.
+    /// A stopped peer costs a leader's send round at most the round's dial bound (a quarter of
+    /// the send bound), but a connected peer that stalls its exchange holds the round for the
+    /// full send bound, and the leader re-arms its heartbeat only after the round, so followers
+    /// may hear from it only once per send bound plus heartbeat period; while any node's round is
+    /// blocked, the other nodes' election timers keep running.
     /// An election minimum within that interval lets a follower time out between heartbeats and,
     /// with no PreVote, depose a healthy leader with its higher term, and lets the other nodes'
     /// timers expire during a candidate's blocked round, so elections restart together and split

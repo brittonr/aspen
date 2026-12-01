@@ -136,7 +136,8 @@ pub trait ReplicaDurabilityEffects {
 pub trait ReplicaTransportEffects {
     /// Send one round: the consecutive `Send` effects between two ordering barriers (any other
     /// effect). Envelopes to distinct peers go out concurrently and each peer's envelopes in their
-    /// order, so the round ends within one transport timeout however many peers fail.
+    /// order, so the round ends within one transport timeout however many peers fail; the Iroh
+    /// transport also ends a peer's part at its dial bound when the peer never completes its dial.
     fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a>;
 }
 

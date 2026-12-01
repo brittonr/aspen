@@ -180,16 +180,37 @@ const MILLIS_PER_SECOND: u64 = 1000;
 /// election timeout.
 pub(super) const TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION: &str = "transport-timeout-not-below-election-timeout";
 
+/// Diagnostic code of a configuration in which a follower skipped for its redial interval could
+/// miss its leader for its whole minimum election timeout.
+pub(super) const REDIAL_NOT_BELOW_ELECTION: &str = "redial-not-below-election-timeout";
+
 /// A Raft step that sends to a stopped voter waits up to one exchange timeout, so a timeout at or
 /// above the minimum election timeout lets the survivors time out before they hear the leader:
-/// such a cohort cannot fail over.
+/// such a cohort cannot fail over. A voter whose dials failed is skipped for the redial interval,
+/// and then needs one dial and one heartbeat period to hear the leader again, so that sum must stay
+/// below the minimum election timeout too, or a briefly unreachable follower deposes its leader.
 // r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
+// r[impl molten.consensus.raft_unreachable_peer_send_bound]
 pub(super) fn admit_failover(configuration: &Configuration) -> crate::error::Result<()> {
     let election_ms = configuration.replica.election_min_ticks.saturating_mul(configuration.time.tick_ms);
     if configuration.transport.timeout_ms >= election_ms {
         return Err(crate::error::Failure::invalid_harness(format!(
             "{TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION}: transport timeout {} ms, minimum election timeout {election_ms} ms",
             configuration.transport.timeout_ms
+        )));
+    }
+    let bounds = crate::fabric_consistency::raft::ReplicaSendBounds::from_transport_timeout(
+        std::time::Duration::from_millis(configuration.transport.timeout_ms),
+    )?;
+    let heartbeat_ms = configuration.replica.heartbeat_ticks.saturating_mul(configuration.time.tick_ms);
+    let silence = bounds
+        .redial_after
+        .saturating_add(bounds.dial)
+        .saturating_add(std::time::Duration::from_millis(heartbeat_ms));
+    if silence >= std::time::Duration::from_millis(election_ms) {
+        return Err(crate::error::Failure::invalid_harness(format!(
+            "{REDIAL_NOT_BELOW_ELECTION}: redial, dial and heartbeat take {silence:?}, minimum election timeout \
+             {election_ms} ms"
         )));
     }
     Ok(())
