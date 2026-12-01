@@ -9,7 +9,7 @@
 
 ### Decision: Fail fast at the leader (option b), not CheckQuorum step-down (option a)
 
-**Choice:** the core tracks quorum contact and refuses new linearizable reads while it lacks it; the leader keeps its role and term and still appends every proposal. The reliability host refuses writes, reads, setup and recovery at such a leader before any replica effect and stops waiting for operations in flight when contact ends.
+**Choice:** the core tracks quorum contact and refuses new linearizable reads while it lacks it; the leader keeps its role and term and still appends every proposal. The reliability host refuses writes, reads and setup at such a leader with a definite `fail` before any replica effect (a recovery's sample is refused the same way, so the recovery answers uncertain at once) and stops waiting for operations in flight when contact ends.
 
 **Rationale:**
 - **Recovery within a few heartbeats.** The leader keeps its term, so a restarted follower rejoins it from the next heartbeat, and its first acknowledgements restore contact: reads are served after one heartbeat round. A step-down would add an election after the followers return (at least one election timeout, more with split votes), and while cut off the old leader would campaign every election timeout, inflating its term.
@@ -41,7 +41,7 @@
 - Core: after the existing role check, a cut-off leader answers a linearizable read with `ReadOutcome::Retryable` and nothing else. Reads already pending keep their re-probes and complete if a quorum returns.
 - Host (`runtime/operation.rs`): `perform` refuses with `protocol::LEADER_WITHOUT_QUORUM` (`fail`, a pre-effect denial) when `is_cut_off_leader` holds; `wait` checks it after every applied event and answers a write `info` (its entry may still commit) and a read `fail` (a read changes no state and was not answered). A replica that stopped leading keeps the existing wait: the new term decides that operation.
 
-**Rationale:** a retryable core outcome maps to an uncertain host answer, which would still count against the history bound; the host knows the refusal precedes every replica effect, so it answers definitely. Recovery and readiness use the same `perform`, so they fail fast too.
+**Rationale:** a retryable core outcome maps to an uncertain host answer, which would still count against the history bound; the host knows the refusal precedes every replica effect, so it answers definitely. Recovery and readiness take their quorum-read samples through the same `perform`, so a refused sample ends them at once: recovery answers uncertain with `recovery-quorum-currentness-unavailable`, as it does for any sample that is not answered.
 
 ### Decision: Prove it where it failed
 

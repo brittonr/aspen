@@ -26,3 +26,9 @@
 - `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean. `aremote 'cargo octet check --artifact-dir target/octet'`: 0 findings. `cargo fmt --all --check`: clean.
 - `cairn validate --strict` and `cairn gate proposal|design|tasks fail-fast-leader-without-quorum`: pass.
 - `anix build -L --keep-going .#checks.x86_64-linux.{production-raft-model,consensus-fastpath-model-parity,inherited-tracey-debt,nixos-vm-molten-coordination}`: all built (exit 0); fast-path parity 6 pass 0 fail, Tracey `verdict=pass` (baseline unchanged), VM script finished in 134.4 s.
+
+## Verification (2026-12-01, re-review nits on `91741dee4`)
+
+- Recovery wording corrected in the delta spec, proposal, design and `docs/distributed-system-fabric.md`: writes, reads and setup get the definite `fail`; a recovery's sample is refused the same way, so recovery answers uncertain (`recovery-quorum-currentness-unavailable`) at once. `protocol::LEADER_WITHOUT_QUORUM` documents the waiting case (proposed write uncertain, started read failed).
+- `harness::survivor` sends a write fenced to `first.term + 1` after detection and asserts it is denied by "fenced to Raft term", not `leader-without-quorum-contact`. With the cut-off check moved back before `require_write_fence` it failed ("the fence judges a stale write", diagnostic `leader-without-quorum-contact`); restored, it passes.
+- `aremote 'cargo test -p molten-raft-core outage'`: 5 passed. `aremote 'cargo test -p molten --lib -- harness::survivor'`: 1 passed. Clippy `-D warnings` clean, Octet 0 findings, `cargo fmt --all --check` clean, strict `cairn validate` and the three gates pass.
