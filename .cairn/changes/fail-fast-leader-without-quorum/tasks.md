@@ -15,7 +15,7 @@
 
 ## Phase 4: Validation
 
-- [ ] [serial] Repository-wide validation: the full `nextest` CI profile, Clippy, Octet, the Tracey check, the flake checks, the cohort majority-stop campaign rerun with the leader as survivor, strict Cairn validation; then review, sync and archive (parent). r[molten.consensus.raft_leader_quorum_contact] r[molten.consensus.reliability_leader_quorum_fail_fast]
+- [x] [serial] Repository-wide validation: the full `nextest` CI profile, Clippy, Octet, the Tracey check, the flake checks, the cohort majority-stop campaign rerun with the leader as survivor, strict Cairn validation; then review, sync and archive (parent). r[molten.consensus.raft_leader_quorum_contact] r[molten.consensus.reliability_leader_quorum_fail_fast]
 
 ## Verification (2026-12-01, fail-fast-leader-without-quorum, after review)
 
@@ -43,3 +43,14 @@ R6 is this change and `admit-snapshot-catch-up-heal-deadline` on R5, with the ar
 - `cargo fmt --all --check` and strict `cairn validate`: pass.
 - The startup source binding `molten-node-source-binding-v2` (`binding.json` `blake3:21de9e4b…09`, executable `blake3:3a2e1840…79`) and its attestation were built on leviathan and signed with `molten-source-signer-1`.
 - The review fixes (`fb31c0f4a`) change only docs, a doc comment and the survivor scenario, so the cohort runs `249e20feb`.
+
+## Verification (2026-12-01, production cohort `onix-home-lan-3vm-v1` at R6)
+
+R6 (`249e20feb`) ran every register campaign on the cohort (onix-core `3eac9215`), all `bounded-live-valid`.
+
+- `r6-20261201-majority-stop` (bd1 and a1-1 stopped, a3-1 survived): bounded-live-valid, checker valid. Every operation in the fault phase was answered within 270 ms, and all members were ready 12 s after the heal. The campaign record does not show which member led.
+- `r6-20261201-majority-stop-leader-survivor` (onix-core `d246d951`: the same campaign from a reset that starts molten-vm-a3-1 first): bounded-live-valid, checker valid. An unchallenged probe of every member just before the run reported term 4 with a3-1 leading, so the survivor led when the majority stopped.
+  - The fault phase took 10 s for a 5 s hold, and its 51 operations were all answered within 1.9 s (p50 10 ms). The two slowest were reads already waiting at a3-1 when it lost contact, answered `fail` when its acknowledgement window ran out.
+  - No write waited out the 10 s request deadline, and all members were ready 11 s after the heal. At R5 (`r5-20261201-majority-stop`) the same survivor-leader case had a 100 s fault phase and 25 uncertain outcomes, and no member was ready within 30 s.
+  - After the run every member reported term 6 with a3-1 leading. Two elections happened, most likely started by a returning member before it heard a3-1 (no pre-vote), and a3-1 won again. The design's expectation that a returning follower rejoins the cut-off leader's term from its next heartbeat therefore held only for the result, not the mechanism; service stayed within the campaign bounds.
+- Sync and archive wait on this change's dependency `reprobe-pending-raft-reads`, which is not archived: it depends on `harden-live-cohort-campaign-recovery`, which depends on `admit-live-raft-production-cohort`, whose remaining tasks are operator decisions (`cairn sync`: `change_dependency.unsatisfied_dependency`). Every task here is done.

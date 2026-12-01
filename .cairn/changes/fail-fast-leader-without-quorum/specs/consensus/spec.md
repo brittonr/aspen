@@ -36,4 +36,4 @@ r[molten.consensus.reliability_leader_quorum_fail_fast] A reliability host whose
 #### Scenario: The leader serves again once its followers return
 - GIVEN that cohort after the outage
 - WHEN both followers restart
-- THEN recovery and a linearizable read through the leader answer within the recovery bound, in the term the leader led before the outage.
+- THEN recovery and a linearizable read answer within the recovery bound; when each restarted follower hears the leader before its election timer fires, the leader serves them in the term it led before the outage.

@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3262,
-  referenced = 1289,
-  covered = 794,
+  requirements = 3263,
+  referenced = 1290,
+  covered = 795,
   uncovered = 2468,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -152,6 +152,10 @@ let metadata | BaselineMetadata = {
   # after the production cohort validated both, accepted `molten.consensus.raft_unreachable_peer_send_bound`
   # and `molten.node.restart_record_publication` (3,262). Both carry compiled `impl` and `verify` markers, so
   # referenced rose to 1,289, covered rose to 794, and the 2,468-entry baseline is unchanged.
+  # Archiving `admit-snapshot-catch-up-heal-deadline` (Aspen R6), after the production cohort's snapshot
+  # catch-up run imported, accepted `molten.consensus.live_catch_up_heal_deadline` (3,263). It carries
+  # compiled `impl` and `verify` markers, so referenced rose to 1,290, covered rose to 795, and the
+  # 2,468-entry baseline is unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

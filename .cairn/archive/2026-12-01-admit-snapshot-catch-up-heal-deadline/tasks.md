@@ -21,7 +21,7 @@
 
 ## Phase 5: Validation
 
-- [ ] [serial] Repository-wide validation, the cohort snapshot catch-up rerun and its import, review, sync and archive (parent). r[molten.consensus.live_catch_up_heal_deadline]
+- [x] [serial] Repository-wide validation, the cohort snapshot catch-up rerun and its import, review, sync and archive (parent). r[molten.consensus.live_catch_up_heal_deadline]
 
 ## Verification (2026-12-01, CatchUpBounds, base `b79168877`)
 
@@ -75,3 +75,9 @@ R6 is this change and `fail-fast-leader-without-quorum` on R5, with the archives
 - `anix build --keep-going` of all 138 `checks.x86_64-linux.*`, including `live-reliability-profiles`, `clippy` and `inherited-tracey-debt`: all built. `anix run .#nixos-vm-molten-module` and `anix run .#nixos-vm-multinode-signed`: exit 0.
 - `cargo fmt --all --check` and strict `cairn validate`: pass.
 - The startup source binding `molten-node-source-binding-v2` (`binding.json` `blake3:21de9e4b…09`, executable `blake3:3a2e1840…79`) and its attestation were built on leviathan and signed with `molten-source-signer-1`.
+
+## Verification (2026-12-01, production cohort `onix-home-lan-3vm-v1` at R6)
+
+- `r6-20261201-snapshot-catch-up` (R6 `249e20feb`, catch-up workload from onix-core `c1d865b1`, selection `3eac9215`): bounded-live-valid, checker valid, so the import accepted it. At R3 it was denied as `Bounds`, at R5 as `Fault`.
+- The restart's fault declared `snapshot_catch_up` with a 3,600,000 ms heal deadline. molten-vm-bd1 stayed down for the whole 668 s fault phase (R5: 620 s), and all members were ready 47 s after the heal.
+- In the fault phase 1,713 writes succeeded at p50 797 ms and p90 1,324 ms, and 129 reads at p50 382 ms. In the control phase writes took p50 603 ms.

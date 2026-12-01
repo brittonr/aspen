@@ -34,4 +34,5 @@ A first version also refused proposals in the core and widened the fast-path exp
   - The fast path and any other in-process proposer still propose to a cut-off leader; those entries wait for a quorum as before.
   - Reads already pending when contact ends stay pending and are re-probed; the host stops waiting for them.
   - Writes accepted in the election timeout before the leader notices remain uncertain.
+  - No pre-vote: a follower that restarts can start an election before it hears the cut-off leader. On the R6 cohort's leader-survivor run the term rose from 4 to 6 and the same leader won again, within the campaign's recovery bound.
   - The cohort majority-stop rerun is the parent's validation task; nothing here is production campaign evidence.
