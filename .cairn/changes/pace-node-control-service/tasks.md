@@ -8,7 +8,7 @@
 
 - [x] [serial] `nix/modules/molten.nix`: `tickIntervalMs`, `uncleanRestart`, nix-daemon ordering, loop exit on stop marker, ExecStop waits for the main process before `node stop`. r[molten.node.nixos_service_lifecycle]
 - [x] [parallel] Extend `checks.molten-module-eval` (ordering, flags, stop ordering, refused options). r[molten.node.nixos_service_lifecycle]
-- [ ] [parallel] Run the opt-in `nixos-vm-molten-module` reboot, SIGKILL, power-loss and write-volume phases (written and evaluated; not run: the rail needs the startup source binding closure, about two hours to build). r[molten.node.nixos_service_lifecycle]
+- [x] [parallel] Run the opt-in `nixos-vm-molten-module` reboot, SIGKILL, power-loss and write-volume phases. r[molten.node.nixos_service_lifecycle]
 
 ## Phase 3: Unclean-run classification (A3)
 
@@ -38,3 +38,11 @@ Fixed: classify stop guard keyed on the loop and the service lock instead of `EX
 - `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean. `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`.
 - `anix build -L .#checks.x86_64-linux.molten-module-eval .#checks.x86_64-linux.inherited-tracey-debt`: built, `verdict=pass`. `anix eval --raw .#apps.x86_64-linux.nixos-vm-molten-module.program`: evaluates.
 - `cairn validate --strict` and the three gates: pass.
+
+## Verification (2026-12-01, module VM rail on R3 `936111363`)
+
+- `anix run .#nixos-vm-molten-module` on leviathan: the VM test built and passed (`test script finished in 137.58s`), reusing the binding the coordination check built.
+  - **Clean reboot:** the next start reports `unclean_classification=none`.
+  - **Idle writes:** one idle serve run wrote 344,064 bytes in 60 s, under the 4 MiB bound (R2 wrote 19-34 MB/s).
+  - **`systemctl kill --signal=KILL molten.service`** and **SIGKILL of the serve child:** the next start records `unclean_classification=blake3:…` and no denial receipt.
+  - **Power loss (the VM killed and restarted):** the next boot classifies the run (`unclean_classification=blake3:…`) and writes no denial receipt.
