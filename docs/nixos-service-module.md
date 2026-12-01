@@ -22,6 +22,19 @@ The module runs a dedicated `molten` system user and a systemd service that:
    restarts a completed or failed bounded run according to `Restart`. A run that
    fails while the stop marker exists lost the shutdown race (for example its
    source verifier lost the nix daemon), so the loop exits 0 instead of failing.
+   A serve run that returns its receipt before using all its ticks, without doing
+   work and not at the stop marker, returns no sooner than one interval after it
+   began. That covers a run denied before ticking because any
+   `control/service/service.lock.preserves` already exists (for example one an
+   earlier startup's killed run left), and a run that fails on a tick, such as an
+   unparsable envelope under `control/iroh-ingress/<topic>/`. Such a run still
+   prints `decision=deny`, writes its receipt and exits 0. Only the stop marker
+   ends the wait (within 100 ms); pending work does not, since the run cannot
+   serve it. A persistent lock denial therefore repeats once per interval with
+   the same receipt ref, instead of about three runs a second, and the unit stays
+   `active`: watch the journal for `decision=deny`. A leftover lock does not clear
+   itself; see
+   [diagnosing restart and lock inconsistency](handbook/node-workflows/diagnosing-restart-and-lock-inconsistency.md).
 5. On stop, writes the stop marker, waits up to 20 s for the main process to exit
    (the serve run ends at the next tick boundary, within one 100 ms poll when idle),
    and only then runs `molten node stop`, retaining the bounded shutdown and control

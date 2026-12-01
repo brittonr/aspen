@@ -25,6 +25,22 @@ completed-state readback instead resolves the immutable control reference in the
 completion. Service denial and lifecycle completion are also independent: bounded
 pending work can deny a service run while its verified current shutdown remains stopped.
 
+A local `node serve` run that returns its receipt before using all its ticks, without
+delivering ingress or processing a request and not at the stop marker, returns no sooner
+than one tick interval after it began, unless the stop marker appears
+([`serve_control_with_wait`](../../../src/node/daemon/service/serving.rs), tested in
+[`leftover.rs`](../../../src/node/daemon/tests/shutdown/leftover.rs)). That covers a run
+denied before ticking because any control-service lock exists, a run denied because a
+supervisor's restart bound is spent (CLI `--supervisor-policy` only; the module passes
+none), and a run that fails on a tick, for example on an unparsable ingress envelope or a
+failing control loop. A lock denial rewrites the same service-run receipt each time; a
+restart-bound denial writes new supervisor and service-run receipts each run. Idle-tick
+pacing waits only between ticks inside a run, so without this hold a looping caller
+restarted such a run at once: an R3 guest whose state root kept an earlier startup's
+service lock ran about three denied serve runs a second. The hold paces the denial; it
+does not resolve it. That lock still needs the operator path in
+[diagnosing restart and lock inconsistency](../../handbook/node-workflows/diagnosing-restart-and-lock-inconsistency.md).
+
 ## Worked failure: a process disappears after startup
 
 Consider an illustrative local run that has configuration, identity, startup, and an active lock. The process is interrupted before a shutdown receipt is written. A later run reaches `verify_restart_state`, sees the existing startup, and finds no shutdown. Under the default `--unclean-restart deny` the implementation rejects restart with a diagnostic explaining that the previous startup has no clean shutdown receipt, and writes nothing.
