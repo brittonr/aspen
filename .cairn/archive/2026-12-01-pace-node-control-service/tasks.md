@@ -18,7 +18,7 @@
 
 ## Phase 4: Validation
 
-- [ ] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.node.control_service_pacing] r[molten.node.nixos_service_lifecycle] r[molten.node.unclean_run_classification]
+- [x] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.node.control_service_pacing] r[molten.node.nixos_service_lifecycle] r[molten.node.unclean_run_classification]
 
 ## Verification (2026-11-30, pace-node-control-service)
 
@@ -46,3 +46,12 @@ Fixed: classify stop guard keyed on the loop and the service lock instead of `EX
   - **Idle writes:** one idle serve run wrote 344,064 bytes in 60 s, under the 4 MiB bound (R2 wrote 19-34 MB/s).
   - **`systemctl kill --signal=KILL molten.service`** and **SIGKILL of the serve child:** the next start records `unclean_classification=blake3:…` and no denial receipt.
   - **Power loss (the VM killed and restarted):** the next boot classifies the run (`unclean_classification=blake3:…`) and writes no denial receipt.
+
+## Verification (2026-12-01, Aspen R4 integration)
+
+R3 ran this change on the production cohort `onix-home-lan-3vm-v1`. The paced loop ran as declared, and the receipted unclean-run classification restarted molten-vm-bd1 after the vm-power-loss cut without an operator step. One defect it exposed is closed by the archived `pace-denied-serve-runs`: the module loop reran a run denied before its first tick at once. On the integrated R4 tree (the five R4 changes merged on `9b6747e17`):
+
+- `cargo fmt --all --check`: clean. Strict `cairn validate` and the proposal, design and tasks gates of every current change: pass.
+- `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings. `aremote 'cargo nextest run --profile ci'`: 2955 passed, 43 skipped.
+- `anix build --keep-going` of all 138 `checks.x86_64-linux.*`: 137 built. `cap-std-store-authority` rejected the ambient `std::fs` calls of the new chunk-store repair tests in `src/chunk/store/layout/tests.rs`. After they moved to `layout/tests/repair.rs` (`650bef04a`), `cap-std-store-authority`, `cap-std-test-workspaces` and `clippy` build, the 8 `blocks::layout` tests pass and Octet stays clean.
+- `anix run .#nixos-vm-molten-module`: passed.

@@ -15,7 +15,7 @@ The chunk store's immutable members (`write_immutable_bytes`, `write_immutable_b
 
 ## Impact
 
-- **Files**: `crates/molten-node-host/src/local_store/{mod.rs,parts/mod/p004/body.rs}`, `crates/molten-node-host/src/node/state/publication.rs`, `src/ledger/{mod.rs,parts/mod/{p000,p001,p003,p004}/body.rs,parts/mod/tests/m000/p003/body.rs}`, `src/chunk/store/{layout.rs,layout/tests.rs,integrity.rs,local/{writer,ingest}.rs,exchange/{announce,intake,landing,mirror}.rs}`, `src/node/daemon/tests/{mod.rs,shutdown/tearing.rs}`, the two docs.
+- **Files**: `crates/molten-node-host/src/local_store/{mod.rs,parts/mod/p004/body.rs}`, `crates/molten-node-host/src/node/state/publication.rs`, `src/ledger/{mod.rs,parts/mod/{p000,p001,p003,p004}/body.rs,parts/mod/tests/m000/p003/body.rs}`, `src/chunk/store/{layout.rs,layout/tests/repair.rs,integrity.rs,local/{writer,ingest}.rs,exchange/{announce,intake,landing,mirror}.rs}`, `src/node/daemon/tests/{mod.rs,shutdown/tearing.rs}`, the two docs.
 - **Behaviour**: a node whose state root holds torn ledger or chunk members from an earlier binary recovers on the next import or write of the same content, with the repair receipted. Intact members are not rewritten.
 - **Non-claims**:
   - Import receipts, service heartbeats, loop receipts and the other node-state records the daemon writes with `write_preserves` stay in-place, unsynchronized writes; a power loss can still leave them empty. They are overwritten on the next write of the same path.

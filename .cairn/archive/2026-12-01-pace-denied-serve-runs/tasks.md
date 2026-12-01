@@ -6,7 +6,7 @@
 
 ## Phase 2: Validation
 
-- [ ] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.node.control_service_denied_run_pacing]
+- [x] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.node.control_service_denied_run_pacing]
 
 ## Verification (2026-12-01, pace-denied-serve-runs, first pass)
 
@@ -24,3 +24,12 @@ Review fixes: the hold now keys on a run that ended before its tick budget witho
 - `anix build -L .#checks.x86_64-linux.molten-module-eval .#checks.x86_64-linux.inherited-tracey-debt`: built, `verdict=pass`.
 - `cairn validate --strict` and `cairn gate proposal|design|tasks pace-denied-serve-runs`: pass.
 - Not run: the opt-in `nixos-vm-molten-module` rail (the module is unchanged).
+
+## Verification (2026-12-01, Aspen R4 integration)
+
+On the integrated R4 tree (the five R4 changes merged on `9b6747e17`):
+
+- `cargo fmt --all --check`: clean. Strict `cairn validate` and the proposal, design and tasks gates of every current change: pass.
+- `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings. `aremote 'cargo nextest run --profile ci'`: 2955 passed, 43 skipped.
+- `anix build --keep-going` of all 138 `checks.x86_64-linux.*`: 137 built. `cap-std-store-authority` rejected the ambient `std::fs` calls of the new chunk-store repair tests in `src/chunk/store/layout/tests.rs`. After they moved to `layout/tests/repair.rs` (`650bef04a`), `cap-std-store-authority`, `cap-std-test-workspaces` and `clippy` build, the 8 `blocks::layout` tests pass and Octet stays clean.
+- `anix run .#nixos-vm-molten-module`: passed.

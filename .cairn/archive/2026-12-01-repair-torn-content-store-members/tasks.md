@@ -12,7 +12,7 @@
 
 - [x] [parallel] Helper tests (`local_store::repair_tests`): creation, intact, empty and truncated repairs with no stage or lock left, other bytes return the verification error unchanged, a member created meanwhile is settled as existing and a non-file leaf fails. r[molten.artifacts.local_evidence_ledger.torn_member_repair] r[molten.chunk_store.torn_member_repair]
 - [x] [parallel] Ledger tests (`src/ledger/parts/mod/tests/m000/p003/body.rs`): empty and truncated members repaired and receipted with no stage left, non-prefix bytes denied and unchanged, intact member untouched (same inode, no repair), reads do not repair. r[molten.artifacts.local_evidence_ledger.torn_member_repair]
-- [x] [parallel] Chunk store tests (`src/chunk/store/layout/tests.rs`): torn manifest, chunk and Iroh blob repaired with receipts, non-prefix bytes denied, intact members record no repair, reads do not repair. r[molten.chunk_store.torn_member_repair]
+- [x] [parallel] Chunk store tests (`src/chunk/store/layout/tests/repair.rs`, under `tests/` because they tear members with ambient `std::fs` calls, which the store authority scan allows only there): torn manifest, chunk and Iroh blob repaired with receipts, non-prefix bytes denied, intact members record no repair, reads do not repair. r[molten.chunk_store.torn_member_repair]
 - [x] [parallel] Daemon regression passes on the fixed code, and a member holding another value still denies the serve run. r[molten.artifacts.local_evidence_ledger.torn_member_repair]
 - [x] [parallel] Docs: `docs/node-state-filesystem-authority.md`, `docs/technical/operations/node-lifecycle-and-recovery.md`. r[molten.artifacts.local_evidence_ledger.torn_member_repair] r[molten.chunk_store.torn_member_repair]
 
@@ -25,7 +25,7 @@
 
 ## Phase 4: Validation
 
-- [ ] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.artifacts.local_evidence_ledger.torn_member_repair] r[molten.chunk_store.torn_member_repair]
+- [x] [serial] Repository-wide validation, review, sync and archive (parent). r[molten.artifacts.local_evidence_ledger.torn_member_repair] r[molten.chunk_store.torn_member_repair]
 
 ## Verification (2026-12-01, repair-torn-content-store-members)
 
@@ -44,3 +44,12 @@
 - `aremote 'cargo clippy --workspace --all-targets -- -D warnings'`: clean.
 - `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings.
 - `cargo fmt --all --check`: clean. `cairn validate --strict` and `cairn gate proposal|design|tasks repair-torn-content-store-members`: pass.
+
+## Verification (2026-12-01, Aspen R4 integration)
+
+On the integrated R4 tree (the five R4 changes merged on `9b6747e17`):
+
+- `cargo fmt --all --check`: clean. Strict `cairn validate` and the proposal, design and tasks gates of every current change: pass.
+- `aremote 'cargo octet check --artifact-dir target/octet'`: `Status: clean`, 0 findings. `aremote 'cargo nextest run --profile ci'`: 2955 passed, 43 skipped.
+- `anix build --keep-going` of all 138 `checks.x86_64-linux.*`: 137 built. `cap-std-store-authority` failed on this change's chunk-store tests: they tear members with ambient `std::fs` calls, and the store authority scan allows those only under `**/tests/**`. They moved from `src/chunk/store/layout/tests.rs` to `layout/tests/repair.rs` (`650bef04a`). After the move, `cap-std-store-authority`, `cap-std-test-workspaces` and `clippy` build, `aremote 'cargo test -p molten --lib -- blocks::layout'` passes 8 of 8, and Octet stays clean.
+- `anix run .#nixos-vm-molten-module`: passed.
