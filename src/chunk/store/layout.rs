@@ -113,44 +113,98 @@ pub(super) fn pinned_refs(
     Ok(refs)
 }
 
-pub(super) fn write_immutable_bytes(
-    root: &crate::blocks::CapabilityChunkRoot,
-    path: &crate::local_store::Locator,
-    bytes: &[u8],
-    expected_ref: &str,
-    parser: fn(&[u8]) -> crate::error::Result<preserves::IOValue>,
-) -> crate::error::Result<()> {
-    if root.root().try_exists(path)? {
-        let existing = root.root().read(path)?;
-        let existing_value = parser(&existing)?;
-        let existing_ref = crate::preserves_rail::canonical_hash(&existing_value)?;
-        if existing_ref != expected_ref {
-            return Err(crate::error::Failure::invalid_harness(format!(
-                "immutable content path for {expected_ref} contains corrupted bytes hashing to {existing_ref}"
-            )));
-        }
-    } else {
-        root.root().write(path, bytes)?;
-    }
-    Ok(())
+/// One immutable content-addressed member of a chunk root, and the chunk-store root whose receipt
+/// index records a torn-member repair of it.
+pub(super) struct ImmutableWrite<'a> {
+    pub(super) root: &'a crate::blocks::CapabilityChunkRoot,
+    pub(super) receipt_root: &'a crate::blocks::CapabilityChunkRoot,
+    pub(super) path: &'a crate::local_store::Locator,
+    pub(super) bytes: &'a [u8],
+    pub(super) expected_ref: &'a str,
 }
 
-pub(super) fn write_immutable_blob(
-    root: &crate::blocks::CapabilityChunkRoot,
-    path: &crate::local_store::Locator,
-    bytes: &[u8],
-    expected_ref: &str,
-) -> crate::error::Result<()> {
-    if root.root().try_exists(path)? {
-        let existing = root.root().read(path)?;
-        let existing_ref = crate::blocks::integrity::hash_blob_bytes(&existing);
-        if existing_ref != expected_ref {
+/// Stores a Preserves member: a new member is published whole, a torn one is repaired and
+/// receipted, and any other existing bytes must parse to `expected_ref`.
+pub(super) fn write_immutable_bytes(
+    write: &ImmutableWrite<'_>,
+    parser: fn(&[u8]) -> crate::error::Result<preserves::IOValue>,
+) -> crate::error::Result<crate::local_store::ContentMember> {
+    store_member(write, |existing| {
+        let existing_ref = crate::preserves_rail::canonical_hash(&parser(existing)?)?;
+        if existing_ref != write.expected_ref {
             return Err(crate::error::Failure::invalid_harness(format!(
-                "immutable blob path for {expected_ref} contains corrupted bytes hashing to {existing_ref}"
+                "immutable content path for {} contains corrupted bytes hashing to {existing_ref}",
+                write.expected_ref
             )));
         }
-    } else {
-        root.root().write(path, bytes)?;
-    }
-    Ok(())
+        Ok(())
+    })
 }
+
+/// Stores a raw blob member under the same rules, verifying existing bytes by their blob hash.
+pub(super) fn write_immutable_blob(
+    write: &ImmutableWrite<'_>,
+) -> crate::error::Result<crate::local_store::ContentMember> {
+    store_member(write, |existing| {
+        let existing_ref = crate::blocks::integrity::hash_blob_bytes(existing);
+        if existing_ref != write.expected_ref {
+            return Err(crate::error::Failure::invalid_harness(format!(
+                "immutable blob path for {} contains corrupted bytes hashing to {existing_ref}",
+                write.expected_ref
+            )));
+        }
+        Ok(())
+    })
+}
+
+/// Publishes `write` through a synchronized stage when absent; replaces an existing proper prefix
+/// of its bytes (a torn write) and records a `torn-member-repair` receipt in `receipt_root`;
+/// otherwise checks the existing bytes with `verify`.
+// r[impl molten.chunk_store.torn_member_repair]
+pub(super) fn store_member(
+    write: &ImmutableWrite<'_>,
+    verify: impl FnOnce(&[u8]) -> crate::error::Result<()>,
+) -> crate::error::Result<crate::local_store::ContentMember> {
+    let member = write.root.root().publish_content_member(write.path, write.bytes, verify)?;
+    if let crate::local_store::ContentMember::RepairedTorn { torn_len } = member {
+        crate::blocks::registry::receipt(write.receipt_root, &torn_repair_receipt_value(write, torn_len))?;
+    }
+    Ok(member)
+}
+
+/// Whether a sync or fetch must copy `chunk` into `root`: it is absent, or it is a regular file
+/// shorter than the chunk, which only a torn write leaves. The copy goes through [`store_member`],
+/// which repairs a true prefix and denies any other bytes; everything else is verified in place.
+// r[impl molten.chunk_store.torn_member_repair]
+pub(super) fn needs_chunk_copy(
+    root: &crate::blocks::CapabilityChunkRoot,
+    chunk: &crate::blocks::ChunkRef,
+) -> crate::error::Result<bool> {
+    let path = chunk_path(&chunk.chunk_ref)?;
+    if !root.root().try_exists(&path)? {
+        return Ok(true);
+    }
+    Ok(root.root().regular_file_len(&path)?.is_some_and(|len| len < chunk.length))
+}
+
+fn torn_repair_receipt_value(write: &ImmutableWrite<'_>, torn_len: u64) -> preserves::IOValue {
+    crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
+        operation: "torn-member-repair",
+        decision: "pass",
+        manifest_ref: None,
+        chunk_refs: &[],
+        checks: vec![("torn-prefix-detected", "pass"), ("synchronized-replacement", "pass")],
+        details: vec![
+            crate::preserves_rail::record("member", vec![crate::preserves_rail::string(write.expected_ref)]),
+            crate::preserves_rail::record("path", vec![crate::preserves_rail::string(write.path.display())]),
+            crate::preserves_rail::record("torn-length", vec![crate::preserves_rail::u64_value(torn_len)]),
+            crate::preserves_rail::record("expected-length", vec![crate::preserves_rail::u64_value(
+                write.bytes.len() as u64
+            )]),
+        ],
+    })
+}
+
+#[cfg(test)]
+#[path = "layout/tests.rs"]
+mod tests;

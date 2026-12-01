@@ -78,7 +78,7 @@ fn copy_incoming(input: IncomingInput<'_>) -> crate::error::Result<Vec<String>> 
             crate::blocks::registry::receipt(input.dest_root, &receipt_value)?;
             return Err(error);
         }
-        input.dest_root.root().write(&crate::blocks::layout::chunk_path(&part.chunk_ref)?, &bytes)?;
+        crate::blocks::exchange::mirror::store_fetched_chunk(input.dest_root, part, &bytes, input.part_size)?;
         crate::bounded::push(
             &mut fetched_chunks,
             part.chunk_ref.clone(),

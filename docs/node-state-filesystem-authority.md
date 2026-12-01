@@ -48,6 +48,25 @@ Redb file from an existing empty or repair-requiring database. Existing stores c
 be reinitialized as fresh delivery history. These mechanics do not prove hardware
 durability or authorize a control operation.
 
+## Content-addressed members
+
+Ledger content members (`ledger/content/blake3_<hex>.bin`) and chunk-store members (chunks,
+manifests, metadata, Iroh blobs and tickets) are created with
+`StorageRoot::publish_content_member`: an absent member goes through a synchronized stage
+linked without replacement, so a crash leaves it absent or whole. An existing member whose
+bytes are a proper prefix of the expected bytes, including an empty file, is the trace of the
+earlier create-truncate-write path losing its data to a power loss; the import or write
+replaces it through a synchronized stage renamed over the leaf and reports the repair: a
+ledger import returns `torn_repair` and adds a `torn-member-repair` check and record to its
+import receipt, and the chunk store indexes a `torn-member-repair` receipt naming the member
+and both lengths. Sync and Iroh fetch treat a destination chunk shorter than its recorded
+length as missing, so the copy repairs a true prefix and denies other short bytes. Any other
+existing bytes keep the previous denial, and reads never repair. These publications use
+`StaleStages::Keep`: content directories are flat and unbounded, so they never read the
+directory to sweep stages an interrupted publication left (store scans skip stage names, and
+such stages stay until removed by hand). Import receipts, heartbeats and other node-state
+records are still written in place without synchronization.
+
 ## Async and nested-store authority
 
 r[impl molten.node.cap_std_async_authority] Live listeners, senders, ingress delivery, service loops, supervisor work, and target-side job execution carry the `molten-node-host` open root across async boundaries. Inner functions do not accept a host root path. Artifact, ledger, chunk, and delivery-idempotency adapters receive capability-derived store roots; Redb files are opened through those roots.

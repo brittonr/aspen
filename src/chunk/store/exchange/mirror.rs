@@ -79,12 +79,16 @@ fn copy_manifest(
 ) -> crate::error::Result<()> {
     let manifest_bytes = source_root.root().read(&crate::blocks::layout::manifest_path(manifest_ref)?)?;
     crate::blocks::layout::write_immutable_bytes(
-        dest_root,
-        &crate::blocks::layout::manifest_path(manifest_ref)?,
-        &manifest_bytes,
-        manifest_ref,
+        &crate::blocks::layout::ImmutableWrite {
+            root: dest_root,
+            receipt_root: dest_root,
+            path: &crate::blocks::layout::manifest_path(manifest_ref)?,
+            bytes: &manifest_bytes,
+            expected_ref: manifest_ref,
+        },
         crate::preserves_rail::parse_canonical_bytes,
-    )
+    )?;
+    Ok(())
 }
 
 fn sync_receipt(manifest_ref: &str, missing_before: &[String], fetched_chunks: &[String]) -> preserves::IOValue {
@@ -124,8 +128,7 @@ fn scan_refs(
     let mut missing_before = Vec::new();
     let mut already_available = Vec::new();
     for chunk in &manifest.chunks {
-        let dest_chunk_path = crate::blocks::layout::chunk_path(&chunk.chunk_ref)?;
-        if dest_root.root().try_exists(&dest_chunk_path)? {
+        if !crate::blocks::layout::needs_chunk_copy(dest_root, chunk)? {
             crate::blocks::read_verified_chunk(dest_root, chunk, chunk_size)?;
             crate::bounded::push(
                 &mut already_available,
@@ -164,7 +167,7 @@ fn copy_refs(input: CopyInput<'_>) -> crate::error::Result<Vec<String>> {
                 crate::error::Failure::invalid_harness(format!("manifest missing expected chunk {chunk_ref}"))
             })?;
         let bytes = crate::blocks::read_verified_chunk(input.source_root, chunk, input.chunk_size)?;
-        input.dest_root.root().write(&crate::blocks::layout::chunk_path(&chunk.chunk_ref)?, &bytes)?;
+        store_fetched_chunk(input.dest_root, chunk, &bytes, input.chunk_size)?;
         crate::bounded::push(
             &mut fetched_chunks,
             chunk.chunk_ref.clone(),
@@ -180,4 +183,26 @@ fn copy_refs(input: CopyInput<'_>) -> crate::error::Result<Vec<String>> {
         )?;
     }
     Ok(fetched_chunks)
+}
+
+/// Stores one verified fetched chunk in the destination root as an immutable member: published
+/// whole when absent, repaired when torn, verified when another writer stored it meanwhile.
+pub(super) fn store_fetched_chunk(
+    dest_root: &crate::blocks::CapabilityChunkRoot,
+    chunk: &crate::blocks::ChunkRef,
+    bytes: &[u8],
+    chunk_size: usize,
+) -> crate::error::Result<()> {
+    let path = crate::blocks::layout::chunk_path(&chunk.chunk_ref)?;
+    let write = crate::blocks::layout::ImmutableWrite {
+        root: dest_root,
+        receipt_root: dest_root,
+        path: &path,
+        bytes,
+        expected_ref: &chunk.chunk_ref,
+    };
+    crate::blocks::layout::store_member(&write, |existing| {
+        crate::blocks::integrity::verify_existing_chunk(existing, &chunk.chunk_ref, chunk.length, chunk_size)
+    })?;
+    Ok(())
 }

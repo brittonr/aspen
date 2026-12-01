@@ -149,10 +149,13 @@ pub(super) fn received_manifest(
         return Err(crate::error::Failure::invalid_harness(message));
     }
     crate::blocks::layout::write_immutable_bytes(
-        dest_root,
-        &crate::blocks::layout::manifest_path(&manifest_ref)?,
-        &manifest_bytes,
-        &manifest_ref,
+        &crate::blocks::layout::ImmutableWrite {
+            root: dest_root,
+            receipt_root: dest_root,
+            path: &crate::blocks::layout::manifest_path(&manifest_ref)?,
+            bytes: &manifest_bytes,
+            expected_ref: &manifest_ref,
+        },
         crate::preserves_rail::parse_canonical_bytes,
     )?;
     crate::blocks::parse_manifest_value(&manifest_value, Some(&manifest_ref))
@@ -193,8 +196,7 @@ fn available_ref(
     part: &crate::blocks::ChunkRef,
     part_size: usize,
 ) -> crate::error::Result<Option<String>> {
-    let dest_chunk_path = crate::blocks::layout::chunk_path(&part.chunk_ref)?;
-    if !dest_root.root().try_exists(&dest_chunk_path)? {
+    if crate::blocks::layout::needs_chunk_copy(dest_root, part)? {
         return Ok(None);
     }
     match crate::blocks::read_verified_chunk(dest_root, part, part_size) {
