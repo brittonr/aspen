@@ -206,5 +206,5 @@ fn torn_repair_receipt_value(write: &ImmutableWrite<'_>, torn_len: u64) -> prese
 }
 
 #[cfg(test)]
-#[path = "layout/tests.rs"]
+#[path = "layout/tests/repair.rs"]
 mod tests;
