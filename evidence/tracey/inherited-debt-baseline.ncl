@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3252,
-  referenced = 1279,
-  covered = 783,
+  requirements = 3260,
+  referenced = 1287,
+  covered = 791,
   uncovered = 2469,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -138,6 +138,12 @@ let metadata | BaselineMetadata = {
   # (3,252): `molten.startup_binding.runtime_profile`, `runtime_closure`, `validation_record` and
   # `attestation_verification` in `node-runtime`. All four carry compiled `impl` and `verify` markers, so
   # referenced rose to 1,279, covered rose to 783, and the 2,469-entry baseline is unchanged.
+  # Archiving `pace-node-control-service` and the four Aspen R4 cohort fixes accepted eight requirements (3,260):
+  # `molten.node.control_service_pacing`, `nixos_service_lifecycle`, `unclean_run_classification` and
+  # `control_service_denied_run_pacing` in `node-runtime`, `molten.consensus.coordination_stop_publication`,
+  # `molten.artifacts.local_evidence_ledger.torn_member_repair`, `molten.chunk_store.torn_member_repair` and
+  # `molten.testing.live_reliability_import_bounds`. All eight carry compiled `impl` and `verify` markers, so
+  # referenced rose to 1,287, covered rose to 791, and the 2,469-entry baseline is unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",
