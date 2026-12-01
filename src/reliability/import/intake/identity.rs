@@ -50,7 +50,7 @@ pub(super) fn identities(
     let profile = parsed.admitted.profile();
     let plan_ref = crate::live_reliability::profile::canonical_ref(&parsed.plan).map_err(|_| super::Issue::Plan)?;
     let history_ref =
-        crate::live_reliability::checker::canonical_ref(&parsed.history).map_err(|_| super::Issue::Malformed)?;
+        crate::live_reliability::evidence::document_ref(&parsed.history).map_err(|_| super::Issue::Malformed)?;
     let reference = operator.reference_checker.as_ref().map(|reference| reference.checker_ref.clone());
     let derived = [
         ("profile", Some(parsed.admitted.profile_ref().to_owned())),

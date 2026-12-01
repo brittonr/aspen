@@ -168,6 +168,19 @@ Distinct executable bytes are not a substitute for an independently reviewed che
 The expected input contains the original product profile and operation plan, exact identity map/endpoints,
 independently selected `fault` inputs, and finite event, witness, and recovery bounds. A caller's
 unexecuted checker report is insufficient.
+The importer's absolute bounds are the register profile admission caps exported by
+`molten-reliability-model-core::profile` (`MAX_EVIDENCE_EVENTS` 131,072 events, `MAX_EVIDENCE_BYTES` 128 MiB,
+`MAX_RECOVERY_TIMEOUT_MS` one hour, `MAX_ENDPOINTS` 64), which `config/live-reliability/contracts.ncl` states
+too, so every admitted profile can import. A value beyond a cap denies as `Bounds`; a per-run bound above the
+admitted profile's own bound denies as `Identity`. The checker's `max_bytes` takes the same 128 MiB cap, and
+both checker reports must fit the witness bound. History, report and receipt references project at most
+`evidence::EVIDENCE_VALUE_BUDGET` JSON values (29 per admitted event plus 64 Ki), not the 100,000 other
+canonical projections keep. The CLI reads `EVIDENCE.json` under `evidence::max_input_bytes` of the admitted
+`evidence.max_bytes`, 2 × (3 × `max_bytes` + 1 MiB): a history and two reports of at most `max_bytes` each plus
+1 MiB of records, doubled for pretty-printed JSON. A retained `history.json`, each `report-*.json` and
+`check --history` are read under the single-document bound `evidence::max_document_bytes`, 2 × `max_bytes` +
+1 MiB (for `check`, the admitted checker's `max_bytes`), and the reports together under twice that. Other inputs
+keep the 16 MiB frame.
 Import stores a canonical external-evidence receipt and prints bounded operator status; it grants no authority.
 
 Each final recovery row binds `endpoint`, `attempt_id`, tagged `value`, `ready`, `ready_event`,

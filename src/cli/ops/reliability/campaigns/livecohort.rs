@@ -148,8 +148,9 @@ pub(super) struct Checker {
 
 impl molten::live_reliability::campaign::ports::Checker for Checker {
     fn check(&self, history: &serde_json::Value) -> Result<serde_json::Value, String> {
+        let checker = super::read(&self.config).map_err(|error| error.to_string())?;
         let (checked, _) =
-            super::checked(&self.config, None, history, &self.work_root).map_err(|error| error.to_string())?;
+            super::checked(&checker, None, history, &self.work_root).map_err(|error| error.to_string())?;
         Ok(checked.report().clone())
     }
 }

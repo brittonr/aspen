@@ -1,10 +1,8 @@
 //! Checker result binding and bounded report validation for external live reliability evidence.
 
 pub(super) fn validate_checked(expected: &super::Expected, evidence: &super::Observed) -> Result<(), super::Issue> {
-    let history_ref =
-        crate::live_reliability::checker::canonical_ref(&evidence.history).map_err(|_| super::Issue::History)?;
-    let report_ref =
-        crate::live_reliability::checker::canonical_ref(&evidence.report).map_err(|_| super::Issue::Checker)?;
+    let history_ref = super::document_ref(&evidence.history).map_err(|_| super::Issue::History)?;
+    let report_ref = super::document_ref(&evidence.report).map_err(|_| super::Issue::Checker)?;
     if expected.checked.history_ref != history_ref
         || expected.checked.report_ref != report_ref
         || expected.identities.get("checker") != Some(&expected.checked.checker_ref)
@@ -24,8 +22,7 @@ pub(super) fn validate_checked(expected: &super::Expected, evidence: &super::Obs
                 || checked.executable_blake3 == expected.checked.executable_blake3
                 || checked.history_ref != history_ref
                 || checked.report != *report
-                || checked.report_ref
-                    != crate::live_reliability::checker::canonical_ref(report).map_err(|_| super::Issue::Checker)?
+                || checked.report_ref != super::document_ref(report).map_err(|_| super::Issue::Checker)?
             {
                 return Err(super::Issue::Checker);
             }
@@ -52,8 +49,8 @@ pub(super) fn validate_report<'a>(
     {
         return Err(super::Issue::Checker);
     }
-    let size = serde_json::to_vec(report).map_err(|_| super::Issue::Witness)?.len();
-    if size > expected.max_witness_bytes
+    if witness_bytes(report)? > expected.max_witness_bytes
+        || evidence.reference_report.as_ref().map_or(Ok(0), witness_bytes)? > expected.max_witness_bytes
         || !report["witness"].is_array()
         || (verdict == "invalid") != report["invalid"].is_object()
         || (verdict == "unknown") != report["unknown"].is_object()
@@ -74,4 +71,11 @@ pub(super) fn validate_report<'a>(
         return Err(super::Issue::Checker);
     }
     Ok(verdict)
+}
+
+/// Compact size of one checker report; both reports stay within the witness bound, which keeps
+/// `super::max_input_bytes` a bound on every importable `observed.json`.
+// r[impl molten.testing.live_reliability_import_bounds]
+fn witness_bytes(report: &serde_json::Value) -> Result<usize, super::Issue> {
+    serde_json::to_vec(report).map(|bytes| bytes.len()).map_err(|_| super::Issue::Witness)
 }

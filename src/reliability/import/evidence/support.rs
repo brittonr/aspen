@@ -31,7 +31,37 @@ pub(super) fn no_fault() -> super::super::ExpectedFault {
 }
 
 pub(super) fn fixture() -> (super::super::Expected, super::super::Observed) {
-    let admitted = crate::live_reliability::profile::admit(&profile()).expect("admitted");
+    fixture_for(profile())
+}
+
+/// The snapshot catch-up workload's evidence and recovery bounds
+/// (`config/live-reliability/catch-up.ncl`) over three endpoints. The fixture history takes two
+/// stable-membership samples, so that is its count.
+pub(super) fn catch_up_profile() -> crate::live_reliability::profile::Register {
+    let mut register = profile();
+    register.values = (1..=8).collect();
+    register.seed = 41;
+    register.write_weight = 15;
+    register.clients = ["client-a", "client-b", "client-c", "client-d"].map(String::from).to_vec();
+    register.concurrency = 4;
+    register.operations = 3072;
+    register.control_operations = 256;
+    register.recovery.timeout_ms = 60_000;
+    register.evidence.max_events = 8192;
+    register.evidence.max_uncertain = 512;
+    register.evidence.max_bytes = 16_777_216;
+    register.evidence.checker_states = 1_000_000;
+    register.evidence.checker_branches = 10_000_000;
+    register.evidence.checker_memo_bytes = 134_217_728;
+    register.evidence.checker_reductions = 1_000_000;
+    register
+}
+
+/// One complete valid run of `register`, with every per-run bound at the profile's own bound.
+pub(super) fn fixture_for(
+    register: crate::live_reliability::profile::Register,
+) -> (super::super::Expected, super::super::Observed) {
+    let admitted = crate::live_reliability::profile::admit(&register).expect("admitted");
     let plan = crate::live_reliability::generator::generate(&admitted).expect("admitted plan");
     let mut identities: std::collections::BTreeMap<_, _> =
         super::super::IDENTITIES.iter().map(|k| ((*k).to_owned(), reference(k))).collect();
@@ -75,10 +105,10 @@ pub(super) fn fixture() -> (super::super::Expected, super::super::Observed) {
         plan,
         fault: no_fault(),
         identities,
-        endpoints: profile().endpoints.into_iter().collect(),
-        max_events: 32,
-        max_witness_bytes: 1048576,
-        max_recovery_ms: 1000,
+        endpoints: register.endpoints.iter().cloned().collect(),
+        max_events: usize::try_from(register.evidence.max_events).expect("event bound fits usize"),
+        max_witness_bytes: usize::try_from(register.evidence.max_bytes).expect("byte bound fits usize"),
+        max_recovery_ms: register.recovery.timeout_ms,
         checked,
         reference_checked: None,
         readiness: expected_readiness,
@@ -151,8 +181,8 @@ fn history(
 
 pub(super) fn checked(evidence: &super::super::Observed) -> crate::live_reliability::checker::CheckedReport {
     crate::live_reliability::checker::CheckedReport {
-        history_ref: crate::live_reliability::checker::canonical_ref(&evidence.history).expect("history ref"),
-        report_ref: crate::live_reliability::checker::canonical_ref(&evidence.report).expect("report ref"),
+        history_ref: super::super::document_ref(&evidence.history).expect("history ref"),
+        report_ref: super::super::document_ref(&evidence.report).expect("report ref"),
         checker_ref: evidence.identities["checker"].clone(),
         executable_blake3: reference("primary checker image"),
         report: evidence.report.clone(),

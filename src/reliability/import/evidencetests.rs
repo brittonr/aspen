@@ -4,6 +4,9 @@
 #[path = "evidence/support.rs"]
 mod support;
 
+#[path = "evidence/boundstests.rs"]
+mod bounds;
+
 // r[verify molten.testing.live_reliability_evidence]
 // r[verify molten.testing.live_reliability_boundary]
 #[test]

@@ -130,7 +130,13 @@ pub fn run(command: Command) -> molten::error::Result<()> {
             authenticated::run(request, response, authority_root, client_key),
         Command::Generate { profile, plan, metadata } => generated(profile, plan, metadata),
         Command::Check { checker, history, work_root, report } => {
-            let (checked, _) = checked(&checker, None, &read(&history)?, &work_root)?;
+            let checker: molten::live_reliability::checker::Admitted = read(&checker)?;
+            if !checker.is_admissible() {
+                return Err(molten::error::Failure::invalid_harness("checker-admission"));
+            }
+            // r[impl molten.testing.live_reliability_import_bounds]
+            let limit = molten::live_reliability::evidence::max_document_bytes(checker.max_bytes as u64);
+            let (checked, _) = checked(&checker, None, &read_bounded(&history, limit)?, &work_root)?;
             write(&report, checked.report())
         },
         Command::Import { expected, evidence, checker, reference_checker, work_root, ledger, receipt } => {
@@ -179,15 +185,20 @@ pub fn run(command: Command) -> molten::error::Result<()> {
     }
 }
 
-/// Long-workload plans and histories (snapshot catch-up) exceed 1 MiB; every input stays bounded.
+/// Long-workload plans (snapshot catch-up) exceed 1 MiB; every input stays bounded. Inputs that carry
+/// a history are read under `evidence::max_input_bytes` of their admitted evidence bound instead.
 const MAX_INPUT_BYTES: u64 = 16 * 1_048_576;
 
 fn read<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> molten::error::Result<T> {
+    read_bounded(path, MAX_INPUT_BYTES)
+}
+
+fn read_bounded<T: serde::de::DeserializeOwned>(path: &std::path::Path, limit: u64) -> molten::error::Result<T> {
     let file = std::fs::File::open(path).map_err(molten::error::Failure::from)?;
-    let mut bounded = std::io::Read::take(file, MAX_INPUT_BYTES + 1);
+    let mut bounded = std::io::Read::take(file, limit + 1);
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut bounded, &mut bytes).map_err(molten::error::Failure::from)?;
-    if bytes.len() as u64 > MAX_INPUT_BYTES {
+    if bytes.len() as u64 > limit {
         return Err(molten::error::Failure::invalid_harness("input-frame-bound"));
     }
     serde_json::from_slice(&bytes).map_err(|error| molten::error::Failure::invalid_harness(error.to_string()))
@@ -213,19 +224,17 @@ mod campaigning;
 mod livecohort;
 
 fn checked(
-    config: &std::path::Path,
-    reference: Option<&std::path::Path>,
+    checker: &molten::live_reliability::checker::Admitted,
+    reference: Option<&molten::live_reliability::checker::Admitted>,
     history: &serde_json::Value,
     work_root: &std::path::Path,
 ) -> molten::error::Result<(
     molten::live_reliability::checker::CheckedReport,
     Option<molten::live_reliability::checker::CheckedReport>,
 )> {
-    let checker = read(config)?;
-    let reference = reference.map(read).transpose()?;
     let root = cap_std::fs::Dir::open_ambient_dir(work_root, cap_std::ambient_authority())
         .map_err(molten::error::Failure::from)?;
-    molten::live_reliability::checker::run_pair(&checker, reference.as_ref(),
+    molten::live_reliability::checker::run_pair(checker, reference,
         &molten::live_reliability::checker::Files { root: &root, history })
         .map_err(molten::error::Failure::invalid_harness)
 }

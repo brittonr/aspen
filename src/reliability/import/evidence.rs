@@ -175,7 +175,8 @@ pub fn import(expected: &Expected, evidence: &Observed) -> Result<ExternalReceip
         "authority":false, "scope":"exact finite admitted history only",
         "fault_profile":expected.fault.profile, "evidence":evidence});
     let value = crate::preserves_rail::record("external-live-reliability-receipt-v1", vec![
-        crate::live_reliability::checker::canonical_value(&receipt).map_err(|_| Issue::Bounds)?,
+        crate::live_reliability::checker::canonical_value_within(&receipt, EVIDENCE_VALUE_BUDGET)
+            .map_err(|_| Issue::Bounds)?,
     ]);
     let receipt_ref = crate::preserves_rail::canonical_hash(&value).map_err(|_| Issue::Bounds)?;
     Ok(ExternalReceipt {
@@ -195,6 +196,49 @@ pub fn persist(
         return Err(crate::error::Failure::invalid_harness("live evidence receipt identity mismatch"));
     }
     crate::ledger::import_artifact_with_root(root, &receipt.value)
+}
+
+/// JSON values in the largest admitted live evidence document, the import receipt, which holds the
+/// history and both checker reports. Per history event at most 15: an `invoke` is the object,
+/// `kind`, eight scalar fields and an `input` object with `function` and a tagged `Value` (object,
+/// `type`, `value`). Per event at most 7 in each report: a witness step (object and four fields)
+/// plus one retained and one remaining attempt id. 64 Ki values cover the fixed fields, identities,
+/// faults, final reads and readiness proofs.
+// r[impl molten.testing.live_reliability_import_bounds]
+pub const EVIDENCE_VALUE_BUDGET: u64 = molten_reliability_model_core::profile::MAX_EVIDENCE_EVENTS as u64 * 29 + 65_536;
+
+/// Canonical reference of one admitted live evidence document (a history or checker report).
+pub fn document_ref(value: &serde_json::Value) -> Result<String, String> {
+    let value = crate::live_reliability::checker::canonical_value_within(value, EVIDENCE_VALUE_BUDGET)?;
+    crate::preserves_rail::canonical_hash(&value).map_err(|e| e.to_string())
+}
+
+/// Allowance for an input's records other than the history and reports: at most 32 identities, 64
+/// fault observations, 64 final reads and 64 readiness proofs, each well under 4 KiB.
+const INPUT_RECORD_BYTES: u64 = 1_048_576;
+/// `reliability intake` writes `observed.json` pretty-printed, and a rail may retain its history
+/// and reports that way; serde_json's two-space layout stays under twice the compact size for these
+/// schemas.
+const INPUT_PRETTY_FACTOR: u64 = 2;
+
+/// Most bytes the shell reads for `observed.json` when the admitted evidence bound is `max_bytes`:
+/// the compact history (at most `max_bytes`, enforced by the history audit), the primary and
+/// reference reports (each at most the witness bound, itself at most `max_bytes`), and the bounded
+/// records, in pretty layout. `max_bytes` is clamped to the admission cap.
+// r[impl molten.testing.live_reliability_import_bounds]
+pub fn max_input_bytes(max_bytes: u64) -> u64 {
+    (capped(max_bytes) * 3 + INPUT_RECORD_BYTES) * INPUT_PRETTY_FACTOR
+}
+
+/// Most bytes of one retained `history.json` or checker report: compact at most `max_bytes`, in
+/// pretty layout, plus the record allowance.
+// r[impl molten.testing.live_reliability_import_bounds]
+pub fn max_document_bytes(max_bytes: u64) -> u64 {
+    capped(max_bytes) * INPUT_PRETTY_FACTOR + INPUT_RECORD_BYTES
+}
+
+fn capped(max_bytes: u64) -> u64 {
+    max_bytes.min(molten_reliability_model_core::profile::MAX_EVIDENCE_BYTES)
 }
 
 #[path = "evidence/checks.rs"]
