@@ -2,13 +2,11 @@
 
 const EXPLICIT_HOST: std::net::Ipv4Addr = std::net::Ipv4Addr::new(127, 0, 0, 2);
 
-fn free_explicit_port() -> u16 {
-    let socket = std::net::UdpSocket::bind((EXPLICIT_HOST, 0)).expect("probe explicit loopback port");
-    socket.local_addr().expect("probe address").port()
-}
-
-fn explicit_address() -> std::net::SocketAddr {
-    std::net::SocketAddr::from((EXPLICIT_HOST, free_explicit_port()))
+/// A claimed address on the explicit loopback host. Hold the claim until the test ends, so no other
+/// socket takes the address before the endpoint binds it; the claim probes the port free on that
+/// host over TCP and UDP and keeps every other claimant off the port on every loopback address.
+fn explicit_address() -> (std::net::SocketAddr, crate::test_loopback::PortClaims) {
+    crate::test_loopback::claim_address(EXPLICIT_HOST).expect("claimed explicit address")
 }
 
 fn listener_input(
@@ -38,7 +36,7 @@ fn serve_explicit_pair(
 ) {
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("runtime");
     let (root, _identity) = super::transfers::init_send_case();
-    let listener_addr = explicit_address();
+    let (listener_addr, _listener_claim) = explicit_address();
     let input = listener_input(&root, listener_addr);
     runtime.block_on(async {
         let bound = super::super::attach::bind_control_live_listener(&input).await.expect("explicit listener");
@@ -46,7 +44,8 @@ fn serve_explicit_pair(
         let material = super::transfers::send_material(&root, &ticket);
         let mut send_input = super::transfers::build_send_input(&root, &ticket, &material);
         send_input.from_peer = from_peer;
-        send_input.bind_addr = Some(explicit_address());
+        let (sender_addr, _sender_claim) = explicit_address();
+        send_input.bind_addr = Some(sender_addr);
         let (served, sent) = tokio::join!(bound.serve(), async {
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             super::super::sending::send_control_live_ingress(&send_input).await

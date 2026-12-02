@@ -6,11 +6,10 @@ const SEND_SLACK: std::time::Duration = std::time::Duration::from_secs(1);
 const STOPPED_SECRET_BYTE: u8 = 31;
 const LIVE_SECRET_BYTE: u8 = 32;
 
-/// A free loopback address, released for the transport to bind as its fixed client address.
-fn fixed_client_addr() -> std::net::SocketAddr {
-    std::net::UdpSocket::bind((std::net::Ipv4Addr::LOCALHOST, 0))
-        .and_then(|socket| socket.local_addr())
-        .expect("reserved client address")
+/// A claimed loopback address for the transport to bind as its fixed client address. Hold the claim
+/// until the test ends, so no other socket takes the address before the transport binds it.
+fn fixed_client_addr() -> (std::net::SocketAddr, crate::test_loopback::PortClaims) {
+    crate::test_loopback::claim_address(std::net::Ipv4Addr::LOCALHOST).expect("claimed client address")
 }
 
 /// Node A's admitted client towards `endpoint`, dialing from `bind_addr`.
@@ -42,7 +41,7 @@ async fn a_send_to_a_stopped_voter_leaves_the_fixed_client_endpoint_to_the_next_
     let stopped_endpoint = stopped.handoff().clone();
     drop(stopped);
     let mut live = crate::fabric_transport::cross_process::tests::listener_with_secret(LIVE_SECRET_BYTE).await;
-    let fixed = fixed_client_addr();
+    let (fixed, _claim) = fixed_client_addr();
     let live_input = node_a_input(live.handoff().clone(), fixed);
     let session_ref = live_input.session_ref.clone();
     let peers = [
@@ -70,12 +69,10 @@ async fn a_send_to_a_stopped_voter_leaves_the_fixed_client_endpoint_to_the_next_
 #[tokio::test]
 async fn a_transport_whose_peers_dial_from_different_client_addresses_is_denied() {
     let listener = crate::fabric_transport::cross_process::tests::listener().await;
+    let ((to_b, _b_claim), (to_c, _c_claim)) = (fixed_client_addr(), fixed_client_addr());
     let peers = [
-        (NODE_B.to_owned(), node_a_input(listener.handoff().clone(), fixed_client_addr())),
-        (
-            super::super::tests::NODE_C.to_owned(),
-            node_a_input(listener.handoff().clone(), fixed_client_addr()),
-        ),
+        (NODE_B.to_owned(), node_a_input(listener.handoff().clone(), to_b)),
+        (super::super::tests::NODE_C.to_owned(), node_a_input(listener.handoff().clone(), to_c)),
     ];
     let error = ReplicaTransportPort::new(super::super::tests::test_ref("split-egress"), peers.into(), VOTER_TIMEOUT)
         .expect_err("one transport has one client endpoint");
