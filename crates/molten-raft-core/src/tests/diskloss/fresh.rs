@@ -57,15 +57,28 @@ fn a_member_admitted_above_a_reported_term_moves_there_durably_before_its_marker
         let mut cohort = Cohort::started_empty(voters);
         let members = cohort.members();
         let (first, rest) = members.split_first().expect("a cohort has members");
-        cohort.timeout(first);
-        cohort.settle();
-        assert!(!cohort.is_rebuilding(first), "{voters:?}: every peer reported an empty log");
-        cohort.timeout(first);
+        // The first member and enough others to grant it a quorum of pre-votes are voters at once.
+        let granters = &rest[..voters.quorum_total() - 1];
+        for node in std::iter::once(*first).chain(granters.iter().copied()) {
+            cohort.timeout(node);
+            cohort.settle();
+            assert!(!cohort.is_rebuilding(node), "{voters:?}: every peer reported an empty log to {node}");
+        }
+        let round = cohort.timeout(first);
+        cohort.in_flight.clear();
+        for granter in granters {
+            let answer = cohort.apply(granter, ReplicaEvent::Message {
+                envelope: sent_envelope_to(&round, granter),
+            });
+            cohort.apply(first, ReplicaEvent::Message {
+                envelope: sent_envelope_to(&answer, first),
+            });
+        }
         cohort.in_flight.clear();
         let campaigning = cohort.node(first).current_term;
-        assert_eq!(cohort.node(first).role, ReplicaRole::Candidate, "{voters:?}: a voter campaigns alone");
+        assert_eq!(cohort.node(first).role, ReplicaRole::Candidate, "{voters:?}: its vote requests are lost");
 
-        let second = rest[0];
+        let second = rest[granters.len()];
         cohort.timeout(second);
         cohort.settle();
         let admitted = cohort.node(second);

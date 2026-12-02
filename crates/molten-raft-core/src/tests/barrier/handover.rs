@@ -8,7 +8,8 @@ use super::*;
 const FAILOVER_READS: usize = 3;
 
 /// Node A led term 1 and committed a write at index 2 with node B, which never learned that commit.
-/// B then won term 2 with A's vote. `elected` is B's winning transition.
+/// B then won term 2 with A's vote, after node C, which never heard from A, granted its pre-vote.
+/// `elected` is B's winning transition.
 struct Failover {
     old_leader: ReplicaState,
     elected: ReplicaTransition,
@@ -24,9 +25,7 @@ fn failover() -> Failover {
     assert_eq!(committed.next.log.last().map(|entry| entry.index), Some(write_index));
     assert_eq!(proposal_outcome_refs(&committed), [support::test_ref("failover-acknowledged-write")]);
 
-    let campaign = apply(&replicated.next, ReplicaEvent::ElectionTimeout {
-        timer_ref: replicated.next.active_election_timer_ref.clone(),
-    });
+    let campaign = support::campaign(&replicated.next, &[&started_state(support::NODE_C)]);
     let vote = deliver(&committed.next, &campaign);
     let elected = deliver(&campaign.next, &vote);
     assert_eq!(elected.next.role, ReplicaRole::Leader);

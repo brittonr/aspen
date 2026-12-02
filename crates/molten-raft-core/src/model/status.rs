@@ -23,6 +23,19 @@ pub struct QuorumContact {
     pub acknowledged: alloc::collections::BTreeMap<String, u64>,
 }
 
+/// A pre-candidate's open pre-vote round (Raft dissertation §9.6). Volatile: it never reaches
+/// durable state, and a restart, any leader contact, any change of term, or the next election
+/// timeout closes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreVoteRound {
+    /// The term the round asks about: the pre-candidate's current term plus one.
+    pub term: u64,
+    /// The election timer ref armed when the round opened; responses echo it.
+    pub round_ref: String,
+    /// The voters that granted, the pre-candidate included.
+    pub grants: alloc::collections::BTreeSet<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplicaRejoin {
     Voter,
@@ -76,4 +89,8 @@ pub struct ReplicaState {
     pub match_index: alloc::collections::BTreeMap<String, u64>,
     pub quorum_confirmed_term: Option<u64>,
     pub quorum_contact: Option<QuorumContact>,
+    /// Whether this follower heard from the leader of its current term since its election timer
+    /// last fired and no lapse was reported: leader stickiness denies pre-votes while it holds.
+    pub is_leader_contact_fresh: bool,
+    pub pre_vote: Option<PreVoteRound>,
 }

@@ -22,6 +22,8 @@ pub mod actions;
 pub mod bundle;
 #[path = "admission/config.rs"]
 pub mod config;
+#[path = "evidence/coverage.rs"]
+pub mod coverage;
 #[path = "execution/driver.rs"]
 pub mod driver;
 #[path = "execution/effects.rs"]
@@ -59,6 +61,9 @@ mod bundletests;
 #[cfg(test)]
 #[path = "admission/configtests.rs"]
 mod configtests;
+#[cfg(test)]
+#[path = "evidence/coveragetests.rs"]
+mod coveragetests;
 #[cfg(test)]
 #[path = "execution/drivertests.rs"]
 mod drivertests;

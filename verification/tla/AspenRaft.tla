@@ -5,7 +5,12 @@
 \* configuration): nothing about leaders,
 \* logs or commitment is assumed in Init. Election Safety, Log Matching,
 \* Leader Completeness, State Machine Safety and ReadIndex linearizability are
-\* checked invariants. Finite-model evidence only; not a proof of the Rust code.
+\* checked invariants. An election timeout opens a pre-vote round (Raft
+\* dissertation 9.6); only a quorum of grants starts the real election. With a
+\* Rejoiner, Init is instead a leader holding a sticky quorum and only the
+\* rejoiner may restart, time out or lose leader contact; RejoinKeepsTerm then
+\* checks that it cannot raise the term. Finite-model evidence only; not a
+\* proof of the Rust code.
 \* r[impl molten.consensus.production_raft_formal_model]
 EXTENDS Naturals, FiniteSets, Sequences, TLC
 
@@ -20,7 +25,9 @@ CONSTANTS
     MaxReads,          \* linearizable read requests issued (model bound)
     Duplicates,        \* whether the network may deliver a message twice
     Restarts,          \* whether processes may crash and replay durable state
-    Mutation           \* "none" or one seeded protocol bug, see Mutations
+    Mutation,          \* "none" or one seeded protocol bug, see Mutations
+    Rejoiner,          \* Nil, or the one member that rejoins a held leader
+    PreVote            \* whether a timeout opens a pre-vote round (the code) or starts the election
 
 \* Each mutation removes exactly one guard of the Rust transition function.
 Mutations == {
@@ -33,7 +40,9 @@ Mutations == {
     "read-without-current-commit",
     \* handle_append_entries without the previous_log_matches term comparison
     \* (only the previous index must exist)
-    "append-without-prev-match"
+    "append-without-prev-match",
+    \* pre_vote::handle_request without holds_fresh_leader (log check only)
+    "pre-vote-without-stickiness"
 }
 
 ASSUME /\ Nil \notin Server
@@ -45,6 +54,8 @@ ASSUME /\ Nil \notin Server
        /\ Duplicates \in BOOLEAN
        /\ Restarts \in BOOLEAN
        /\ Mutation \in Mutations
+       /\ Rejoiner \in Server \cup {Nil}
+       /\ PreVote \in BOOLEAN
 
 VARIABLES
     currentTerm,   \* durable hard state
@@ -57,6 +68,8 @@ VARIABLES
     nextIndex,     \* leader volatile state
     matchIndex,    \* leader volatile state
     pendingRead,   \* leader volatile ReadIndex request
+    preVotes,      \* pre-candidate volatile round: its grants, itself included; {} = none
+    contact,       \* follower volatile: the leader it heard since its timer last fired, or Nil
     messages,      \* lossy, reordering, duplicating network
     readSeq,       \* request-ref allocator for linearizable reads
     \* Ghost history (never read by protocol actions):
@@ -64,7 +77,7 @@ VARIABLES
     applied,       \* <<index, term>> ever handed to any state machine
     reads          \* completed linearizable reads
 
-serverVars == <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex, pendingRead>>
+serverVars == <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex, pendingRead, preVotes, contact>>
 logVars == <<log, snapIdx, commitIndex>>
 ghostVars == <<committed, applied, reads>>
 vars == <<serverVars, logVars, messages, readSeq, ghostVars>>
@@ -125,10 +138,19 @@ TypeOK ==
     /\ votesGranted \in [Server -> SUBSET Server]
     /\ nextIndex \in [Server -> [Server -> 0..(MaxLogLen + 1)]]
     /\ matchIndex \in [Server -> [Server -> 0..MaxLogLen]]
+    /\ preVotes \in [Server -> SUBSET Server]
+    /\ contact \in [Server -> Server \cup {Nil}]
     /\ readSeq \in 0..MaxReads
     /\ Cardinality(messages) <= MaxInFlight
 
-Init ==
+\* Quiet servers of the rejoin scenario: their leader's heartbeats keep
+\* reaching them, so their timers never fire while they hold its contact, their
+\* contact never lapses, they never restart, and a quiet leader keeps quorum
+\* contact. Without a Rejoiner no server is quiet.
+Quiet(s) == Rejoiner # Nil /\ s # Rejoiner
+
+\* The empty durable state of the whole group.
+EmptyInit ==
     /\ currentTerm = [s \in Server |-> 0]
     /\ votedFor = [s \in Server |-> Nil]
     /\ role = [s \in Server |-> Follower]
@@ -139,19 +161,46 @@ Init ==
     /\ nextIndex = [s \in Server |-> Cleared]
     /\ matchIndex = [s \in Server |-> Cleared]
     /\ pendingRead = [s \in Server |-> NoRead]
+    /\ preVotes = [s \in Server |-> {}]
+    /\ contact = [s \in Server |-> Nil]
     /\ messages = {}
     /\ readSeq = 0
     /\ committed = {}
     /\ applied = {}
     /\ reads = {}
 
+\* The rejoin scenario: a state EmptyInit reaches, where a leader of term 1
+\* committed its no-op on every member and each follower, the rejoiner
+\* included, last heard from it.
+RejoinLeader == CHOOSE l \in Server \ {Rejoiner} : TRUE
+RejoinTerm == 1
+RejoinInit ==
+    /\ currentTerm = [s \in Server |-> RejoinTerm]
+    /\ votedFor = [s \in Server |-> RejoinLeader]
+    /\ role = [s \in Server |-> IF s = RejoinLeader THEN Leader ELSE Follower]
+    /\ log = [s \in Server |-> <<RejoinTerm>>]
+    /\ snapIdx = [s \in Server |-> 0]
+    /\ commitIndex = [s \in Server |-> 1]
+    /\ votesGranted = [s \in Server |-> {}]
+    /\ nextIndex = [s \in Server |-> IF s = RejoinLeader THEN [p \in Server |-> IF p = s THEN 0 ELSE 2] ELSE Cleared]
+    /\ matchIndex = [s \in Server |-> IF s = RejoinLeader THEN [p \in Server |-> IF p = s THEN 0 ELSE 1] ELSE Cleared]
+    /\ pendingRead = [s \in Server |-> NoRead]
+    /\ preVotes = [s \in Server |-> {}]
+    /\ contact = [s \in Server |-> IF s = RejoinLeader THEN Nil ELSE RejoinLeader]
+    /\ messages = {}
+    /\ readSeq = 0
+    /\ committed = {<<1, RejoinTerm, RejoinTerm>>}
+    /\ applied = {<<1, RejoinTerm>>}
+    /\ reads = {}
+
+Init == IF Rejoiner = Nil THEN EmptyInit ELSE RejoinInit
+
 ----
 \* Local events.
 
-\* election::handle_timeout (any non-leader voter).
-Timeout(s) ==
-    /\ role[s] # Leader
-    /\ currentTerm[s] < MaxTerm
+\* election::begin_election: the real election in the next term, a vote for
+\* itself; RequestVote follows through SendRequestVote.
+BeginElection(s) ==
     /\ currentTerm' = [currentTerm EXCEPT ![s] = @ + 1]
     /\ votedFor' = [votedFor EXCEPT ![s] = s]
     /\ role' = [role EXCEPT ![s] = Candidate]
@@ -159,7 +208,44 @@ Timeout(s) ==
     /\ nextIndex' = [nextIndex EXCEPT ![s] = Cleared]
     /\ matchIndex' = [matchIndex EXCEPT ![s] = Cleared]
     /\ pendingRead' = [pendingRead EXCEPT ![s] = NoRead]
+    /\ preVotes' = [preVotes EXCEPT ![s] = {}]
+    /\ contact' = [contact EXCEPT ![s] = Nil]
+
+\* election::handle_timeout -> pre_vote::begin (any non-leader voter): a
+\* pre-vote round for the next term that changes neither term nor vote. With
+\* PreVote off it starts the real election at once, the pre-pre-vote code; then
+\* preVotes stays {} and contact stays Nil in every reachable state, so the
+\* model is exactly the earlier one.
+Timeout(s) ==
+    /\ role[s] # Leader
+    /\ ~Quiet(s) \/ contact[s] = Nil
+    /\ currentTerm[s] < MaxTerm
+    /\ IF ~PreVote
+       THEN BeginElection(s)
+       ELSE /\ role' = [role EXCEPT ![s] = Follower]
+            /\ votesGranted' = [votesGranted EXCEPT ![s] = {}]
+            /\ preVotes' = [preVotes EXCEPT ![s] = {s}]
+            /\ contact' = [contact EXCEPT ![s] = Nil]
+            /\ UNCHANGED <<currentTerm, votedFor, nextIndex, matchIndex, pendingRead>>
     /\ UNCHANGED <<logVars, messages, readSeq, ghostVars>>
+
+\* ReplicaEvent::LeaderContactLapsed: the minimum election timeout passes
+\* without leader messages before the follower's own timer fires.
+LapseContact(s) ==
+    /\ contact[s] # Nil
+    /\ PreVote
+    /\ ~Quiet(s)
+    /\ contact' = [contact EXCEPT ![s] = Nil]
+    /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex, pendingRead, preVotes,
+                   logVars, messages, readSeq, ghostVars>>
+
+\* PreVote effects of pre_vote::begin, for the term after the current one.
+SendPreVote(s, p) ==
+    /\ s \in preVotes[s]
+    /\ p # s
+    /\ Send([mtype |-> "PV", mterm |-> currentTerm[s] + 1, msource |-> s, mdest |-> p,
+             mlastIndex |-> LastIndex(s), mlastTerm |-> LastTerm(s)])
+    /\ UNCHANGED <<serverVars, logVars, readSeq, ghostVars>>
 
 \* RequestVote effects of handle_timeout; a candidate's log and term are
 \* stable while it remains candidate, so a later send carries the same fields.
@@ -206,7 +292,7 @@ ReadStart(s) ==
     /\ pendingRead' = [pendingRead EXCEPT ![s] =
            [id |-> readSeq + 1, term |-> currentTerm[s], required |-> commitIndex[s],
             acks |-> {s}, mustObserve |-> CommittedMax]]
-    /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex,
+    /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex, preVotes, contact,
                    logVars, messages, ghostVars>>
 
 SendReadProbe(s, p) ==
@@ -225,11 +311,14 @@ CreateSnapshot(s) ==
 \* Process restart: durable hard state, log, snapshot and commit survive
 \* (durable replay); every volatile field resets.
 Restart(s) ==
+    /\ ~Quiet(s)
     /\ role' = [role EXCEPT ![s] = Follower]
     /\ votesGranted' = [votesGranted EXCEPT ![s] = {}]
     /\ nextIndex' = [nextIndex EXCEPT ![s] = Cleared]
     /\ matchIndex' = [matchIndex EXCEPT ![s] = Cleared]
     /\ pendingRead' = [pendingRead EXCEPT ![s] = NoRead]
+    /\ preVotes' = [preVotes EXCEPT ![s] = {}]
+    /\ contact' = [contact EXCEPT ![s] = Nil]
     /\ UNCHANGED <<currentTerm, votedFor, logVars, messages, readSeq, ghostVars>>
 
 DropMessage(m) ==
@@ -248,6 +337,8 @@ Votes1(s, m) == IF Higher(s, m) THEN {} ELSE votesGranted[s]
 Next1(s, m) == IF Higher(s, m) THEN Cleared ELSE nextIndex[s]
 Match1(s, m) == IF Higher(s, m) THEN Cleared ELSE matchIndex[s]
 Read1(s, m) == IF Higher(s, m) THEN NoRead ELSE pendingRead[s]
+PreVotes1(s, m) == IF Higher(s, m) THEN {} ELSE preVotes[s]
+Contact1(s, m) == IF Higher(s, m) THEN Nil ELSE contact[s]
 
 \* Apply observe_higher_term only.
 ObserveOnly(s, m) ==
@@ -258,10 +349,13 @@ ObserveOnly(s, m) ==
     /\ nextIndex' = [nextIndex EXCEPT ![s] = Next1(s, m)]
     /\ matchIndex' = [matchIndex EXCEPT ![s] = Match1(s, m)]
     /\ pendingRead' = [pendingRead EXCEPT ![s] = Read1(s, m)]
+    /\ preVotes' = [preVotes EXCEPT ![s] = PreVotes1(s, m)]
+    /\ contact' = [contact EXCEPT ![s] = Contact1(s, m)]
 
 \* Higher-term observation followed by stepping down to follower in the
-\* message term with the given vote (non-leader volatile state is canonical).
-StepDownVoting(s, m, vote) ==
+\* message term with the given vote (non-leader volatile state is canonical),
+\* holding contact with `heard` (Nil after granting a vote) and no open round.
+StepDownVoting(s, m, vote, heard) ==
     /\ currentTerm' = [currentTerm EXCEPT ![s] = Term1(s, m)]
     /\ votedFor' = [votedFor EXCEPT ![s] = vote]
     /\ role' = [role EXCEPT ![s] = Follower]
@@ -269,8 +363,12 @@ StepDownVoting(s, m, vote) ==
     /\ nextIndex' = [nextIndex EXCEPT ![s] = Cleared]
     /\ matchIndex' = [matchIndex EXCEPT ![s] = Cleared]
     /\ pendingRead' = [pendingRead EXCEPT ![s] = NoRead]
+    /\ preVotes' = [preVotes EXCEPT ![s] = {}]
+    /\ contact' = [contact EXCEPT ![s] = heard]
 
-StepDown(s, m) == StepDownVoting(s, m, Voted1(s, m))
+\* Contact from the current-term leader that sent m
+\* (pre_vote::observe_leader_contact); none is tracked without pre-vote.
+StepDown(s, m) == StepDownVoting(s, m, Voted1(s, m), IF PreVote THEN m.msource ELSE Nil)
 
 UpToDate(s, m) ==
     \/ m.mlastTerm > LastTerm(s)
@@ -283,7 +381,7 @@ HandleRequestVote(s, m, keep) ==
                    /\ Voted1(s, m) \in {Nil, m.msource}
                    /\ Mutation = "vote-without-up-to-date" \/ UpToDate(s, m)
     IN /\ IF granted
-             THEN StepDownVoting(s, m, m.msource)
+             THEN StepDownVoting(s, m, m.msource, Nil)
              ELSE ObserveOnly(s, m)
        /\ messages' = Put(Base(m, keep), [mtype |-> "RVR", mterm |-> t, msource |-> s,
                                            mdest |-> m.msource, mgranted |-> granted])
@@ -309,9 +407,10 @@ HandleVoteResponse(s, m, keep) ==
                   /\ matchIndex' = [matchIndex EXCEPT ![s] = Cleared]
                   /\ pendingRead' = [pendingRead EXCEPT ![s] = NoRead]
                   /\ log' = [log EXCEPT ![s] = IF Len(@) < MaxLogLen THEN Append(@, t) ELSE @]
+                  /\ UNCHANGED <<preVotes, contact>>
              ELSE /\ votesGranted' = [votesGranted EXCEPT ![s] = votes]
                   /\ UNCHANGED <<currentTerm, votedFor, role, nextIndex, matchIndex,
-                                 pendingRead, log>>
+                                 pendingRead, preVotes, contact, log>>
        /\ UNCHANGED <<snapIdx, commitIndex, readSeq, committed, applied, reads>>
 
 \* Entry at index i of the receiver as merge_entries sees it (compacted
@@ -389,7 +488,7 @@ HandleAppendResponse(s, m, keep) ==
                  /\ committed' = committed \cup
                         {<<i, log[s][i], currentTerm[s]>> : i \in (commitIndex[s] + 1)..n}
                  /\ applied' = applied \cup {<<i, log[s][i]>> : i \in (commitIndex[s] + 1)..n}
-                 /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, pendingRead,
+                 /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, pendingRead, preVotes, contact,
                                 log, snapIdx, readSeq, reads>>
     ELSE
       LET localNext == nextIndex[s][src]
@@ -400,7 +499,7 @@ HandleAppendResponse(s, m, keep) ==
             THEN UNCHANGED <<serverVars, logVars, readSeq, ghostVars>>
             ELSE /\ nextIndex' = [nextIndex EXCEPT ![s][src] = retry]
                  /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, matchIndex,
-                                pendingRead, logVars, readSeq, ghostVars>>
+                                pendingRead, preVotes, contact, logVars, readSeq, ghostVars>>
 
 \* snapshot::handle_install
 HandleInstallSnapshot(s, m, keep) ==
@@ -440,7 +539,7 @@ HandleSnapshotResponse(s, m, keep) ==
           THEN ObserveOnly(s, m)
           ELSE /\ matchIndex' = [matchIndex EXCEPT ![s][src] = m.msnapIndex]
                /\ nextIndex' = [nextIndex EXCEPT ![s][src] = m.msnapIndex + 1]
-               /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, pendingRead>>
+               /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, pendingRead, preVotes, contact>>
        /\ UNCHANGED <<logVars, readSeq, ghostVars>>
 
 \* read::handle_probe. The required-index availability check is not modeled
@@ -472,14 +571,51 @@ HandleReadAck(s, m, keep) ==
                /\ reads' = reads \cup {[id |-> pending.id, leader |-> s, term |-> t,
                                         observed |-> pending.required,
                                         mustObserve |-> pending.mustObserve]}
-               /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex>>
+               /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex, preVotes, contact>>
           ELSE /\ pendingRead' = [pendingRead EXCEPT ![s].acks = acks]
-               /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex, reads>>
+               /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex, preVotes, contact,
+                              reads>>
        /\ UNCHANGED <<logVars, readSeq, committed, applied>>
+
+\* pre_vote::handle_request. Neither answer changes the voter: its term is not
+\* observed and nothing else moves. The voter refuses a term it could not vote
+\* in as RequestVote judges it: one below its own, or its own after a vote for
+\* another candidate. A follower refuses while it holds contact
+\* with a leader other than the asker; a leader refuses unless cut off from a
+\* quorum, which the model leaves open (no clock) except for the rejoin
+\* scenario's quiet leader, which holds quorum contact.
+HandlePreVote(s, m, keep) ==
+    \E cutOff \in (IF role[s] = Leader /\ ~Quiet(s) THEN BOOLEAN ELSE {FALSE}) :
+        LET fresh == \/ role[s] = Leader /\ ~cutOff
+                     \/ role[s] = Follower /\ contact[s] \notin {Nil, m.msource}
+            voteFree == /\ m.mterm >= currentTerm[s]
+                        /\ m.mterm = currentTerm[s] => votedFor[s] \in {Nil, m.msource}
+            granted == /\ voteFree
+                       /\ UpToDate(s, m)
+                       /\ Mutation = "pre-vote-without-stickiness" \/ ~fresh
+        IN /\ messages' = Put(Base(m, keep), [mtype |-> "PVR", mterm |-> m.mterm, msource |-> s,
+                                               mdest |-> m.msource, mgranted |-> granted])
+           /\ UNCHANGED <<serverVars, logVars, readSeq, ghostVars>>
+
+\* pre_vote::handle_response: a grant counts only toward the open round for
+\* that term; a quorum, the pre-candidate included, starts the real election.
+HandlePreVoteResponse(s, m, keep) ==
+    LET grants == preVotes[s] \cup {m.msource}
+    IN /\ messages' = Base(m, keep)
+       /\ IF preVotes[s] = {} \/ m.mterm # currentTerm[s] + 1 \/ ~m.mgranted
+             THEN UNCHANGED serverVars
+          ELSE IF Cardinality(grants) >= QuorumCount
+             THEN BeginElection(s)
+          ELSE /\ preVotes' = [preVotes EXCEPT ![s] = grants]
+               /\ UNCHANGED <<currentTerm, votedFor, role, votesGranted, nextIndex, matchIndex,
+                              pendingRead, contact>>
+       /\ UNCHANGED <<logVars, readSeq, ghostVars>>
 
 Receive(m, keep) ==
     LET s == m.mdest IN
-    CASE m.mtype = "RV"  -> HandleRequestVote(s, m, keep)
+    CASE m.mtype = "PV"  -> HandlePreVote(s, m, keep)
+      [] m.mtype = "PVR" -> HandlePreVoteResponse(s, m, keep)
+      [] m.mtype = "RV"  -> HandleRequestVote(s, m, keep)
       [] m.mtype = "RVR" -> HandleVoteResponse(s, m, keep)
       [] m.mtype = "AE"  -> HandleAppendEntries(s, m, keep)
       [] m.mtype = "AER" -> HandleAppendResponse(s, m, keep)
@@ -491,10 +627,11 @@ Receive(m, keep) ==
 ----
 Next ==
     \/ \E s \in Server :
-        \/ Timeout(s) \/ ClientRequest(s) \/ ReadStart(s)
+        \/ Timeout(s) \/ LapseContact(s) \/ ClientRequest(s) \/ ReadStart(s)
         \/ CreateSnapshot(s)
         \/ Restarts /\ Restart(s)
-        \/ \E p \in Server : SendRequestVote(s, p) \/ SendAppend(s, p) \/ SendReadProbe(s, p)
+        \/ \E p \in Server :
+            \/ SendPreVote(s, p) \/ SendRequestVote(s, p) \/ SendAppend(s, p) \/ SendReadProbe(s, p)
     \/ \E m \in messages :
         \/ DropMessage(m)
         \/ \E keep \in (IF Duplicates THEN BOOLEAN ELSE {FALSE}) : Receive(m, keep)
@@ -537,4 +674,18 @@ ReadIndexLinearizable ==
 \* Local durable structure (validate_replica_state).
 CommitWithinLog ==
     \A s \in Server : snapIdx[s] <= commitIndex[s] /\ commitIndex[s] <= Len(log[s])
+
+\* Leader stickiness (pre_vote::handle_request): in the rejoin scenario, where
+\* every quiet member keeps hearing a leader that holds quorum contact, the
+\* rejoiner restarts, times out and opens pre-vote rounds at will, yet no term
+\* rises. r[verify molten.consensus.raft_leader_stickiness]
+RejoinKeepsTerm ==
+    Rejoiner # Nil => \A s \in Server : currentTerm[s] <= RejoinTerm
+
+\* With PreVote off no pre-vote state ever moves, so the model's state graph is
+\* the one without pre-vote, and its safety results carry over to pre-vote by
+\* the projection argument in docs/raft-tla.md.
+PreVoteOffIsInert ==
+    ~PreVote => /\ \A s \in Server : preVotes[s] = {} /\ contact[s] = Nil
+                /\ \A m \in messages : m.mtype \notin {"PV", "PVR"}
 ====

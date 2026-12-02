@@ -19,6 +19,13 @@ pub(super) fn settle_holding(holds: &[&str]) -> super::Directive {
     super::Directive::Settle(holds.iter().map(|hold| (*hold).to_owned()).collect())
 }
 
+/// Every follower that still holds its leader contact loses it: the minimum election timeout
+/// passes without leader messages, though no follower's own election timer has fired. A failed or
+/// cut-off leader's followers need this before they grant another replica's pre-vote.
+pub(super) fn lapse_every_follower() -> super::Directive {
+    super::Directive::ChooseEvery("lapse:".to_owned())
+}
+
 /// Fire `node`'s election timer and settle: it leads the next view once recovery resumes it.
 pub(super) fn elect(node: usize) -> Vec<super::Directive> {
     vec![choose(&format!("timeout:node-{node}")), settle()]

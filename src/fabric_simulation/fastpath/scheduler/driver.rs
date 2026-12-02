@@ -19,6 +19,9 @@ pub enum Selection<'a> {
 pub enum Directive {
     /// The first eligible choice whose id contains the pattern; none is a script error.
     Choose(String),
+    /// Every eligible choice whose id contains the pattern, first eligible first, until none is
+    /// left; `lapse:` lapses the leader contact of every follower that still holds it.
+    ChooseEvery(String),
     /// Deliver frames and complete storage writes, first eligible first, until none is left
     /// that no held pattern matches; a pattern `a&b` matches an id containing both parts.
     Settle(Vec<String>),
@@ -170,6 +173,14 @@ impl Cursor {
                     return chosen.cloned().map(Some).ok_or_else(|| {
                         crate::error::Failure::invalid_harness(format!("script step {pattern} is not eligible"))
                     });
+                }
+                Directive::ChooseEvery(pattern) => {
+                    let chosen =
+                        candidates.iter().find(|candidate| candidate.choice.choice_id.contains(pattern.as_str()));
+                    match chosen {
+                        Some(candidate) => return Ok(Some(candidate.clone())),
+                        None => self.index = self.index.saturating_add(1),
+                    }
                 }
                 Directive::Settle(holds) => {
                     let settling = candidates.iter().find(|candidate| is_settling(&candidate.choice.choice_id, holds));

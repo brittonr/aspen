@@ -82,6 +82,19 @@ fn campaign(node: &Node) -> ReplicaEvent {
     }
 }
 
+/// Fire `candidate`'s election timer, which opens a pre-vote round without raising its term, and
+/// deliver its pre-vote to `granter` alone; `other` receives and drops its own. Return the grant,
+/// whose handling at `candidate` starts the real election.
+async fn pre_vote(candidate: &mut Node, granter: &mut Node, other: &mut Node) -> crate::error::Result<ReplicaEvent> {
+    let term = candidate.service.state().current_term;
+    let timeout = campaign(candidate);
+    let (round, pre_vote, _) = turn_to_two(candidate, timeout, granter, other).await?;
+    assert_eq!(round.next.role, ReplicaRole::Follower, "the timeout opens a pre-vote round");
+    assert_eq!(round.next.current_term, term, "a pre-vote round keeps the term");
+    let (_, grant) = turn_to_one(granter, pre_vote, candidate).await?;
+    Ok(grant)
+}
+
 fn log_identities(node: &Node) -> Vec<(u64, u64, String)> {
     let log = &node.service.state().log;
     log.iter().map(|entry| (entry.index, entry.term, entry.request_ref.clone())).collect()
@@ -110,10 +123,11 @@ async fn replicas_ignore_timers_queued_before_a_role_change_and_keep_serving() {
         .expect("the leader keeps serving");
     assert_eq!(node_a.service.state().commit_index, FIRST_REQUEST_INDEX);
 
-    // B campaigns at a higher term; A steps down and grants, and its queued heartbeat tick is benign.
-    let timeout_b = campaign(&node_b);
+    // B campaigns at a higher term once C, which never heard A, grants its pre-vote; A steps down
+    // and grants the real vote, and its queued heartbeat tick is benign.
+    let pre_vote_grant = pre_vote(&mut node_b, &mut node_c, &mut node_a).await.expect("C grants B's pre-vote");
     let (_, vote_request_a, _) =
-        turn_to_two(&mut node_b, timeout_b, &mut node_a, &mut node_c).await.expect("B campaigns");
+        turn_to_two(&mut node_b, pre_vote_grant, &mut node_a, &mut node_c).await.expect("B campaigns");
     let (stepped_down, grant) = turn_to_one(&mut node_a, vote_request_a, &mut node_b).await.expect("A votes");
     assert_eq!(stepped_down.next.role, ReplicaRole::Follower);
     let stepped_down = stepped_down.next;
@@ -191,9 +205,9 @@ async fn a_healed_old_leader_durably_truncates_its_uncommitted_suffix_for_the_co
     assert_eq!(node_a.service.state().log[2].request_ref, retried_ref);
 
     // B leads term 2 with C's vote, commits its own no-op with C, then the client's retry at index 2.
-    let timeout_b = campaign(&node_b);
+    let pre_vote_grant = pre_vote(&mut node_b, &mut node_c, &mut node_a).await.expect("C grants B's pre-vote");
     let (_, vote_request_a, vote_request_c) =
-        turn_to_two(&mut node_b, timeout_b, &mut node_a, &mut node_c).await.expect("B campaigns");
+        turn_to_two(&mut node_b, pre_vote_grant, &mut node_a, &mut node_c).await.expect("B campaigns");
     let (_, grant) = turn_to_one(&mut node_c, vote_request_c, &mut node_b).await.expect("C votes");
     // B's initial append to A, carrying only B's no-op, is lost.
     let (_, _lost_initial_a, initial_c) =

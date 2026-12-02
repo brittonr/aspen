@@ -3,7 +3,7 @@
 //! environment-scoped production-admission decision.
 
 // The fail-closed gates (admission, engine-epoch fencing, switchover, production admission) live
-// under `gate/`; the live engine's registration and the production policy and approval parsers
+// under `gate/`; the live engine's registration and the production policy parser
 // live under `production/`. Each module is mounted under a name its items do not repeat.
 #[path = "descriptor.rs"]
 mod catalog;
@@ -48,7 +48,6 @@ pub use intake::parse_consensus_engine_admission_receipt;
 pub use intake::resolve_control_registry_engine;
 pub use intake::resolve_control_registry_model_engine;
 pub use quintet::live_raft_five_voter_engine_descriptor;
-pub use sanction::parse_consensus_engine_operator_approval;
 pub use sanction::parse_consensus_engine_production_policy;
 pub use traits::ConsensusEngineProposal;
 pub use traits::ConsensusEngineRead;
@@ -65,7 +64,6 @@ pub use types::ConsensusEngineConformanceReceipt;
 pub use types::ConsensusEngineDescriptor;
 pub use types::ConsensusEngineEpochGateInput;
 pub use types::ConsensusEngineEpochGateReceipt;
-pub use types::ConsensusEngineOperatorApproval;
 pub use types::ConsensusEngineProductionAdmissionDecision;
 pub use types::ConsensusEngineProductionAdmissionInput;
 pub use types::ConsensusEngineProductionPolicy;
@@ -84,9 +82,8 @@ const CONSENSUS_ENGINE_RECEIPT_SCHEMA: &str = "molten.consensus.engine-receipt.v
 const CONSENSUS_ENGINE_SWITCHOVER_RECEIPT_SCHEMA: &str = "molten.consensus.engine-switchover-receipt.v1";
 const CONSENSUS_ENGINE_EPOCH_GATE_SCHEMA: &str = "molten.consensus.engine-epoch-gate.v1";
 const CONSENSUS_ENGINE_CONFORMANCE_RECEIPT_SCHEMA: &str = "molten.consensus.engine-conformance-receipt.v1";
-const CONSENSUS_ENGINE_PRODUCTION_POLICY_SCHEMA: &str = "molten.consensus.engine-production-policy.v1";
-const CONSENSUS_ENGINE_OPERATOR_APPROVAL_SCHEMA: &str = "molten.consensus.engine-operator-approval.v1";
-const CONSENSUS_ENGINE_PRODUCTION_DECISION_SCHEMA: &str = "molten.consensus.engine-production-admission-decision.v1";
+const CONSENSUS_ENGINE_PRODUCTION_POLICY_SCHEMA: &str = "molten.consensus.engine-production-policy.v2";
+const CONSENSUS_ENGINE_PRODUCTION_DECISION_SCHEMA: &str = "molten.consensus.engine-production-admission-decision.v2";
 
 const CONSENSUS_ENGINE_REGISTRY_FIELD_COUNT: u64 = 3;
 const CONSENSUS_ENGINE_DESCRIPTOR_FIELD_COUNT: u64 = 13;
@@ -96,7 +93,6 @@ const CONSENSUS_ENGINE_SWITCHOVER_FIELD_COUNT: u64 = 16;
 const CONSENSUS_ENGINE_EPOCH_GATE_FIELD_COUNT: u64 = 10;
 const CONSENSUS_ENGINE_CONFORMANCE_FIELD_COUNT: u64 = 11;
 const CONSENSUS_ENGINE_PRODUCTION_POLICY_FIELD_COUNT: u64 = 10;
-const CONSENSUS_ENGINE_OPERATOR_APPROVAL_FIELD_COUNT: u64 = 9;
 pub const DEFAULT_CONSENSUS_ENGINE_REGISTRY_LEN: usize = 4;
 
 /// The distributed evidence classes production admission requires of a live engine; an

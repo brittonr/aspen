@@ -1,12 +1,27 @@
 
+/// Fire `candidate`'s election timer and deliver its pre-vote to each of `granters`, whose grants
+/// complete a quorum: the step that starts the real election and sends its vote requests.
+pub(crate) fn campaign(candidate: &ReplicaState, granters: &[&ReplicaState]) -> ReplicaTransition {
+    let round = apply_replica_event(candidate, ReplicaEvent::ElectionTimeout {
+        timer_ref: candidate.active_election_timer_ref.clone(),
+    })
+    .expect("pre-vote round");
+    let mut step = round.clone();
+    for granter in granters {
+        let request = sent_envelope_to(&round, &granter.node_id);
+        let answer = apply_replica_event(granter, ReplicaEvent::Message { envelope: request }).expect("pre-vote");
+        let grant = sent_envelope_to(&answer, &candidate.node_id);
+        step = apply_replica_event(&step.next, ReplicaEvent::Message { envelope: grant }).expect("pre-vote grant");
+    }
+    assert_eq!(step.next.role, ReplicaRole::Candidate, "the pre-votes complete a quorum");
+    step
+}
+
 pub(super) fn elect_node_a() -> (ReplicaState, ReplicaState) {
     let group = active_group();
     let node_a = started_state(&group, NODE_A);
     let node_b = started_state(&group, NODE_B);
-    let election = apply_replica_event(&node_a, ReplicaEvent::ElectionTimeout {
-        timer_ref: node_a.active_election_timer_ref.clone(),
-    })
-    .expect("node A election");
+    let election = campaign(&node_a, &[&node_b]);
     let vote_request = sent_envelope_to(&election, NODE_B);
     let vote =
         apply_replica_event(&node_b, ReplicaEvent::Message { envelope: vote_request }).expect("node B vote response");

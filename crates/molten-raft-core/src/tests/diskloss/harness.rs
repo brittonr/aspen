@@ -134,6 +134,29 @@ impl Cohort {
         })
     }
 
+    /// Whether `node` granted any pre-vote since it last restarted.
+    pub(super) fn granted_a_pre_vote(&self, node: &str) -> bool {
+        self.planned.get(node).is_some_and(|effects| {
+            effects.iter().any(|effect| {
+                matches!(effect, ReplicaEffect::Send {
+                    envelope: ReplicaMessageEnvelope {
+                        message: Message::PreVoteResponse { granted: true, .. },
+                        ..
+                    }
+                })
+            })
+        })
+    }
+
+    /// `leader` stops, and every other member's shell reports that its leader contact lapsed, so
+    /// leader stickiness no longer holds the group to it.
+    pub(super) fn lose_leader(&mut self, leader: &str) {
+        self.stopped.insert(leader.to_owned());
+        for node in self.members().into_iter().filter(|node| *node != leader) {
+            self.apply(node, ReplicaEvent::LeaderContactLapsed);
+        }
+    }
+
     /// Whether `node` sent any acknowledgement (append, read or snapshot) since it last restarted.
     pub(super) fn acknowledged(&self, node: &str) -> bool {
         self.planned.get(node).is_some_and(|effects| {

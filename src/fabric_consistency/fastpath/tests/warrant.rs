@@ -29,15 +29,16 @@ fn denial() -> ProductionDecision {
     crate::fabric_consistency::raft::production_admission_decision().expect("production decision")
 }
 
-/// The shell's denial rewritten as an admission for `environment`: the decision an operator
-/// policy plus approval would produce, which nothing outside this test fabricates.
+/// The shell's denial rewritten as an admission for `environment`: the decision a committed
+/// policy produces on the startup source binding it names, which nothing outside this test
+/// fabricates.
 fn admitted_for(environment: &str) -> ProductionDecision {
     ProductionDecision {
         receipt_ref: SYNTHETIC_DECISION_REF.to_owned(),
         decision: molten_coordination_core::registry::ENGINE_DECISION_PASS.to_owned(),
         environment: environment.to_owned(),
         policy_ref: Some("blake3:synthetic-environment-policy".to_owned()),
-        approval_ref: Some("blake3:synthetic-operator-approval".to_owned()),
+        source_binding_ref: Some("blake3:synthetic-startup-source-binding".to_owned()),
         diagnostics: Vec::new(),
         ..denial()
     }

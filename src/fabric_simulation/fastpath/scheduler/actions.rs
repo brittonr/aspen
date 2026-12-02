@@ -20,11 +20,19 @@ impl super::cluster::FastPathWorld {
                 }
             }
             super::choices::Action::ElectionTimeout(node) => {
-                if !self.is_idle_and_leaderless() {
-                    self.budget.election_timeouts = self.budget.election_timeouts.saturating_sub(1);
-                }
-                let timer_ref = self.nodes[node].raft.active_election_timer_ref.clone();
-                self.raft_event(node, molten_raft_core::model::ReplicaEvent::ElectionTimeout { timer_ref });
+                self.spend_election_timeout();
+                self.fire_election_timer(node);
+                Ok(())
+            }
+            super::choices::Action::Depose(node) => {
+                self.spend_election_timeout();
+                self.cut_off_every_leader();
+                self.lapse_every_follower();
+                self.fire_election_timer(node);
+                self.complete_pre_vote_round(node)
+            }
+            super::choices::Action::LapseLeaderContact(node) => {
+                self.raft_event(node, molten_raft_core::model::ReplicaEvent::LeaderContactLapsed);
                 Ok(())
             }
             super::choices::Action::Heartbeat(node) => {
@@ -90,11 +98,83 @@ impl super::cluster::FastPathWorld {
             | super::choices::Action::Drop(_)
             | super::choices::Action::Duplicate(_)
             | super::choices::Action::ElectionTimeout(_)
+            | super::choices::Action::Depose(_)
+            | super::choices::Action::LapseLeaderContact(_)
             | super::choices::Action::Heartbeat(_)
             | super::choices::Action::Submit(_)
             | super::choices::Action::Persist(_)
             | super::choices::Action::Acknowledge(_)
             | super::choices::Action::Flush(_) => {}
+        }
+        Ok(())
+    }
+
+    /// A timer fired while something is in flight or someone leads spends the election budget.
+    fn spend_election_timeout(&mut self) {
+        if !self.is_idle_and_leaderless() {
+            self.budget.election_timeouts = self.budget.election_timeouts.saturating_sub(1);
+        }
+    }
+
+    fn fire_election_timer(&mut self, node: usize) {
+        let timer_ref = self.nodes[node].raft.active_election_timer_ref.clone();
+        self.raft_event(node, molten_raft_core::model::ReplicaEvent::ElectionTimeout { timer_ref });
+    }
+
+    /// Every active leader's heartbeat timer fires, through the kernel, until it has been cut off
+    /// from a quorum for one election timeout: no acknowledgement reaches it in that window. What
+    /// it sends meanwhile stays in flight, delayed past the window, for the scheduler to
+    /// deliver, drop or duplicate later.
+    fn cut_off_every_leader(&mut self) {
+        let leaders: Vec<usize> = (0..self.nodes.len())
+            .filter(|index| {
+                let node = &self.nodes[*index];
+                node.is_up && !node.is_draining && node.raft.role == molten_raft_core::model::ReplicaRole::Leader
+            })
+            .collect();
+        for leader in leaders {
+            let window = molten_raft_core::transition::acknowledgement_window(&self.nodes[leader].raft.profile);
+            for _ in 0..=window {
+                if crate::fabric_consistency::raft::is_cut_off_leader(&self.nodes[leader].raft) {
+                    break;
+                }
+                self.raft_event(leader, molten_raft_core::model::ReplicaEvent::HeartbeatTimeout);
+            }
+        }
+    }
+
+    /// Every active follower that still holds its leader contact loses it.
+    fn lapse_every_follower(&mut self) {
+        let holding: Vec<usize> = (0..self.nodes.len())
+            .filter(|index| {
+                let node = &self.nodes[*index];
+                let is_follower = node.raft.role != molten_raft_core::model::ReplicaRole::Leader;
+                node.is_up && !node.is_draining && is_follower && node.raft.is_leader_contact_fresh
+            })
+            .collect();
+        for follower in holding {
+            self.raft_event(follower, molten_raft_core::model::ReplicaEvent::LeaderContactLapsed);
+        }
+    }
+
+    /// The leader stays silent while `node`'s pre-vote round runs: every pre-vote `node` sent and
+    /// then every answer to it arrive, unless the partition holds them back. A quorum of grants
+    /// starts the real election, whose votes are delivered like any other frames.
+    fn complete_pre_vote_round(&mut self, node: usize) -> crate::error::Result<()> {
+        self.deliver_every(|frame| frame.from == node && is_pre_vote(frame))?;
+        self.deliver_every(|frame| frame.to == node && is_pre_vote_answer(frame))
+    }
+
+    /// Deliver every frame in flight that `selects` picks and the partition does not hold back.
+    fn deliver_every(&mut self, selects: impl Fn(&super::wire::Frame) -> bool) -> crate::error::Result<()> {
+        let ids: Vec<u64> = self
+            .frames
+            .iter()
+            .filter(|(_, frame)| selects(frame) && !self.is_partitioned(frame))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            self.deliver(id)?;
         }
         Ok(())
     }
@@ -150,4 +230,14 @@ impl super::cluster::FastPathWorld {
         self.after_raft_step(node);
         Ok(())
     }
+}
+
+fn is_pre_vote(frame: &super::wire::Frame) -> bool {
+    matches!(&frame.payload, super::wire::Payload::Raft(envelope)
+        if matches!(envelope.message, molten_raft_core::model::Message::PreVote { .. }))
+}
+
+fn is_pre_vote_answer(frame: &super::wire::Frame) -> bool {
+    matches!(&frame.payload, super::wire::Payload::Raft(envelope)
+        if matches!(envelope.message, molten_raft_core::model::Message::PreVoteResponse { .. }))
 }

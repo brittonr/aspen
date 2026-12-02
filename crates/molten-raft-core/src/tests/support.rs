@@ -1,10 +1,14 @@
 //! Fixtures for driving the kernel directly: a deterministic test identity port, started three- and
 //! five-voter groups, and the elections and commits most tests start from.
 
+pub use elections::*;
+
 use crate::model::*;
 pub use crate::transition::StaleTimerEvent;
 pub use crate::transition::is_snapshot_due;
 pub use crate::transition::stale_timer_event;
+
+mod elections;
 
 const SERVICE_GENERATION: u64 = 1;
 const CONFIG_EPOCH: u64 = 1;
@@ -229,25 +233,6 @@ pub fn sent_envelope_to(transition: &ReplicaTransition, recipient: &str) -> Repl
             _ => None,
         })
         .expect("sent Raft envelope")
-}
-
-pub fn elect_node_a() -> (ReplicaState, ReplicaState) {
-    let node_a = started_state(NODE_A);
-    let node_b = started_state(NODE_B);
-    let election = apply_replica_event(&node_a, ReplicaEvent::ElectionTimeout {
-        timer_ref: node_a.active_election_timer_ref.clone(),
-    })
-    .expect("node A election");
-    let vote_request = sent_envelope_to(&election, NODE_B);
-    let vote =
-        apply_replica_event(&node_b, ReplicaEvent::Message { envelope: vote_request }).expect("node B vote response");
-    let vote_response = sent_envelope_to(&vote, NODE_A);
-    let leader = apply_replica_event(&election.next, ReplicaEvent::Message {
-        envelope: vote_response,
-    })
-    .expect("node A leadership");
-    assert_eq!(leader.next.role, ReplicaRole::Leader);
-    (leader.next, vote.next)
 }
 
 /// Commit the leader's election no-op through `follower`, as the leader's first heartbeat round

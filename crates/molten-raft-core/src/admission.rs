@@ -176,6 +176,8 @@ pub fn initial_state(
         match_index: alloc::collections::BTreeMap::new(),
         quorum_confirmed_term: None,
         quorum_contact: None,
+        is_leader_contact_fresh: false,
+        pre_vote: None,
     })
 }
 

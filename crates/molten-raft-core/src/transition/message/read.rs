@@ -33,6 +33,7 @@ pub(super) fn handle_probe(transition: &mut MessagePlan<'_>, input: ProbeInput) 
     transition.next.role = ReplicaRole::Follower;
     transition.next.leader_id = Some(input.leader_id);
     transition.next.pending_reads.clear();
+    election::poll::observe_leader_contact(&mut transition.next);
     transition
         .effects
         .push(support::send_effect(&transition.next, input.from, Message::ReadAcknowledgement {

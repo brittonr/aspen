@@ -14,10 +14,15 @@ r[impl molten.consensus.production_raft_formal_model]
 
 ## What is modeled
 
-The model starts from the **empty durable state** of the fixed three-voter
-group (`STATIC_VOTER_COUNT`, `STATIC_QUORUM_COUNT = 2`): term 0, no vote, empty
-logs, nobody leading. Nothing about leaders, logs or commitment is assumed in
-`Init`; every safety property below is a checked invariant.
+The general configurations start from the **empty durable state** (`EmptyInit`)
+of a fixed static group, three voters (`STATIC_VOTER_COUNT`,
+`STATIC_QUORUM_COUNT = 2`) or, in `AspenRaftFive*.cfg`, five (quorum 3): term
+0, no vote, empty logs, nobody leading. Nothing about leaders, logs or
+commitment is assumed there; every safety property below is a checked
+invariant. The rejoin configurations (`Rejoiner` set) instead start from
+`RejoinInit`, a state `EmptyInit` reaches: a leader of term 1 that committed its
+no-op on every member, each follower, the rejoiner included, holding its
+contact.
 
 | Rust transition | Model action | Notes |
 | --- | --- | --- |
@@ -34,6 +39,10 @@ logs, nobody leading. Nothing about leaders, logs or commitment is assumed in
 | `read::handle_probe`, `handle_acknowledgement` | `HandleReadProbe`, `HandleReadAck` | Follower acknowledges in its term; the read completes `Current` at `required_index` after a same-term quorum. |
 | `observe_higher_term` | every receipt | A higher term resets role, vote, leader and pending reads before dispatch. |
 | durable replay (`live_process` restart) | `Restart` | Term, vote, log, snapshot and commit survive; every volatile field resets. |
+| `election::handle_timeout` → `poll::begin` (`PreVote = TRUE`) | `Timeout`, `SendPreVote` | The timeout opens a pre-vote round for the next term (`preVotes`), as a follower with no contact; term and vote unchanged. With `PreVote = FALSE` `Timeout` is the earlier election start. r[impl molten.consensus.raft_pre_vote] |
+| `poll::handle_request` | `HandlePreVote` | Refuses a term the voter could not vote in, as `HandleRequestVote` judges it: one below its `currentTerm`, or its `currentTerm` with `votedFor` another candidate. Otherwise grants on an up-to-date log unless the voter holds a fresh leader: a follower whose `contact` is another server, or a leader with quorum contact (outside the rejoin scenario the model has no clock and lets a leader be cut off or not). Changes no state. |
+| `poll::handle_response`, `election::begin_campaign` | `HandlePreVoteResponse`, `BeginElection` | Counts a grant toward the open round of that term; a quorum, self included, starts the real election. The model counts grants by round term, a superset of the code's round-ref check. |
+| `poll::observe_leader_contact`, `ReplicaEvent::LeaderContactLapsed` | `StepDown` (sets `contact`), `LapseContact` | Current-term `AppendEntries`, `InstallSnapshot` and `ReadProbe` set contact; timeouts, term changes, granted votes, restarts and lapses clear it. r[impl molten.consensus.raft_leader_stickiness] |
 
 The network is a set of messages that may be **lost** (`DropMessage`),
 **delayed** across any number of local steps, **duplicated** (`Duplicates`),
@@ -50,14 +59,21 @@ only be dropped).
 | `LeaderCompleteness` | Every entry committed in a term no later than a leader's term is in that leader's log at the same index (history-based ghost `committed`). |
 | `StateMachineSafety` | No two state machines (across servers, restarts, snapshot restores and time) are handed different entries at one index (ghost `applied`). |
 | `ReadIndexLinearizable` | A completed ReadIndex read observes every index committed anywhere before the read started. |
+| `RejoinKeepsTerm` | In the rejoin scenario (a `Rejoiner`), no server's term rises above the held leader's term 1. |
+| `PreVoteOffIsInert` | With `PreVote = FALSE`, no pre-vote round, contact or pre-vote message ever exists. |
 | `CommitWithinLog`, `TypeOK` | Structural (`validate_replica_state`). |
 
 ## Configurations and seeded bugs
 
 Each mutant removes exactly **one** guard of the Rust transition function
 (`Mutation` constant) or the quorum size, at the **same bounds** as a baseline
-that passes exhaustively, so a passing baseline is not vacuous. All configs use
-three servers, one entry per message and symmetry reduction over servers.
+that passes exhaustively, so a passing baseline is not vacuous. Every config
+allows one entry per message. The general configs (`Rejoiner = Nil`) use three
+servers, or five in `AspenRaftFive*.cfg`, with symmetry reduction over servers
+and start from `EmptyInit`. The rejoin configs (`AspenRaftPreVoteRejoin*.cfg`,
+`AspenRaftRejoinWithout*.cfg`) use three voters, or five in
+`AspenRaftPreVoteRejoinFive.cfg`, with no symmetry (the rejoiner is a
+distinguished server) and start from `RejoinInit`.
 
 | Config | Bounds | Expected |
 | --- | --- | --- |
@@ -70,6 +86,15 @@ three servers, one entry per message and symmetry reduction over servers.
 | `AspenRaftReadWithoutCurrentCommit.cfg` | as above; read without `is_commit_index_current` | `ReadIndexLinearizable` violated |
 | `AspenRaftMinorityQuorum.cfg` | as above; `STATIC_QUORUM_COUNT = 1` | `ElectionSafety` violated |
 | `AspenRaftReordering.cfg` | 2 terms, log length 1, **2** in flight, 1 read, restarts, duplicates | pass (exhaustive) |
+| `AspenRaftPreVote.cfg` | pre-vote on, 3 terms, log length 1, 1 in flight, restarts, duplicates | pass (exhaustive) |
+| `AspenRaftPreVoteRejoin.cfg` | rejoin scenario, 3 voters (s3 rejoins), 3 terms, log length 2, 2 in flight, restarts, duplicates, no symmetry | pass (exhaustive) |
+| `AspenRaftPreVoteRejoinFive.cfg` | rejoin scenario, 5 voters (s5 rejoins), 2 terms, log length 1, 1 in flight, restarts, no duplicates, no symmetry | pass (exhaustive) |
+| `AspenRaftRejoinWithoutStickiness.cfg` | as the 3-voter rejoin; pre-votes granted on the log alone | `RejoinKeepsTerm` violated |
+| `AspenRaftRejoinWithoutPreVote.cfg` | as the 3-voter rejoin with `PreVote = FALSE` (the code before this change) | `RejoinKeepsTerm` violated |
+
+Every configuration above the pre-vote rows sets `PreVote = FALSE` and checks
+`PreVoteOffIsInert`, at the bounds it had before pre-vote; the next section
+explains why its result covers the code with pre-vote.
 
 `RaftReadIndexWindow.tla` is the frozen trace-mapping observation window used
 by the live-trace diagnostic ([`r[molten.testing.live_raft_trace.model]`](../.cairn/specs/live-raft-read-trace/spec.md));
@@ -102,6 +127,42 @@ writes at a cut-off leader before it proposes them. The contact record
 the reliability host's same check) reads it, and it changes no message, so
 neither model needs a new variable or action for it. There is no CheckQuorum
 step-down; a cut-off leader keeps its role and term.
+
+### Pre-vote and the earlier results
+
+Pre-vote and leader stickiness only restrict when a server may become a
+candidate; their messages change no term, vote or log. In `AspenRaft.tla` every
+behaviour with `PreVote = TRUE` therefore projects, by forgetting `preVotes`,
+`contact` and the `PV`/`PVR` messages, onto a behaviour with `PreVote = FALSE`:
+
+- `HandlePreVote`, `LapseContact` and `SendPreVote` change none of the other
+  variables except `messages`, and only by `PV`/`PVR` messages, so they project
+  to stutters. A pre-vote message taking network capacity can only disable
+  another send, which removes behaviours.
+- A `Timeout` that opens a round changes nothing else at a follower. At a
+  candidate it also makes it a follower with no votes, exactly `Restart`'s
+  effect on a candidate (its leader state and pending read are already clear),
+  so it projects to `Restart` in the configurations with restarts. In
+  `AspenRaftFive.cfg` (no restarts) a candidate that gives up its candidacy has
+  no counterpart, so its result covers the pre-vote behaviours in which no
+  candidate times out again before its election ends.
+- `HandlePreVoteResponse` either stutters (outside the projection) or runs
+  `BeginElection`, which is the earlier `Timeout`, with the same `role # Leader`
+  and `MaxTerm` guards.
+- The rejoin scenario's quiet guards only disable actions, and setting or
+  clearing `contact` in `StepDown`, `ObserveOnly` and `Restart` touches no
+  other variable.
+
+The projection was checked by reading every action of the model, not
+mechanically. The safety invariants read none of the pre-vote variables, so
+every safety result at `PreVote = FALSE` holds for the projected pre-vote
+behaviours at the same bounds. `PreVoteOffIsInert` checks the other direction
+mechanically: with `PreVote = FALSE` the pre-vote state never moves, so those
+runs explore exactly the earlier state graph (the same state counts as before
+this change). Running the general configurations with pre-vote on would only
+re-explore the projected behaviours through a larger graph. `AspenRaftPreVote.cfg`
+still checks the safety invariants with pre-vote on from the empty state, and
+the rejoin configurations carry the pre-vote-specific property.
 
 ## Running
 
@@ -137,6 +198,33 @@ total):
 | `AspenRaftMinorityQuorum.cfg` | 1 | 3,841 | 970 | `ElectionSafety`, 9-state trace |
 | `AspenRaftReordering.cfg` | all cores | 64,014,912 | 6,085,625 | pass, empty queue, depth 42 (197 s) |
 | `RaftReadIndexWindow.cfg` | all cores | 81 | 69 | pass, empty queue |
+
+Observed on 2026-12-02 with pre-vote in the model (`add-raft-pre-vote`), by
+`anix build -L .#checks.x86_64-linux.production-raft-model` on leviathan (TLC
+2.19, 256 workers for baselines). Every earlier configuration runs with
+`PreVote = FALSE` and reaches exactly the distinct-state counts above, and each
+mutant fails the same invariant with the same trace length; generated counts
+differ from the 2026-11-26 run (for example 13,434,718 for `AspenRaft.cfg`,
+4,701 for `AspenRaftMinorityQuorum.cfg`). `AspenRaftFive.cfg`: 37,998,235
+generated, 6,174,615 distinct, pass (273 s); `AspenRaftFiveMinorityQuorum.cfg`:
+`ElectionSafety`, 9-state trace. The pre-vote runs, re-checked after
+`HandlePreVote` gained the vote-eligibility guard (refuse a term below the
+voter's, or its own term after a vote for another candidate), which shrinks
+only `AspenRaftPreVote.cfg` (from 13,346,744 generated and 1,243,778 distinct,
+depth 52); the rejoin runs reach the same counts:
+
+| Run | Workers | Generated | Distinct | Verdict |
+| --- | --- | --- | --- | --- |
+| `AspenRaftPreVote.cfg` | 256 | 12,776,876 | 1,188,555 | pass, empty queue, depth 55 (26 s) |
+| `AspenRaftPreVoteRejoin.cfg` | 256 | 1,545,869 | 144,672 | pass, empty queue, depth 25 (10 s) |
+| `AspenRaftPreVoteRejoinFive.cfg` | 256 | 10,641 | 1,376 | pass, empty queue, depth 12 (3 s) |
+| `AspenRaftRejoinWithoutStickiness.cfg` | 1 | 1,629 | 456 | `RejoinKeepsTerm`, 5-state trace |
+| `AspenRaftRejoinWithoutPreVote.cfg` | 1 | 7 | 7 | `RejoinKeepsTerm`, 2-state trace |
+
+The five-voter rejoin run first used the three-voter bounds (3 terms, log
+length 2, 2 in flight, duplicates); it had not finished after 25 minutes
+(24.3 million distinct states, 7 million queued), so it uses the smaller bounds
+listed above.
 
 Mutant counts are the prefix explored up to the first violation. The
 previous-term mutant needs all four terms: two competing leaders each append
@@ -228,7 +316,8 @@ each run in a scratch copy of `verification/tla`
   Iroh transport, timers or the application are out of scope. The live-trace
   diagnostic is the separate route to implementation conformance.
 - **Bounded.** Small terms, logs, reads and network capacity; symmetry over
-  servers. A larger instance can contain counterexamples these bounds miss.
+  servers in the general configs. A larger instance can contain counterexamples
+  these bounds miss.
 - **Abstractions.** Entries are identified by term (commands, request refs and
   the duplicate window are not modeled); one pending read per leader; snapshots
   carry the compacted log prefix as a ghost; persistence is atomic and

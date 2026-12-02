@@ -14,7 +14,6 @@ pub struct EnvironmentDeclaration {
     pub implementation_id: String,
     pub voters: usize,
     pub hosts: Vec<DeclaredHost>,
-    pub approval_window_seconds: u64,
     #[serde(skip)]
     pub declaration_ref: String,
 }

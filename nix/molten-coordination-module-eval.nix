@@ -25,7 +25,6 @@ let
     environment = "onix-home-lan-3vm-v1";
     policyFile = "/etc/molten/policy.preserves";
     environmentFile = "/etc/molten/environment.json";
-    approvalFile = "/etc/molten/approval.json";
   };
   configure =
     nodeSupplied: supplied:
@@ -76,11 +75,12 @@ in
 assert evaluates { } { };
 assert evaluates { } { productionAdmission = selected; };
 assert evaluates { package = moltenPkg // { outputName = "out"; }; } { };
-# Partial production-admission selections, a missing input, a seed given as a Nix path literal (which
-# would enter the store), persistent key copies, a second package, a build attestation selected as the
-# node package, and a disabled node are refused.
+# Partial production-admission selections, a removed approval input, a missing input, a seed given as
+# a Nix path literal (which would enter the store), persistent key copies, a second package, a build
+# attestation selected as the node package, and a disabled node are refused.
 assert !evaluates { } { productionAdmission.environment = selected.environment; };
-assert !evaluates { } { productionAdmission = builtins.removeAttrs selected [ "approvalFile" ]; };
+assert !evaluates { } { productionAdmission = builtins.removeAttrs selected [ "environmentFile" ]; };
+assert !evaluates { } { productionAdmission = selected // { approvalFile = "/etc/molten/approval.json"; }; };
 assert !evaluates { } { cohortFile = null; };
 assert !evaluates { } { operatorKeyFile = null; };
 assert !evaluates { } { probeKeyFile = ./molten-coordination-module-eval.nix; };

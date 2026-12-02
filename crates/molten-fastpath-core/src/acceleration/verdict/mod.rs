@@ -9,8 +9,8 @@
 //! a typed [`ProductionIssue`]. Composite admission has no source for evidence, benchmark
 //! verdicts, or approvals, so every production selection it sees still denies.
 //!
-//! [`OperatorApprovalReceipt`] mirrors `molten_coordination_core`'s
-//! `ConsensusEngineOperatorApproval`; the shell owns its canonical Preserves value and ref.
+//! [`OperatorApprovalReceipt`] is the acceleration's own operator approval (decision H3); the shell
+//! owns its canonical Preserves value and ref.
 
 mod checks;
 mod intake;

@@ -65,6 +65,12 @@ fn raft_descriptor(message: &molten_raft_core::model::Message) -> String {
         molten_raft_core::model::Message::VoteResponse { term, granted, .. } => {
             format!("raft-vote-reply:t{term}:{granted}")
         }
+        molten_raft_core::model::Message::PreVote {
+            term, last_log_index, ..
+        } => format!("raft-pre-vote:t{term}:i{last_log_index}"),
+        molten_raft_core::model::Message::PreVoteResponse { term, granted, .. } => {
+            format!("raft-pre-vote-reply:t{term}:{granted}")
+        }
         molten_raft_core::model::Message::AppendEntries {
             term,
             prev_log_index,

@@ -78,15 +78,39 @@ fn follower_without_a_current_leader_denies_before_any_effect() {
     assert_eq!(route("node-c"), ENDPOINTS[2].parse().expect("endpoint"));
 }
 
+/// How long the peer that drops its connection waits for the forward to connect: ten times the
+/// forward's own 1 s deadline.
+const ACCEPT_BOUND: std::time::Duration = std::time::Duration::from_secs(10);
+const ACCEPT_POLL: std::time::Duration = std::time::Duration::from_millis(5);
+
+/// Accept one connection on `listener` and drop it at once; `false` when none arrived within
+/// `ACCEPT_BOUND`, so a forward that never connects fails the test instead of hanging it.
+fn accept_and_drop(listener: &std::net::TcpListener) -> std::io::Result<bool> {
+    listener.set_nonblocking(true)?;
+    let deadline = std::time::Instant::now() + ACCEPT_BOUND;
+    while std::time::Instant::now() < deadline {
+        match listener.accept() {
+            Ok(_connection) => return Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(ACCEPT_POLL),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(false)
+}
+
 // r[verify molten.consensus.reliability_pre_effect_routing]
+// r[verify molten.testing.claimed_loopback_addresses]
 #[test]
 fn a_forward_whose_connection_never_opened_is_denied_and_a_lost_one_stays_uncertain() {
-    let closed = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
-    let unreachable = closed.local_addr().expect("address");
-    drop(closed);
+    // A claimed port with a bound socket that never listens: no other socket can take it, so every
+    // connection to it is refused for the whole test.
+    let closed = crate::test_loopback::closed_address(std::net::Ipv4Addr::LOCALHOST).expect("closed address");
+    let unreachable = closed.address;
+    let refused = std::net::TcpStream::connect(unreachable).expect_err("nothing listens");
+    assert_eq!(refused.kind(), std::io::ErrorKind::ConnectionRefused, "{refused}");
     let dropping = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let lost = dropping.local_addr().expect("address");
-    let server = std::thread::spawn(move || drop(dropping.accept().expect("accept")));
+    let server = std::thread::spawn(move || accept_and_drop(&dropping));
     let read = |target: std::net::SocketAddr| {
         let mut forwarded = request(
             super::super::super::protocol::Phase::Invoke,
@@ -101,7 +125,8 @@ fn a_forward_whose_connection_never_opened_is_denied_and_a_lost_one_stays_uncert
     assert!(super::super::super::protocol::is_routing_denial(&denied), "{denied:?}");
     assert_eq!(denied.diagnostic.as_deref(), Some(super::super::super::protocol::LEADER_UNREACHABLE));
     let uncertain = read(lost);
-    server.join().expect("server");
+    let has_connected = server.join().expect("server thread").expect("accept");
+    assert!(has_connected, "the forward never connected to the lost peer within {ACCEPT_BOUND:?}: {uncertain:?}");
     assert_eq!(uncertain.outcome, super::super::super::protocol::Outcome::Info, "{uncertain:?}");
     assert!(!uncertain.pre_effect_denial);
 }

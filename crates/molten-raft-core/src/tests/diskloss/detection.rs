@@ -52,6 +52,7 @@ fn a_leader_detects_a_voter_restored_without_an_acknowledged_entry_and_it_rebuil
         cohort.timeout(lacking[0]);
         cohort.settle();
         assert!(!cohort.granted_a_vote(WIPED), "{voters:?}: a detected member refuses every candidate");
+        assert!(!cohort.granted_a_pre_vote(WIPED), "{voters:?}: and every pre-candidate");
     }
 }
 
@@ -68,7 +69,12 @@ fn a_member_holding_the_acknowledged_entry_ignores_the_notice() {
         assert_eq!(held.next, healthy, "{voters:?}: a healthy member is never moved into a rebuild");
 
         let older = leader.current_term;
+        // A pre-vote round raises no term: the member reaches a newer one by winning an election
+        // once the old leader is gone.
+        cohort.lose_leader(LEADER);
         cohort.timeout(WIPED);
+        cohort.settle();
+        assert!(cohort.node(WIPED).current_term > older, "{voters:?}: the member moved past the notice's term");
         let stale = cohort.apply(WIPED, notice(&leader, WIPED, older, FIRST_PROPOSAL_INDEX + 1, older));
         assert!(matches!(stale.next.rejoin, ReplicaRejoin::Voter), "{voters:?}: a notice of an older term is stale");
         assert!(stale.effects.is_empty());

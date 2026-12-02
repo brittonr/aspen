@@ -202,6 +202,8 @@ pub(super) fn handle_stop(state: &ReplicaState) -> crate::denial::Result<Replica
     next.pending_reads.clear();
     next.quorum_confirmed_term = None;
     next.quorum_contact = None;
+    next.is_leader_contact_fresh = false;
+    next.pre_vote = None;
     finish(next, vec![ReplicaEffect::LifecycleChanged {
         lifecycle: ReplicaLifecycle::Stopped,
     }])

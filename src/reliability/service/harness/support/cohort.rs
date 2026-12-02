@@ -72,7 +72,7 @@ pub(super) struct Material {
     pub workload: crate::live_reliability::profile::Register,
     pub nodes: Vec<NodeMaterial>,
     /// The claims on every node's ports; whoever runs the hosts holds them until the hosts stop.
-    pub ports: super::ports::Claims,
+    pub ports: crate::test_loopback::PortClaims,
 }
 
 pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::error::Result<Material> {
@@ -108,7 +108,7 @@ fn node_material(
     tuning: Tuning,
 ) -> crate::error::Result<NodeMaterial> {
     let mut configuration = output.configurations.remove(node_id).ok_or_else(|| invalid("missing configuration"))?;
-    configuration.time.tick_ms = tuning.tick_ms;
+    super::super::recipe::node::retick(&mut configuration, tuning.tick_ms);
     if let Some(records) = tuning.max_log_records {
         super::super::recipe::node::rebind_durable_log_records(&mut configuration, records)?;
     }

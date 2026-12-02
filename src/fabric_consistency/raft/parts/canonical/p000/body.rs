@@ -65,6 +65,7 @@ pub fn parse_replica_message(bytes: &[u8]) -> crate::error::Result<ReplicaMessag
 fn message_value(message: &Message) -> crate::error::Result<preserves::IOValue> {
     match message {
         message @ (Message::RequestVote { .. } | Message::VoteResponse { .. }) => vote_message_value(message),
+        message @ (Message::PreVote { .. } | Message::PreVoteResponse { .. }) => pre_vote_message_value(message),
         message @ (Message::AppendEntries { .. } | Message::AppendResponse { .. }) => {
             append_message_value(message)
         }
@@ -245,6 +246,9 @@ pub(super) fn entry_value(entry: &ReplicatedEntry) -> preserves::IOValue {
 
 fn parse_message(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Message> {
     if let Some(message) = parse_recovery_message(value)? {
+        return Ok(message);
+    }
+    if let Some(message) = parse_pre_vote_message(value)? {
         return Ok(message);
     }
     if let Some(fields) = value.collect_simple_record("request-vote", Some(REQUEST_VOTE_ARITY)) {

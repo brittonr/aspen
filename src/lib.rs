@@ -283,4 +283,9 @@ pub mod world_witness;
 #[cfg(test)]
 #[path = "test/support.rs"]
 pub(crate) mod test_support;
+// Loopback port claims for the library's tests: Linux abstract Unix sockets and the kernel's
+// ephemeral range. Mounted here, not in `test_support`, which the integration test crates share.
+#[cfg(all(test, target_os = "linux"))]
+#[path = "test/loopback.rs"]
+pub(crate) mod test_loopback;
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/parts/lib/p000/body.rs"));

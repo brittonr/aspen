@@ -22,13 +22,6 @@ fn deliver(state: &ReplicaState, envelope: ReplicaMessageEnvelope) -> crate::den
     apply_replica_event(state, ReplicaEvent::Message { envelope })
 }
 
-fn time_out(state: &ReplicaState) -> ReplicaTransition {
-    apply_replica_event(state, ReplicaEvent::ElectionTimeout {
-        timer_ref: state.active_election_timer_ref.clone(),
-    })
-    .expect("election timeout")
-}
-
 fn acknowledged_index(envelope: &ReplicaMessageEnvelope) -> u64 {
     match envelope.message {
         Message::AppendResponse {
@@ -69,12 +62,14 @@ fn a_success_from_an_earlier_term_is_ignored_after_the_leader_loses_and_regains_
     let replicated = deliver(&follower, sent_envelope_to(&proposal, NODE_B)).expect("earlier-term append");
     let earlier_success = sent_envelope_to(&replicated, NODE_A);
 
-    // Node C campaigns twice, so its second vote request carries a term above the leader's.
-    let challenger = time_out(&time_out(&started_state(NODE_C)).next);
+    // Node C campaigns twice with node B's pre-votes, so its second vote request carries a term
+    // above the leader's.
+    let granter = started_state(NODE_B);
+    let challenger = campaign(&campaign(&started_state(NODE_C), &[&granter]).next, &[&granter]);
     let stepped_down =
         deliver(&proposal.next, sent_envelope_to(&challenger, NODE_A)).expect("vote request above the leader term");
     assert_eq!(stepped_down.next.role, ReplicaRole::Follower);
-    let campaign = time_out(&stepped_down.next);
+    let campaign = campaign(&stepped_down.next, &[&challenger.next]);
     let vote = deliver(&challenger.next, sent_envelope_to(&campaign, NODE_C)).expect("node C votes");
     let returned = deliver(&campaign.next, sent_envelope_to(&vote, NODE_A)).expect("node A leads again").next;
     assert_eq!(returned.role, ReplicaRole::Leader);
@@ -91,7 +86,7 @@ fn a_follower_with_a_longer_stale_log_acknowledges_only_through_the_new_leaders_
     // Node A appends two entries it never replicates, then a new leader takes over without them.
     let (stale_leader, follower_b) = elect_node_a();
     let stale = propose(&propose(&stale_leader, "unreplicated-first").next, "unreplicated-second").next;
-    let campaign = time_out(&follower_b);
+    let campaign = campaign(&follower_b, &[&started_state(NODE_C)]);
     let vote = deliver(&started_state(NODE_C), sent_envelope_to(&campaign, NODE_C)).expect("node C votes");
     let leader = deliver(&campaign.next, sent_envelope_to(&vote, NODE_B)).expect("node B leads").next;
     let leader_last = leader.log.last().expect("leader no-op").index;

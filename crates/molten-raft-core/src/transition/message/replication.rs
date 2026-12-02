@@ -89,6 +89,7 @@ fn become_follower(transition: &mut MessagePlan<'_>, leader_id: String) {
     transition.next.pending_reads.clear();
     transition.next.quorum_confirmed_term = None;
     transition.next.quorum_contact = None;
+    election::poll::observe_leader_contact(&mut transition.next);
 }
 
 fn push_log_effects(transition: &mut MessagePlan<'_>, truncate_from: Option<u64>, appended: Vec<ReplicatedEntry>) {

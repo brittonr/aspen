@@ -97,11 +97,13 @@ impl ReplicaDurabilityEffects for DurabilityPort {
 #[derive(Debug, Default)]
 struct TransportPort {
     sent: usize,
+    envelopes: Vec<ReplicaMessageEnvelope>,
 }
 
 impl ReplicaTransportEffects for TransportPort {
     fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
         self.sent = self.sent.saturating_add(envelopes.len());
+        self.envelopes.extend(envelopes.iter().map(|envelope| (*envelope).clone()));
         let results: Vec<crate::error::Result<String>> =
             envelopes.iter().map(|_| Ok(test_ref("service-transport"))).collect();
         Box::pin(async move { results })
@@ -162,7 +164,7 @@ async fn scoped_executes_startup_and_current_timer_through_separate_ports() {
         ReplicaConfig {
             service_id: group.service_id.clone(),
             service_generation: group.service_generation,
-            supervision_ref: replica_profile.supervision_ref,
+            supervision_ref: replica_profile.supervision_ref.clone(),
         },
         control_sender,
     )
@@ -190,22 +192,67 @@ async fn scoped_executes_startup_and_current_timer_through_separate_ports() {
         .await
         .expect("bounded service turn");
     assert!(matches!(outcome, ReplicaExecutionOutcome::Applied(_)));
-    assert_eq!(service.state().role, ReplicaRole::Candidate);
+    // The timeout opens a pre-vote round: it asks both peers and re-arms the timer, raising no term.
+    assert!(service.state().pre_vote.is_some());
+    assert_eq!(service.state().role, ReplicaRole::Follower);
     assert_eq!(service.ports().transport.sent, EXPECTED_ELECTION_PORT_CALLS);
     assert_eq!(service.ports().time.election_timer_refs.len(), EXPECTED_ELECTION_PORT_CALLS);
     assert_eq!(service.ports().time.election_timer_refs.last(), Some(&service.state().active_election_timer_ref));
 
-    // A superseded timer still queued after the re-arm is a benign no-op, not a fatal denial.
-    let candidate = service.state().clone();
-    let stale = service
-        .handle_event(ReplicaEvent::ElectionTimeout {
-            timer_ref: initial_timer_ref,
-        })
-        .await;
+    // Node B's grant completes a quorum: the real election asks both peers and re-arms the timer.
+    let grant = pre_vote_grant(&host, &group, &replica_profile, &service.ports().transport.envelopes);
+    assert!(matches!(service.handle_event(grant).await, ReplicaExecutionOutcome::Applied(_)));
+    assert_eq!(service.state().role, ReplicaRole::Candidate);
+    assert_eq!(service.ports().transport.sent, EXPECTED_CAMPAIGN_SENDS);
+    assert_eq!(service.ports().time.election_timer_refs.len(), EXPECTED_CAMPAIGN_TIMER_ARMS);
+    assert_eq!(service.ports().time.election_timer_refs.last(), Some(&service.state().active_election_timer_ref));
+
+    assert_stale_timer_is_a_no_op(&mut service, initial_timer_ref).await;
+    assert_eq!(service.ports().transport.sent, EXPECTED_CAMPAIGN_SENDS);
+    assert_eq!(service.ports().time.election_timer_refs.len(), EXPECTED_CAMPAIGN_TIMER_ARMS);
+}
+
+/// A superseded timer still queued after the re-arm is a benign no-op, not a fatal denial.
+async fn assert_stale_timer_is_a_no_op<P: BoundLiveReplicaEffectPorts>(
+    service: &mut ScopedLiveReplica<P>,
+    timer_ref: String,
+) {
+    let before = service.state().clone();
+    let stale = service.handle_event(ReplicaEvent::ElectionTimeout { timer_ref }).await;
     assert!(matches!(&stale, ReplicaExecutionOutcome::Applied(executed) if executed.observations.is_empty()));
-    assert_eq!(service.state(), &candidate);
-    assert_eq!(service.ports().transport.sent, EXPECTED_ELECTION_PORT_CALLS);
-    assert_eq!(service.ports().time.election_timer_refs.len(), EXPECTED_ELECTION_PORT_CALLS);
+    assert_eq!(service.state(), &before);
+}
+
+/// Node B's grant of the pre-vote node A sent it, answered by node B's own started replica, as
+/// the message event that delivers it to node A.
+fn pre_vote_grant(
+    host: &crate::system_extension::Dispatcher<TestExecutor>,
+    group: &Group,
+    replica_profile: &ReplicaProfile,
+    sent: &[ReplicaMessageEnvelope],
+) -> ReplicaEvent {
+    let node_b =
+        plan_replica_start_for_host(host, group.clone(), NODE_B.to_string(), membership(group), replica_profile.clone())
+            .expect("node B start plan")
+            .state;
+    let pre_vote = sent
+        .iter()
+        .find(|envelope| envelope.to == NODE_B && matches!(envelope.message, Message::PreVote { .. }))
+        .expect("pre-vote sent to node B")
+        .clone();
+    let answer = apply_replica_event(&node_b, ReplicaEvent::Message { envelope: pre_vote }).expect("node B answer");
+    let grant = answer
+        .effects
+        .into_iter()
+        .find_map(|effect| {
+            let ReplicaEffect::Send { envelope } = effect else {
+                return None;
+            };
+            (envelope.to == NODE_A).then_some(envelope)
+        })
+        .expect("node B response");
+    assert!(matches!(grant.message, Message::PreVoteResponse { granted: true, .. }));
+    ReplicaEvent::Message { envelope: grant }
 }
 
 fn assert_substituted_identity_denied(runtime_identity: &ReplicaRuntimePortIdentity, plan: &ReplicaStartPlan) {

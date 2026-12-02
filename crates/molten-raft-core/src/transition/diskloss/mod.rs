@@ -23,8 +23,9 @@
 //!    holds every entry its lost acknowledgements helped commit, and it votes again, only in terms
 //!    above the floor.
 //!
-//! Vote requests reach a rebuilding member only through [`refuse_vote`], the one place a rebuild
-//! meets election handling. `verification/tla/AspenRaftDiskLoss.tla` checks this protocol, its
+//! Vote and pre-vote requests reach a rebuilding member only through [`refuse_vote`], the one place
+//! a rebuild meets election handling; its election timeout re-queries ([`retry`]) and never opens a
+//! pre-vote round. `verification/tla/AspenRaftDiskLoss.tla` checks this protocol, its
 //! deadlock freedom and its seeded mutants.
 // r[impl molten.consensus.disk_loss_rebuild]
 
@@ -63,6 +64,8 @@ fn enter(state: &mut ReplicaState, cause: RebuildCause, round_ref: String) {
     state.rejoin = ReplicaRejoin::Rebuilding(Rebuild::starting(cause, round_ref));
     state.role = ReplicaRole::Follower;
     state.leader_id = None;
+    state.is_leader_contact_fresh = false;
+    state.pre_vote = None;
     state.votes_received.clear();
     state.next_index.clear();
     state.match_index.clear();
@@ -87,8 +90,9 @@ fn floor(transition: &mut MessagePlan<'_>, from: String, message: Message) -> cr
     match message {
         message @ Message::RecoveryReport { .. } => fence::observe_report(transition, from, message),
         message @ Message::RecoveryQuery { .. } => fence::answer(transition, from, message),
-        message @ Message::RequestVote { .. } => refuse_vote(transition, from, message),
+        message @ (Message::RequestVote { .. } | Message::PreVote { .. }) => refuse_vote(transition, from, message),
         Message::VoteResponse { .. }
+        | Message::PreVoteResponse { .. }
         | Message::AppendEntries { .. }
         | Message::AppendResponse { .. }
         | Message::ReadProbe { .. }
@@ -114,9 +118,10 @@ fn fenced(
             Ok(())
         }
         message @ Message::RecoveryQuery { .. } => fence::answer(transition, from, message),
-        message @ Message::RequestVote { .. } => refuse_vote(transition, from, message),
+        message @ (Message::RequestVote { .. } | Message::PreVote { .. }) => refuse_vote(transition, from, message),
         Message::RecoveryReport { .. }
         | Message::VoteResponse { .. }
+        | Message::PreVoteResponse { .. }
         | Message::AppendResponse { .. }
         | Message::ReadAcknowledgement { .. }
         | Message::SnapshotResponse { .. }
@@ -124,8 +129,8 @@ fn fenced(
     }
 }
 
-/// A vote request at a rebuilding member gets the ordinary handler's refusal: it grants only as a
-/// voter. A pre-vote request belongs here too, and is refused the same way.
+/// A vote or pre-vote request at a rebuilding member gets the ordinary handler's refusal: each
+/// grants only as a voter (`election::handle_request_vote` and the pre-vote grant path both check).
 fn refuse_vote(transition: &mut MessagePlan<'_>, from: String, message: Message) -> crate::denial::Result<()> {
     super::message::dispatch(transition, from, message)
 }

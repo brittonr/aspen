@@ -18,8 +18,14 @@ fn is_resumed(state: &State) -> bool {
 
 impl super::cluster::Cluster {
     /// Campaign `leader` and wait until it leads a resumed view and every running follower
-    /// follows that term (and, with a live fast path, installed its view).
+    /// follows that term (and, with a live fast path, installed its view). No timer fires on its
+    /// own here, so the other running voters are first told that their minimum election timeout
+    /// passed without leader contact: they then grant `leader`'s pre-vote even while an earlier
+    /// leader still runs, as they would once its messages stopped reaching them in time.
     pub(super) fn elect(&mut self, leader: &'static str) -> State {
+        for voter in self.live().into_iter().filter(|node_id| *node_id != leader) {
+            self.apply(voter, &super::script::Command::Lapse);
+        }
         self.apply(leader, &super::script::Command::Campaign);
         let elected =
             self.wait(leader, "leading a resumed view", |state| state.role == ReplicaRole::Leader && is_resumed(state));

@@ -29,7 +29,7 @@ architecture and subsystem documents.
 These links are a starting map, not a replacement inventory of requirements.
 
 - **Authority and effects:** [nominal references](nominal-authority-references.md), [fabric port ownership](fabric-port-ownership.md), [node-state filesystem authority](node-state-filesystem-authority.md), and [effect profiles](effect-manifest-profiles.md).
-- **Deployment:** [NixOS service module](nixos-service-module.md).
+- **Deployment:** [NixOS service module](nixos-service-module.md) and [live Raft production admission across an upgrade](live-raft-production-admission.md).
 - **Execution:** [system extensions](system-extension-runtime.md), [native extension host](native-system-extension-host.md), [Wasm components](wasm-component-runtime.md), and [bounded execution](fabric-execution.md).
 - **Composed jobs and qualification:** [checked JobDag composition](job-dag-composition.md), [bounded ChaosControl client](chaoscontrol-bounded-client.md) and its [ChaosControl guest node contract](chaoscontrol-guest-node.md), and [exact capability qualification](capability-qualification-report.md).
 - **Distributed mechanisms:** [transport sessions](fabric-transport-session-runtime.md), [bounded direct streams](direct-lan-streaming.md), [inbound admission rate-limit review](inbound-admission-rate-limit-review.md), [membership and placement](fabric-membership-placement.md), [optional compute capacity](compute-capacity.md), [cryptographic identity](fabric-cryptographic-identity.md), [time and scheduling](fabric-time-scheduler-runtime.md), the [production Raft model check](raft-tla.md), and the [fast-path TLA+ model](consensus-fastpath-tla.md).

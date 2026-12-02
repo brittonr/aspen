@@ -1,7 +1,5 @@
-//! Production evidence class bundle `molten.production-evidence-bundle.v1`: binds the retained
-//! artifacts of one or more live cohort runs to one evidence class. The evidence ref is BLAKE3 over
-//! the bundle's canonical packed Preserves, never its rendered JSON. A bundle is evidence only; it
-//! grants no production admission, and it refuses dry-run or admitting campaign summaries.
+//! Evidence bundle `molten.production-evidence-bundle.v1`: live cohort runs on one startup source
+//! binding, bound to one class by BLAKE3 over canonical Preserves. Evidence, never admission.
 
 use molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_MODEL;
 use molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_PRODUCTION;
@@ -85,7 +83,7 @@ issues! {
     Order => "order", ArtifactBytes => "artifact-bytes", Read => "read", Digest => "digest",
     Summary => "summary", SummaryMode => "summary-mode", SummaryAdmission => "summary-admission",
     SummaryRev => "summary-rev", SummaryEnvironment => "summary-environment", SummaryRun => "summary-run",
-    Encoding => "encoding",
+    SummaryBinding => "summary-binding", Encoding => "encoding",
 }
 
 impl core::fmt::Display for Issue {
@@ -274,9 +272,11 @@ struct Summary {
     aspen_rev: String,
     mode: String,
     production_admission: String,
+    source_binding_ref: String,
 }
 
-/// A retained campaign summary must be a live, denied run of this revision, environment and entry.
+/// A retained campaign summary must be a live, denied run of this rev, environment, binding, entry.
+// r[impl molten.fabric_consistency.production_evidence_binding]
 fn check_summary(input: &Input, run_id: &str, bytes: &[u8]) -> Result<(), Issue> {
     let is_summary = serde_json::from_slice::<Probe>(bytes)
         .is_ok_and(|probe| probe.schema.as_deref() == Some(super::SUMMARY_SCHEMA));
@@ -290,6 +290,7 @@ fn check_summary(input: &Input, run_id: &str, bytes: &[u8]) -> Result<(), Issue>
         (summary.aspen_rev == input.aspen_rev, Issue::SummaryRev),
         (summary.environment == input.environment, Issue::SummaryEnvironment),
         (summary.run_id == run_id, Issue::SummaryRun),
+        (summary.source_binding_ref == input.binding_ref, Issue::SummaryBinding),
     ])
 }
 

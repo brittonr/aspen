@@ -7,11 +7,12 @@ The live replicated Raft engine (`fabric_consistency::raft`, profile `raft` / `l
 ## What Changes
 
 - Register `live-raft-static-v1` in the consensus engine registry with the new status `policy-gated-denied-production`, caveated as static-membership-only with loopback distinct-process evidence only.
-- Add typed environment-scoped production policies and operator approval receipts to `molten-coordination-core`. The kernel parses both from canonical values, and builds neither.
-- Add the pure decision `decide_consensus_engine_production_admission`. It admits one exact policy-gated descriptor for one declared environment only when that environment's policy and a matching operator approval are present and current. Anything missing, mismatched, expired, not yet valid, or unevaluable denies.
+- Add typed environment-scoped production policies and operator approval receipts to `molten-coordination-core`. The kernel parses both from canonical values, and builds neither. (Approvals superseded by the 2026-12-02 amendment below.)
+- Add the pure decision `decide_consensus_engine_production_admission`. It admits one exact policy-gated descriptor for one declared environment only when that environment's policy and a matching operator approval are present and current. Anything missing, mismatched, expired, not yet valid, or unevaluable denies. (Since the 2026-12-02 amendment: the policy alone, on the node's startup source binding; the reserved `production` scope always denies.)
 - Author the live Raft registration in Nickel (`config/consensus-production-admission/`) with no declared environment, plus contract fixtures and a Nix check.
 - Replace the hard-coded `production_admitted: false` in the start plan and in recovery with values read from the decision receipt. The plan also carries the receipt ref.
 - Make the six consumers (reliability launch and recipe validation, collaboration-scope configuration and child, readiness, readiness-evidence import) accept only the exact denial receipt the shell's decision returns.
+- **Amendment (2026-12-02, operator decision).** Drop the signed operator approval: the committed environment policy alone admits, with no approval, signature, window or expiry fail-stop. Bind the policy to the runtime its evidence ran on: the policy names `source_binding_ref` (BLAKE3 of the runtime binding's `binding.json`), a node admits only when its own startup source binding equals it, and a node on another binding (an upgraded binary) keeps serving in the bound denial and records why. Evidence bundles refuse summaries from another binding, `reliability verify-policy-evidence` checks a policy's bundles, and `reliability verify-production-policy` replaces `production-approval-encode` and `verify-production-approval`. The startup binding's source excludes `registration.ncl`. Operator procedure: `docs/live-raft-production-admission.md`.
 
 ## Impact
 

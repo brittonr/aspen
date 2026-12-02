@@ -6,9 +6,8 @@ fn start_and_recovery_plans_carry_the_production_denial_receipt() {
     assert!(!decision.is_admitted());
     let text = decision.diagnostics.join(";");
     assert!(text.contains("no environment-scoped production policy"), "{text}");
-    assert!(text.contains("no operator approval receipt"), "{text}");
     assert_eq!(decision.policy_ref, None);
-    assert_eq!(decision.approval_ref, None);
+    assert_eq!(decision.source_binding_ref, None);
 
     let group = active_group();
     let plan = plan_live_replica_start(ReplicaStartInput {

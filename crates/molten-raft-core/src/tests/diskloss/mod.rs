@@ -3,6 +3,7 @@
 mod detection;
 mod fresh;
 mod harness;
+mod prevote;
 mod property;
 
 /// The deterministic cohort every disk-loss test drives.
@@ -87,6 +88,9 @@ fn rebuild_scenario(voters: StaticVoterCount) {
     let is_cleared = cohort.planned[WIPED].contains(&ReplicaEffect::PersistRebuildMarker { rebuild: None });
     assert!(is_cleared, "admission clears the durable marker");
 
+    // Pre-vote's leader stickiness holds the group to a live leader, so the next election follows
+    // the leader's loss.
+    cohort.lose_leader(LEADER);
     cohort.timeout(straggler);
     cohort.settle();
     assert!(cohort.granted_a_vote(WIPED), "an admitted member votes again");
@@ -158,13 +162,15 @@ fn a_member_before_its_fence_refuses_votes_acknowledges_nothing_and_reports_only
         let is_refused = cohort.planned[WIPED].iter().any(|effect| {
             matches!(effect, ReplicaEffect::Send {
                 envelope: ReplicaMessageEnvelope {
-                    message: Message::VoteResponse { granted: false, .. },
+                    message: Message::VoteResponse { granted: false, .. }
+                        | Message::PreVoteResponse { granted: false, .. },
                     ..
                 }
             })
         });
-        assert!(is_refused, "{voters:?}: the candidate's request is answered with a refusal");
+        assert!(is_refused, "{voters:?}: the candidate's (pre-)vote request is answered with a refusal");
         assert!(!cohort.granted_a_vote(WIPED), "{voters:?}: no vote before the fence");
+        assert!(!cohort.granted_a_pre_vote(WIPED), "{voters:?}: and no pre-vote");
         assert!(!cohort.acknowledged(WIPED), "{voters:?}: no acknowledgement before the fence");
     }
 }
