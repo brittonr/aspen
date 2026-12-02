@@ -102,7 +102,7 @@ fn a_timeout_queued_before_an_append_entries_reset_is_ignored() {
     let current = apply(&reset.next, ReplicaEvent::ElectionTimeout {
         timer_ref: reset.next.active_election_timer_ref.clone(),
     });
-    assert_eq!(current.next.role, ReplicaRole::Candidate, "the reset timer still drives elections");
+    assert!(current.next.pre_vote.is_some(), "the reset timer still drives elections, through a pre-vote");
 }
 
 // r[verify molten.consensus.raft_replication_and_recovery_liveness]
@@ -153,15 +153,10 @@ fn a_read_probe_from_a_superseded_term_is_not_acknowledged() {
         request_ref: support::test_ref("superseded-term-read"),
         mode: ReadMode::Linearizable,
     });
-    let mut newer = support::started_state(support::NODE_C);
-    newer = apply(&newer, ReplicaEvent::ElectionTimeout {
-        timer_ref: newer.active_election_timer_ref.clone(),
-    })
-    .next;
-    newer = apply(&newer, ReplicaEvent::ElectionTimeout {
-        timer_ref: newer.active_election_timer_ref.clone(),
-    })
-    .next;
+    // Node C campaigns twice, with node B's pre-votes, so it reaches a term above the leader's.
+    let granter = support::started_state(support::NODE_B);
+    let first = support::campaign(&support::started_state(support::NODE_C), &[&granter]).next;
+    let newer = support::campaign(&first, &[&granter]).next;
     assert!(newer.current_term > leader.current_term);
     let ignored = apply(&newer, ReplicaEvent::Message {
         envelope: support::sent_envelope_to(&read, support::NODE_C),
@@ -193,9 +188,7 @@ fn healed_partition() -> HealedPartition {
     assert_eq!(old_leader.commit_index, 0);
 
     let node_c = support::started_state(support::NODE_C);
-    let campaign = apply(&follower_b, ReplicaEvent::ElectionTimeout {
-        timer_ref: follower_b.active_election_timer_ref.clone(),
-    });
+    let campaign = support::campaign(&follower_b, &[&node_c]);
     let vote = deliver(&node_c, &campaign);
     let new_leader = deliver(&campaign.next, &vote).next;
     assert_eq!(new_leader.role, ReplicaRole::Leader);

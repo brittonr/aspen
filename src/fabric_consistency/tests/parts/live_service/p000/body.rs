@@ -25,7 +25,12 @@ const SHUTDOWN_GRACE_TICKS: u64 = 16;
 const MAX_RESTART_ATTEMPTS: u64 = 2;
 const ACTIVATION_TICK: u64 = 1;
 const SERVICE_EVENT_TIMEOUT_MILLISECONDS: u64 = 200;
+/// The pre-vote round: one request to each of the two peers, and one timer arm.
 const EXPECTED_ELECTION_PORT_CALLS: usize = 2;
+/// The round's two pre-votes, then the real election's two vote requests.
+const EXPECTED_CAMPAIGN_SENDS: usize = 4;
+/// Start, the pre-vote round, and the re-arm for the real election's term.
+const EXPECTED_CAMPAIGN_TIMER_ARMS: usize = 3;
 const SERVICE_EVENT_CAPACITY: usize = 1;
 const SERVICE_CONTROL_CAPACITY: usize = 1;
 

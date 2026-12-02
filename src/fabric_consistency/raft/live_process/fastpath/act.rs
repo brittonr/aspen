@@ -48,6 +48,10 @@ impl super::turn::Replica {
                 let timer_ref = self.state().active_election_timer_ref.clone();
                 self.handle(ReplicaEvent::ElectionTimeout { timer_ref }).await
             }
+            super::script::Command::Lapse => {
+                self.lapsed_through = Some(self.state().current_term);
+                self.handle(ReplicaEvent::LeaderContactLapsed).await
+            }
             super::script::Command::Heartbeat => self.heartbeat().await,
             super::script::Command::Submit { puts, when } => {
                 for put in puts {

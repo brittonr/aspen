@@ -46,10 +46,25 @@ fn elected_pair(
 ) -> (crate::fabric_consistency::raft::ReplicaState, crate::fabric_consistency::raft::ReplicaState) {
     let leader = start_replica(config, group);
     let follower = start_replica(node_2, group);
-    let election = crate::fabric_consistency::raft::apply_replica_event(
+    // The timeout opens a pre-vote round; node 2's grant starts the real election.
+    let round = crate::fabric_consistency::raft::apply_replica_event(
         &leader,
         crate::fabric_consistency::raft::ReplicaEvent::ElectionTimeout {
             timer_ref: leader.active_election_timer_ref.clone(),
+        },
+    )
+    .unwrap();
+    let grant = crate::fabric_consistency::raft::apply_replica_event(
+        &follower,
+        crate::fabric_consistency::raft::ReplicaEvent::Message {
+            envelope: sent_to(&round, "node-2"),
+        },
+    )
+    .unwrap();
+    let election = crate::fabric_consistency::raft::apply_replica_event(
+        &round.next,
+        crate::fabric_consistency::raft::ReplicaEvent::Message {
+            envelope: sent_to(&grant, "node-1"),
         },
     )
     .unwrap();

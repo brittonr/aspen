@@ -51,6 +51,7 @@ pub fn apply_replica_event(
         }
         ReplicaEvent::BeginDrain => client::handle_begin_drain(state)?,
         ReplicaEvent::Stop => client::handle_stop(state)?,
+        ReplicaEvent::LeaderContactLapsed => election::poll::handle_lapse(state)?,
     };
     validation::validate(&transition, identity)?;
     Ok(transition)
@@ -70,7 +71,11 @@ fn handle_message(
         persist_hard_state: false,
         identity,
     };
-    observe_higher_term(&mut transition, message.term());
+    // r[impl molten.consensus.raft_pre_vote]
+    // A pre-vote's term is one a pre-candidate asks about, not one any replica holds.
+    if !message.is_pre_vote() {
+        observe_higher_term(&mut transition, message.term());
+    }
     if let ReplicaRejoin::VoteFenced { through_term } = transition.next.rejoin
         && transition.next.current_term > through_term
     {
@@ -79,7 +84,11 @@ fn handle_message(
     if !matches!(transition.next.rejoin, ReplicaRejoin::Voter)
         && !matches!(
             message,
-            Message::RecoveryQuery { .. } | Message::RecoveryReport { .. } | Message::RequestVote { .. }
+            Message::RecoveryQuery { .. }
+                | Message::RecoveryReport { .. }
+                | Message::RequestVote { .. }
+                | Message::PreVote { .. }
+                | Message::PreVoteResponse { .. }
         )
     {
         return finish_message(transition);
@@ -103,6 +112,8 @@ fn observe_higher_term(transition: &mut MessagePlan<'_>, term: u64) {
     transition.next.pending_reads.clear();
     transition.next.quorum_confirmed_term = None;
     transition.next.quorum_contact = None;
+    transition.next.is_leader_contact_fresh = false;
+    transition.next.pre_vote = None;
     if let ReplicaRejoin::Recovering(round) = &mut transition.next.rejoin
         && round.fence_term.is_some()
     {

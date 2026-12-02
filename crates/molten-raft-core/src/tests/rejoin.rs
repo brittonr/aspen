@@ -94,10 +94,9 @@ fn missing_committed_entry_is_durably_repaired_before_voting_admission() {
             .iter()
             .any(|effect| matches!(effect, ReplicaEffect::ApplyCommitted { entries } if entries == &peer.log))
     );
-    let election = apply_replica_event(&admitted.next, ReplicaEvent::ElectionTimeout {
-        timer_ref: admitted.next.active_election_timer_ref.clone(),
-    })
-    .expect("fenced participant campaigns only in next term");
+    // Node C never heard from a leader, so it grants the fenced participant's pre-vote.
+    let election = support::campaign(&admitted.next, &[&support::started_state(support::NODE_C)]);
+    assert_eq!(election.next.pre_vote, None);
     assert_eq!(election.next.current_term, admitted.next.current_term + 1);
     assert_eq!(election.next.rejoin, ReplicaRejoin::Voter);
     assert_eq!(election.next.role, ReplicaRole::Candidate);

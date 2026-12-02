@@ -109,6 +109,8 @@ pub(super) fn quarantine(state: &ReplicaState) -> ReplicaState {
     retained.match_index.clear();
     retained.quorum_confirmed_term = None;
     retained.quorum_contact = None;
+    retained.is_leader_contact_fresh = false;
+    retained.pre_vote = None;
     retained.rejoin = ReplicaRejoin::Recovering(RecoveryRound {
         round_ref: retained.active_election_timer_ref.clone(),
         fence_term: None,

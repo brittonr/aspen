@@ -2,6 +2,7 @@
 //! re-probing of pending reads, and a leader's quorum contact.
 
 mod acks;
+mod canvass;
 mod outage;
 mod pending;
 mod quintet;
@@ -214,10 +215,7 @@ fn live_ignores_superseded_election_timer_without_protocol_effects() {
 fn live_denies_stale_epoch_messages_without_state_mutation() {
     let node_a = started_state(NODE_A);
     let node_b = started_state(NODE_B);
-    let election = apply_replica_event(&node_a, ReplicaEvent::ElectionTimeout {
-        timer_ref: node_a.active_election_timer_ref.clone(),
-    })
-    .expect("election request");
+    let election = campaign(&node_a, &[&node_b]);
     let mut stale = sent_envelope_to(&election, NODE_B);
     match &mut stale.message {
         Message::RequestVote { config_epoch, .. } => {

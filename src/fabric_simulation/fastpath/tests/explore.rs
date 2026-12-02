@@ -43,6 +43,31 @@ fn summarize(
     summary
 }
 
+/// Recoveries the fault profile must agree per two seeds. Before pre-vote it agreed 156 over three
+/// voters' 48 seeds and 53 and 58 over five voters' halves of 24 (6.5 down to 4.4 per two seeds);
+/// pre-vote removes the extra views that failed candidacies forced, so the floor is about two
+/// thirds of the lowest.
+const RECOVERIES_AGREED_PER_TWO_SEEDS: u64 = 3;
+
+/// The fault profile keeps deposing leaders: views change often enough that stale-view storage
+/// completions and installs are discarded, as they were before pre-vote.
+fn assert_view_changes_explored(
+    voters: molten_raft_core::model::StaticVoterCount,
+    summary: &crate::fabric_simulation::fastpath::ExplorationSummary,
+) {
+    let counter = |name: &str| summary.counters.get(name).copied().unwrap_or(0);
+    for name in [
+        "acknowledge-discarded-stale",
+        "persist-discarded-stale",
+        "install-ignored-stale",
+    ] {
+        assert!(counter(name) > 0, "{voters:?}: no {name}: {summary:#?}");
+    }
+    let floor = summary.runs.saturating_mul(RECOVERIES_AGREED_PER_TWO_SEEDS) / 2;
+    let agreed = counter("recovery-agreed");
+    assert!(agreed > floor, "{voters:?}: {agreed} recoveries agreed, floor {floor}: {summary:#?}");
+}
+
 fn assert_fault_profile_safe(voters: molten_raft_core::model::StaticVoterCount, seeds: core::ops::Range<u64>) {
     let runs = seeds.end - seeds.start;
     let summary = summarize(super::super::FastPathWorldInput::seeded(voters, 0), seeds);
@@ -68,6 +93,7 @@ fn assert_fault_profile_safe(voters: molten_raft_core::model::StaticVoterCount, 
     for verb in verbs {
         assert!(summary.verbs.get(verb).is_some_and(|count| *count > 0), "{voters:?}: no {verb}: {summary:#?}");
     }
+    assert_view_changes_explored(voters, &summary);
 }
 
 fn assert_steady_profile_fast_commits(voters: molten_raft_core::model::StaticVoterCount, seeds: core::ops::Range<u64>) {

@@ -11,6 +11,14 @@ pub(super) enum Action {
     Drop(u64),
     Duplicate(u64),
     ElectionTimeout(usize),
+    /// Time passes at a follower while its leader's messages are delayed or lost: the minimum
+    /// election timeout elapses without leader contact, before the follower's own timer fires.
+    LapseLeaderContact(usize),
+    /// The leader's messages are delayed past one election timeout: its heartbeat timer fires until
+    /// it is cut off from a quorum (what it sends stays in flight), every follower's leader contact
+    /// lapses, this replica's election timer fires, and its pre-vote round's frames arrive before
+    /// anything else. Eligible and spending exactly as an election timeout.
+    Depose(usize),
     Heartbeat(usize),
     Submit(usize),
     Persist(usize),
@@ -106,8 +114,8 @@ impl super::cluster::FastPathWorld {
     }
 
     fn replica_candidates(&self, is_fault_step: bool) -> Vec<Candidate> {
-        // Each replica offers at most its ten options, and the world one heal.
-        let mut candidates = Vec::with_capacity(self.nodes.len().saturating_mul(10).saturating_add(1));
+        // Each replica offers at most its twelve options, and the world one heal.
+        let mut candidates = Vec::with_capacity(self.nodes.len().saturating_mul(12).saturating_add(1));
         for (index, node) in self.nodes.iter().enumerate() {
             let eligible = self.replica_options(index, node, is_fault_step).into_iter().filter(|option| option.0);
             for (_, kind, verb, action) in eligible {
@@ -126,8 +134,12 @@ impl super::cluster::FastPathWorld {
     }
 
     /// A leaderless group with no frame in flight always has an election timer to fire on a fault
-    /// step; otherwise a timeout spends the budget like any fault.
-    fn replica_options(&self, index: usize, node: &super::host::Node, is_fault_step: bool) -> [ReplicaOption; 10] {
+    /// step; otherwise a timeout spends the budget like any fault. A deposition is a timeout whose
+    /// leader's messages were delayed past one election timeout, so a live leader's group grants
+    /// the pre-vote a plain timeout's stickiness refuses. A follower's leader contact also
+    /// lapses alone whenever its timer could fire, and spends nothing: it fires no timer
+    /// itself.
+    fn replica_options(&self, index: usize, node: &super::host::Node, is_fault_step: bool) -> [ReplicaOption; 12] {
         let is_active = node.is_up && !node.is_draining;
         let is_leader = node.raft.role == molten_raft_core::model::ReplicaRole::Leader;
         let is_faultable = is_active && is_fault_step;
@@ -139,6 +151,18 @@ impl super::cluster::FastPathWorld {
                 molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire,
                 "timeout",
                 Action::ElectionTimeout(index),
+            ),
+            (
+                is_faultable && !is_leader && is_timer_free,
+                molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire,
+                "depose",
+                Action::Depose(index),
+            ),
+            (
+                is_faultable && node.raft.is_leader_contact_fresh && is_timer_free,
+                molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire,
+                "lapse",
+                Action::LapseLeaderContact(index),
             ),
             (
                 is_active && is_leader && budget.heartbeats > 0,

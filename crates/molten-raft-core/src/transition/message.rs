@@ -12,6 +12,9 @@ pub(super) fn dispatch(transition: &mut MessagePlan<'_>, from: String, message: 
         message @ (Message::RequestVote { .. } | Message::VoteResponse { .. }) => {
             dispatch_election(transition, from, message)
         }
+        message @ (Message::PreVote { .. } | Message::PreVoteResponse { .. }) => {
+            dispatch_pre_vote(transition, from, message)
+        }
         message @ (Message::AppendEntries { .. } | Message::AppendResponse { .. }) => {
             dispatch_replication(transition, from, message)
         }
@@ -53,12 +56,62 @@ fn dispatch_election(transition: &mut MessagePlan<'_>, from: String, message: Me
         Message::AppendEntries { .. }
         | Message::RecoveryQuery { .. }
         | Message::RecoveryReport { .. }
+        | Message::PreVote { .. }
+        | Message::PreVoteResponse { .. }
         | Message::AppendResponse { .. }
         | Message::ReadProbe { .. }
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
         | Message::SnapshotResponse { .. } => {
             Err(crate::denial::ReplicaError::Denied("election dispatch admitted a non-election message"))
+        }
+    }
+}
+
+fn dispatch_pre_vote(transition: &mut MessagePlan<'_>, from: String, message: Message) -> crate::denial::Result<()> {
+    match message {
+        Message::PreVote {
+            term,
+            candidate_id,
+            round_ref,
+            last_log_index,
+            last_log_term,
+            ..
+        } => {
+            election::poll::handle_request(transition, election::poll::PreVoteRequestInput {
+                from,
+                term,
+                candidate_id,
+                round_ref,
+                last_log_index,
+                last_log_term,
+            });
+            Ok(())
+        }
+        Message::PreVoteResponse {
+            term,
+            voter_id,
+            round_ref,
+            granted,
+            ..
+        } => election::poll::handle_response(transition, election::poll::PreVoteResponseInput {
+            from,
+            term,
+            voter_id,
+            round_ref,
+            is_granted: granted,
+        }),
+        Message::RequestVote { .. }
+        | Message::VoteResponse { .. }
+        | Message::AppendEntries { .. }
+        | Message::RecoveryQuery { .. }
+        | Message::RecoveryReport { .. }
+        | Message::AppendResponse { .. }
+        | Message::ReadProbe { .. }
+        | Message::ReadAcknowledgement { .. }
+        | Message::InstallSnapshot { .. }
+        | Message::SnapshotResponse { .. } => {
+            Err(crate::denial::ReplicaError::Denied("pre-vote dispatch admitted a non-pre-vote message"))
         }
     }
 }
@@ -103,6 +156,8 @@ fn dispatch_replication(transition: &mut MessagePlan<'_>, from: String, message:
         | Message::RecoveryQuery { .. }
         | Message::RecoveryReport { .. }
         | Message::VoteResponse { .. }
+        | Message::PreVote { .. }
+        | Message::PreVoteResponse { .. }
         | Message::ReadProbe { .. }
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
@@ -142,6 +197,8 @@ fn dispatch_snapshot(transition: &mut MessagePlan<'_>, from: String, message: Me
         | Message::RecoveryQuery { .. }
         | Message::RecoveryReport { .. }
         | Message::VoteResponse { .. }
+        | Message::PreVote { .. }
+        | Message::PreVoteResponse { .. }
         | Message::AppendEntries { .. }
         | Message::AppendResponse { .. }
         | Message::ReadProbe { .. }
@@ -179,6 +236,8 @@ fn dispatch_read(transition: &mut MessagePlan<'_>, from: String, message: Messag
         | Message::RecoveryQuery { .. }
         | Message::RecoveryReport { .. }
         | Message::VoteResponse { .. }
+        | Message::PreVote { .. }
+        | Message::PreVoteResponse { .. }
         | Message::AppendEntries { .. }
         | Message::AppendResponse { .. }
         | Message::InstallSnapshot { .. }

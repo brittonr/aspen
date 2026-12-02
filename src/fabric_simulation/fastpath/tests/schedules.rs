@@ -1,7 +1,14 @@
 //! Scripted schedules, one per hazard and per required fault class.
 //!
 //! Replicas are `node-0..`; `node-0` leads view 1 after `elect(0)`. Settling delivers frames and
-//! completes storage writes in sorted choice order; holds keep matching choices in flight.
+//! completes storage writes in sorted choice order; holds keep matching choices in flight. A
+//! follower that still hears its leader refuses pre-votes, so a script that elects another leader
+//! first lapses the leader contact of the followers whose grants it needs.
+
+mod client;
+mod stickiness;
+
+pub(super) use client::*;
 
 use super::*;
 
@@ -65,6 +72,9 @@ pub(super) fn proposer_reordered() -> Vec<super::super::Directive> {
 pub(super) fn view_straddle_five() -> Vec<super::super::Directive> {
     let mut script = elect(0);
     script.extend([
+        // node-0's messages to node-2 and node-3 are delayed, so both grant node-1's pre-vote.
+        choose("lapse:node-2"),
+        choose("lapse:node-3"),
         choose("timeout:node-1"),
         settle_holding(&[">node-0", ">node-4", "install"]),
         choose("submit:op-1"),
@@ -81,6 +91,8 @@ pub(super) fn view_straddle_three() -> Vec<super::super::Directive> {
     let marker_reply = "raft-append-reply:t2:true:m4";
     let mut script = elect(0);
     script.extend([
+        // node-0's messages to node-2 are delayed, so it grants node-1's pre-vote.
+        choose("lapse:node-2"),
         choose("timeout:node-1"),
         settle_holding(&[">node-0", "install", marker_reply]),
         choose("submit:op-0"),
@@ -105,7 +117,8 @@ pub(super) fn leader_failure_after_fast_reply(lost: &[usize]) -> Vec<super::supe
     ]);
     script.extend(lost.iter().map(|node| choose(&format!("crash:node-{node}"))));
     script.extend(lost.iter().map(|node| choose(&format!("restart:node-{node}"))));
-    script.extend([choose("timeout:node-1"), settle_holding(&held)]);
+    // The failed leader's surviving followers stop hearing from it before node-1 times out.
+    script.extend([lapse_every_follower(), choose("timeout:node-1"), settle_holding(&held)]);
     script
 }
 
@@ -116,6 +129,8 @@ pub(super) fn recovered_then_new_work() -> Vec<super::super::Directive> {
         choose("submit:op-0"),
         settle_holding(&["raft-append:t1"]),
         choose("crash:node-0"),
+        // node-0's followers stop hearing from it before node-1 times out.
+        lapse_every_follower(),
         choose("timeout:node-1"),
         settle_holding(&["raft-append:t1"]),
         choose("submit:op-1"),
@@ -147,6 +162,8 @@ pub(super) fn partitioned_leader() -> Vec<super::super::Directive> {
         choose("submit:op-0"),
         settle_holding(&["deliver:ack", "raft-append:t1"]),
         choose("isolate:node-0"),
+        // node-0's followers stop hearing from it before node-1 times out.
+        lapse_every_follower(),
         choose("timeout:node-1"),
         settle_holding(&["raft-append:t1"]),
         choose("heal"),
@@ -181,6 +198,8 @@ pub(super) fn interrupted_recovery() -> Vec<super::super::Directive> {
         choose("submit:op-0"),
         settle_holding(&["raft-append:t1"]),
         choose("crash:node-0"),
+        // Each failed leader's followers stop hearing from it before the next replica times out.
+        lapse_every_follower(),
         choose("timeout:node-1"),
         settle_holding(&[
             "raft-append:t1",
@@ -188,6 +207,7 @@ pub(super) fn interrupted_recovery() -> Vec<super::super::Directive> {
             "raft-append-reply:t2:true:m5",
         ]),
         choose("crash:node-1"),
+        lapse_every_follower(),
         choose("timeout:node-2"),
         settle_holding(&["raft-append:t1"]),
     ]);
@@ -202,11 +222,14 @@ pub(super) fn cascading_recovery() -> Vec<super::super::Directive> {
         choose("submit:op-0"),
         settle_holding(&held[..1]),
         choose("crash:node-0"),
+        // Each failed leader's followers stop hearing from it before the next replica times out.
+        lapse_every_follower(),
         choose("timeout:node-1"),
         settle_holding(&held[..1]),
         choose("submit:op-1"),
         settle_holding(&held),
         choose("crash:node-1"),
+        lapse_every_follower(),
         choose("timeout:node-2"),
         settle_holding(&held),
     ]);
@@ -223,53 +246,10 @@ pub(super) fn persist_then_crash_before_ack() -> Vec<super::super::Directive> {
         choose("crash:node-1"),
         choose("restart:node-1"),
         choose("crash:node-0"),
+        // node-0's followers stop hearing from it before node-1 times out.
+        lapse_every_follower(),
         choose("timeout:node-1"),
         settle_holding(&["raft-append:t1"]),
-    ]);
-    script
-}
-
-/// A request and an acknowledgement are each delivered twice.
-pub(super) fn duplicate_convergence() -> Vec<super::super::Directive> {
-    let mut script = elect(0);
-    script.extend([
-        choose("submit:op-0"),
-        choose("duplicate:request:op-0:client>node-1"),
-        settle_holding(&["deliver:ack"]),
-        choose("duplicate:ack:op-0"),
-        settle(),
-        choose("heartbeat:node-0"),
-        settle(),
-    ]);
-    script
-}
-
-/// `node-2`'s storage fails its staged write; with an in-flight bound of one and `op-0`
-/// uncommitted, `op-1` is withheld.
-pub(super) fn resource_exhaustion() -> Vec<super::super::Directive> {
-    let mut script = elect(0);
-    script.extend([
-        choose("submit:op-0"),
-        choose("submit:op-1"),
-        settle_holding(&["persist:node-2", "raft-append-reply"]),
-        choose("exhaust:node-2"),
-        settle(),
-        choose("heartbeat:node-0"),
-        settle(),
-    ]);
-    script
-}
-
-/// The client cancels `op-0` after only the leader received it.
-pub(super) fn cancellation() -> Vec<super::super::Directive> {
-    let mut script = elect(0);
-    script.extend([
-        choose("submit:op-0"),
-        choose("deliver:request:op-0:client>node-0"),
-        choose("cancel:op-0"),
-        settle(),
-        choose("heartbeat:node-0"),
-        settle(),
     ]);
     script
 }
@@ -279,7 +259,8 @@ pub(super) fn drain(drained: usize) -> Vec<super::super::Directive> {
     let mut script = elect(0);
     script.push(choose(&format!("drain:node-{drained}")));
     if drained == 0 {
-        script.push(choose("timeout:node-1"));
+        // The drained leader's followers stop hearing from it before node-1 times out.
+        script.extend([lapse_every_follower(), choose("timeout:node-1")]);
     }
     script.extend([choose("submit:op-0"), settle()]);
     script

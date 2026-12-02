@@ -8,17 +8,9 @@ async fn candidate_can_win_with_one_unavailable_peer() {
         unavailable_peer: Some(super::tests::NODE_B.to_string()),
         ..RecordingPorts::default()
     };
-    let outcome = execute_replica_event(
-        &state,
-        ReplicaEvent::ElectionTimeout {
-            timer_ref: state.active_election_timer_ref.clone(),
-        },
-        &mut ports,
-    )
-    .await;
-    let ReplicaExecutionOutcome::Applied(candidate) = outcome else {
-        panic!("message loss must not abort the election");
-    };
+    // The timeout opens a pre-vote round: node B's pre-vote is lost and node C grants.
+    let (round, candidate) = super::campaign::run_to_election(&state, &follower, &mut ports).await;
+    assert_eq!(round.transport_failures.len(), 1, "node B's pre-vote is lost");
     assert_eq!(candidate.next.role, ReplicaRole::Candidate);
     assert_eq!(candidate.next.lifecycle, ReplicaLifecycle::Running);
     assert_eq!(candidate.next.voted_for.as_deref(), Some(super::tests::NODE_A));
@@ -39,6 +31,7 @@ async fn candidate_can_win_with_one_unavailable_peer() {
     let request = ports
         .sent
         .iter()
+        .rev()
         .find(|message| message.to == follower.node_id)
         .expect("reachable peer request")
         .clone();
@@ -122,10 +115,7 @@ async fn failed_vote_storage_never_sends_a_vote_or_campaigns() {
     let group = super::tests::active_group();
     let candidate = super::tests::started_state(&group, super::tests::NODE_A);
     let follower = super::tests::started_state(&group, super::tests::NODE_B);
-    let election = apply_replica_event(&candidate, ReplicaEvent::ElectionTimeout {
-        timer_ref: candidate.active_election_timer_ref.clone(),
-    })
-    .expect("election plan");
+    let election = super::tests::campaign(&candidate, &[&super::tests::started_state(&group, super::tests::NODE_C)]);
     let request = super::tests::sent_envelope_to(&election, super::tests::NODE_B);
     let mut ports = RecordingPorts {
         fail_on: Some(ReplicaEffectKind::PersistHardState),

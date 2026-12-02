@@ -31,8 +31,8 @@ pub fn validate_envelope(
 
 fn validate_embedded_sender(envelope: &ReplicaMessageEnvelope) -> crate::denial::Result<()> {
     let embedded = match &envelope.message {
-        Message::RequestVote { candidate_id, .. } => candidate_id,
-        Message::VoteResponse { voter_id, .. } => voter_id,
+        Message::RequestVote { candidate_id, .. } | Message::PreVote { candidate_id, .. } => candidate_id,
+        Message::VoteResponse { voter_id, .. } | Message::PreVoteResponse { voter_id, .. } => voter_id,
         Message::AppendEntries { leader_id, .. }
         | Message::ReadProbe { leader_id, .. }
         | Message::InstallSnapshot { leader_id, .. } => leader_id,
@@ -52,6 +52,9 @@ fn validate_entries(message: &Message, identity: &dyn crate::identity::ReplicaId
     match message {
         Message::ReadProbe { request_ref, .. } | Message::ReadAcknowledgement { request_ref, .. } => {
             crate::denial::refs::validate_content_ref(request_ref)
+        }
+        Message::PreVote { round_ref, .. } | Message::PreVoteResponse { round_ref, .. } => {
+            crate::denial::refs::validate_content_ref(round_ref)
         }
         Message::InstallSnapshot { snapshot, .. } => validate_snapshot(snapshot, identity),
         Message::AppendEntries {
@@ -139,6 +142,8 @@ fn validate_recovery(
         } => (round_ref, *from_index),
         Message::RequestVote { .. }
         | Message::VoteResponse { .. }
+        | Message::PreVote { .. }
+        | Message::PreVoteResponse { .. }
         | Message::AppendEntries { .. }
         | Message::AppendResponse { .. }
         | Message::ReadProbe { .. }

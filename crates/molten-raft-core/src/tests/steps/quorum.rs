@@ -96,10 +96,7 @@ fn live_does_not_complete_stale_read_after_leader_change() {
         apply_replica_event(&follower_b, ReplicaEvent::Message { envelope: append }).expect("follower replication");
     let response = sent_envelope_to(&replicated, NODE_A);
 
-    let b_timeout = apply_replica_event(&replicated.next, ReplicaEvent::ElectionTimeout {
-        timer_ref: replicated.next.active_election_timer_ref.clone(),
-    })
-    .expect("challenger timeout");
+    let b_timeout = campaign(&replicated.next, &[&started_state(NODE_C)]);
 
     let committed = apply_replica_event(&proposal.next, ReplicaEvent::Message { envelope: response })
         .expect("initial leader commit");
@@ -180,10 +177,7 @@ fn live_new_leader_whose_commit_index_reaches_its_log_serves_read_index_reads() 
     .expect("follower learns the commit index");
     assert_eq!(informed.next.commit_index, FIRST_PROPOSAL_INDEX);
 
-    let b_timeout = apply_replica_event(&informed.next, ReplicaEvent::ElectionTimeout {
-        timer_ref: informed.next.active_election_timer_ref.clone(),
-    })
-    .expect("challenger timeout");
+    let b_timeout = campaign(&informed.next, &[&started_state(NODE_C)]);
     let voted = apply_replica_event(&heartbeat.next, ReplicaEvent::Message {
         envelope: sent_envelope_to(&b_timeout, NODE_A),
     })

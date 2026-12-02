@@ -108,7 +108,7 @@ fn node_material(
     tuning: Tuning,
 ) -> crate::error::Result<NodeMaterial> {
     let mut configuration = output.configurations.remove(node_id).ok_or_else(|| invalid("missing configuration"))?;
-    configuration.time.tick_ms = tuning.tick_ms;
+    super::super::recipe::node::retick(&mut configuration, tuning.tick_ms);
     if let Some(records) = tuning.max_log_records {
         super::super::recipe::node::rebind_durable_log_records(&mut configuration, records)?;
     }

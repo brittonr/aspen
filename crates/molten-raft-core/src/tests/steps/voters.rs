@@ -19,14 +19,14 @@ fn peer_subsets(voters: StaticVoterCount) -> Vec<Vec<&'static str>> {
         .collect()
 }
 
-/// Node A campaigns and the vote of each peer in `granting` reaches it, in order; the others are
-/// lost. Returns node A and each granting peer after its vote.
+/// Node A wins a pre-vote round with the grants of its first peers, then campaigns and the vote of
+/// each peer in `granting` reaches it, in order; the others are lost. Returns node A and each
+/// granting peer after its vote.
 fn campaign(voters: StaticVoterCount, granting: &[&str]) -> (ReplicaState, Vec<ReplicaState>) {
     let candidate = voter_in(NODE_A, voters);
-    let election = apply_replica_event(&candidate, ReplicaEvent::ElectionTimeout {
-        timer_ref: candidate.active_election_timer_ref.clone(),
-    })
-    .expect("node A campaign");
+    let pre_voters: Vec<ReplicaState> =
+        peers(voters)[..voters.quorum_total() - 1].iter().map(|peer| voter_in(peer, voters)).collect();
+    let election = crate::tests::support::campaign(&candidate, &pre_voters.iter().collect::<Vec<_>>());
     let mut state = election.next.clone();
     let mut followers = Vec::with_capacity(granting.len());
     for peer in granting {

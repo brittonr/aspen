@@ -4,15 +4,24 @@ const TRAILING_SENTINEL_BYTE: u8 = 0xff;
 const NODE_B: &str = "node-b";
 
 // r[verify molten.fabric_consistency.live_raft]
+// r[verify molten.consensus.raft_pre_vote]
 #[test]
 fn vote_and_append_envelopes_roundtrip_exactly() {
     let group = super::tests::active_group();
     let node_a = super::tests::started_state(&group, super::tests::NODE_A);
-    let election = apply_replica_event(&node_a, ReplicaEvent::ElectionTimeout {
+    let node_b = super::tests::started_state(&group, NODE_B);
+    let round = apply_replica_event(&node_a, ReplicaEvent::ElectionTimeout {
         timer_ref: node_a.active_election_timer_ref.clone(),
     })
-    .expect("election transition");
+    .expect("pre-vote round");
+    let pre_vote = super::tests::sent_envelope_to(&round, NODE_B);
+    assert!(matches!(pre_vote.message, Message::PreVote { .. }), "{pre_vote:?}");
+    assert_roundtrip(&pre_vote);
+    let answered = apply_replica_event(&node_b, ReplicaEvent::Message { envelope: pre_vote }).expect("pre-vote");
+    assert_roundtrip(&super::tests::sent_envelope_to(&answered, super::tests::NODE_A));
+    let election = super::tests::campaign(&node_a, &[&node_b]);
     let vote = super::tests::sent_envelope_to(&election, NODE_B);
+    assert!(matches!(vote.message, Message::RequestVote { .. }), "{vote:?}");
     assert_roundtrip(&vote);
 
     let (leader, follower) = super::tests::elect_node_a();
@@ -260,39 +269,5 @@ fn recovery_rejects_malformed_pages_on_encode_and_decode() {
     assert!(replica_message(&normal).is_err(), "term zero remains forbidden for normal Raft");
 }
 
-/// The recovery corpus identity a replica reports for its own state.
-fn observation_ref(state: &ReplicaState) -> crate::error::Result<String> {
-    canonical::recovery_corpus_ref(state.current_term, state.commit_index, &state.log, state.snapshot.as_ref())
-}
-
-#[test]
-fn recovery_observation_binds_durable_corpus_not_transient_state() {
-    let mut state = super::tests::committed_leader();
-    let original = observation_ref(&state).expect("observation");
-    state.active_election_timer_ref = super::tests::test_ref("different-recovery-timer");
-    state.leader_id = None;
-    state.pending_reads.clear();
-    assert_eq!(original, observation_ref(&state).expect("same durable corpus"));
-    let mut changed = state.clone();
-    changed.current_term += 1;
-    assert_ne!(original, observation_ref(&changed).expect("term observation"));
-    changed = state.clone();
-    changed.commit_index = 0;
-    assert_ne!(original, observation_ref(&changed).expect("commit observation"));
-    changed = state.clone();
-    let before_entry = canonical::entry_identity_ref(&changed.log[0]).expect("entry identity");
-    changed.log[0].command_ref = super::tests::test_ref("different-recovery-command");
-    assert_ne!(before_entry, canonical::entry_identity_ref(&changed.log[0]).expect("changed entry identity"));
-    assert_ne!(original, observation_ref(&changed).expect("log observation"));
-    let compacted = apply_replica_event(&super::tests::committed_leader(), ReplicaEvent::CreateSnapshot {
-        application_state_ref: super::tests::test_ref("observation-snapshot"),
-    })
-    .expect("snapshot transition")
-    .next;
-    let compacted_ref = observation_ref(&compacted).expect("snapshot observation");
-    let mut without_snapshot = compacted;
-    without_snapshot.snapshot = None;
-    assert_ne!(compacted_ref, observation_ref(&without_snapshot).expect("without snapshot"));
-}
-
 include!("helpers.rs");
+include!("observation.rs");

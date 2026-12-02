@@ -74,13 +74,11 @@ fn a_step_from_a_state_outside_the_admitted_counts_denies_without_effects() {
     }
 }
 
-/// Node A leads the five-voter group with the votes of B and C; D and E never answer.
+/// Node A leads the five-voter group with the pre-votes and votes of B and C; D and E never answer.
 fn lead_without_d_and_e() -> (ReplicaState, Vec<ReplicaState>) {
     let candidate = voter_in(NODE_A, StaticVoterCount::Five);
-    let election = apply_replica_event(&candidate, ReplicaEvent::ElectionTimeout {
-        timer_ref: candidate.active_election_timer_ref.clone(),
-    })
-    .expect("node A campaign");
+    let granters = [NODE_B, NODE_C].map(|peer| voter_in(peer, StaticVoterCount::Five));
+    let election = campaign(&candidate, &[&granters[0], &granters[1]]);
     let mut leader = election.next.clone();
     let mut followers = Vec::with_capacity(2);
     for peer in [NODE_B, NODE_C] {
