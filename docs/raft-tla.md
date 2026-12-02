@@ -266,7 +266,12 @@ a loss that strikes while another member is not yet a voter (two members
 lacking settled state) is outside it, and only the safety invariants are
 checked after it. `FreshCohortNeverElects` is a reachability witness that TLC
 must violate: a cohort whose members all start empty elects a leader. The leader
-detection backstop (`RebuildRequired`) is not modeled.
+detection backstop (`RebuildRequired`) is not modeled. Nor are two details of
+the Rust floor: queries and reports carry no round ref, so the model does not
+show that a report from before a restart is ignored, and a report is empty when
+the peer's log sequence is empty, without a witness that a snapshot-only peer
+(in the model, `Len(log) = snapIdx > 0`) answers a floor member. Both move to the
+follow-up change `check-raft-models-with-warpspec`.
 
 | Config | Bounds | Expected | In the campaign |
 | --- | --- | --- | --- |
