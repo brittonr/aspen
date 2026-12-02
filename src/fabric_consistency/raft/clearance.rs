@@ -20,7 +20,10 @@ pub struct ProductionAdmissionInputs<'a> {
     pub evaluated_at: u64,
 }
 
-fn live_descriptor() -> crate::error::Result<kernel::ConsensusEngineDescriptor> {
+/// The registered live Raft engine descriptor every production-admission decision is made
+/// against. An operator approval names its `descriptor_ref`, which `molten reliability
+/// production-policy-export` prints.
+pub fn live_descriptor() -> crate::error::Result<kernel::ConsensusEngineDescriptor> {
     let registry = kernel::default_consensus_engine_registry().map_err(crate::error::Failure::from_kernel)?;
     registry
         .entries

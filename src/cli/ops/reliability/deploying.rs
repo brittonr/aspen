@@ -124,7 +124,8 @@ pub(super) struct VerifyPaths {
     pub at: Option<u64>,
 }
 
-/// Lower `environment`'s policy from a registration export to canonical packed Preserves bytes.
+/// Lower `environment`'s policy from a registration export to canonical packed Preserves bytes, and
+/// print the refs an operator approval of it must name: the policy's and the live descriptor's.
 pub(super) fn export_policy(
     registration: &std::path::Path,
     environment: &str,
@@ -137,6 +138,7 @@ pub(super) fn export_policy(
     print_json(&serde_json::json!({
         "environment": environment,
         "policy_ref": molten::preserves_rail::content_ref_from_bytes(&bytes),
+        "descriptor_ref": molten::fabric_consistency::raft::live_descriptor()?.descriptor_ref,
     }))
 }
 

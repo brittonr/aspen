@@ -71,6 +71,14 @@ fn production_policy_export_writes_the_canonical_policy_it_names() -> CliResult<
     let printed: serde_json::Value = serde_json::from_str(stdout(&export).trim())?;
     let bytes = std::fs::read(&out)?;
     assert_eq!(printed["policy_ref"], format!("blake3:{}", blake3::hash(&bytes).to_hex()));
+    // An approval must name the descriptor the shell decides against: the registered live Raft engine.
+    let registry = molten_coordination_core::registry::default_consensus_engine_registry().expect("engine registry");
+    let live = registry
+        .entries
+        .iter()
+        .find(|entry| entry.profile_id == "raft" && entry.implementation_id == "live-raft-static-v1")
+        .expect("the live Raft engine is registered");
+    assert_eq!(printed["descriptor_ref"], live.descriptor_ref.as_str());
 
     let other = molten_cmd()
         .args(["reliability", "production-policy-export", "--environment", "another-lan", "--registration"])
