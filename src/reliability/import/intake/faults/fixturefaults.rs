@@ -1,5 +1,6 @@
 //! Synthetic process-level campaigns beyond the original restart and partition: a stopped
-//! majority and a guest VM reboot or power loss, in the effect shapes the campaign driver retains.
+//! majority, a guest VM reboot or power loss, and a single-member disk loss, in the effect shapes
+//! the campaign driver retains.
 
 impl super::fixture::Scenario {
     /// `node-a` and `node-b` stopped together for 500 ms and restarted under new PIDs.
@@ -42,6 +43,26 @@ impl super::fixture::Scenario {
             down_ms: 500,
         };
         Self::vm_outage(("vm_power_loss", "vm-power-loss", "power-loss-b"), mechanism)
+    }
+
+    /// `node-b` stopped, exactly its Raft namespace deleted, restarted under a new PID, and its
+    /// rebuild reported entered and finished.
+    pub(super) fn disk_loss() -> Self {
+        let namespace = crate::live_reliability::campaign::faults::raft_namespace("/var/lib/molten");
+        let nodes = vec![
+            serde_json::json!({"node":"node-b","peer_address":"192.168.1.2","rule":null,
+            "dropped_packets":0,"dropped_bytes":0,"control_probe_ok":true,"before_pid":923,"process_vanished":true,
+            "restarted_pid":1017,"residual_removed":true,"before_boot_id":null,"after_boot_id":null,
+            "wipe":{"paths":namespace,"removed":namespace,"absent":true},
+            "rebuild":{"entered":true,"finished":true}}),
+        ];
+        let fault = serde_json::json!({"capability":"ssh_guest","class":"disk_loss","fault_id":"disk-loss",
+            "hold_ms":500,"target_node":"node-b"});
+        let mechanism = crate::live_reliability::fault::Mechanism::DiskLoss {
+            endpoint: super::fixture::endpoint("192.168.1.2"),
+            down_ms: 500,
+        };
+        Self::new(fault, (mechanism, "disk-loss", nodes))
     }
 
     /// `node-b` back under a new boot id, with a restarted PID that may repeat.

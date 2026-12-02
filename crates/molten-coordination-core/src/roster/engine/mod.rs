@@ -97,7 +97,8 @@ pub const DEFAULT_CONSENSUS_ENGINE_REGISTRY_LEN: usize = 4;
 
 /// The distributed evidence classes production admission requires of a live engine; an
 /// environment policy binds one accepted evidence ref to each.
-pub const PRODUCTION_EVIDENCE_CLASSES: [&str; 14] = [
+// r[impl molten.fabric_consistency.production_disk_loss_evidence]
+pub const PRODUCTION_EVIDENCE_CLASSES: [&str; 15] = [
     "separate-process-identity",
     "separate-durable-namespaces",
     "admitted-live-transport",
@@ -107,6 +108,7 @@ pub const PRODUCTION_EVIDENCE_CLASSES: [&str; 14] = [
     "read-currentness",
     "crash-and-restart",
     "durable-recovery",
+    "single-member-disk-loss",
     "snapshot-catch-up",
     "stale-epoch-fencing",
     "placement-and-membership",

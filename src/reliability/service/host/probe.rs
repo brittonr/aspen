@@ -3,11 +3,13 @@ impl super::runtime::Host {
         &mut self,
         request: &super::super::protocol::Request,
     ) -> super::super::protocol::Response {
+        self.rebuild = advance(self.rebuild, is_rebuilding(&self.replica));
         match self.probe_checked(request).await {
             Ok(value) => advised(
                 super::super::protocol::response(request, super::super::protocol::Outcome::Ok, value, None),
                 request,
                 self.replica.state(),
+                self.rebuild,
             ),
             Err(error) => super::super::protocol::uncertain(request, error.to_string()),
         }
@@ -90,18 +92,50 @@ impl super::runtime::Host {
 }
 
 /// An unchallenged probe also reports this node's Raft term, which a client signs as a write's
-/// fence term, and the leader it observes, which the campaign driver gates readiness on. Both
+/// fence term, the leader it observes, which the campaign driver gates readiness on, and its
+/// process's rebuild of lost Raft state, which the driver observes a disk loss through. These
 /// answers are advisory and unsigned: the executing leader enforces the fence, and evidence rests
-/// on the signed readiness probe. A challenged probe carries neither.
+/// on the signed readiness probe. A challenged probe carries none of them.
 // r[impl molten.consensus.reliability_probe_leader]
+// r[impl molten.consensus.reliability_probe_rebuild]
 pub(super) fn advised(
     mut response: super::super::protocol::Response,
     request: &super::super::protocol::Request,
     state: &crate::fabric_consistency::raft::ReplicaState,
+    rebuild: Option<super::super::protocol::RebuildStatus>,
 ) -> super::super::protocol::Response {
     if request.probe.is_none() {
         response.fence_term = Some(state.current_term);
         response.leader_id = state.leader_id.clone();
+        response.rebuild = rebuild;
     }
     response
+}
+
+/// The aggregate-health status of a replica rebuilding Raft state it lost
+/// (`recover-single-member-disk-loss`).
+const REBUILDING: &str = "rebuilding";
+
+/// Whether `replica` is rebuilding lost Raft state now; `None` when its health cannot be read.
+pub(super) fn is_rebuilding(
+    replica: &crate::fabric_consistency::raft::ScopedLiveReplica<super::launch::Ports>,
+) -> Option<bool> {
+    replica.aggregate_health_evidence().ok().map(|health| health.status == REBUILDING)
+}
+
+/// The rebuild a host's probes report after one observation: `rebuilding` while its replica
+/// rebuilds, then `rebuilt` for the rest of the process, so a rebuild that ended before the first
+/// probe still reads `rebuilt`; none for a process that never rebuilt. An unreadable health keeps
+/// the previous status.
+// r[impl molten.consensus.reliability_probe_rebuild]
+pub(super) const fn advance(
+    previous: Option<super::super::protocol::RebuildStatus>,
+    is_rebuilding: Option<bool>,
+) -> Option<super::super::protocol::RebuildStatus> {
+    match (is_rebuilding, previous) {
+        (Some(true), _) => Some(super::super::protocol::RebuildStatus::Rebuilding),
+        (Some(false), Some(_)) => Some(super::super::protocol::RebuildStatus::Rebuilt),
+        (Some(false), None) => None,
+        (None, previous) => previous,
+    }
 }

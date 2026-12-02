@@ -15,8 +15,10 @@ let Subnet24 = Prelude.contract (fun value => std.is_string value && std.string.
 let Port = Prelude.contract (fun value => Prelude.is_positive_integer value && value <= 65535) in
 let Text = Prelude.contracts.NonEmptyString in
 # Every failure class the declaration must describe, and every item it must place out of model.
+# One member's lost Raft disk is in model (the member rebuilds); two or more at once are not.
 let FailureClasses = [
   "process-crash-and-restart",
+  "single-member-disk-loss",
   "vm-power-loss",
   "vm-reboot",
   "subnet-partition",
@@ -31,7 +33,7 @@ let RequiredOutOfModel = [
   "wan",
   "rtt-above-bound",
   "membership-change",
-  "disk-loss",
+  "multi-member-disk-loss",
   "host-storage-without-flush",
   "shared-physical-host",
   "vm-live-migration",
@@ -42,6 +44,9 @@ let RequiredOutOfModel = [
   "wifi",
 ]
 in
+# Nothing the failure model describes may also be out of model, nor the unqualified `disk-loss`,
+# which would leave the single-member case both in and out.
+let ForbiddenOutOfModel = FailureClasses @ ["disk-loss"] in
 let StaticVoterCounts = [3, 5] in
 let Member = {
   member | Prelude.contracts.StableId,
@@ -104,7 +109,9 @@ let DeclarationFields = {
   failure_model | FailureModel,
   out_of_model
     | Prelude.contract (fun value =>
-      Prelude.distinct_strings value && Prelude.has_required_members RequiredOutOfModel value
+      Prelude.distinct_strings value
+      && Prelude.has_required_members RequiredOutOfModel value
+      && !(std.array.any (fun item => std.array.elem item ForbiddenOutOfModel) value)
     ),
   non_claims | Prelude.contracts.NonEmptyUniqueStringArray,
 }

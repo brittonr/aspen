@@ -211,13 +211,14 @@ that heal-to-recovery stays within the recovery deadline.
 For authoring, [`profile.ncl`](../config/live-reliability/profile.ncl) takes the measured product identities and the
 cohort's public endpoints.
 Pass the resulting `endpoints` and explicit millisecond bounds to `no_fault`, `process_restart`, `snapshot_catch_up`,
-`temporary_partition`, `majority_stop`, `vm_reboot`, or `vm_power_loss` in
+`temporary_partition`, `majority_stop`, `vm_reboot`, `vm_power_loss`, or `disk_loss` in
 [`faults.ncl`](../config/live-reliability/faults.ncl).
-A restart, catch-up restart, VM reboot or VM power loss also takes `{ endpoint, down_ms }`; a partition takes
+A restart, catch-up restart, VM reboot, VM power loss or disk loss also takes `{ endpoint, down_ms }`; a partition takes
 `{ left, right, duration_ms }`; a majority stop takes `{ endpoints, down_ms }`, a strict majority of distinct cohort
 endpoints that leaves at least one survivor. Cohort members are Cloud Hypervisor guest VMs: a VM reboot is a guest
 `systemctl reboot`, and a VM power loss SIGKILLs the host's `cloud-hypervisor-<vm>` unit and holds it stopped for
-`down_ms` before starting it again. Either heals only when the guest returns under a new boot id.
+`down_ms` before starting it again. Either heals only when the guest returns under a new boot id. A disk loss keeps the
+generic bounds; `cohort-campaign.ncl` aims it at `deployment.disk_loss_node` (default: the first host).
 Export the chosen value into `fault.profile`.
 The contract rejects a disruption longer than the heal deadline. Every bound stays within 120 000 ms, except that
 a VM reboot's or power loss's heal deadline may reach 600 000 ms and a snapshot catch-up restart's heal deadline may
@@ -313,6 +314,15 @@ The fault mechanisms leave the physical hosts' own services alone:
 - **`vm-reboot`:** `systemctl reboot` in the guest, healed when it returns with a new boot id.
 - **`vm-power-loss`:** `systemctl kill -s SIGKILL` of the guest's `cloud-hypervisor-<vm>` unit on its physical host,
   then a start, healed when the guest returns with a new boot id.
+- **`disk-loss`** (Cairn change `add-live-disk-loss-campaign`): the `process-restart` kill and stop, then, once the
+  process is gone and the unit inactive, `rm -rf` of exactly the member's Raft namespace,
+  `<state root>/ledger/coordination/fabric-durability.redb` and `<state root>/ledger/coordination/snapshots` (the
+  files the full-cohort reset deletes; identity, grants and authority stay), then a start after `down_ms`. The
+  member rebuilds (`recover-single-member-disk-loss`), and its unchallenged probe reports `rebuild = rebuilding`,
+  then `rebuilt` (advisory and unsigned). The effect record states the PIDs, the paths targeted and removed, and the
+  rebuild. A wipe that left any of the namespace or found no store, or a member that never reported a rebuild, is
+  `fault-not-applied`; a rebuild never reported finished is `fault-not-recovered`. Either fails import, which binds
+  the same facts, and a bounded-live-valid run is evidence for the `single-member-disk-loss` class.
 
 Recovery follows four rules (Cairn change `harden-live-cohort-campaign-recovery`):
 

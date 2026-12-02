@@ -50,6 +50,14 @@ pub struct FaultObservation {
     pub healed: u64,
     pub recovered: u64,
     pub effect_ref: String,
+    /// The exact bytes of the effect record `effect_ref` names, which import loads and checks for
+    /// a fault whose kind it judges by its record (a disk loss); absent from older observations.
+    #[serde(default = "absent_effect_record", skip_serializing_if = "Option::is_none")]
+    pub effect_record: Option<String>,
+}
+
+const fn absent_effect_record() -> Option<String> {
+    None
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

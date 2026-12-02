@@ -52,6 +52,13 @@ pub enum Mechanism {
         endpoint: alloc::string::String,
         down_ms: u64,
     },
+    /// Loses the Raft state of the member serving `endpoint`: stops it, deletes exactly its Raft
+    /// namespace (the durable store and its snapshots; identity, grants and authority stay), and
+    /// starts it again after `down_ms`. Healed once the member has rebuilt and votes again.
+    DiskLoss {
+        endpoint: alloc::string::String,
+        down_ms: u64,
+    },
 }
 
 impl Mechanism {
@@ -127,6 +134,7 @@ impl core::error::Error for Issue {}
 type Endpoints = alloc::collections::BTreeSet<alloc::string::String>;
 
 // r[impl molten.consensus.live_fault_profile]
+// r[impl molten.consensus.live_disk_loss_fault]
 pub fn admit(profile: &Profile, endpoints: &Endpoints) -> Result<(), Issue> {
     if endpoints.len() < 3 || endpoints.len() > 9 {
         return Err(Issue::InvalidEndpointCohort);
@@ -137,6 +145,7 @@ pub fn admit(profile: &Profile, endpoints: &Endpoints) -> Result<(), Issue> {
         // The catch-up restart's hold is a real timer; only its heal deadline outgrows the bound.
         Mechanism::ProcessRestart { down_ms, .. } if *down_ms > MAX_FAULT_BOUND_MS => Err(Issue::InvalidFaultBound),
         Mechanism::ProcessRestart { endpoint, down_ms, .. }
+        | Mechanism::DiskLoss { endpoint, down_ms }
         | Mechanism::VmReboot { endpoint, down_ms }
         | Mechanism::VmPowerLoss { endpoint, down_ms } => {
             if !endpoints.contains(endpoint) {
@@ -216,6 +225,7 @@ const fn heal_limit(fault: &Mechanism) -> u64 {
         Mechanism::VmReboot { .. } | Mechanism::VmPowerLoss { .. } => MAX_REBOOT_HEAL_DEADLINE_MS,
         Mechanism::NoFault
         | Mechanism::ProcessRestart { .. }
+        | Mechanism::DiskLoss { .. }
         | Mechanism::TemporaryPartition { .. }
         | Mechanism::MajorityStop { .. } => MAX_FAULT_BOUND_MS,
     }

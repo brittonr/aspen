@@ -225,3 +225,55 @@ fn new_mechanisms_use_kebab_case_kind_names() {
     let extra = serde_json::json!({"kind":"vm-reboot","endpoint":"a","down_ms":5,"side":"left"});
     assert!(serde_json::from_value::<crate::fault::Mechanism>(extra).is_err());
 }
+
+fn disk_loss(endpoint: &str, down_ms: u64, heal_deadline_ms: u64) -> crate::fault::Profile {
+    crate::fault::Profile {
+        fault: crate::fault::Mechanism::DiskLoss {
+            endpoint: endpoint.into(),
+            down_ms,
+        },
+        heal_deadline_ms,
+        recovery_deadline_ms: 100,
+        stable_membership_ms: 10,
+        final_read_deadline_ms: 10,
+    }
+}
+
+// r[verify molten.consensus.live_disk_loss_fault]
+#[test]
+fn disk_loss_of_one_cohort_member_is_admitted_within_the_generic_bounds() {
+    let three = endpoints();
+    assert_eq!(crate::fault::admit(&disk_loss("b", 100, 100), &three), Ok(()));
+    let cap = crate::fault::MAX_FAULT_BOUND_MS;
+    assert_eq!(crate::fault::admit(&disk_loss("b", cap, cap), &three), Ok(()));
+    let unknown = Err(crate::fault::Issue::UnknownFaultEndpoint);
+    assert_eq!(crate::fault::admit(&disk_loss("z", 10, 100), &three), unknown);
+    let over = Err(crate::fault::Issue::FaultDurationExceedsHealDeadline);
+    assert_eq!(crate::fault::admit(&disk_loss("b", 101, 100), &three), over);
+    let unbounded = Err(crate::fault::Issue::InvalidFaultBound);
+    assert_eq!(crate::fault::admit(&disk_loss("b", 0, 100), &three), unbounded);
+    // A disk loss earns neither the reboot cap nor the catch-up cap.
+    assert_eq!(crate::fault::admit(&disk_loss("b", 10, cap + 1), &three), unbounded);
+    let reboot_cap = crate::fault::MAX_REBOOT_HEAL_DEADLINE_MS;
+    assert_eq!(crate::fault::admit(&disk_loss("b", 10, reboot_cap), &three), unbounded);
+}
+
+// r[verify molten.consensus.live_disk_loss_fault]
+#[test]
+fn disk_loss_names_one_member_under_its_own_kind() {
+    let lost = serde_json::json!({"kind":"disk-loss","endpoint":"a","down_ms":5});
+    let lost: crate::fault::Mechanism = serde_json::from_value(lost).expect("disk-loss");
+    assert_eq!(lost, crate::fault::Mechanism::DiskLoss {
+        endpoint: "a".into(),
+        down_ms: 5
+    });
+    assert_eq!(serde_json::to_value(&lost).expect("rendered")["kind"], "disk-loss");
+    for malformed in [
+        serde_json::json!({"kind":"disk-loss","endpoints":["a","b"],"down_ms":5}),
+        serde_json::json!({"kind":"disk-loss","endpoint":"a","down_ms":5,"snapshot_catch_up":true}),
+        serde_json::json!({"kind":"disk-loss","endpoint":"a"}),
+        serde_json::json!({"kind":"disk_loss","endpoint":"a","down_ms":5}),
+    ] {
+        assert!(serde_json::from_value::<crate::fault::Mechanism>(malformed.clone()).is_err(), "{malformed}");
+    }
+}

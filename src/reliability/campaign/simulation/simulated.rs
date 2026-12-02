@@ -27,6 +27,7 @@ pub struct Cohort {
 #[derive(Debug, Clone)]
 struct Member {
     endpoint: String,
+    ssh: String,
     peer_address: String,
     running: bool,
     /// The guest's VM unit is up (a power loss clears it until the host starts the unit again).
@@ -40,6 +41,11 @@ struct Member {
     /// Whether this member's process observes the cohort's leader; a restarted process does not
     /// until a leader it can hear from leads without a pending election.
     observes: bool,
+    /// Paths under the member's state root: its Raft namespace and the files a disk loss keeps.
+    files: std::collections::BTreeSet<String>,
+    state_root: String,
+    /// When this process's rebuild of a lost Raft namespace ends; `None` if it started as a voter.
+    rebuild_until: Option<u64>,
 }
 
 #[derive(Debug, Default)]
@@ -57,6 +63,7 @@ struct State {
     nonces: std::collections::BTreeSet<[u8; 32]>,
     next_pid: u32,
     next_nonce: u64,
+    now_ns: u64,
 }
 
 impl Cohort {
@@ -68,6 +75,7 @@ impl Cohort {
             .map(|(host, pid)| {
                 let member = Member {
                     endpoint: host.endpoint.clone(),
+                    ssh: format!("root@{}", host.peer_address),
                     peer_address: host.peer_address.clone(),
                     running: true,
                     powered: true,
@@ -77,6 +85,9 @@ impl Cohort {
                     drops: None,
                     term: 0,
                     observes: false,
+                    files: remote::seeded(&host.state_root),
+                    state_root: host.state_root.clone(),
+                    rebuild_until: None,
                 };
                 (host.node.clone(), member)
             })
@@ -118,11 +129,12 @@ impl State {
     /// Finishes boots whose time has come (the unit starts at boot and an in-guest fault table,
     /// never persisted, is gone), then elects.
     fn settle(&mut self, now_ns: u64) {
+        self.now_ns = now_ns;
         for member in self.members.values_mut() {
             if member.rebooting_until.is_some_and(|until| until <= now_ns) {
                 (member.rebooting_until, member.drops) = (None, None);
                 (member.running, member.boot, member.pid) = (true, member.boot + 1, self.next_pid);
-                member.observes = false;
+                (member.observes, member.rebuild_until) = (false, None);
                 self.next_pid += 1;
             }
         }
@@ -157,7 +169,13 @@ impl State {
         if at > now_ns {
             return;
         }
-        (self.leader, self.election_at) = (self.quorum.first().cloned(), None);
+        let is_voter = |node: &&String| {
+            self.members
+                .get(*node)
+                .is_some_and(|member| member.rebuild_until.is_none_or(|until| until <= self.now_ns))
+        };
+        let candidate = self.quorum.iter().find(is_voter).cloned();
+        (self.leader, self.election_at) = (candidate, None);
         if self.leader.is_some() {
             self.term += 1;
         }
@@ -168,7 +186,8 @@ impl State {
         self.members.get(node).is_some_and(|member| member.running && member.rebooting_until.is_none())
     }
 
-    /// Members that reach a majority (themselves included) through running, undropped links.
+    /// Members that reach a majority of voters (themselves included) through running, undropped
+    /// links. A member still rebuilding lost Raft state is no voter, though it answers and listens.
     fn quorate(&self) -> Vec<String> {
         let majority = self.members.len() / 2 + 1;
         let reaches = |a: &Member, b: &Member| {
@@ -177,15 +196,18 @@ impl State {
             };
             a.running && b.running && !drops(a, b) && !drops(b, a)
         };
+        let is_voter = |peer: &Member| peer.rebuild_until.is_none_or(|until| until <= self.now_ns);
+        let voters =
+            |member: &Member| self.members.values().filter(|peer| reaches(member, peer) && is_voter(peer)).count();
         self.members
             .iter()
-            .filter(|(_, member)| self.members.values().filter(|peer| reaches(member, peer)).count() >= majority)
+            .filter(|(_, member)| voters(member) >= majority)
             .map(|(node, _)| node.clone())
             .collect()
     }
 
-    fn node_at(&self, endpoint: &str) -> Option<String> {
-        self.members.iter().find(|(_, member)| member.endpoint == endpoint).map(|(node, _)| node.clone())
+    fn node_where(&self, is_it: impl Fn(&Member) -> bool) -> Option<String> {
+        self.members.iter().find(|(_, member)| is_it(member)).map(|(node, _)| node.clone())
     }
 
     fn is_reachable(&self, node: &str) -> bool {
@@ -216,10 +238,15 @@ impl super::ports::Remote for Cohort {
         }
         let now_ns = super::ports::Clock::now_ns(self);
         let mut state = self.locked();
-        if !action.is_on_vm_host() && !state.is_reachable(&host.node) {
+        let node = if action.is_on_vm_host() {
+            Some(host.node.clone())
+        } else {
+            state.node_where(|member| member.ssh == host.ssh)
+        };
+        let Some(node) = node.filter(|node| action.is_on_vm_host() || state.is_reachable(node)) else {
             return output(255, "", "ssh: connect to host: no route to host");
-        }
-        let output = remote::act(&mut state, &host.node, action, now_ns + REBOOT_MS * super::effects::NS_PER_MS);
+        };
+        let output = remote::act(&mut state, &node, action, now_ns + REBOOT_MS * super::effects::NS_PER_MS);
         state.elect(now_ns);
         output
     }

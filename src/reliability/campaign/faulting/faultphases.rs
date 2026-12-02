@@ -1,9 +1,10 @@
 //! Observe, heal and recover stages of a selected fault, and its retained effect record.
 
-/// Whether every target shows the fault. Kill-like faults are checked right after apply; a VM
-/// reboot is observed once the guest stops answering or answers with a new boot id, and a VM power
-/// loss once the guest stops answering while its VM unit is down; a partition once its counters
-/// dropped traffic while the controller still reached every public endpoint.
+/// Whether every target shows the fault. Kill-like faults are checked right after apply, a disk
+/// loss also by its namespace gone; a VM reboot is observed once the guest stops answering or
+/// answers with a new boot id, and a VM power loss once the guest stops answering while its VM
+/// unit is down; a partition once its counters dropped traffic while the controller still reached
+/// every public endpoint.
 pub fn observe(
     session: &super::super::effects::Session<'_>,
     selected: &super::Selected,
@@ -40,7 +41,9 @@ pub fn observe(
         let dropped: u64 = states.iter().map(|state| state.dropped.0).sum();
         return dropped > 0 && states.iter().all(|state| state.control_probe_ok && state.ruleset.is_some());
     }
-    states.iter().all(|state| state.process_vanished == Some(true))
+    states.iter().all(|state| {
+        state.process_vanished == Some(true) && state.wipe.as_ref().is_none_or(super::diskloss::Wipe::has_lost_state)
+    })
 }
 
 /// Reverses the fault: start the stopped units, power the VM back on, wait for a guest's new boot,
@@ -71,8 +74,9 @@ pub fn heal(
     is_healed
 }
 
-/// Recovery evidence within `bound_ms`: no residual fault table, and every affected unit active
-/// under a fresh process that answers the controller's probe.
+/// Recovery evidence within `bound_ms`: no residual fault table, every affected unit active under
+/// a fresh process that answers the controller's probe, and after a disk loss a rebuild that the
+/// member reported finished.
 pub fn recover(
     session: &super::super::effects::Session<'_>,
     selected: &super::Selected,
@@ -93,8 +97,17 @@ pub fn recover(
             && session
                 .wait_until(bound_ms, |session| super::super::workload::probe_view(session, &host.endpoint).is_some());
         state.residual_removed = is_active;
+        if selected.class == "disk_loss" {
+            state.rebuild = Some(if state.control_probe_ok {
+                super::diskloss::rebuild(session, host, bound_ms)
+            } else {
+                super::diskloss::Rebuild::default()
+            });
+        }
     }
-    states.iter().all(|state| state.residual_removed)
+    states
+        .iter()
+        .all(|state| state.residual_removed && state.rebuild.is_none_or(|rebuild| rebuild.finished))
 }
 
 /// `effects/<fault_id>.json` in the shape the intake binds.
@@ -137,5 +150,5 @@ fn node_effect(
         "before_pid":if is_partition { None } else { state.before_pid },
         "process_vanished":state.process_vanished,"restarted_pid":state.restarted_pid,
         "before_boot_id":state.before_boot_id,"after_boot_id":state.after_boot_id,
-        "residual_removed":state.residual_removed})
+        "residual_removed":state.residual_removed,"wipe":state.wipe,"rebuild":state.rebuild})
 }

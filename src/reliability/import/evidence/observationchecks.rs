@@ -24,6 +24,7 @@ pub(super) fn validate_faults(
         crate::live_reliability::fault::Mechanism::MajorityStop { down_ms, .. } => ("majority-stop", *down_ms),
         crate::live_reliability::fault::Mechanism::VmReboot { down_ms, .. } => ("vm-reboot", *down_ms),
         crate::live_reliability::fault::Mechanism::VmPowerLoss { down_ms, .. } => ("vm-power-loss", *down_ms),
+        crate::live_reliability::fault::Mechanism::DiskLoss { down_ms, .. } => ("disk-loss", *down_ms),
     };
     let [fault] = evidence.faults.as_slice() else {
         return Err(super::Issue::Fault);
@@ -45,6 +46,22 @@ pub(super) fn validate_faults(
     }
     if matches!(profile.fault, crate::live_reliability::fault::Mechanism::MajorityStop { .. }) {
         validate_quorum_loss(fault, events)?;
+    }
+    if matches!(profile.fault, crate::live_reliability::fault::Mechanism::DiskLoss { .. }) {
+        validate_disk_loss_record(fault)?;
+    }
+    Ok(())
+}
+
+/// A disk loss is judged by its record, never by its label: the observation must carry the exact
+/// record its `effect_ref` names, and that record must show the namespace deleted and the rebuild.
+// r[impl molten.testing.live_disk_loss_evidence]
+fn validate_disk_loss_record(fault: &super::FaultObservation) -> Result<(), super::Issue> {
+    let record = fault.effect_record.as_deref().ok_or(super::Issue::Fault)?;
+    let digest = format!("blake3:{}", blake3::hash(record.as_bytes()).to_hex());
+    let is_record = crate::live_reliability::intake::is_disk_loss_record(record.as_bytes(), &fault.id);
+    if digest != fault.effect_ref || !is_record {
+        return Err(super::Issue::Fault);
     }
     Ok(())
 }

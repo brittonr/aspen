@@ -53,6 +53,11 @@ pub struct Response {
     /// on it, while evidence still rests on the signed readiness probe.
     #[serde(default = "absent_leader_id", skip_serializing_if = "Option::is_none")]
     pub leader_id: Option<String>,
+    /// The answering node's rebuild of Raft state it lost, returned only to an unchallenged probe
+    /// and only by a process that has been rebuilding: `rebuilding` until it is a voter again, then
+    /// `rebuilt`. Advisory and unsigned: the campaign driver observes a disk loss through it.
+    #[serde(default = "absent_rebuild", skip_serializing_if = "Option::is_none")]
+    pub rebuild: Option<RebuildStatus>,
 }
 
 fn absent_leader_id() -> Option<String> {
@@ -63,12 +68,28 @@ fn absent_fence_term() -> Option<u64> {
     None
 }
 
+fn absent_rebuild() -> Option<RebuildStatus> {
+    None
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Outcome {
     Ok,
     Fail,
     Info,
+}
+
+/// Where a node's process stands in a rebuild of lost Raft state
+/// (`recover-single-member-disk-loss`).
+// r[impl molten.consensus.reliability_probe_rebuild]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RebuildStatus {
+    /// Neither voting nor acknowledging until every other voter reported and it caught up.
+    Rebuilding,
+    /// This process rebuilt and is a voter again.
+    Rebuilt,
 }
 
 pub const SCHEMA: &str = "onixos.live-client.v1";
@@ -211,6 +232,7 @@ pub fn uncertain(request: &Request, diagnostic: String) -> Response {
         pre_effect_denial: false,
         fence_term: None,
         leader_id: None,
+        rebuild: None,
         operation_id: request.operation.as_ref().and_then(|v| v.get("id")).and_then(|v| v.as_str()).map(String::from),
         attempt_id: request
             .operation

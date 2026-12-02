@@ -9,6 +9,10 @@ let Faults = import "faults.ncl" in
 fun deployment =>
   let endpoints = std.array.map (fun host => host.endpoint) deployment.hosts in
   let first = std.array.first deployment.hosts in
+  # The member whose Raft namespace a disk loss deletes: `deployment.disk_loss_node` when the
+  # deployment names one, else the first host. A name no host carries fails the selection's export.
+  let lost_node = std.record.get_or "disk_loss_node" first.node deployment in
+  let lost = std.array.first (std.array.filter (fun host => host.node == lost_node) deployment.hosts) in
   let majority = std.array.slice 0 (std.number.floor (std.array.length endpoints / 2) + 1) endpoints in
   let bounds = {
     heal_deadline_ms = 120000,
@@ -74,6 +78,7 @@ fun deployment =>
     majority_stop = workload "majority-stop" (Faults.majority_stop endpoints bounds { endpoints = majority, down_ms = 5000 }),
     vm_reboot = workload "vm-reboot" (Faults.vm_reboot endpoints vm_bounds { endpoint = first.endpoint, down_ms = 5000 }),
     vm_power_loss = workload "vm-power-loss" (Faults.vm_power_loss endpoints vm_bounds { endpoint = first.endpoint, down_ms = 5000 }),
+    disk_loss = workload "disk-loss" (Faults.disk_loss endpoints bounds { endpoint = lost.endpoint, down_ms = 5000 }),
     snapshot_catch_up =
       workload "snapshot-catch-up"
         (Faults.snapshot_catch_up endpoints catch_up_bounds { endpoint = first.endpoint, down_ms = 5000 }),

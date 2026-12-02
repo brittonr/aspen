@@ -18,4 +18,7 @@ let Contracts = import "contracts.ncl" in
     (bounds & { fault = reboot & { kind = "vm-reboot" } }) | Contracts.VmReboot endpoints,
   vm_power_loss = fun endpoints bounds outage =>
     (bounds & { fault = outage & { kind = "vm-power-loss" } }) | Contracts.VmPowerLoss endpoints,
+  # One member's Raft namespace deleted while it is stopped; it rebuilds after the start.
+  disk_loss = fun endpoints bounds loss =>
+    (bounds & { fault = loss & { kind = "disk-loss" } }) | Contracts.DiskLoss endpoints,
 }

@@ -1,7 +1,14 @@
-//! The dry-run model of each root shell action.
+//! The dry-run model of each root shell action, and of a member's Raft namespace: a process
+//! started over a deleted namespace recreates it and rebuilds for one election before it votes.
 
 /// Simulated packets each partition rule drops by observation time.
 const DROPPED_PER_ADDRESS: u64 = 5;
+/// Files under a state root that a disk loss keeps.
+const KEPT: [&str; 3] = [
+    "coordination-bootstrap.preserves",
+    "startup-receipt.preserves",
+    "health-receipt.preserves",
+];
 
 pub(super) fn act(
     state: &mut super::State,
@@ -10,6 +17,7 @@ pub(super) fn act(
     reboot_until: u64,
 ) -> super::super::ports::Output {
     let next_pid = state.next_pid;
+    let rebuild_until = state.now_ns.saturating_add(super::ELECTION_MS * super::super::effects::NS_PER_MS);
     let Some(member) = state.members.get_mut(node) else {
         return super::output(255, "", "ssh: unknown host");
     };
@@ -23,6 +31,7 @@ pub(super) fn act(
         super::super::actions::Action::Start => {
             if !member.running {
                 (member.running, member.pid, member.observes) = (true, next_pid, false);
+                member.rebuild_until = start_over_namespace(member, rebuild_until);
                 state.next_pid += 1;
             }
             super::output(0, "", "")
@@ -68,7 +77,56 @@ pub(super) fn act(
             super::output(0, "", "")
         }
         super::super::actions::Action::VmActive => status(member.powered),
+        super::super::actions::Action::Identify => identify(member),
+        super::super::actions::Action::Wipe { pid, paths } => wipe(member, *pid, paths),
     }
+}
+
+/// The guest's addresses and its unit's `ExecStart`, as the guest serving `member` reports them.
+fn identify(member: &super::Member) -> super::super::ports::Output {
+    let exec = format!(
+        "argv[]=/run/current-system/sw/bin/molten reliability service serve --state-root {}",
+        member.state_root
+    );
+    super::output(0, &format!("addresses=127.0.0.1,{}\nexec={{ {exec} ; }}\n", member.peer_address), "")
+}
+
+/// Deletes `paths` of a stopped member, printing those that existed.
+fn wipe(member: &mut super::Member, pid: u32, paths: &[String]) -> super::super::ports::Output {
+    if member.running || pid == 0 {
+        return super::output(1, "", "the unit is still active");
+    }
+    let removed: Vec<&String> = paths.iter().filter(|path| member.files.remove(*path)).collect();
+    super::output(0, &removed.iter().map(|path| format!("{path}\n")).collect::<String>(), "")
+}
+
+/// The Raft namespace and the kept files of a member whose state root is `state_root`.
+pub(super) fn seeded(state_root: &str) -> std::collections::BTreeSet<String> {
+    let kept = KEPT.iter().map(|name| format!("{}/{name}", state_root.trim_end_matches('/')));
+    super::super::faults::raft_namespace(state_root).into_iter().chain(kept).collect()
+}
+
+/// A process started over a deleted Raft store recreates the namespace and rebuilds until
+/// `rebuild_until`; one started over its store is a voter at once.
+fn start_over_namespace(member: &mut super::Member, rebuild_until: u64) -> Option<u64> {
+    let namespace = super::super::faults::raft_namespace(&member.state_root);
+    let is_lost = namespace.first().is_some_and(|store| !member.files.contains(store));
+    member.files.extend(namespace);
+    is_lost.then_some(rebuild_until)
+}
+
+/// What `member`'s process reports of its rebuild at `now_ns`.
+pub(super) fn rebuild_status(
+    member: &super::Member,
+    now_ns: u64,
+) -> Option<crate::live_reliability::protocol::RebuildStatus> {
+    member.rebuild_until.map(|until| {
+        if until > now_ns {
+            crate::live_reliability::protocol::RebuildStatus::Rebuilding
+        } else {
+            crate::live_reliability::protocol::RebuildStatus::Rebuilt
+        }
+    })
 }
 
 fn pid(member: &super::Member) -> u32 {

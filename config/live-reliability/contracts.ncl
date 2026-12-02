@@ -145,4 +145,16 @@ let FaultProfile = FaultProfileHealing FaultMilliseconds in
   VmReboot = VmOutage "vm-reboot",
   # SIGKILL of the host's `cloud-hypervisor-<vm>` unit, held stopped, then started.
   VmPowerLoss = VmOutage "vm-power-loss",
+  # One member stopped, exactly its Raft namespace deleted, and started again after `down_ms`; the
+  # member then rebuilds before it votes. Generic bounds only: no mark, no longer heal deadline.
+  DiskLoss = fun endpoints => std.contract.Sequence [
+    FaultProfile endpoints {
+      kind | Prelude.contract (Prelude.is_exact_string "disk-loss"),
+      endpoint | String,
+      down_ms | FaultMilliseconds,
+    },
+    Prelude.contract (fun profile =>
+      std.array.elem profile.fault.endpoint endpoints
+      && profile.fault.down_ms <= profile.heal_deadline_ms),
+  ],
 }

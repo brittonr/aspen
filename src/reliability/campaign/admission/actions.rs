@@ -53,6 +53,15 @@ pub enum Action {
     VmStart,
     /// Exit 0 only when the VM unit is active.
     VmActive,
+    /// Deletes exactly `paths`, the member's Raft namespace, once `pid` is gone and the unit is not
+    /// active; prints each path that existed, and exits 0 only when none of them remains.
+    Wipe {
+        pid: u32,
+        paths: Vec<String>,
+    },
+    /// The guest's IPv4 addresses and the unit's `ExecStart`, which names its state root; read
+    /// before a disk loss stops anything, to bind the ssh destination to the selected member.
+    Identify,
 }
 
 impl Action {
@@ -87,8 +96,24 @@ impl Action {
             Self::VmKill => format!("systemctl kill -s SIGKILL {vm} && systemctl stop {vm}", vm = host.vm.unit),
             Self::VmStart => format!("systemctl start {}", host.vm.unit),
             Self::VmActive => format!("systemctl is-active --quiet {}", host.vm.unit),
+            Self::Wipe { pid, paths } => wipe(unit, *pid, paths),
+            Self::Identify => format!(
+                "echo \"addresses=$(ip -4 -o addr show | awk '{{print $4}}' | cut -d/ -f1 | paste -sd, -)\" \
+                 && echo \"exec=$(systemctl show -p ExecStart --value {unit})\""
+            ),
         }
     }
+}
+
+/// Refuses to touch a running member; removes nothing outside `paths`, which
+/// [`super::faults::raft_namespace`] built from the admitted state root.
+fn wipe(unit: &str, pid: u32, paths: &[String]) -> String {
+    let paths = paths.join(" ");
+    format!(
+        "! kill -0 {pid} 2>/dev/null && ! systemctl is-active --quiet {unit} \
+         && for p in {paths}; do if [ -e \"$p\" ]; then echo \"$p\"; fi; done \
+         && rm -rf -- {paths} && for p in {paths}; do if [ -e \"$p\" ]; then exit 1; fi; done"
+    )
 }
 
 fn partition(ports: &[u16], drops: &[String]) -> String {

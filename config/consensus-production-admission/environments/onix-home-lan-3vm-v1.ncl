@@ -13,6 +13,10 @@
 # measurement (2026-11-30T21:36Z, 600 pings per ordered member pair): p99 0.73-7.20 ms, the pairs
 # with molten-vm-bd1 at 6.8-7.2 ms; max 60.3 ms (molten-vm-a3-1 to molten-vm-bd1) and 54.9 ms
 # (molten-vm-a1-1 to molten-vm-bd1). The method still requires a measurement under campaign load.
+#
+# The R7 amendment (`add-live-disk-loss-campaign`) moves the loss of one member's Raft state into
+# the model: that member rebuilds on its own (`recover-single-member-disk-loss`). Two or more
+# members losing their state at once stays out of model.
 let Declaration = import "../declaration.ncl" in
 let Guest = {
   hypervisor = "cloud-hypervisor",
@@ -92,11 +96,12 @@ in
   },
   failure_model = {
     process-crash-and-restart = "molten-coordination.service inside a guest is SIGKILLed or stopped cleanly and restarts from that guest's durable state; the node daemon molten.service restarts after an unclean stop only through its receipted classification (uncleanRestart = classify), and otherwise only after an operator classifies the interrupted run",
+    single-member-disk-loss = "one guest loses only its Raft store and snapshots (ledger/coordination/fabric-durability.redb and ledger/coordination/snapshots under its state root) while its identity, grants and authority stay and the other two members keep their state; restarted over the empty namespace, molten-coordination.service rebuilds automatically with no operator step: it votes, pre-votes and acknowledges nothing until both other members have reported their terms, moves one term above the highest report, and votes again only after it has caught up through a commit of that term; meanwhile the two surviving voters retain quorum, and a second member failing during the rebuild leaves no quorum, never an unsafe one, until it returns",
     vm-power-loss = "the Cloud Hypervisor process of a guest is killed; only writes the guest saw flushed survive and the guest boots from them; its node daemon classifies the interrupted run and restarts automatically only when no control work, open job or adapter with unknown effects was pending, otherwise an operator classifies it before coordination recovers",
     vm-reboot = "a guest reboots cleanly and recovers from its own durable state; a reset without a clean shutdown is vm-power-loss",
     subnet-partition = "traffic between VM subnets is cut, symmetric or one-way, at a host's forwarding path and healed within the campaign bound; no message forgery",
     durable-virtio-blk = "each guest's state lives on a virtio-blk disk whose cache mode honours guest flushes; ext4 on NVMe (britton-desktop, aspen1) and ZFS with sync=standard (aspen3) both honour fsync",
-    physical-host-failure = "covered only as VM power loss of that host's one guest, with the same node daemon classification or operator step: one voter per host, flushes reach host storage that honours fsync, and the host's other duties are not cohort state; physical disk loss stays out of model",
+    physical-host-failure = "covered only as VM power loss of that host's one guest, with the same node daemon classification or operator step: one voter per host, flushes reach host storage that honours fsync, and the host's other duties are not cohort state; a lost physical disk takes the guest's whole image, keys and grants included, and stays out of model (single-member-disk-loss keeps them)",
     no-byzantine = "every guest runs the admitted binding under its source trust and keys are honest",
     non-adversarial-clocks = "guest clocks within 1 s of each other",
     minority-loss-tolerance = "loss of 1 of 3 voters",
@@ -105,7 +110,8 @@ in
     "wan",
     "rtt-above-bound",
     "membership-change",
-    "disk-loss",
+    "multi-member-disk-loss",
+    "guest-image-loss",
     "host-storage-without-flush",
     "shared-physical-host",
     "vm-live-migration",
@@ -119,7 +125,7 @@ in
   non_claims = [
     "single-l2-lan-with-routed-vm-subnets-only",
     "static-membership-only",
-    "no-disk-loss-recovery",
+    "disk-loss-recovery-for-one-member-at-a-time-only",
     "physical-host-failure-evidenced-only-as-vm-power-loss",
     "coordination-operator-key-held-by-members",
     "controller-holds-coordination-operator-key-during-campaigns",

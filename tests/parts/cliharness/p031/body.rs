@@ -6,7 +6,7 @@ fn admission_ref(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-const ADMISSION_CLASSES: [&str; 14] = [
+const ADMISSION_CLASSES: [&str; 15] = [
     "separate-process-identity",
     "separate-durable-namespaces",
     "admitted-live-transport",
@@ -16,6 +16,7 @@ const ADMISSION_CLASSES: [&str; 14] = [
     "read-currentness",
     "crash-and-restart",
     "durable-recovery",
+    "single-member-disk-loss",
     "snapshot-catch-up",
     "stale-epoch-fencing",
     "placement-and-membership",
@@ -185,14 +186,14 @@ fn admission_bundle(
     Ok((bundle, evidence_ref))
 }
 
-/// Exports a policy on `policy_binding` that binds `evidence_ref` for `crash-and-restart`, then
-/// runs the evidence check over `bundle`.
+/// Exports a policy on `policy_binding` that binds `evidence_ref` for `class`, then runs the
+/// evidence check over `bundle`.
 fn check_policy_evidence(
     dir: &std::path::Path,
-    policy_binding: &str,
+    (class, policy_binding): (&str, &str),
     (bundle, evidence_ref): &(std::path::PathBuf, String),
 ) -> CliResult<(std::process::Output, serde_json::Value)> {
-    let evidence = serde_json::Map::from_iter([("crash-and-restart".to_owned(), evidence_ref.as_str().into())]);
+    let evidence = serde_json::Map::from_iter([(class.to_owned(), evidence_ref.as_str().into())]);
     let registration = admission_registration(&admission_ref("failure-model"), policy_binding, evidence);
     assert_success(&export_admission_policy(dir, "evidence-policy", &registration)?, "production policy export");
     let outcome = molten_cmd()
@@ -215,14 +216,32 @@ fn verify_policy_evidence_requires_bundles_assembled_for_the_policy_binding() ->
     let upgraded = admission_ref("upgraded binding.json");
 
     let matching = admission_bundle(&dir, "crash-and-restart", &evidenced)?;
-    let (outcome, printed) = check_policy_evidence(&dir, &evidenced, &matching)?;
+    let (outcome, printed) = check_policy_evidence(&dir, ("crash-and-restart", &evidenced), &matching)?;
     assert_success(&outcome, "a bundle assembled for the policy binding");
     assert_eq!(printed["diagnostics"], serde_json::json!([]));
 
     let rebuilt = admission_bundle(&dir, "crash-and-restart", &upgraded)?;
-    let (outcome, printed) = check_policy_evidence(&dir, &evidenced, &rebuilt)?;
+    let (outcome, printed) = check_policy_evidence(&dir, ("crash-and-restart", &evidenced), &rebuilt)?;
     assert!(!outcome.status.success(), "a bundle assembled for another binding must be refused");
     let expected = format!("assembled for startup source binding {upgraded}, not the policy's {evidenced}");
     assert!(printed["diagnostics"].to_string().contains(&expected), "{printed}");
+    Ok(())
+}
+
+// r[verify molten.fabric_consistency.production_disk_loss_evidence]
+#[test]
+fn single_member_disk_loss_runs_bundle_and_verify_as_their_own_evidence_class() -> CliResult<()> {
+    let dir = temp_dir("production-disk-loss-evidence")?;
+    let evidenced = admission_ref("disk-loss binding.json");
+    let class = "single-member-disk-loss";
+    let bundle = admission_bundle(&dir, class, &evidenced)?;
+    let (outcome, printed) = check_policy_evidence(&dir, (class, &evidenced), &bundle)?;
+    assert_success(&outcome, "a disk-loss bundle the policy binds");
+    assert_eq!(printed["diagnostics"], serde_json::json!([]));
+    // The bundle is evidence for its own class only.
+    let (outcome, printed) = check_policy_evidence(&dir, ("crash-and-restart", &evidenced), &bundle)?;
+    assert!(!outcome.status.success(), "a disk-loss bundle is not crash-and-restart evidence: {printed}");
+    let expected = "no bundle was supplied for evidence class crash-and-restart";
+    assert!(printed["diagnostics"].to_string().contains(expected), "{printed}");
     Ok(())
 }

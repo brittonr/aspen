@@ -257,6 +257,7 @@ fn digest(bytes: &[u8]) -> String {
 
 #[path = "intake/effect.rs"]
 mod effect;
+pub use effect::is_disk_loss_record;
 
 #[path = "intake/identity.rs"]
 mod identity;

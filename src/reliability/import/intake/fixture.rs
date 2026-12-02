@@ -214,7 +214,8 @@ fn targets() -> serde_json::Value {
         .map(|(node, address)| {
             serde_json::json!({"facts":{"node_id":node,"marker":"disposable_test",
             "capabilities":["ssh_process","ssh_network"]},"ssh_target":format!("root@{address}"),
-            "service_unit":"molten-coordination.service","peer_address":address,"endpoints":[endpoint(address)]})
+            "service_unit":"molten-coordination.service","peer_address":address,"endpoints":[endpoint(address)],
+            "state_root":"/var/lib/molten"})
         })
         .collect();
     serde_json::json!({"controller_address":"192.168.1.254","targets":targets})

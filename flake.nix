@@ -2734,12 +2734,17 @@
                   test "$(selected snapshot_catch_up heal_deadline_ms)" = 3600000
                   test "$(selected snapshot_catch_up fault.snapshot_catch_up)" = true
                   test "$(selected process_restart heal_deadline_ms)" = 120000
+                  # The disk loss keeps the generic heal bound and targets the deployment's named member.
+                  test "$(selected disk_loss heal_deadline_ms)" = 120000
+                  test "$(selected disk_loss fault.endpoint)" = '"172.16.1.10:7500"'
                   for name in restart_over_heal partition_over_heal restart_outside_cohort \
                     partition_overlap partition_incomplete short_recovery unsupported supplied_effect \
                     majority_stop_all majority_stop_minority majority_stop_outside_cohort \
                     majority_stop_over_heal vm_reboot_over_heal vm_power_loss_over_heal \
                     restart_catch_up_heal restart_catch_up_mark catch_up_over_heal catch_up_unmarked \
-                    catch_up_long_recovery catch_up_outside_cohort catch_up_over_down catch_up_long_down
+                    catch_up_long_recovery catch_up_outside_cohort catch_up_over_down catch_up_long_down \
+                    disk_loss_over_heal disk_loss_outside_cohort disk_loss_reboot_heal \
+                    disk_loss_several_members disk_loss_catch_up_mark
                   do
                     if nickel export "$fixture" --field "denied.$name" --color never > /dev/null 2> "$TMPDIR/negative.err"; then
                       echo "negative live reliability profile unexpectedly exported: $name" >&2
