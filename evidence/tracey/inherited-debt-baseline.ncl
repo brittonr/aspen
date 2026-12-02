@@ -42,9 +42,9 @@ let metadata | BaselineMetadata = {
   # `uncompiled_marker_files=` output lines; the inherited-tracey-debt check compares each of them.
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
-  requirements = 3272,
-  referenced = 1299,
-  covered = 804,
+  requirements = 3273,
+  referenced = 1300,
+  covered = 805,
   uncovered = 2468,
   dangling = 0,
   uncompiled_marker_files = 0,
@@ -160,6 +160,10 @@ let metadata | BaselineMetadata = {
   # `fail-fast-leader-without-quorum` (Aspen R3 to R6), after the R6 production cohort campaigns, accepted
   # nine requirements (3,272). Every one carries compiled `impl` and `verify` markers, so referenced rose to
   # 1,299, covered rose to 804, and the 2,468-entry baseline is unchanged.
+  # Archiving `extend-live-raft-to-five-static-voters` (validated 2026-11-29, rechecked on `d8c4b40f1`)
+  # accepted `molten.consensus.live_raft_static_voter_counts` (3,273). It carries compiled `impl` and
+  # `verify` markers, so referenced rose to 1,300, covered rose to 805, and the 2,468-entry baseline is
+  # unchanged.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

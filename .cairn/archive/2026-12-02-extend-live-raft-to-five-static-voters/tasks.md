@@ -44,3 +44,11 @@ All runs were on leviathan via `aremote`/`anix`.
   - `AspenRaftFive.cfg`: no error, 6,174,615 distinct states, 0 left on queue, 582 s with 8 workers;
   - `AspenRaftFiveMinorityQuorum.cfg`: `ElectionSafety` violated with a 9-state trace.
 - `cairn gate proposal|design|tasks`: PASS. `cairn validate --strict`: valid.
+
+## Verification (2026-12-02, parent, before archive)
+
+Every task was done on 2026-11-29, but the change was never synced. Recheck on `molten` `d8c4b40f1` (Aspen R6 and the archives since):
+
+- `aremote 'cargo test -p molten-raft-core'`: 83 passed.
+- `aremote 'cargo test -p molten --lib -- live_process fabric_consistency::raft::tests service::recipe service::tests'`: 70 passed.
+- On `5e99a6778`, which has the same code: `aremote 'cargo nextest run --profile ci'` 2979 passed, 43 skipped; Clippy clean; Octet `Status: clean`, 0 findings. On `249e20feb` (R6): all 138 `checks.x86_64-linux.*` built, including `production-raft-model`.
