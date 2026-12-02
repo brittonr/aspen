@@ -9,7 +9,8 @@
 \* ordinary voter. A member may lose every durable byte (term, vote, log,
 \* snapshot, commit) while the network keeps whatever its old incarnation sent
 \* or was sent, and restarts empty, so in the rebuild:
-\*   Floor:  it grants no vote, starts no election and acknowledges nothing; it
+\*   Floor:  it grants no vote or pre-vote, opens no pre-vote round, starts no
+\*           election and acknowledges nothing; it
 \*           queries peers until it holds a post-loss report from every other
 \*           voter, and takes the highest reported term as its floor. Every
 \*           member, rebuilding or not, answers a query with its term and
@@ -22,14 +23,17 @@
 \*   Fenced: otherwise it durably moves to the fence term max(floor, term) + 1
 \*           with no vote and follows leaders of that term or later as an
 \*           ordinary follower (appends, snapshots and read probes), still
-\*           granting no vote and starting no election.
+\*           granting no vote or pre-vote and starting no election.
 \*   Voter:  once its commit index covers an entry of a term at or above the
 \*           fence, it is an ordinary voter again.
 \* A restart before admission returns it to Floor with its durable term and
 \* log. Election Safety, Log Matching, Leader Completeness and State Machine
 \* Safety (history-based ghosts) stay checked invariants of AspenRaft.tla;
 \* RebuildCanFinish is the deadlock-freedom invariant of the declared failure
-\* model. Finite-model evidence only; not a proof of the Rust code.
+\* model. With PreVote = FALSE (every disk-loss configuration) no pre-vote
+\* state ever moves (PreVoteOffIsInert); docs/raft-tla.md gives the projection
+\* argument that carries the results to the code with pre-vote. Finite-model
+\* evidence only; not a proof of the Rust code.
 \* r[impl molten.consensus.disk_loss_rebuild_model]
 EXTENDS AspenRaft
 
@@ -127,6 +131,8 @@ DiskLoss(s) ==
     /\ nextIndex' = [nextIndex EXCEPT ![s] = Cleared]
     /\ matchIndex' = [matchIndex EXCEPT ![s] = Cleared]
     /\ pendingRead' = [pendingRead EXCEPT ![s] = NoRead]
+    /\ preVotes' = [preVotes EXCEPT ![s] = {}]
+    /\ contact' = [contact EXCEPT ![s] = Nil]
     /\ phase' = [phase EXCEPT ![s] = EmptyStartPhase]
     /\ fence' = [fence EXCEPT ![s] = 0]
     /\ reporters' = [reporters EXCEPT ![s] = {}]
@@ -172,7 +178,7 @@ CompleteFloor(s) ==
     /\ reporters' = [reporters EXCEPT ![s] = {}]
     /\ floorTerm' = [floorTerm EXCEPT ![s] = 0]
     /\ floorEmpty' = [floorEmpty EXCEPT ![s] = TRUE]
-    /\ UNCHANGED <<role, votesGranted, nextIndex, matchIndex, pendingRead, logVars,
+    /\ UNCHANGED <<role, votesGranted, nextIndex, matchIndex, pendingRead, preVotes, contact, logVars,
                    messages, readSeq, ghostVars, losses, outOfModel>>
 
 \* diskloss::admit: the commit index covers an entry of a term at or above the
@@ -213,6 +219,20 @@ RefuseVote(s, m, keep) ==
                                        mdest |-> m.msource, mgranted |-> FALSE])
     /\ UNCHANGED <<logVars, readSeq, ghostVars, rebuildVars>>
 
+\* diskloss::refuse_vote for a pre-vote: poll::handle_request refuses a
+\* rebuilding member's grant (can_vote_in). As every pre-vote answer, it
+\* observes no term and changes no state.
+RefusePreVote(s, m, keep) ==
+    /\ messages' = Put(Base(m, keep), [mtype |-> "PVR", mterm |-> m.mterm, msource |-> s,
+                                       mdest |-> m.msource, mgranted |-> FALSE])
+    /\ UNCHANGED <<serverVars, logVars, readSeq, ghostVars, rebuildVars>>
+
+\* A pre-vote response at a rebuilding member, which holds no round: ignored,
+\* with no term observed.
+IgnorePreVoteResponse(s, m, keep) ==
+    /\ messages' = Base(m, keep)
+    /\ UNCHANGED <<serverVars, logVars, readSeq, ghostVars, rebuildVars>>
+
 \* Everything else a member observes only for its term.
 Ignore(s, m, keep) ==
     /\ ObserveOnly(s, m)
@@ -222,27 +242,32 @@ Ignore(s, m, keep) ==
 ReceiveDL(m, keep) ==
     LET s == m.mdest IN
     IF m.mtype = "RQ" THEN HandleRecoveryQuery(s, m, keep)
-    ELSE CASE phase[s] = Voter ->
+    ELSE IF phase[s] = Voter THEN
            IF m.mtype = "RR" THEN Ignore(s, m, keep)
            ELSE Receive(m, keep) /\ UNCHANGED rebuildVars
-      [] phase[s] = Floor ->
+    ELSE IF m.mtype = "PV" THEN RefusePreVote(s, m, keep)
+    ELSE IF m.mtype = "PVR" THEN IgnorePreVoteResponse(s, m, keep)
+    ELSE IF phase[s] = Floor THEN
            IF m.mtype = "RR" THEN HandleRecoveryReport(s, m, keep)
            ELSE IF m.mtype = "RV" THEN RefuseVote(s, m, keep)
            ELSE Ignore(s, m, keep)
-      [] phase[s] = Fenced ->
+    ELSE   \* Fenced
            IF m.mtype \in {"AE", "IS", "RP"} THEN Receive(m, keep) /\ UNCHANGED rebuildVars
            ELSE IF m.mtype = "RV" THEN RefuseVote(s, m, keep)
            ELSE Ignore(s, m, keep)
 
 ----
+\* A rebuilding member never times out into an election or a pre-vote round:
+\* its diskloss::retry is SendRecoveryQuery. LapseContact is harmless in any phase.
 NextDL ==
     \/ \E s \in Server :
         \/ phase[s] = Voter /\ Timeout(s) /\ UNCHANGED rebuildVars
-        \/ (ClientRequest(s) \/ ReadStart(s) \/ CreateSnapshot(s)) /\ UNCHANGED rebuildVars
+        \/ (LapseContact(s) \/ ClientRequest(s) \/ ReadStart(s) \/ CreateSnapshot(s)) /\ UNCHANGED rebuildVars
         \/ Restarts /\ RestartDL(s)
         \/ DiskLoss(s) \/ CompleteFloor(s) \/ Admit(s)
         \/ \E p \in Server :
-            \/ (SendRequestVote(s, p) \/ SendAppend(s, p) \/ SendReadProbe(s, p)) /\ UNCHANGED rebuildVars
+            \/ (SendPreVote(s, p) \/ SendRequestVote(s, p) \/ SendAppend(s, p) \/ SendReadProbe(s, p))
+               /\ UNCHANGED rebuildVars
             \/ SendRecoveryQuery(s, p)
     \/ \E m \in messages :
         \/ DropMessage(m) /\ UNCHANGED rebuildVars

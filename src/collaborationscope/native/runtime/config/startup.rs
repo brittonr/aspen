@@ -6,7 +6,6 @@ pub(super) async fn start(
     let replay = replay(root, input)?;
     let authority = admitted.authority.bind(root, &admitted.time, replay)?;
     let adapter = durable(root, &input.raft_store)?;
-    let has_raft_state = !adapter.state().durable_log.is_empty() || !adapter.state().snapshots.is_empty();
     let retention_authority_ref = adapter.state().descriptor.retention_authority_ref.clone();
     let durability = crate::fabric_consistency::raft::RedbReplicaPort::new(
         adapter,
@@ -20,8 +19,13 @@ pub(super) async fn start(
         None => durability,
     };
     // r[impl molten.consensus.disk_loss_rebuild_entry]
-    admitted.plan = durability.plan_start(admitted.plan)?.into_start_plan();
-    let application = application(root, input, has_raft_state)?;
+    let planned = durability.plan_start(admitted.plan)?;
+    // The scope store is initialized after the empty start makes its marker durable, so a crash
+    // between them leaves Raft records (the marker) and no scope store: only committed history
+    // requires existing scope state.
+    let has_committed_history = planned.has_committed_history();
+    admitted.plan = planned.into_start_plan();
+    let application = application(root, input, has_committed_history)?;
     let identity = identity(&admitted.plan);
     let (sender, inbox) = tokio::sync::mpsc::channel(
         usize::try_from(admitted.time.max_scheduler_queue_depth).map_err(super::codec::invalid)?,
@@ -78,17 +82,17 @@ fn replay(
 fn application(
     root: &crate::node_state::DirectoryRoot,
     input: &super::Input,
-    has_raft_state: bool,
+    has_committed_history: bool,
 ) -> crate::error::Result<super::super::super::Application> {
     let adapter = durable(root, &input.scope_store)?;
     let domain = adapter.state().descriptor.atomicity_domain.clone();
     let mut store = super::super::super::Database::new(adapter, domain)?;
     match store.load()? {
-        None if !has_raft_state => store.initialize(&genesis(input)?)?,
+        None if !has_committed_history => store.initialize(&genesis(input)?)?,
         None => return Err(super::codec::invalid("Raft recovery requires genuine existing scope state")),
         Some(state) => {
             if state.currentness.service_generation != input.group.service_generation
-                || (!has_raft_state
+                || (!has_committed_history
                     && (!state.scopes.is_empty()
                         || !state.bindings.is_empty()
                         || !state.operations.is_empty()

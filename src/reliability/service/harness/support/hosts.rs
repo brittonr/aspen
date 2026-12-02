@@ -4,6 +4,11 @@
 pub(super) const CONVERGENCE: std::time::Duration = std::time::Duration::from_secs(60);
 /// Bound on a host exiting once it has been told or forced to stop.
 pub(super) const EXIT: std::time::Duration = std::time::Duration::from_secs(30);
+/// Bound on a fresh cohort's first commit that every member follows. Every member starts empty, so
+/// in its rebuild floor until its own election timer fires (up to 40 s at the slowest harness
+/// tick); a member whose floor completes after a commit fences above it and forces one more
+/// election.
+const FRESH_COHORT: std::time::Duration = std::time::Duration::from_secs(120);
 
 struct Node {
     root: crate::test_support::ProcessWorkspace,
@@ -136,6 +141,29 @@ impl Cluster {
                 write,
                 term: found.term,
             })
+        })
+    }
+
+    /// The first commit of a fresh cohort: once `commit` commits, wait without writing until every
+    /// member follows the leader of the write's term, and commit again only when a member reports a
+    /// newer term. A member still in its rebuild floor follows no leader until its own election
+    /// timer fires, and one whose floor completes after a commit fences above that commit's term,
+    /// so after the returned commit no member's rebuild changes the term again.
+    pub(super) fn settled(
+        &self,
+        mut commit: impl FnMut(&Self) -> crate::error::Result<Leadership>,
+    ) -> crate::error::Result<Leadership> {
+        super::client::eventually(FRESH_COHORT, "every member follows the leader of a committed write", || {
+            let found = commit(self).ok()?;
+            let is_followed = super::client::eventually(FRESH_COHORT, "the cohort follows or moves on", || {
+                let views = super::cohort::NODES.map(|node_id| self.client.leader(self.endpoint(node_id)));
+                if views.iter().flatten().any(|(_, term)| *term > found.term) {
+                    return Some(false);
+                }
+                let target = Some((found.leader.clone(), found.term));
+                views.iter().all(|view| *view == target).then_some(true)
+            });
+            is_followed.ok()?.then_some(found)
         })
     }
 

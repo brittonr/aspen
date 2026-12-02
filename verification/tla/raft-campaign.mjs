@@ -42,13 +42,16 @@ export const RUNS = Object.freeze([
   // Empty starts and one disk loss with the rebuild (AspenRaftDiskLoss.tla extends
   // AspenRaft.tla): the three-voter baseline starts every member empty and checks deadlock
   // freedom too; the witness shows such a cohort elects; each mutant removes one rebuild guard.
-  // The five-voter baseline and majority-floor mutant do not fit RUN_TIMEOUT_MS; their recorded
-  // runs are in docs/raft-tla.md.
+  // These runs set PreVote = FALSE (docs/raft-tla.md carries their results over to pre-vote);
+  // the last two run the rebuild with pre-vote on, at log length 1. The five-voter baseline and
+  // majority-floor mutant do not fit RUN_TIMEOUT_MS; their recorded runs are in docs/raft-tla.md.
   // r[verify molten.consensus.disk_loss_rebuild_model]
   { label: "disk-loss-rebuild", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLoss.cfg", expected: null },
   { label: "disk-loss-fresh-cohort-elects", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossFreshCohort.cfg", expected: "FreshCohortNeverElects", witness: true },
   { label: "disk-loss-naive-restart", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossNaiveRestart.cfg", expected: "ElectionSafety" },
   { label: "disk-loss-vote-before-catch-up", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossVoteBeforeCatchUp.cfg", expected: "LeaderCompleteness" },
+  { label: "disk-loss-rebuild-pre-vote", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossPreVote.cfg", expected: null },
+  { label: "disk-loss-pre-vote-fresh-cohort-elects", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossPreVoteFreshCohort.cfg", expected: "FreshCohortNeverElects", witness: true },
 ]);
 export const RUN_TIMEOUT_MS = 2_400_000;
 

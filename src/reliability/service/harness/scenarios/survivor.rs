@@ -44,7 +44,9 @@ fn a_leader_left_without_a_quorum_refuses_work_at_once_and_recovers_when_its_fol
     };
     let mut cluster = super::hosts::Cluster::start("leader-survivor", [Default::default(), slow, slow])
         .expect("three reliability hosts");
-    let first = cluster.expect(cluster.leader_write(super::cohort::VALUES[1]), "node A leads and commits");
+    // The hosts start empty: the first commit counts once every member's rebuild is done.
+    let first = cluster.settled(|cluster| cluster.leader_write(super::cohort::VALUES[1]));
+    let first = cluster.expect(first, "node A leads and commits");
     assert_eq!(first.leader, a, "the fast-ticking voter leads");
     let leader = cluster.endpoint(a);
     let batches = cluster.expect(signed_batches(&cluster.client, leader, first.term), "sign the outage load");

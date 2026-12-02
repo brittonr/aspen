@@ -21,7 +21,9 @@ fn a_surviving_leader_answers_recovery_once_the_restarted_followers_rejoin_its_t
     };
     let mut cluster = super::hosts::Cluster::start("recovery-reads", [Default::default(), slow, slow])
         .expect("three reliability hosts");
-    let first = cluster.expect(cluster.leader_write(super::cohort::VALUES[1]), "node A leads and commits");
+    // The hosts start empty: the first commit counts once every member's rebuild is done.
+    let first = cluster.settled(|cluster| cluster.leader_write(super::cohort::VALUES[1]));
+    let first = cluster.expect(first, "node A leads and commits");
     assert_eq!(first.leader, a, "the fast-ticking voter leads");
     let leader = cluster.endpoint(a);
     let before = cluster.client.recovered(leader, super::hosts::CONVERGENCE);

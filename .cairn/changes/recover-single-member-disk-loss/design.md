@@ -154,8 +154,9 @@ Vote requests reach a rebuilding member only through `diskloss::refuse_vote`, wh
 
 ### Decision: Pre-vote
 
-`add-raft-pre-vote` adds a pre-candidate phase, with pre-vote requests that do not raise the receiver's term. It is not on this branch yet; the rebuild is designed for it as follows, and is adapted when it lands:
-- A rebuilding member neither grants nor requests a pre-vote. Its timeout runs `diskloss::retry`, never a campaign or a pre-campaign; a pre-vote request goes to `diskloss::refuse_vote`, in either phase. Both `diskloss::dispatch` matches are exhaustive over `Message`, so the new pre-vote messages cannot reach the ordinary handlers unnoticed.
+`add-raft-pre-vote` adds a pre-candidate phase, with pre-vote requests that do not raise the receiver's term. It is merged into this branch, and the rebuild meets it as follows:
+- A rebuilding member neither grants nor requests a pre-vote. Its timeout runs `diskloss::retry`, never a campaign or a pre-campaign. A pre-vote request goes to `diskloss::refuse_vote` in either phase, which answers through the ordinary pre-vote handler; that handler's eligibility check (`poll::can_vote_in`) refuses every `Rebuilding` member, so the refusal does not depend on the dispatch alone. A pre-vote response reaching a rebuilding member is ignored. Both `diskloss::dispatch` matches are exhaustive over `Message`.
+- Entering a rebuild clears any open pre-vote round and any leader contact, and an open round is invalid on a rebuilding member. A reported leader-contact lapse while rebuilding only clears the contact.
 - Pre-vote messages are never floor sources and never leader evidence. Only `RecoveryReport` sets the floor, and only appends and snapshots of the member's current term advance catch-up.
 - The barrier is a `RecoveryQuery`, not a vote request. Peers adopt its term through the ordinary higher-term observation, so after it they have no leader in the fence term. Their pre-votes for the next term succeed, and leader stickiness does not stop the post-fence election.
 - A member admitted fresh, or after catch-up, takes part in pre-votes like any voter.

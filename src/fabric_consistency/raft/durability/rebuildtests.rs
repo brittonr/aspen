@@ -129,3 +129,28 @@ fn a_rebuild_marker_outlives_the_compaction_that_truncates_it() {
     // Without the rewrite after the base, truncation drops the marker and the member restarts as a voter.
     assert_eq!(compacted_rejoin("live-raft-rebuild-compacted-unmarked", None), ReplicaRejoin::Voter);
 }
+
+/// A crash right after an empty start made its marker durable leaves a namespace with Raft records
+/// and no committed history, so a store a service derives from committed entries may still start
+/// from its genesis; a durable commit is committed history.
+// r[verify molten.consensus.disk_loss_rebuild_entry]
+#[test]
+fn a_marker_only_namespace_recovers_no_committed_history() {
+    let root = crate::test_support::process_workspace("live-raft-marker-only").expect("workspace");
+    let mut port = open_plain_port(&root);
+    assert!(!planned(&mut port).has_committed_history(), "an empty start has none");
+    drop(port);
+    let mut port = open_plain_port(&root);
+    assert!(!port.adapter().state().durable_log.is_empty(), "the marker is a durable Raft record");
+    let marked = planned(&mut port);
+    assert!(matches!(marked, PlannedStart::Recovered(_)), "the marked namespace recovers");
+    assert!(!marked.has_committed_history(), "the marker alone is no committed history");
+    port.persist_hard_state(TERM, None, false).expect("a durable term");
+    port.persist_entries(None, &[entry(ENTRY_INDEX, "uncommitted")]).expect("an entry");
+    port.flush_log(ENTRY_INDEX).expect("flushed");
+    assert!(!planned(&mut port).has_committed_history(), "nor are hard state and uncommitted entries");
+    port.persist_rebuild_marker(None).expect("admitted");
+    port.persist_commit(ENTRY_INDEX).expect("a durable commit");
+    drop(port);
+    assert!(planned(&mut open_plain_port(&root)).has_committed_history(), "a durable commit is history");
+}

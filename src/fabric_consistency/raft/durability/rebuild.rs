@@ -107,6 +107,21 @@ impl PlannedStart {
             Self::Recovered(recovery) => recovery.start_plan,
         }
     }
+
+    /// Whether the start recovers committed history: a durable commit or a snapshot. An empty
+    /// start has none, and neither has a namespace that holds only the rebuild marker (a crash
+    /// right after an empty start planned it), hard state or uncommitted entries, so a store the
+    /// service derives from committed entries may still start from its genesis.
+    // r[impl molten.consensus.disk_loss_rebuild_entry]
+    pub fn has_committed_history(&self) -> bool {
+        match self {
+            Self::Empty(_) => false,
+            Self::Recovered(recovery) => {
+                recovery.start_plan.state.commit_index != INITIAL_COMMIT_INDEX
+                    || recovery.start_plan.state.snapshot.is_some()
+            }
+        }
+    }
 }
 
 /// Give a recovered rebuild a round ref unique to this process start, so no report from an earlier

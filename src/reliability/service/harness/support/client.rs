@@ -94,6 +94,17 @@ impl Session {
             .flatten()
     }
 
+    /// The leader and Raft term `endpoint` reports to an unchallenged probe, when it answers and
+    /// knows a leader. A member still in its rebuild floor knows none.
+    pub(super) fn leader(&self, endpoint: std::net::SocketAddr) -> Option<(String, u64)> {
+        let probe = self.unsigned(crate::live_reliability::protocol::Phase::Probe, endpoint, None);
+        let response = send(&probe, endpoint);
+        if response.outcome != crate::live_reliability::protocol::Outcome::Ok {
+            return None;
+        }
+        response.leader_id.zip(response.fence_term)
+    }
+
     /// A fresh write through `endpoint`, fenced to the term it reports, retried until it commits.
     pub(super) fn committed_write(
         &self,

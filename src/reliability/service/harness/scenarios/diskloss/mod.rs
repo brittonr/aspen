@@ -1,7 +1,10 @@
 //! Empty starts and disk loss of reliability hosts. A host whose Raft namespace is empty at start
 //! rebuilds on its own: after its disk is replaced it catches up and votes again only after its
 //! floor and fence, and a cohort whose hosts all start empty still elects, even when one starts
-//! first and alone.
+//! first and alone. A host restored from a stale backup is detected by its leader and rebuilds
+//! (`restoration`).
+
+mod restoration;
 
 use preserves::ValueImpl;
 
@@ -50,12 +53,14 @@ fn raft_port(
     )
 }
 
-/// One durable fact of a stopped host's Raft records, in record order.
+/// One durable fact of a stopped host's Raft records, in record order. Every other record (an
+/// entry, a flush boundary, an intent) is `Other`, so record positions are the raw log's.
 #[derive(Debug, PartialEq, Eq)]
 enum Fact {
     Marker(Option<String>),
     HardState { term: u64, has_vote: bool },
     Commit(u64),
+    Other,
 }
 
 fn u64_field(value: &preserves::Value<preserves::IOValue>) -> u64 {
@@ -86,16 +91,16 @@ fn facts(cluster: &super::hosts::Cluster, node_id: &str) -> Vec<Fact> {
         .state()
         .durable_log
         .iter()
-        .filter_map(|record| {
+        .map(|record| {
             let decoded = crate::preserves_rail::strict_canonical_decode(&record.value).expect("canonical record");
-            fact(&decoded.value)
+            fact(&decoded.value).unwrap_or(Fact::Other)
         })
         .collect()
 }
 
 /// Where `facts` (one host's whole record log since its namespace was created) cleared its rebuild
 /// marker, if it did; asserts it voted on nothing before clearing it (on nothing at all without a
-/// marker), set it first, and never moved its term or commit back.
+/// marker), set it as its very first durable record, and never moved its term or commit back.
 fn rebuild_prefix(node_id: &str, facts: &[Fact], cause: &str) -> Option<usize> {
     let admitted = facts.iter().position(|fact| *fact == Fact::Marker(None));
     let has_voted = facts[..admitted.unwrap_or(facts.len())]
@@ -115,11 +120,11 @@ fn admission(node_id: &str, facts: &[Fact], cause: &str) -> usize {
 fn assert_monotone(node_id: &str, facts: &[Fact]) {
     let terms = facts.iter().filter_map(|fact| match fact {
         Fact::HardState { term, .. } => Some(*term),
-        Fact::Marker(_) | Fact::Commit(_) => None,
+        Fact::Marker(_) | Fact::Commit(_) | Fact::Other => None,
     });
     let commits = facts.iter().filter_map(|fact| match fact {
         Fact::Commit(index) => Some(*index),
-        Fact::Marker(_) | Fact::HardState { .. } => None,
+        Fact::Marker(_) | Fact::HardState { .. } | Fact::Other => None,
     });
     assert!(terms.collect::<Vec<_>>().is_sorted(), "{node_id}'s term never regresses: {facts:?}");
     assert!(commits.collect::<Vec<_>>().is_sorted(), "{node_id}'s commit never regresses: {facts:?}");

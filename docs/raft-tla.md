@@ -249,11 +249,11 @@ what that incarnation committed and applied.
 
 | Phase | Model | Rust |
 | --- | --- | --- |
-| Floor | grants no vote, acknowledges nothing; `SendRecoveryQuery`, `HandleRecoveryReport` until every other voter reported | `diskloss::dispatch` (floor), `diskloss::fence::observe_report` |
+| Floor | grants no vote or pre-vote, opens no pre-vote round, acknowledges nothing; `SendRecoveryQuery`, `HandleRecoveryReport` until every other voter reported | `diskloss::dispatch` (floor), `diskloss::fence::observe_report` |
 | Answers | every member, in every phase, answers a query with its term and whether its log is empty (`HandleRecoveryQuery`) | `diskloss::fence::answer`, `rejoin::report` |
 | Fresh admission | `CompleteFloor` with every report empty: a voter in its own term when the floor is 0, else at `max(floor, term) + 1` with no vote | `diskloss::fence::admit_fresh` |
 | Fence | `CompleteFloor` otherwise: durable term `max(floor, term) + 1`, no vote | `diskloss::fence::lift_above_floor` |
-| Catch-up | ordinary `HandleAppendEntries`, `HandleInstallSnapshot`, `HandleReadProbe`; votes refused (`RefuseVote`), no `Timeout` | `diskloss::dispatch` (fenced) |
+| Catch-up | ordinary `HandleAppendEntries`, `HandleInstallSnapshot`, `HandleReadProbe`; votes refused (`RefuseVote`), pre-votes refused (`RefusePreVote`) and pre-vote responses ignored (`IgnorePreVoteResponse`), neither observing a term; no `Timeout` | `diskloss::dispatch` (fenced), `diskloss::refuse_vote`, `poll::can_vote_in` |
 | Admission | `Admit` once an entry of a term at or above the fence is committed | `diskloss::admit_if_caught_up`, `is_rebuild_caught_up` |
 | Restart | `RestartDL` returns an unfinished rebuild to the floor phase | durable `raft-rebuild-marker-v1` replay |
 
@@ -276,6 +276,11 @@ detection backstop (`RebuildRequired`) is not modeled.
 | `AspenRaftDiskLossVoteBeforeCatchUp.cfg` | 3 voters from settled voters; admitted at the fence | `LeaderCompleteness` violated | yes |
 | `AspenRaftDiskLossFive.cfg` | 5 voters from settled voters, 2 terms, log length 1, 1 in flight, no restarts, one disk loss of `s1`, symmetry over the other four | exhaustive pass not reached | no |
 | `AspenRaftDiskLossFiveMajorityFloor.cfg` | as above; floor from `N - Q + 1 = 3` reports | `ElectionSafety` violated | no |
+| `AspenRaftDiskLossPreVote.cfg` | pre-vote on: 3 voters starting empty, 3 terms, log length 1, 1 in flight, restarts, one disk loss of any member | pass (exhaustive) | yes |
+| `AspenRaftDiskLossPreVoteFreshCohort.cfg` | as above, no disk loss | `FreshCohortNeverElects` violated (witness) | yes |
+
+Every configuration but the two pre-vote ones sets `PreVote = FALSE` and
+`Rejoiner = Nil`, and checks `PreVoteOffIsInert`.
 
 The mutants start from settled voters (`FreshStart = FALSE`) so that the
 one-worker search reaches the loss quickly; the baseline covers empty starts.
@@ -307,6 +312,37 @@ each run in a scratch copy of `verification/tla`
 | `AspenRaftDiskLossFiveMajorityFloor.cfg` | 64 | 31,796,089 | 8,723,527 | `ElectionSafety` violated, depth 31 (3 min 58 s) |
 | `AspenRaftDiskLossFiveMajorityFloor.cfg` | 1 | — | 1,785,646 after 13 min | stopped: at about 150,000 distinct states a minute the violation's 8.7 M states need about an hour, past the run limit |
 | `AspenRaftDiskLossFive.cfg` | 64 | 515,679,848 | 118,810,876 | not exhaustive: 40-minute limit hit at depth 41 with 16,126,005 states queued |
+
+### Pre-vote and the disk-loss results
+
+The projection of [Pre-vote and the earlier results](#pre-vote-and-the-earlier-results)
+carries the disk-loss results at `PreVote = FALSE` over to the code with
+pre-vote, at the same bounds. Forgetting `preVotes`, `contact` and the
+`PV`/`PVR` messages maps every `AspenRaftDiskLoss.tla` behaviour with
+`PreVote = TRUE` onto one with `PreVote = FALSE`:
+
+- The protocol actions project exactly as in `AspenRaft.tla`; a rebuilding
+  member runs none of `Timeout`, `SendPreVote` or `BeginElection` (it never
+  holds a round), and `RestartDL` of a voter is `Restart` with the rebuild
+  variables unchanged, so a `Timeout` that abandons a candidacy still projects
+  to a restart in the three-voter configurations, which allow restarts.
+- `RefusePreVote` and `IgnorePreVoteResponse` change nothing but `PV`/`PVR`
+  messages, so they project to stutters.
+- `DiskLoss`, `CompleteFloor`, `Admit`, `SendRecoveryQuery`,
+  `HandleRecoveryQuery`, `HandleRecoveryReport`, `RefuseVote` and `Ignore` read
+  no pre-vote variable; `DiskLoss` and the higher-term observation clear them,
+  which the projection forgets.
+
+The safety invariants, `RebuildingNeverLeads` and `RebuildCanFinish` read no
+pre-vote variable, so they hold for the projected behaviours. The five-voter
+configurations run without restarts, so, as for `AspenRaftFive.cfg`, their
+results cover the pre-vote behaviours in which no candidate times out before
+its election ends. `FreshCohortNeverElects` is a reachability witness, which
+projection does not carry: `AspenRaftDiskLossPreVoteFreshCohort.cfg` shows the
+empty cohort still elects with pre-vote on (each member's floor completes, then
+a quorum of pre-votes starts the election). `AspenRaftDiskLossPreVote.cfg`
+checks the rebuild with pre-vote on directly, at log length 1, the length that
+fits the campaign's run limit.
 
 ## Non-claims
 
