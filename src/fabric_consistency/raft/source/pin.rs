@@ -1,102 +1,125 @@
-//! The production-admission decision one service start pins. The decision receipt binds its
-//! evaluation time, so a fresh decision never reproduces an earlier receipt; the service decides
-//! once, persists the pin, and every consumer re-derives the receipt from the verified source at
-//! the pinned time and compares it whole.
+//! The production-admission decision one service start records. The service decides once, on its
+//! own admitted startup source binding and after its cohort matched the declaration, and persists
+//! the outcome. An admitting decision is a pin every consumer re-derives from the verified source
+//! and compares whole, so a source edited after the start cannot change what the running service
+//! or a later readiness report claims. A policy that names another startup source binding, such as
+//! the one before an upgrade, leaves the service in the bound denial; the persisted record then
+//! carries the decision's diagnostic for the operator.
 
 type Decision = molten_coordination_core::registry::ConsensusEngineProductionAdmissionDecision;
 
 pub const PIN_FILE: &str = "production-admission-decision.json";
-const PIN_SCHEMA: &str = "molten.production-admission-pin.v1";
-const MAX_PIN_BYTES: u64 = 4096;
+const PIN_SCHEMA: &str = "molten.production-admission-pin.v2";
+const MAX_PIN_BYTES: u64 = 16 * 1024;
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+/// The persisted outcome of one start's decision: an admitting pin, or the denial of a policy
+/// bound to another runtime.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct PersistedDecision {
-    schema: String,
-    environment: String,
-    evaluated_at: u64,
-    receipt_ref: String,
+pub struct PersistedDecision {
+    pub schema: String,
+    pub environment: String,
+    pub source_binding_ref: String,
+    pub decision: String,
+    pub receipt_ref: String,
+    pub diagnostics: Vec<String>,
 }
 
-/// An admitting decision for a verified source's declared environment, pinned at one time.
+impl PersistedDecision {
+    fn of(environment: &str, decision: &Decision) -> Self {
+        Self {
+            schema: PIN_SCHEMA.into(),
+            environment: environment.into(),
+            source_binding_ref: decision.source_binding_ref.clone().unwrap_or_default(),
+            decision: decision.decision.clone(),
+            receipt_ref: decision.receipt_ref.clone(),
+            diagnostics: decision.diagnostics.clone(),
+        }
+    }
+}
+
+/// An admitting decision for a verified source's declared environment on one startup source
+/// binding.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PinnedProductionAdmission {
     source: super::VerifiedAdmission,
-    evaluated_at: u64,
+    source_binding_ref: String,
     decision: Decision,
 }
 
 impl PinnedProductionAdmission {
-    /// Decide once for the source's environment at `evaluated_at` (Unix seconds, from an admitted
-    /// clock). A denying decision, such as an expired approval, is an error.
+    /// Decide for the source's environment on `source_binding_ref`. A denying decision is an error.
     // r[impl molten.fabric_consistency.production_admission_consumers]
-    pub fn pin(source: super::VerifiedAdmission, evaluated_at: u64) -> crate::error::Result<Self> {
-        let decision = source.decide(evaluated_at)?;
+    pub fn pin(source: super::VerifiedAdmission, source_binding_ref: &str) -> crate::error::Result<Self> {
+        let decision = source.decide(source_binding_ref)?;
         if !decision.is_admitted() {
             return Err(denied(&decision.diagnostics.join("; ")));
         }
         Ok(Self {
             source,
-            evaluated_at,
+            source_binding_ref: source_binding_ref.into(),
             decision,
         })
     }
 
-    /// At service start: the state root's source, checked against this node's cohort, decided at
-    /// the time `clock` reads (Unix seconds, read only when a selection exists) and persisted.
-    /// `None` when the node selects no environment.
+    /// At service start: the state root's source, checked against this node's cohort and decided on
+    /// the node's own admitted startup source binding, with the outcome persisted. `None` when the
+    /// node selects no environment, and `None` when the selected policy names another startup
+    /// source binding: that start keeps the bound denial and runs. A source that does not verify,
+    /// a cohort that is not the declared hosts, or a policy for this binding that still denies
+    /// fails the start.
+    // r[impl molten.fabric_consistency.production_admission_source_binding]
     pub fn pin_at_start(
         root: &crate::node_state::DirectoryRoot,
-        operator: &super::ApprovalOperator,
         cohort: &super::CohortMembership<'_>,
-        clock: impl FnOnce() -> crate::error::Result<u64>,
+        source_binding_ref: &str,
     ) -> crate::error::Result<Option<Self>> {
-        let Some(source) = super::VerifiedAdmission::load(root, operator)? else {
+        let Some(source) = super::VerifiedAdmission::load(root)? else {
             return Ok(None);
         };
         source.declaration().admit_membership(cohort)?;
-        let evaluated_at = clock()?;
-        let pinned = Self::pin(source, evaluated_at)?;
-        let record = PersistedDecision {
-            schema: PIN_SCHEMA.into(),
-            environment: pinned.environment().into(),
-            evaluated_at,
-            receipt_ref: pinned.decision.receipt_ref.clone(),
-        };
-        let bytes = serde_json::to_vec(&record).map_err(|error| denied(&error.to_string()))?;
-        root.write(&crate::node_state::RelativePath::parse(PIN_FILE)?, &bytes)?;
+        if source.policy().source_binding_ref != source_binding_ref {
+            let denial = source.decide(source_binding_ref)?;
+            persist(root, &PersistedDecision::of(source.environment(), &denial))?;
+            return Ok(None);
+        }
+        let pinned = Self::pin(source, source_binding_ref)?;
+        persist(root, &PersistedDecision::of(pinned.environment(), &pinned.decision))?;
         Ok(Some(pinned))
     }
 
-    /// The decision a state root pinned, re-derived from its current source. `None` without a
-    /// selection or a pin; a pin its source no longer reproduces is an error.
+    /// The admission a state root pinned for the node running `source_binding_ref`, re-derived from
+    /// its current source. `None` without a selection or a record, or when the start recorded the
+    /// denial of a policy bound to another runtime; a record its source no longer reproduces, or
+    /// one made on another startup source binding, is an error.
     pub fn load_pinned(
         root: &crate::node_state::DirectoryRoot,
-        operator: &super::ApprovalOperator,
+        source_binding_ref: &str,
     ) -> crate::error::Result<Option<Self>> {
-        let path = crate::node_state::RelativePath::parse(PIN_FILE)?;
-        let Some(source) = super::VerifiedAdmission::load(root, operator)? else {
+        let Some(source) = super::VerifiedAdmission::load(root)? else {
             return Ok(None);
         };
-        if !root.try_exists(&path)? {
+        let Some(record) = read_record(root)? else {
+            return Ok(None);
+        };
+        let decision = source.decide(source_binding_ref)?;
+        if record != PersistedDecision::of(source.environment(), &decision) {
+            return Err(denied("the persisted record is not this node's decision from its current source"));
+        }
+        if !decision.is_admitted() {
             return Ok(None);
         }
-        let record: PersistedDecision =
-            serde_json::from_slice(&root.read(&path, MAX_PIN_BYTES)?).map_err(|error| denied(&error.to_string()))?;
-        let pinned = Self::pin(source, record.evaluated_at)?;
-        if record.schema != PIN_SCHEMA
-            || record.environment != pinned.environment()
-            || record.receipt_ref != pinned.decision.receipt_ref
-        {
-            return Err(denied("the persisted pin is not the source's decision at its evaluation time"));
-        }
-        Ok(Some(pinned))
+        Ok(Some(Self {
+            source,
+            source_binding_ref: source_binding_ref.into(),
+            decision,
+        }))
     }
 
-    /// Re-derive the receipt from the verified source at the pinned time; it must be identical,
+    /// Re-derive the receipt from the verified source on the pinned binding; it must be identical,
     /// admitting, and scoped to the selected environment.
     pub fn reverify(&self) -> crate::error::Result<()> {
-        let decision = self.source.decide(self.evaluated_at)?;
+        let decision = self.source.decide(&self.source_binding_ref)?;
         if decision != self.decision || !decision.is_admitted() || decision.environment != self.source.environment() {
             return Err(denied("the pinned decision receipt does not re-verify"));
         }
@@ -122,22 +145,12 @@ impl PinnedProductionAdmission {
         Ok(())
     }
 
-    /// Whether the approval window covers `now` (Unix seconds).
-    pub fn is_current(&self, now: u64) -> bool {
-        let approval = self.source.approval();
-        approval.approved_at <= now && now < approval.expires_at
-    }
-
-    pub fn expires_at(&self) -> u64 {
-        self.source.approval().expires_at
-    }
-
     pub fn environment(&self) -> &str {
         self.source.environment()
     }
 
-    pub fn evaluated_at(&self) -> u64 {
-        self.evaluated_at
+    pub fn source_binding_ref(&self) -> &str {
+        &self.source_binding_ref
     }
 
     pub fn decision(&self) -> &Decision {
@@ -147,6 +160,22 @@ impl PinnedProductionAdmission {
     pub fn source(&self) -> &super::VerifiedAdmission {
         &self.source
     }
+}
+
+/// The record a state root holds, if any.
+pub fn read_record(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Option<PersistedDecision>> {
+    let path = crate::node_state::RelativePath::parse(PIN_FILE)?;
+    if !root.try_exists(&path)? {
+        return Ok(None);
+    }
+    serde_json::from_slice(&root.read(&path, MAX_PIN_BYTES)?)
+        .map(Some)
+        .map_err(|error| denied(&error.to_string()))
+}
+
+fn persist(root: &crate::node_state::DirectoryRoot, record: &PersistedDecision) -> crate::error::Result<()> {
+    let bytes = serde_json::to_vec(record).map_err(|error| denied(&error.to_string()))?;
+    root.write(&crate::node_state::RelativePath::parse(PIN_FILE)?, &bytes)
 }
 
 fn denied(message: &str) -> crate::error::Failure {

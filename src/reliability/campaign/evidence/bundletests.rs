@@ -8,11 +8,12 @@ type SummaryEdit = fn(&mut serde_json::Value);
 
 const ENV: &str = "onix-home-lan-3vm-v1";
 const REV: &str = "0123456789abcdef0123456789abcdef01234567";
+const BINDING: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 fn summary(environment: &str, run_id: &str, edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     let mut value = serde_json::json!({
-        "schema": super::SUMMARY_SCHEMA, "run_id": run_id, "environment": environment,
-        "aspen_rev": REV, "mode": "live", "production_admission": "denied", "scenario": "leader-kill",
+        "schema": super::SUMMARY_SCHEMA, "run_id": run_id, "environment": environment, "aspen_rev": REV,
+        "mode": "live", "production_admission": "denied", "scenario": "leader-kill", "source_binding_ref": BINDING,
         "classification": "bounded-live-valid", "checker_verdict": "valid", "exit": {"code": 0},
     });
     edit(&mut value);
@@ -36,7 +37,7 @@ fn fixture(environment: &str) -> (super::bundle::Input, Files) {
     ]);
     let input = serde_json::json!({
         "schema": super::bundle::INPUT_SCHEMA, "class": "crash-and-restart", "environment": environment,
-        "aspen_rev": REV, "binding_ref": format!("blake3:{}", "b".repeat(64)),
+        "aspen_rev": REV, "binding_ref": BINDING,
         "entries": [
             {"run_id": "run-b", "artifacts": [
                 {"role": "summary", "path": "run-b/summary.json"}, {"role": "history", "path": "run-b/history.json"},
@@ -133,7 +134,6 @@ fn environment_is_a_bounded_stable_non_reserved_id() {
 
 #[test]
 fn revision_and_binding_ref_are_exact_digests() {
-    assert!(outcome(|input, _| input.binding_ref = format!("blake3:{}", "0".repeat(64))).is_ok());
     let (upper, letter) = (REV.to_uppercase(), format!("{}g", &REV[1..]));
     for revision in [&REV[1..], upper.as_str(), letter.as_str()] {
         assert_eq!(denied(|input, _| input.aspen_rev = revision.into()), super::bundle::Issue::AspenRev);

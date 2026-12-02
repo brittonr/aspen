@@ -12,9 +12,8 @@ impl super::Host {
     /// Receives only in select; effects are awaited outside select and never cancelled midway.
     ///
     /// The host is a long-running service: it stops on an operator stop or teardown request, on
-    /// cancellation, or fail-stop when an admitted replica effect fails, Raft ingress ends with a
-    /// transport failure, or its pinned production approval expires. Connection counts and peer
-    /// traffic volume never end it.
+    /// cancellation, or fail-stop when an admitted replica effect fails or Raft ingress ends with a
+    /// transport failure. Connection counts and peer traffic volume never end it.
     pub async fn serve(mut self) -> crate::error::Result<()> {
         self.context.authorization.require("serve")?;
         let listener = tokio::net::TcpListener::bind(self.admission.endpoint).await.map_err(super::io_error)?;
@@ -56,7 +55,6 @@ impl super::Host {
                 admitted = connections.next() => Incoming::Client(admitted),
                 _ = control.tick() => {
                     if stop.requested(&self.context.authorization, &self.context.instance_ref)? { return Ok(()); }
-                    self.context.require_production_current()?;
                     continue;
                 }
             };

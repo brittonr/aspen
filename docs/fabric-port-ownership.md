@@ -144,9 +144,9 @@ not a caller-marked success. The verifier checks purpose, endpoint/group/session
 actual ready state, and rechecks both protected grant and current run after the response. The endpoint selector
 (`molten.coordination-endpoint.v1`: node_id, endpoint, run_id, profile) supplies no trust and must match signed config.
 Only experimental readiness can result. `production_admitted` is read from the live Raft production-admission
-decision: the bound denial, or the node's pinned admitting decision while its approval window covers now, in which
-case the output also carries `production_admission_evaluated_at`. Offline intake accepts the denial, or an admitted
-proof only when its own production-admission source re-derives that receipt at that time; it rejects any other claim.
+decision: the bound denial, or the node's pinned admitting decision re-derived on its own startup source binding.
+Offline intake accepts the denial, or an admitted proof only when its own production-admission source re-derives that
+receipt on the binding the independent challenge names; it rejects any other claim.
 The verifier persists `ROOT/onixos-readiness-challenge.json` before sending the nonce, and returns the full
 public `signed_probe` alongside its canonical `probe_ref`. Offline intake requires a readiness map for every endpoint:
 the independently admitted probe key/state from the recipe, separately retained pre-send Challenge, and the complete

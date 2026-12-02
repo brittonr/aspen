@@ -109,8 +109,8 @@ pub const QUORUM_RULE_LEADERLESS_MAJORITY: &str = "leaderless-majority";
 pub const PRODUCTION_STATUS_ADMITTED: &str = "admitted-production";
 pub const PRODUCTION_STATUS_MODEL_ONLY: &str = "model-only-denied-production";
 pub const PRODUCTION_STATUS_EXPERIMENTAL: &str = "experimental-denied-production";
-/// Denied production unless an environment-scoped policy and a matching operator approval admit
-/// it, for that environment alone.
+/// Denied production unless the environment-scoped policy admits it for that environment alone, on
+/// the startup source binding the policy names.
 pub const PRODUCTION_STATUS_POLICY_GATED: &str = "policy-gated-denied-production";
 /// The state machine a control-registry group manifest must name.
 pub const CONTROL_REGISTRY_STATE_MACHINE: &str = "control-registry-v1";

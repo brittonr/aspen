@@ -54,7 +54,6 @@ pub(crate) fn fixture_with(
         production_admission_ref: crate::fabric_consistency::raft::production_admission_decision()
             .expect("production decision")
             .receipt_ref,
-        production_admission_evaluated_at: None,
     };
     (expected, proof)
 }
@@ -133,41 +132,39 @@ fn readiness_proof_must_carry_exactly_the_production_denial() {
     let mut promoted = proof.clone();
     promoted.production_admitted = true;
     assert!(verify(expected.clone(), promoted).is_err());
-    assert_eq!(verify(expected.clone(), proof.clone()), Ok(()));
-    let mut timed_denial = proof;
-    timed_denial.production_admission_evaluated_at = Some(1);
-    assert!(verify(expected, timed_denial).is_err());
+    assert_eq!(verify(expected, proof), Ok(()));
 }
 
 // r[verify molten.fabric_consistency.production_admission_consumers]
+// r[verify molten.fabric_consistency.production_admission_source_binding]
 #[test]
-fn readiness_import_accepts_only_the_admission_its_own_source_rederives() {
-    let pinned = crate::fabric_consistency::raft::source::tests::fixtures::pinned();
-    let at = pinned.evaluated_at();
+fn readiness_import_accepts_only_the_admission_its_own_source_rederives_on_the_node_binding() {
+    let fixtures = |binding: &str| crate::fabric_consistency::raft::source::tests::fixtures::files_bound_to(binding);
     let (mut expected, mut proof) = fixture("127.0.0.1:9000");
+    let node_binding = expected.challenge.source_binding_ref.clone();
+    let files = fixtures(&node_binding);
+    let source = crate::fabric_consistency::raft::source::VerifiedAdmission::verify(files.clone()).expect("source");
+    let pinned = crate::fabric_consistency::raft::source::PinnedProductionAdmission::pin(source, &node_binding)
+        .expect("a policy naming the node's binding admits");
     proof.production_admitted = true;
     proof.production_admission_ref = pinned.decision().receipt_ref.clone();
-    proof.production_admission_evaluated_at = Some(at);
-    let files = crate::fabric_consistency::raft::source::tests::fixtures::files();
-    let operator = crate::fabric_consistency::raft::source::tests::fixtures::operator();
-    assert_eq!(super::require_admitted_production(&files, &operator, at, &proof), Ok(()));
-    assert!(super::require_admitted_production(&files, &operator, at + 1, &proof).is_err());
-    let expires_at = crate::fabric_consistency::raft::source::tests::fixtures::EXPIRES_AT;
-    assert!(super::require_admitted_production(&files, &operator, expires_at, &proof).is_err());
-    let other_signer = crate::fabric_consistency::raft::source::ApprovalOperator {
-        operator_id: crate::fabric_consistency::raft::source::tests::fixtures::OPERATOR_ID.into(),
-        public_key: crate::fabric_consistency::raft::source::tests::fixtures::other_signing_key().verifying_key(),
-    };
-    assert!(super::require_admitted_production(&files, &other_signer, at, &proof).is_err());
+    assert_eq!(super::require_admitted_production(&files, &node_binding, &proof), Ok(()));
     let mut unclaimed = proof.clone();
     unclaimed.production_admitted = false;
-    assert!(super::require_admitted_production(&files, &operator, at, &unclaimed).is_err());
+    assert!(super::require_admitted_production(&files, &node_binding, &unclaimed).is_err());
 
-    // Without its own source the importer refuses the claim; with one, the compiled pin decides,
-    // and no test signature verifies under it.
+    // Without its own source the importer refuses the claim; with it, the claim imports.
     assert!(verify(expected.clone(), proof.clone()).is_err());
     expected.production = Some(files);
-    assert!(verify(expected, proof).is_err());
+    assert_eq!(verify(expected.clone(), proof.clone()), Ok(()));
+
+    // A policy for another runtime admits nothing on this node, so the claim is refused, while the
+    // bound denial the node reports in that case still imports.
+    let other = crate::fabric_consistency::raft::source::tests::fixtures::upgraded_source_binding();
+    expected.production = Some(fixtures(&other));
+    assert!(verify(expected.clone(), proof).is_err());
+    let (_, denied) = fixture("127.0.0.1:9000");
+    assert_eq!(verify(expected, denied), Ok(()));
 }
 
 #[test]

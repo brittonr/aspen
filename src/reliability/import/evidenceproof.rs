@@ -30,9 +30,6 @@ pub struct ReadinessEvidence {
     pub production_admitted: bool,
     /// The live Raft production-admission decision receipt the readiness probe reported under.
     pub production_admission_ref: String,
-    /// The evaluation time the node pinned an admitting decision at.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub production_admission_evaluated_at: Option<u64>,
 }
 
 // r[impl molten.testing.live_reliability_evidence]
@@ -120,8 +117,8 @@ fn validate_endpoint(
 }
 
 /// The proof must report exactly the live Raft production denial, or exactly the admitting
-/// decision the importer re-derives from its own source for its environment, verified against
-/// the pinned operator at the proof's pinned evaluation time.
+/// decision the importer re-derives from its own source for its environment on the startup source
+/// binding its independent challenge names.
 // r[impl molten.fabric_consistency.production_admission_consumers]
 fn require_production_decision(
     expected: &ExpectedReadiness,
@@ -133,27 +130,27 @@ fn require_production_decision(
         &proof.production_admission_ref,
     )
     .map_err(|_| issue)?;
-    if is_production_denied && proof.production_admission_evaluated_at.is_none() {
+    if is_production_denied {
         return Ok(());
     }
-    let (Some(files), Some(evaluated_at)) = (&expected.production, proof.production_admission_evaluated_at) else {
+    let Some(files) = &expected.production else {
         return Err(issue);
     };
-    let operator = crate::fabric_consistency::raft::source::pinned_approval_operator().map_err(|_| issue)?;
-    require_admitted_production(files, &operator, evaluated_at, proof)
+    require_admitted_production(files, &expected.challenge.source_binding_ref, proof)
 }
 
-/// The decision `files` yields at `evaluated_at` must admit, and the proof must claim exactly it.
+/// The decision `files` yields on `source_binding_ref` must admit, and the proof must claim exactly
+/// it.
+// r[impl molten.fabric_consistency.production_admission_source_binding]
 pub(crate) fn require_admitted_production(
     files: &crate::fabric_consistency::raft::source::AdmissionFiles,
-    operator: &crate::fabric_consistency::raft::source::ApprovalOperator,
-    evaluated_at: u64,
+    source_binding_ref: &str,
     proof: &ReadinessEvidence,
 ) -> Result<(), crate::live_reliability::evidence::Issue> {
     let issue = crate::live_reliability::evidence::Issue::Recovery;
-    let source = crate::fabric_consistency::raft::source::VerifiedAdmission::verify(files.clone(), operator)
-        .map_err(|_| issue)?;
-    let pinned = crate::fabric_consistency::raft::source::PinnedProductionAdmission::pin(source, evaluated_at)
+    let source =
+        crate::fabric_consistency::raft::source::VerifiedAdmission::verify(files.clone()).map_err(|_| issue)?;
+    let pinned = crate::fabric_consistency::raft::source::PinnedProductionAdmission::pin(source, source_binding_ref)
         .map_err(|_| issue)?;
     if pinned.admits(proof.production_admitted, &proof.production_admission_ref).map_err(|_| issue)? {
         return Ok(());

@@ -4,7 +4,7 @@
 # over static host routes across the one 192.168.1.0/24 LAN, with no NAT. A policy for this
 # environment binds `failure_model_ref` to the `blake3:` of this declaration's canonical JSON; the
 # policy check recomputes it. Declaring the environment admits nothing: the registration still
-# lists no policy, and no policy admits without a signed operator approval.
+# lists no policy, and a policy admits only nodes running the startup source binding it names.
 #
 # The 2026-11-30 amendment records the deployed cohort (onix-core `molten-raft-cohort.json`): the
 # guest addresses are `.21`, the guest images live on ext4 NVMe (britton-desktop, aspen1) and on
@@ -82,13 +82,13 @@ in
     method = [
       "ping -c 600 -i 0.1 <peer guest> from inside each guest, per ordered member pair, idle and under campaign load",
       "ip -4 route get <peer guest> on each guest and physical host shows the declared static route via the owner's LAN address",
-      "re-measured at every approval and renewal",
+      "re-measured before every policy is authored",
     ],
   },
   clock = {
     discipline = "kvm-clock in each guest, NTP-disciplined",
     max_offset_ms = 1000,
-    usage = "grant and approval windows only; Raft timing uses ticks; grants are backdated 60 s for skew",
+    usage = "grant windows only; Raft timing uses ticks; grants are backdated 60 s for skew",
   },
   failure_model = {
     process-crash-and-restart = "molten-coordination.service inside a guest is SIGKILLed or stopped cleanly and restarts from that guest's durable state; the node daemon molten.service restarts after an unclean stop only through its receipted classification (uncleanRestart = classify), and otherwise only after an operator classifies the interrupted run",
@@ -116,7 +116,6 @@ in
     "wifi",
     "physical-host-suspend",
   ],
-  approval_window_seconds = 2592000,
   non_claims = [
     "single-l2-lan-with-routed-vm-subnets-only",
     "static-membership-only",

@@ -1,6 +1,9 @@
 # The live Raft engine's production-admission registration. `environments/` declares the target
-# environment, but no environment policy is registered here until the operator approves it, and no
-# signed operator approval exists, so every production-admission decision denies.
+# environment. A committed environment policy here admits production on its own, for its environment
+# and only on nodes whose startup source binding is the one it names; until one is authored, every
+# production-admission decision denies. This file is the one source file the startup source binding
+# does not cover (`flake.nix` `startupBindingSource`), so a commit that authors a policy naming a
+# binding leaves that binding unchanged.
 let Contracts = import "contracts.ncl" in
 {
   schema = "molten.consensus.production-admission-registration.v1",
@@ -13,8 +16,7 @@ let Contracts = import "contracts.ncl" in
   environment_policies = [],
   non_claims = [
     "no-registered-environment-policy",
-    "no-operator-approval-receipt",
     "loopback-distinct-process-evidence-is-not-environment-evidence",
-    "policy-without-approval-never-admits",
+    "policy-admits-only-its-named-startup-source-binding",
   ],
 } | Contracts.Registration

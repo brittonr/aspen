@@ -1,6 +1,6 @@
 //! The live replicated Raft engine (`fabric_consistency::raft`) in the engine registry. Its status
-//! is policy-gated: it stays denied for production until an environment-scoped policy and a
-//! matching operator approval admit it, for that environment alone.
+//! is policy-gated: it stays denied for production until an environment-scoped policy admits it,
+//! for that environment alone and on the startup source binding the policy names.
 
 /// The registry descriptor of `raft` / `live-raft-static-v1`. Its evidence refs name the archived
 /// loopback distinct-process runs; no engine conformance receipt exists for it yet.
@@ -11,7 +11,7 @@ pub fn live_raft_engine_descriptor() -> crate::roster::denial::Result<super::typ
         [
             "static-membership-only",
             "loopback-distinct-process-evidence-only",
-            "production-requires-environment-policy-and-operator-approval",
+            "production-requires-environment-policy-bound-to-startup-source-binding",
         ]
         .map(str::to_owned),
     );

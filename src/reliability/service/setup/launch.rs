@@ -104,7 +104,7 @@ pub async fn start(input: Startup) -> crate::error::Result<super::runtime::Host>
             peer_probes: input.peer_probes,
             source_trust_ref: native.source_trust_ref,
             transport_registration: input.transport_registration,
-            production_expires_at: input.production.as_ref().map(|pinned| pinned.expires_at()),
+            is_production_pinned: input.production.is_some(),
         },
     ))
 }

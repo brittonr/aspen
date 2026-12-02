@@ -1581,6 +1581,15 @@
             in
             !(base == ".direnv" || base == ".git") && path != "${toString ./.}/target";
         };
+        # r[impl molten.fabric_consistency.production_admission_source_binding]
+        # The startup source binding covers the whole source tree except the one file that names a
+        # binding: the production-admission registration, whose environment policies name the
+        # `binding.json` ref they admit. A commit that authors a policy therefore leaves the binding
+        # it names byte-identical, so the policy can name the binding of the tree it lives in.
+        startupBindingSource = pkgs.lib.cleanSourceWith {
+          src = sourceForConfigChecks;
+          filter = path: _type: path != "${toString ./.}/config/consensus-production-admission/registration.ncl";
+        };
         startupGatePkgs = import octet-toolchain.inputs.nixpkgs {
           inherit system;
           overlays = [ (import octet-toolchain.inputs.rust-overlay) ];
@@ -1588,7 +1597,7 @@
         startupGateCompiler = startupGatePkgs.rust-bin.fromRustupToolchainFile "${octet-toolchain}/rust-toolchain.toml";
         startupSourceBinding = import ./nix/startup-source-binding.nix {
           inherit pkgs rustToolchain;
-          source = sourceForConfigChecks;
+          source = startupBindingSource;
           gateCompiler = startupGateCompiler;
           buildCandidate = src: (mkUnit2nixWorkspace { inherit src; }).workspaceMembers."molten".build;
           buildGate =
@@ -6241,7 +6250,7 @@
             src = sourceForConfigChecks;
           }
           // import ./nix/consensus-production-admission.nix {
-            inherit pkgs;
+            inherit pkgs startupBindingSource;
             src = sourceForConfigChecks;
           }
           // import ./nix/production-raft-model.nix { inherit pkgs; }

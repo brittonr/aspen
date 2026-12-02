@@ -1,6 +1,6 @@
 //! Production admission of the live Raft engine: registered and policy-gated, denied without an
-//! environment policy and a matching, current operator approval, and admitted by a synthetic
-//! approval only inside this pure core.
+//! environment policy or on any startup source binding but the one the policy names, and admitted
+//! by a synthetic policy only inside this pure core.
 
 use super::warrants::*;
 use crate::roster::*;
@@ -11,7 +11,7 @@ fn diagnostics(decision: &ConsensusEngineProductionAdmissionDecision) -> String 
 }
 
 #[test]
-fn live_raft_is_registered_policy_gated_and_denied_without_policy_or_approval() {
+fn live_raft_is_registered_policy_gated_and_denied_without_a_policy() {
     // r[verify molten.fabric_consistency.production_admission_decision]
     let descriptor = live_descriptor();
     assert_eq!(descriptor.profile_id, CONSENSUS_PROFILE_RAFT);
@@ -31,156 +31,123 @@ fn live_raft_is_registered_policy_gated_and_denied_without_policy_or_approval() 
     assert_eq!(production.decision, ENGINE_DECISION_DENY);
     assert!(production.diagnostics.join(";").contains("not admitted for production runtime"));
 
-    let denied = decide(&descriptor, None, None, None);
+    let denied = decide(&descriptor, None, None);
     let text = diagnostics(&denied);
     assert!(text.contains("no environment-scoped production policy"), "{text}");
-    assert!(text.contains("no operator approval receipt"), "{text}");
     assert!(!denied.is_admitted());
     assert_eq!(denied.policy_ref, None);
-    assert_eq!(denied.approval_ref, None);
-    assert_eq!(decide(&descriptor, None, None, None).receipt_ref, denied.receipt_ref);
+    assert_eq!(denied.source_binding_ref, None);
+    assert_eq!(decide(&descriptor, None, None).receipt_ref, denied.receipt_ref);
+    let binding = source_binding();
+    let unpolicied = decide(&descriptor, None, Some(&binding));
+    assert!(!unpolicied.is_admitted(), "a source binding without a policy admits nothing");
 }
 
 #[test]
-fn synthetic_policy_and_approval_admit_only_their_exact_environment() {
+fn a_policy_admits_only_its_exact_environment_on_its_source_binding() {
     // r[verify molten.fabric_consistency.production_admission_decision]
+    // r[verify molten.fabric_consistency.production_admission_source_binding]
     let descriptor = live_descriptor();
     let policy = policy(&live_policy_fields());
-    let approval = approval(&matching_approval_fields(&policy, &descriptor));
-    let admitted = decide(&descriptor, Some(&policy), Some(&approval), Some(APPROVED_AT));
+    let binding = source_binding();
+    let admitted = decide(&descriptor, Some(&policy), Some(&binding));
     assert!(admitted.is_admitted(), "{:?}", admitted.diagnostics);
     assert!(admitted.diagnostics.is_empty());
     assert_eq!(admitted.policy_ref.as_deref(), Some(policy.policy_ref.as_str()));
-    assert_eq!(admitted.approval_ref.as_deref(), Some(approval.approval_ref.as_str()));
+    assert_eq!(admitted.source_binding_ref.as_deref(), Some(binding.as_str()));
     assert_eq!(admitted.environment, ENVIRONMENT);
+    assert_eq!(decide(&descriptor, Some(&policy), Some(&binding)), admitted, "the decision is deterministic");
 
     let elsewhere = decide_consensus_engine_production_admission(&ConsensusEngineProductionAdmissionInput {
         descriptor: &descriptor,
         environment: "another-environment",
         policy: Some(&policy),
-        approval: Some(&approval),
-        evaluated_at: Some(APPROVED_AT),
+        source_binding_ref: Some(&binding),
     })
     .expect("other environment");
-    let text = diagnostics(&elsewhere);
-    assert!(text.contains("scoped to environment"), "{text}");
-    assert!(text.contains("does not match the requested environment"), "{text}");
+    assert!(diagnostics(&elsewhere).contains("scoped to environment"));
 }
 
 #[test]
-fn missing_mismatched_or_expired_approval_denies() {
-    // r[verify molten.fabric_consistency.production_admission_decision]
+fn a_different_or_missing_source_binding_denies_with_both_bindings_named() {
+    // r[verify molten.fabric_consistency.production_admission_source_binding]
     let descriptor = live_descriptor();
     let policy = policy(&live_policy_fields());
-    let matching = || matching_approval_fields(&policy, &descriptor);
-    let other_ref = super::support::test_ref("substituted");
-    let mismatches = [
-        (
-            ApprovalFields {
-                policy_ref: other_ref.clone(),
-                ..matching()
-            },
-            "match the environment policy",
-        ),
-        (
-            ApprovalFields {
-                descriptor_ref: other_ref.clone(),
-                ..matching()
-            },
-            "match the exact engine descriptor",
-        ),
-        (
-            ApprovalFields {
-                environment: "elsewhere".to_owned(),
-                ..matching()
-            },
-            "match the requested environment",
-        ),
-        (
-            ApprovalFields {
-                failure_model_ref: other_ref.clone(),
-                ..matching()
-            },
-            "match the policy failure model",
-        ),
-        (
-            ApprovalFields {
-                evidence_refs: vec![other_ref],
-                ..matching()
-            },
-            "match the policy evidence refs",
-        ),
-        (
-            ApprovalFields {
-                expires_at: EXPIRES_AT + APPROVAL_WINDOW,
-                ..matching()
-            },
-            "exceeds the policy bound",
-        ),
-    ];
-    for (fields, expected) in &mismatches {
-        let approval = approval(fields);
-        let text = diagnostics(&decide(&descriptor, Some(&policy), Some(&approval), Some(APPROVED_AT)));
-        assert!(text.contains(expected), "{expected}: {text}");
-    }
+    let upgraded = upgraded_source_binding();
+    let denied = decide(&descriptor, Some(&policy), Some(&upgraded));
+    let text = diagnostics(&denied);
+    let expected = format!(
+        "production policy synthetic-lan-policy admits startup source binding {}, not this node's {upgraded}",
+        source_binding()
+    );
+    assert_eq!(text, expected);
+    assert_eq!(denied.source_binding_ref.as_deref(), Some(upgraded.as_str()));
+    let admitted = decide(&descriptor, Some(&policy), Some(&source_binding()));
+    assert_ne!(denied.receipt_ref, admitted.receipt_ref, "the receipt binds the deciding runtime");
 
-    let approval = approval(&matching());
-    let windows = [
-        (None, "without an evaluation time"),
-        (Some(APPROVED_AT - 1), "not valid before"),
-        (Some(EXPIRES_AT), "expired"),
-        (Some(u64::MAX), "expired"),
-    ];
-    for (evaluated_at, expected) in windows {
-        let text = diagnostics(&decide(&descriptor, Some(&policy), Some(&approval), evaluated_at));
-        assert!(text.contains(expected), "{expected}: {text}");
-    }
-    let missing = diagnostics(&decide(&descriptor, Some(&policy), None, Some(APPROVED_AT)));
-    assert!(missing.contains("no operator approval receipt"), "{missing}");
-    let orphan = diagnostics(&decide(&descriptor, None, Some(&approval), Some(APPROVED_AT)));
-    assert!(orphan.contains("without its environment policy"), "{orphan}");
+    let unpresented = diagnostics(&decide(&descriptor, Some(&policy), None));
+    assert!(unpresented.contains("no startup source binding was presented"), "{unpresented}");
+}
+
+#[test]
+fn a_policy_matching_exactly_for_the_reserved_production_scope_still_denies() {
+    // r[verify molten.fabric_consistency.production_admission_decision]
+    let descriptor = live_descriptor();
+    let policy = policy(&PolicyFields {
+        environment: CONSENSUS_ENVIRONMENT_PRODUCTION,
+        ..live_policy_fields()
+    });
+    let binding = source_binding();
+    let decision = decide_consensus_engine_production_admission(&ConsensusEngineProductionAdmissionInput {
+        descriptor: &descriptor,
+        environment: CONSENSUS_ENVIRONMENT_PRODUCTION,
+        policy: Some(&policy),
+        source_binding_ref: Some(&binding),
+    })
+    .expect("reserved scope decision");
+    assert_eq!(
+        diagnostics(&decision),
+        "production admission is never decided for the reserved \"production\" scope, only for a declared environment"
+    );
 }
 
 #[test]
 fn policies_for_another_engine_or_without_full_evidence_deny() {
     // r[verify molten.fabric_consistency.production_admission_decision]
     let descriptor = live_descriptor();
+    let binding = source_binding();
     let model = default_raft_engine_descriptor().expect("model descriptor");
     let model_policy = policy(&PolicyFields {
         profile_version: CONSENSUS_PROFILE_VERSION_RAFT,
         implementation_id: &model.implementation_id,
         ..live_policy_fields()
     });
-    let model_approval = approval(&matching_approval_fields(&model_policy, &model));
-    let text = diagnostics(&decide(&model, Some(&model_policy), Some(&model_approval), Some(APPROVED_AT)));
+    let text = diagnostics(&decide(&model, Some(&model_policy), Some(&binding)));
     assert!(text.contains("cannot be production-admitted by policy"), "{text}");
-    let text = diagnostics(&decide(&descriptor, Some(&model_policy), Some(&model_approval), Some(APPROVED_AT)));
+    let text = diagnostics(&decide(&descriptor, Some(&model_policy), Some(&binding)));
     assert!(text.contains("not the exact engine"), "{text}");
 
     let partial = policy(&PolicyFields {
         classes: &PRODUCTION_EVIDENCE_CLASSES[1..],
         ..live_policy_fields()
     });
-    let approval = approval(&matching_approval_fields(&partial, &descriptor));
-    let text = diagnostics(&decide(&descriptor, Some(&partial), Some(&approval), Some(APPROVED_AT)));
+    let text = diagnostics(&decide(&descriptor, Some(&partial), Some(&binding)));
     assert!(text.contains("binds no accepted separate-process-identity evidence"), "{text}");
 
     let model_environment = decide_consensus_engine_production_admission(&ConsensusEngineProductionAdmissionInput {
         descriptor: &descriptor,
         environment: CONSENSUS_ENVIRONMENT_MODEL,
         policy: None,
-        approval: None,
-        evaluated_at: None,
+        source_binding_ref: Some(&binding),
     })
     .expect("model environment");
     assert!(diagnostics(&model_environment).contains("requires a declared environment"));
 }
 
 #[test]
-fn malformed_policies_and_approvals_are_refused_at_parse() {
+fn malformed_policies_are_refused_at_parse() {
     // r[verify molten.fabric_consistency.production_admission_decision]
-    let descriptor = live_descriptor();
-    let policy = policy(&live_policy_fields());
+    // r[verify molten.fabric_consistency.production_admission_source_binding]
     let unknown_class = policy_value(&PolicyFields {
         classes: &["separate-process-identity", "vibes"],
         ..live_policy_fields()
@@ -191,36 +158,37 @@ fn malformed_policies_and_approvals_are_refused_at_parse() {
         ..live_policy_fields()
     });
     assert!(parse_consensus_engine_production_policy(&repeated).is_err());
-    let zero_window = policy_value(&PolicyFields {
-        approval_window: 0,
+
+    let source_binding_column = 7;
+    let mut missing = policy_columns(&live_policy_fields());
+    missing.remove(source_binding_column);
+    let error = parse_consensus_engine_production_policy(&policy_record(missing)).expect_err("no source binding");
+    assert!(format!("{error:?}").contains("consensus-engine-production-policy-v2"), "{error:?}");
+    let not_a_ref = policy_value(&PolicyFields {
+        source_binding_ref: "binding.json".to_owned(),
         ..live_policy_fields()
     });
-    assert!(parse_consensus_engine_production_policy(&zero_window).is_err());
-
-    let matching = || matching_approval_fields(&policy, &descriptor);
-    let inverted = approval_value(&ApprovalFields {
-        expires_at: APPROVED_AT,
-        ..matching()
-    });
-    assert!(parse_consensus_engine_operator_approval(&inverted).is_err());
-    let mut reversed = matching();
-    reversed.evidence_refs.reverse();
-    assert!(parse_consensus_engine_operator_approval(&approval_value(&reversed)).is_err());
-    let empty = approval_value(&ApprovalFields {
-        evidence_refs: Vec::new(),
-        ..matching()
-    });
-    assert!(parse_consensus_engine_operator_approval(&empty).is_err());
-    assert!(parse_consensus_engine_operator_approval(&policy.value).is_err());
+    assert!(parse_consensus_engine_production_policy(&not_a_ref).is_err());
+    let mut renamed = policy_columns(&live_policy_fields());
+    renamed[source_binding_column] =
+        molten_preserves_core::build::record("approval-window", vec![molten_preserves_core::build::u64_value(1)]);
+    assert!(parse_consensus_engine_production_policy(&policy_record(renamed)).is_err());
+    let mut first_schema = policy_columns(&live_policy_fields());
+    first_schema[0] = molten_preserves_core::build::string("molten.consensus.engine-production-policy.v1");
+    assert!(parse_consensus_engine_production_policy(&policy_record(first_schema)).is_err());
 }
 
 #[hegel::test(test_cases = 32)]
-fn hegel_approval_admits_exactly_inside_its_window(tc: hegel::TestCase) {
-    // r[verify molten.fabric_consistency.production_admission_decision]
-    let now = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(3 * EXPIRES_AT));
+fn hegel_a_policy_admits_exactly_its_own_source_binding(tc: hegel::TestCase) {
+    // r[verify molten.fabric_consistency.production_admission_source_binding]
+    let bound = tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(7));
+    let running = tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(7));
+    let binding = |index: u8| super::support::test_ref(&format!("startup-source-binding-{index}"));
     let descriptor = live_descriptor();
-    let policy = policy(&live_policy_fields());
-    let approval = approval(&matching_approval_fields(&policy, &descriptor));
-    let decision = decide(&descriptor, Some(&policy), Some(&approval), Some(now));
-    assert_eq!(decision.is_admitted(), (APPROVED_AT..EXPIRES_AT).contains(&now));
+    let policy = policy(&PolicyFields {
+        source_binding_ref: binding(bound),
+        ..live_policy_fields()
+    });
+    let decision = decide(&descriptor, Some(&policy), Some(&binding(running)));
+    assert_eq!(decision.is_admitted(), bound == running, "{:?}", decision.diagnostics);
 }
