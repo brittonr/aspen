@@ -1,7 +1,8 @@
 # Typed authoring contracts for live Raft production admission. The registration declares the
 # exact engine, its policy-gated status, and the environment policies an operator has declared.
-# A policy alone never admits: the pure decision in `molten-coordination-core` also requires an
-# operator approval receipt with matching refs, and no approval is authored here.
+# A committed policy alone admits, for its declared environment and only on nodes running the
+# startup source binding it names (`source_binding_ref`, the BLAKE3 of the runtime binding's
+# `binding.json`, the same value its evidence bundles carry as `binding_ref`).
 let Prelude = import "../../docs/nickel-contract-prelude.ncl" in
 let RequiredEvidenceClasses = [
   "separate-process-identity",
@@ -48,15 +49,15 @@ let Evidence = {
 }
 in
 let PolicyContract = {
-  schema | Exact "molten.consensus.engine-production-policy.v1",
+  schema | Exact "molten.consensus.engine-production-policy.v2",
   policy_id | Prelude.contracts.StableId,
   algorithm_profile | Exact AlgorithmProfile,
   profile_version | Exact LiveRaftVersion,
   implementation_id | Exact LiveRaftImplementation,
   environment | DeclaredEnvironment,
   failure_model_ref | Prelude.contracts.Blake3Ref,
+  source_binding_ref | Prelude.contracts.Blake3Ref,
   evidence | Evidence,
-  approval_window_seconds | Prelude.contracts.PositiveInteger,
   rollback_posture | Prelude.contract (Prelude.is_one_of ["rollback-supported", "rollback-denied-with-review"]),
 }
 in

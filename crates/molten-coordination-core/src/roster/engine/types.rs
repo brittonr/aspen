@@ -126,8 +126,9 @@ pub struct ConsensusEngineConformanceReceipt {
 }
 
 /// One declared environment's production-admission policy for an exact engine implementation: the
-/// failure model, one accepted evidence ref per required evidence class, the longest operator
-/// approval window it honours, and the rollback posture.
+/// failure model, the startup source binding of the one runtime it admits, one accepted evidence
+/// ref per required evidence class, and the rollback posture. The committed policy alone admits:
+/// no operator approval is presented beside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsensusEngineProductionPolicy {
     pub policy_ref: String,
@@ -137,43 +138,29 @@ pub struct ConsensusEngineProductionPolicy {
     pub implementation_id: String,
     pub environment: String,
     pub failure_model_ref: String,
+    /// BLAKE3 of the runtime binding's `binding.json`: the startup source binding a node must run
+    /// under for this policy to admit it, and the `binding_ref` of every evidence bundle it binds.
+    pub source_binding_ref: String,
     /// Evidence class to the accepted evidence ref bound for it.
     pub evidence: alloc::collections::BTreeMap<String, String>,
-    pub max_approval_seconds: u64,
     pub rollback_posture: String,
     pub value: molten_preserves_core::model::PackedValue,
 }
 
-/// An operator's approval of one environment policy for one exact engine descriptor, valid from
-/// `approved_at` until before `expires_at` (Unix seconds).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConsensusEngineOperatorApproval {
-    pub approval_ref: String,
-    pub operator_id: String,
-    pub policy_ref: String,
-    pub descriptor_ref: String,
-    pub environment: String,
-    pub failure_model_ref: String,
-    /// The evidence refs the operator reviewed, sorted and unique.
-    pub evidence_refs: Vec<String>,
-    pub approved_at: u64,
-    pub expires_at: u64,
-    pub value: molten_preserves_core::model::PackedValue,
-}
-
-/// The inputs of one production-admission decision. A missing policy or approval denies, and so
-/// does a missing evaluation time, without which no approval window can be checked.
+/// The inputs of one production-admission decision. A missing policy denies, and so does a missing
+/// or different startup source binding: the policy admits only the runtime its evidence was
+/// gathered on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConsensusEngineProductionAdmissionInput<'a> {
     pub descriptor: &'a ConsensusEngineDescriptor,
     pub environment: &'a str,
     pub policy: Option<&'a ConsensusEngineProductionPolicy>,
-    pub approval: Option<&'a ConsensusEngineOperatorApproval>,
-    /// Unix seconds.
-    pub evaluated_at: Option<u64>,
+    /// The deciding node's own admitted startup source binding ref, if it presents one.
+    pub source_binding_ref: Option<&'a str>,
 }
 
-/// The production-admission decision receipt for one exact engine descriptor in one environment.
+/// The production-admission decision receipt for one exact engine descriptor in one environment,
+/// on one startup source binding.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsensusEngineProductionAdmissionDecision {
     pub receipt_ref: String,
@@ -181,7 +168,7 @@ pub struct ConsensusEngineProductionAdmissionDecision {
     pub descriptor_ref: String,
     pub environment: String,
     pub policy_ref: Option<String>,
-    pub approval_ref: Option<String>,
+    pub source_binding_ref: Option<String>,
     pub diagnostics: Vec<String>,
     pub value: molten_preserves_core::model::PackedValue,
 }

@@ -1,34 +1,28 @@
 //! The fail-closed production-admission decision: an exact policy-gated engine descriptor is
-//! admitted for one declared environment only when that environment's policy and an operator
-//! approval with matching refs, inside its validity window, are both present. Anything missing,
-//! mismatched, or expired denies.
+//! admitted for one declared environment only when that environment's committed policy is present
+//! and the deciding node runs the startup source binding the policy names. Anything missing or
+//! mismatched denies.
 
 use molten_preserves_core::bounded::VecSink;
 
 type Descriptor = super::types::ConsensusEngineDescriptor;
 type Policy = super::types::ConsensusEngineProductionPolicy;
-type Approval = super::types::ConsensusEngineOperatorApproval;
 type Input<'a> = super::types::ConsensusEngineProductionAdmissionInput<'a>;
 type Decision = super::types::ConsensusEngineProductionAdmissionDecision;
 
-const DECISION_LABEL: &str = "consensus-engine-production-admission-decision-v1";
+const DECISION_LABEL: &str = "consensus-engine-production-admission-decision-v2";
 
 // r[impl molten.fabric_consistency.production_admission_decision]
 pub fn decide_consensus_engine_production_admission(input: &Input<'_>) -> crate::roster::denial::Result<Decision> {
     let mut diagnostics = Vec::new();
     descriptor_diagnostics(input.descriptor, input.environment, &mut diagnostics);
     match input.policy {
-        Some(policy) => policy_diagnostics(input.descriptor, input.environment, policy, &mut diagnostics),
+        Some(policy) => {
+            policy_diagnostics(input.descriptor, input.environment, policy, &mut diagnostics);
+            diagnostics.extend(source_binding_diagnostic(policy, input.source_binding_ref));
+        }
         None => diagnostics.push(format!(
             "no environment-scoped production policy admits {} in environment {}",
-            input.descriptor.implementation_id, input.environment
-        )),
-    }
-    match (input.policy, input.approval) {
-        (Some(policy), Some(approval)) => approval_diagnostics(input, policy, approval, &mut diagnostics),
-        (None, Some(_)) => diagnostics.push("operator approval presented without its environment policy".to_owned()),
-        (_, None) => diagnostics.push(format!(
-            "no operator approval receipt admits {} in environment {}",
             input.descriptor.implementation_id, input.environment
         )),
     }
@@ -45,7 +39,7 @@ pub fn decide_consensus_engine_production_admission(input: &Input<'_>) -> crate:
         descriptor_ref: input.descriptor.descriptor_ref.clone(),
         environment: input.environment.to_owned(),
         policy_ref: input.policy.map(|policy| policy.policy_ref.clone()),
-        approval_ref: input.approval.map(|approval| approval.approval_ref.clone()),
+        source_binding_ref: input.source_binding_ref.map(str::to_owned),
         diagnostics,
         value,
     })
@@ -64,6 +58,13 @@ fn descriptor_diagnostics(descriptor: &Descriptor, environment: &str, diagnostic
     }
     if environment.is_empty() || environment == super::CONSENSUS_ENVIRONMENT_MODEL {
         diagnostics.push_item(format!("production admission requires a declared environment, not {environment:?}"));
+    }
+    // r[impl molten.fabric_consistency.production_admission_decision]
+    if environment == super::CONSENSUS_ENVIRONMENT_PRODUCTION {
+        diagnostics.push_item(format!(
+            "production admission is never decided for the reserved {environment:?} scope, only for a declared \
+             environment"
+        ));
     }
 }
 
@@ -105,54 +106,21 @@ fn policy_diagnostics(
     }
 }
 
-fn approval_diagnostics(
-    input: &Input<'_>,
-    policy: &Policy,
-    approval: &Approval,
-    diagnostics: &mut impl VecSink<String>,
-) {
-    let mismatches = [
-        (approval.policy_ref != policy.policy_ref, "environment policy"),
-        (approval.descriptor_ref != input.descriptor.descriptor_ref, "exact engine descriptor"),
-        (approval.environment != input.environment, "requested environment"),
-        (approval.failure_model_ref != policy.failure_model_ref, "policy failure model"),
-        (!approval_covers_policy_evidence(approval, policy), "policy evidence refs"),
-    ];
-    diagnostics.extend_items(
-        mismatches
-            .iter()
-            .filter(|(is_mismatch, _)| *is_mismatch)
-            .map(|(_, subject)| format!("operator approval {} does not match the {subject}", approval.approval_ref)),
-    );
-    if let Some(diagnostic) = approval_window_diagnostic(approval, policy, input.evaluated_at) {
-        diagnostics.push_item(diagnostic);
+/// The policy admits only the runtime its evidence was gathered on: the deciding node's own
+/// startup source binding must be exactly the one the policy names.
+// r[impl molten.fabric_consistency.production_admission_source_binding]
+fn source_binding_diagnostic(policy: &Policy, source_binding_ref: Option<&str>) -> Option<String> {
+    match source_binding_ref {
+        Some(running) if running == policy.source_binding_ref => None,
+        Some(running) => Some(format!(
+            "production policy {} admits startup source binding {}, not this node's {running}",
+            policy.policy_id, policy.source_binding_ref
+        )),
+        None => Some(format!(
+            "production policy {} admits startup source binding {}, and no startup source binding was presented",
+            policy.policy_id, policy.source_binding_ref
+        )),
     }
-}
-
-/// The approval names exactly the evidence refs the policy binds, no more and no fewer.
-fn approval_covers_policy_evidence(approval: &Approval, policy: &Policy) -> bool {
-    let bound = policy.evidence.values().collect::<alloc::collections::BTreeSet<_>>();
-    let reviewed = approval.evidence_refs.iter().collect::<alloc::collections::BTreeSet<_>>();
-    bound == reviewed
-}
-
-fn approval_window_diagnostic(approval: &Approval, policy: &Policy, evaluated_at: Option<u64>) -> Option<String> {
-    let Some(now) = evaluated_at else {
-        return Some("operator approval validity cannot be checked without an evaluation time".to_owned());
-    };
-    if approval.expires_at.saturating_sub(approval.approved_at) > policy.max_approval_seconds {
-        return Some(format!(
-            "operator approval window exceeds the policy bound of {} seconds",
-            policy.max_approval_seconds
-        ));
-    }
-    if now < approval.approved_at {
-        return Some(format!("operator approval is not valid before {}", approval.approved_at));
-    }
-    if now >= approval.expires_at {
-        return Some(format!("operator approval expired at {}", approval.expires_at));
-    }
-    None
 }
 
 fn decision_value(
@@ -162,7 +130,10 @@ fn decision_value(
 ) -> molten_preserves_core::model::PackedValue {
     let descriptor = input.descriptor;
     let has_policy = input.policy.is_some();
-    let has_approval = input.approval.is_some();
+    let is_bound_runtime = input
+        .policy
+        .zip(input.source_binding_ref)
+        .is_some_and(|(policy, running)| policy.source_binding_ref == running);
     molten_preserves_core::build::record(DECISION_LABEL, vec![
         molten_preserves_core::build::string(super::CONSENSUS_ENGINE_PRODUCTION_DECISION_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),
@@ -184,18 +155,15 @@ fn decision_value(
         molten_preserves_core::build::record("policy", vec![molten_preserves_core::build::optional_ref_value(
             input.policy.map(|policy| policy.policy_ref.as_str()),
         )]),
-        molten_preserves_core::build::record("approval", vec![molten_preserves_core::build::optional_ref_value(
-            input.approval.map(|approval| approval.approval_ref.as_str()),
-        )]),
-        molten_preserves_core::build::record("evaluated-at", vec![molten_preserves_core::build::sequence(
-            input.evaluated_at.map(molten_preserves_core::build::u64_value).into_iter().collect(),
+        molten_preserves_core::build::record("source-binding", vec![molten_preserves_core::build::optional_ref_value(
+            input.source_binding_ref,
         )]),
         molten_preserves_core::build::record("diagnostics", vec![molten_preserves_core::build::refs_sequence(
             diagnostics,
         )]),
         molten_preserves_core::build::checks_value(&[
             ("environment-policy", super::pass_or_deny(has_policy)),
-            ("operator-approval", super::pass_or_deny(has_approval)),
+            ("startup-source-binding", super::pass_or_deny(is_bound_runtime)),
             ("production-admission", decision),
         ]),
     ])

@@ -2,7 +2,7 @@
 //! profile of its own, policy-gated like the three-voter engine, and it stays outside
 //! [`super::catalog::default_consensus_engine_registry`]: the default registry, its ref and the
 //! production work bound to the three-voter engine are unchanged by it. Nothing in Aspen holds a
-//! production policy or an operator approval for it.
+//! production policy for it.
 
 /// The descriptor of `raft` / `live-raft-static-5-v1`. Its evidence refs name the five-process
 /// loopback runs only.
@@ -15,7 +15,7 @@ pub fn live_raft_five_voter_engine_descriptor() -> crate::roster::denial::Result
             "static-membership-only",
             "five-static-voters",
             "loopback-distinct-process-evidence-only",
-            "production-requires-environment-policy-and-operator-approval",
+            "production-requires-environment-policy-bound-to-startup-source-binding",
         ]
         .map(str::to_owned),
     );

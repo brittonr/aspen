@@ -114,7 +114,7 @@ The open change `add-consensus-fast-path-acceleration` adds pure kernels for a f
   - accepted evidence for every `ProductionEvidenceClass`, where the hazard-model, simulation and conflict refs equal the descriptor's own;
   - a benchmark verdict that meets both its non-regression and benefit thresholds;
   - the descriptor's rollback posture;
-  - an `OperatorApprovalReceipt` (mirroring `ConsensusEngineOperatorApproval`) that accepts exactly the verdict's threshold policy, names the descriptor, environment and failure model, reviews exactly the presented refs, and is valid at the evaluation time within a 30-day window.
+  - an `OperatorApprovalReceipt` that accepts exactly the verdict's threshold policy, names the descriptor, environment and failure model, reviews exactly the presented refs, and is valid at the evaluation time within a 30-day window.
 
   Every other input denies with a typed `ProductionIssue`. `compose::admit_acceleration` feeds the verdict no descriptor ref, evidence, benchmark verdict or approval, so even an admitted base decision leaves every production selection denied.
 - **Experimental harness selection (operator decision D1).** `SelectionMode::ExperimentalLoopbackHarness` is compiled only under the `molten-fastpath-core/test-fixtures` feature and admits only in the `loopback-experimental-v1` environment. No production build can name it, and the model profile denies it like any live selection.

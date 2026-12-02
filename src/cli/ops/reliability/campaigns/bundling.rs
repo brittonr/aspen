@@ -25,14 +25,66 @@ pub(super) fn assemble(
 /// prints the ref.
 pub(super) fn verify(path: std::path::PathBuf, root: std::path::PathBuf) -> molten::error::Result<()> {
     let document: molten::live_reliability::campaign::bundle::Digested = super::read(&path)?;
-    let root = open_root(&root)?;
-    let mut failure = None;
-    let outcome = molten::live_reliability::campaign::bundle::verify(&document, &mut |artifact_path: &str| {
-        artifact(&root, artifact_path, &mut failure)
-    });
-    let evidence_ref = outcome.map_err(|issue| denied(issue, failure.take()))?;
+    let evidence_ref = reverify(&document, &open_root(&root)?)?;
     println!("evidence.{} = {evidence_ref}", document.class);
     Ok(())
+}
+
+/// Re-verifies every bundle beneath `root`, then checks that they are exactly the evidence the
+/// exported `policy` binds, each assembled for its environment and startup source binding. Prints
+/// the outcome; any finding is an error.
+// r[impl molten.fabric_consistency.production_evidence_binding]
+pub(super) fn verify_policy_evidence(
+    policy: std::path::PathBuf,
+    bundles: Vec<std::path::PathBuf>,
+    root: std::path::PathBuf,
+) -> molten::error::Result<()> {
+    let value = molten::fabric_consistency::raft::source::canonical_value(
+        &super::deploying::bounded_input(&policy)?,
+        "environment policy",
+    )?;
+    let policy = molten_coordination_core::registry::parse_consensus_engine_production_policy(&value)
+        .map_err(molten::error::Failure::from_kernel)?;
+    let root = open_root(&root)?;
+    let documents = bundles
+        .iter()
+        .map(|path| super::read::<molten::live_reliability::campaign::bundle::Digested>(path))
+        .collect::<molten::error::Result<Vec<_>>>()?;
+    let refs = documents.iter().map(|document| reverify(document, &root)).collect::<molten::error::Result<Vec<_>>>()?;
+    let verified = documents
+        .iter()
+        .zip(&refs)
+        .map(|(bundle, evidence_ref)| molten::live_reliability::campaign::coverage::Verified {
+            bundle,
+            evidence_ref: evidence_ref.as_str(),
+        })
+        .collect::<Vec<_>>();
+    let diagnostics = molten::live_reliability::campaign::coverage::diagnostics(&policy, &verified);
+    super::deploying::print_json(&serde_json::json!({
+        "policy_ref": policy.policy_ref,
+        "environment": policy.environment,
+        "source_binding_ref": policy.source_binding_ref,
+        "bundles": documents.iter().zip(&refs).map(|(bundle, evidence_ref)| serde_json::json!({
+            "class": bundle.class, "evidence_ref": evidence_ref, "binding_ref": bundle.binding_ref,
+        })).collect::<Vec<_>>(),
+        "diagnostics": diagnostics,
+    }))?;
+    if !diagnostics.is_empty() {
+        return Err(molten::error::Failure::invalid_harness("policy-evidence-denied"));
+    }
+    Ok(())
+}
+
+/// Re-reads every artifact of `document` beneath `root` and re-runs every validation.
+fn reverify(
+    document: &molten::live_reliability::campaign::bundle::Digested,
+    root: &cap_std::fs::Dir,
+) -> molten::error::Result<String> {
+    let mut failure = None;
+    let outcome = molten::live_reliability::campaign::bundle::verify(document, &mut |artifact_path: &str| {
+        artifact(root, artifact_path, &mut failure)
+    });
+    outcome.map_err(|issue| denied(issue, failure.take()))
 }
 
 fn open_root(root: &std::path::Path) -> molten::error::Result<cap_std::fs::Dir> {

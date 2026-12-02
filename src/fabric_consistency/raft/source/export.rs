@@ -1,7 +1,7 @@
 //! Lowers one environment policy of the Nickel registration export into the canonical policy
 //! record the kernel parses. Evidence classes are written in sorted class order.
 
-const POLICY_LABEL: &str = "consensus-engine-production-policy-v1";
+const POLICY_LABEL: &str = "consensus-engine-production-policy-v2";
 
 /// The registration's `environment_policies` entry, as `nickel export --format json` writes it.
 #[derive(Debug, Clone, serde::Deserialize)]
@@ -14,18 +14,24 @@ struct AuthoredPolicy {
     implementation_id: String,
     environment: String,
     failure_model_ref: String,
+    /// The startup source binding the policy admits: BLAKE3 of the runtime binding's
+    /// `binding.json`, the `binding_ref` of every evidence bundle the policy binds.
+    source_binding_ref: String,
     evidence: std::collections::BTreeMap<String, String>,
-    approval_window_seconds: u64,
     rollback_posture: String,
 }
 
 /// The canonical policy value of `environment`'s policy in `registration`, checked by the
-/// kernel parser.
+/// kernel parser. A policy without a `source_binding_ref` content ref is refused.
 // r[impl molten.fabric_consistency.production_admission_decision]
+// r[impl molten.fabric_consistency.production_admission_source_binding]
 pub fn production_policy_value(
     registration: &serde_json::Value,
     environment: &str,
 ) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+    if super::is_reserved_environment(environment) {
+        return Err(invalid("a policy may not be exported for a reserved scope"));
+    }
     let policies = registration
         .get("environment_policies")
         .and_then(serde_json::Value::as_array)
@@ -62,8 +68,8 @@ fn policy_value(policy: &AuthoredPolicy) -> molten_preserves_core::model::Packed
         text("implementation", &policy.implementation_id),
         text("environment", &policy.environment),
         text("failure-model", &policy.failure_model_ref),
+        text("source-binding", &policy.source_binding_ref),
         field("evidence", molten_preserves_core::build::sequence(evidence)),
-        field("approval-window", molten_preserves_core::build::u64_value(policy.approval_window_seconds)),
         text("rollback", &policy.rollback_posture),
     ])
 }

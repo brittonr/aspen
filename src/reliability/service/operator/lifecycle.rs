@@ -17,7 +17,7 @@ pub fn command(operation: &str, root: &crate::node_state::DirectoryRoot) -> crat
                 .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?;
             let is_production_admitted = runtime.block_on(async {
                 let host = configuration.assemble(authorization, source, group).await?;
-                let is_pinned = host.context.production_expires_at.is_some();
+                let is_pinned = host.context.is_production_pinned;
                 host.serve().await.map(|()| is_pinned)
             })?;
             // r[impl molten.fabric_consistency.production_admission_consumers]

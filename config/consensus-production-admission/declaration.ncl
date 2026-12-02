@@ -106,7 +106,6 @@ let DeclarationFields = {
     | Prelude.contract (fun value =>
       Prelude.distinct_strings value && Prelude.has_required_members RequiredOutOfModel value
     ),
-  approval_window_seconds | Prelude.contracts.PositiveInteger,
   non_claims | Prelude.contracts.NonEmptyUniqueStringArray,
 }
 in

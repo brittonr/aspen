@@ -30,7 +30,7 @@ pub const fn voter_count_implementation_profile(voters: super::StaticVoterCount)
 
 /// The production-admission decision for the engine of `voters` static voters: the registered
 /// three-voter decision unchanged, or the five-voter descriptor's decision, which has no
-/// environment policy or operator approval and denies.
+/// environment policy and denies.
 // r[impl molten.fabric_consistency.production_admission_consumers]
 pub fn production_admission_decision_for(
     voters: super::StaticVoterCount,
@@ -44,8 +44,7 @@ pub fn production_admission_decision_for(
                 descriptor: &descriptor,
                 environment: kernel::CONSENSUS_ENVIRONMENT_PRODUCTION,
                 policy: None,
-                approval: None,
-                evaluated_at: None,
+                source_binding_ref: None,
             })
             .map_err(crate::error::Failure::from_kernel)
         }

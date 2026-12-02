@@ -1,7 +1,8 @@
 # Live Raft coordination for one member of a static three-voter `molten.live-cohort.v1` cohort, beside
 # `nixosModules.molten`. Each authority start lowers and signs a fresh grant (24 h at most) in the state
-# root; the daily timer restarts that unit. Nothing here admits production: without an operator-selected
-# production-admission source every consumer keeps the bound denial.
+# root; the daily timer restarts that unit. Without an operator-selected production-admission source
+# every consumer keeps the bound denial; with one, the service admits production only when the
+# selected policy names this node's own startup source binding.
 {
   config,
   lib,
@@ -21,7 +22,6 @@ let
     admission.environment
     admission.policyFile
     admission.environmentFile
-    admission.approvalFile
   ];
   admissionSelected = lib.all (value: value != null) admissionInputs;
   admissionDir = "${state}/production-admission";
@@ -54,24 +54,18 @@ let
   admissionScript =
     if admissionSelected then
       ''
+        # The directory holds exactly the selected source.
+        rm -rf ${esc admissionDir}
         install -d -m 0700 ${esc admissionDir}
         install -m 0600 ${esc "${admission.policyFile}"} ${esc "${admissionDir}/policy.preserves"}
         install -m 0600 ${esc "${admission.environmentFile}"} ${esc "${admissionDir}/environment.json"}
-        install -m 0600 ${esc "${admission.approvalFile}"} ${esc "${admissionDir}/approval.json"}
         install -m 0600 ${selectionFile} ${esc admissionSelection}
       ''
     else
       ''
         # No selection: retire any earlier one so the service keeps the bound denial.
         rm -f ${esc admissionSelection}
-        rm -f ${
-          lib.concatMapStringsSep " " (name: esc "${admissionDir}/${name}") [
-            "policy.preserves"
-            "environment.json"
-            "approval.json"
-          ]
-        }
-        if [ -d ${esc admissionDir} ]; then rmdir ${esc admissionDir}; fi
+        rm -rf ${esc admissionDir}
       '';
 
   authorityScript = pkgs.writeShellScript "molten-coordination-authority" ''
@@ -177,9 +171,8 @@ in
         example = "onix-home-lan-3vm-v1";
         description = "Declared environment the production-admission selection names. Unset keeps the bound denial.";
       };
-      policyFile = file "Canonical packed Preserves policy from `molten consensus production-policy export`.";
+      policyFile = file "Canonical packed Preserves policy from `molten reliability production-policy-export`; it admits only nodes running the startup source binding it names.";
       environmentFile = file "The environment declaration JSON whose BLAKE3 the policy binds as its failure model.";
-      approvalFile = file "The operator-signed approval envelope.";
     };
 
     memoryMax = declared lib.types.str "4G" "Declared `MemoryMax=` of the coordination service.";
@@ -220,7 +213,7 @@ in
       }
       {
         assertion = admissionSelected || lib.all (value: value == null) admissionInputs;
-        message = "services.molten-coordination.productionAdmission needs all of environment, policyFile, environmentFile and approvalFile, or none";
+        message = "services.molten-coordination.productionAdmission needs all of environment, policyFile and environmentFile, or none";
       }
     ];
 

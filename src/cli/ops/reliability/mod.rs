@@ -82,19 +82,13 @@ pub enum Command {
         #[arg(long)] environment: String,
         #[arg(long)] out: std::path::PathBuf,
     },
-    /// Canonicalize an operator-authored approval (Preserves text) into the bytes to sign.
-    ProductionApprovalEncode {
-        #[arg(long)] text: std::path::PathBuf,
-        #[arg(long)] out: std::path::PathBuf,
-    },
-    /// Verify a signed approval against the pinned operator, policy and declaration, and decide.
-    VerifyProductionApproval {
+    /// Verify an exported policy against its declaration and decide on one startup source binding.
+    VerifyProductionPolicy {
         #[arg(long)] environment: String,
         #[arg(long)] policy: std::path::PathBuf,
         #[arg(long)] environment_declaration: std::path::PathBuf,
-        #[arg(long)] approval: std::path::PathBuf,
-        /// Evaluation time in Unix seconds; defaults to the admitted wall clock.
-        #[arg(long)] at: Option<u64>,
+        /// The startup source binding ref (BLAKE3 of `binding.json`) of the runtime to decide for.
+        #[arg(long)] source_binding_ref: String,
     },
     /// Run one denial-mode cohort campaign (`molten.live-cohort-campaign.v1`); `--dry-run` drives the
     /// in-memory cohort and contacts no host.
@@ -112,6 +106,13 @@ pub enum Command {
     /// Re-verify a bundle against its artifacts and print `evidence.<class>`.
     VerifyEvidenceBundle {
         #[arg(long)] bundle: std::path::PathBuf,
+        #[arg(long)] root: std::path::PathBuf,
+    },
+    /// Re-verify bundles and check they are exactly the evidence an exported policy binds, each
+    /// assembled for its environment and startup source binding.
+    VerifyPolicyEvidence {
+        #[arg(long)] policy: std::path::PathBuf,
+        #[arg(long = "bundle", required = true)] bundles: Vec<std::path::PathBuf>,
         #[arg(long)] root: std::path::PathBuf,
     },
 }
@@ -174,14 +175,14 @@ pub fn run(command: Command) -> molten::error::Result<()> {
         Command::TransportKey { state_root, key } => deploying::transport_key(state_root, key),
         Command::ProductionPolicyExport { registration, environment, out } =>
             deploying::export_policy(&registration, &environment, &out),
-        Command::ProductionApprovalEncode { text, out } => deploying::encode_approval(&text, &out),
-        Command::VerifyProductionApproval { environment, policy, environment_declaration, approval, at } =>
-            deploying::verify_approval(deploying::VerifyPaths {
-                environment, policy, declaration: environment_declaration, approval, at,
+        Command::VerifyProductionPolicy { environment, policy, environment_declaration, source_binding_ref } =>
+            deploying::verify_policy(deploying::VerifyPaths {
+                environment, policy, declaration: environment_declaration, source_binding_ref,
             }),
         Command::Campaign { config, out, dry_run } => campaigning::run(campaigning::Paths { config, out, dry_run }),
         Command::EvidenceBundle { input, root, out } => bundling::assemble(input, root, out),
         Command::VerifyEvidenceBundle { bundle, root } => bundling::verify(bundle, root),
+        Command::VerifyPolicyEvidence { policy, bundles, root } => bundling::verify_policy_evidence(policy, bundles, root),
     }
 }
 

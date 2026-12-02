@@ -28,6 +28,8 @@ The operator decided on 2026-11-29 (decision 1) to build production admission as
 
 ### Decision: A pure decision over typed policy, approval and evaluation time
 
+**Superseded by the 2026-12-02 amendment** (the decisions below it): the approval and the evaluation time are gone; the decision is over the policy and the deciding node's startup source binding. Kept for history.
+
 **Choice:** `decide_consensus_engine_production_admission(&ConsensusEngineProductionAdmissionInput)` returns a `ConsensusEngineProductionAdmissionDecision`: a canonical receipt with decision, descriptor, environment, optional policy and approval refs, evaluation time, diagnostics and checks, plus `is_admitted()`. It admits only when all of the following hold:
 
 - the descriptor is enabled and policy-gated;
@@ -41,6 +43,8 @@ A missing policy, missing approval, approval without a policy, or missing evalua
 **Rationale:** Every input is explicit, so the decision is deterministic and replayable from its receipt. Binding the descriptor ref pins the exact implementation identity and profile version. Binding the policy ref pins the environment, failure model and evidence set. The bounded window makes a stale approval deny.
 
 ### Decision: The kernel parses approvals and never builds them
+
+**Superseded by the 2026-12-02 amendment:** approvals, their parser and the approval-site check are deleted. Kept for history.
 
 **Choice:** `parse_consensus_engine_production_policy` and `parse_consensus_engine_operator_approval` are the only public entry points. Neither the kernel nor the shell has a value builder for an approval. The tests build synthetic values under `cfg(test)`. `checks.consensus-production-admission-policy` fails if any source file outside the parser and its test builders names the approval record.
 
@@ -84,15 +88,31 @@ The Nix check also diffs the Nickel evidence classes against the Rust constant.
 
 **Rationale:** Production status is now derived from one receipt instead of being hard-coded in two places and re-checked six ways. A plan or proof that claims production, or binds a substituted decision receipt, is refused. Behaviour today is identical, because every path denies.
 
+### Decision (amendment 2026-12-02): The committed policy alone admits; no operator approval
+
+**Choice:** The operator approval (types, parser, signed envelope, pinned operator key, window and expiry, the serving host's expiry fail-stop, the approval CLI and NixOS option) is removed in one cutover. The decision is a pure function of the descriptor, the declared environment, the committed policy and the deciding node's startup source binding. It reads no clock.
+
+**Accepted risk (operator, 2026-12-02, verbatim):** anyone who can push to `molten` and deploy (or write a node's state root) can admit production.
+
+**What the per-start pin still buys:** the start alone checks that the cohort is exactly the declared hosts and decides on the binding the node admitted at start; the pin (`production-admission-decision.json`, `molten.production-admission-pin.v2`) records that decision, and every consumer re-derives the receipt from the verified source on the pinned binding and compares it whole. A source edited in the state root after the start therefore cannot change what the running service, its recovered plans or a later readiness report claim; readiness, a separate process, learns from it whether the start admitted.
+
+### Decision (amendment 2026-12-02): A policy admits only the startup source binding it names
+
+**Choice:** The policy (`molten.consensus.engine-production-policy.v2`) names `source_binding_ref`, the BLAKE3 of the runtime binding's `binding.json` (the ref source admission reports and evidence bundles carry as `binding_ref`). The Nickel contract, `production-policy-export` and the kernel parser require it. The decision denies a missing or different binding with a diagnostic naming both. At start, a node whose binding differs from its selected policy's keeps the bound denial and serves, recording the denial in its pin file; a source that does not verify, a cohort mismatch, or a policy for its own binding that still denies fails the start as before. The receipt binds the binding, so readiness import re-derives the receipt on the binding its independent challenge names. Bundles refuse a summary run on another binding, and `reliability verify-policy-evidence` checks that the supplied bundles are exactly the policy's evidence, each for its environment and binding.
+
+**Cycle:** `binding.json` covers the NAR of the source tree (`source_ref`), so a policy committed in the tree would change the binding it names. The startup binding's source (`flake.nix` `startupBindingSource`) excludes exactly `config/consensus-production-admission/registration.ncl`, the file that authors policies; a commit that only authors a policy builds the byte-identical binding, and `checks.consensus-production-admission-policy` checks that exactly that file is excluded. The approval is not reintroduced to name the binding: the policy ref covers it.
+
+**Rationale:** An upgraded binary must not run admitted under evidence gathered on an older one (review risk 3), and an upgrade must not take the coordination service down, so a mismatch denies instead of failing the start.
+
 ## Risks / Trade-offs
 
 - `ReadinessEvidence` and the readiness output gain `production_admission_ref`. With `deny_unknown_fields`, previously recorded readiness JSON without it no longer imports. No such evidence is checked in. The OnixOS rail forwards the producer's JSON, so fresh runs carry the field.
 - The decision receipt ref changes whenever the live descriptor changes, which also changes the readiness proofs that bind it. This is intended: a proof binds the decision it was made under.
 - The registry gains a fourth entry, which changes the registry ref and the control-registry byte-parity golden digest. Only the digest constant is updated; the other golden refs are unchanged.
-- Approvals are content-addressed but not yet authenticated to an operator identity. No path loads them today, and authenticating approvals is an explicit blocked task before any source may load one.
+- Removing the approval (2026-12-02) makes the commit and deploy path the only gate on production admission; see the accepted risk above.
 
 ## Blockers
 
-- **H1:** the operator must declare the target environment (hosts, topology, LAN/WAN/RTT, failure model) and approve `live-raft-static-v1` for production in that scope. Cross-host evidence on real hosts must precede that approval.
+- **H1:** the operator must declare the target environment (hosts, topology, LAN/WAN/RTT, failure model) and commit the environment policy that admits `live-raft-static-v1` in that scope (no separate approval since the 2026-12-02 amendment). Cross-host evidence on real hosts must precede that policy.
 - **H3:** the operator must accept the fast-path benchmark thresholds and approve the acceleration rollout. This is consumed by `add-consensus-fast-path-acceleration`, which builds on this decision.
 - Until H1, this change stays open, and its last tasks and archive stay blocked.
