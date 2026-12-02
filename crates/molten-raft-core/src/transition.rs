@@ -5,6 +5,7 @@
 //! effect plans; a refused step plans nothing.
 
 mod client;
+mod diskloss;
 mod election;
 mod message;
 mod rejoin;
@@ -12,6 +13,8 @@ mod support;
 mod validation;
 pub mod wire;
 
+pub use diskloss::begin_rebuild;
+pub use diskloss::is_rebuild_caught_up;
 pub use election::StaleTimerEvent;
 pub use election::quorum::acknowledgement_window;
 pub use election::quorum::is_cut_off_leader;
@@ -80,6 +83,11 @@ fn handle_message(
         && transition.next.current_term > through_term
     {
         transition.next.rejoin = ReplicaRejoin::Voter;
+    }
+    // r[impl molten.consensus.disk_loss_rebuild]
+    if matches!(transition.next.rejoin, ReplicaRejoin::Rebuilding(_)) {
+        diskloss::dispatch(&mut transition, envelope.from, message)?;
+        return finish_message(transition);
     }
     if !matches!(transition.next.rejoin, ReplicaRejoin::Voter)
         && !matches!(

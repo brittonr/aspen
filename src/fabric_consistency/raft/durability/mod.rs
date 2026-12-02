@@ -1,9 +1,11 @@
 mod acceptance;
 mod flow;
 mod paging;
+pub(super) mod rebuild;
 mod recovery;
 
 pub use acceptance::*;
+pub use rebuild::*;
 
 use super::*;
 
@@ -128,7 +130,9 @@ impl RedbReplicaPort {
             snapshot.as_ref().map(|(bytes, _)| bytes.as_slice()),
             snapshot.as_ref().and_then(|(_, coverage)| *coverage),
         )?;
-        if self.storage_admission().role != Some(molten_core::consensus_recovery::RejoinRole::Voter) {
+        if self.storage_admission().role != Some(molten_core::consensus_recovery::RejoinRole::Voter)
+            && !matches!(recovery.start_plan.state.rejoin, ReplicaRejoin::Rebuilding(_))
+        {
             let state = &mut recovery.start_plan.state;
             state.rejoin = ReplicaRejoin::Recovering(RecoveryRound {
                 round_ref: state.active_election_timer_ref.clone(),
@@ -156,6 +160,7 @@ impl RedbReplicaPort {
                 ],
             ))?;
         }
+        rebuild::renew_round(&mut recovery.start_plan.state)?;
         Ok(recovery)
     }
 
@@ -200,6 +205,10 @@ fn append_request(
 }
 
 impl ReplicaDurabilityEffects for RedbReplicaPort {
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+        self.append_rebuild_marker(rebuild)
+    }
+
     fn persist_hard_state(
         &mut self,
         term: u64,

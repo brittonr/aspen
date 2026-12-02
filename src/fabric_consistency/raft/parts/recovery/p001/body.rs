@@ -88,7 +88,8 @@ fn finish_recovered_state(state: &mut ReplicaState, durable_commit_index: u64) -
         &state.profile.group_binding_ref, &state.node_id, state.profile.service_generation,
         state.current_term, state.election_timer_sequence,
     )?;
-    if is_recovery_required {
+    // A rebuild re-derives the floor and catches up from a leader, so it outranks local suspicion.
+    if is_recovery_required && !matches!(state.rejoin, ReplicaRejoin::Rebuilding(_)) {
         state.rejoin = ReplicaRejoin::Recovering(RecoveryRound {
             round_ref: state.active_election_timer_ref.clone(), fence_term: None,
             peers: std::collections::BTreeMap::new(),

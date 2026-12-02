@@ -96,6 +96,7 @@ fn compaction_reopens_512_distinct_committed_suffix_entries_with_the_service_ope
         term: 3,
         voted_for: Some(super::tests::NODE_B),
         entries: &suffix,
+        rebuild: None,
     };
     port.persist_snapshot(&snapshot, true, &retained).expect("bounded complete compaction");
     port.persist_hard_state(3, Some(super::tests::NODE_B), false).expect("completed effect batch");
@@ -138,6 +139,7 @@ fn every_interrupted_base_prefix_preserves_committed_suffix_or_denies_truncated_
         term: 3,
         voted_for: Some(super::tests::NODE_B),
         entries: &suffix,
+        rebuild: None,
     };
     port.persist_snapshot_through(&snapshot, true, &retained, Some(CompactionStep::BaseWritten))
         .expect("base before retirement or truncation");
@@ -214,6 +216,7 @@ fn interrupted_base_writes_reopen_with_the_original_full_suffix_and_recovery_mar
             term: 3,
             voted_for: Some(super::tests::NODE_B),
             entries: &suffix,
+            rebuild: None,
         };
         port.persist_snapshot_through(&snapshot, true, &retained, Some(step))
             .expect("interrupted base write");

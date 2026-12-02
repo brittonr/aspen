@@ -41,6 +41,10 @@ impl RecordingPorts {
 }
 
 impl ReplicaDurabilityEffects for RecordingPorts {
+    fn persist_rebuild_marker(&mut self, _rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+        self.record(ReplicaEffectKind::PersistRebuildMarker)
+    }
+
     fn persist_hard_state(
         &mut self,
         term: u64,

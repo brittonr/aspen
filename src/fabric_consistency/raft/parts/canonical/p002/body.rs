@@ -56,6 +56,16 @@ fn recovery_message_value(message: &Message) -> crate::error::Result<preserves::
             crate::preserves_rail::u64_value(*config_epoch),
             crate::preserves_rail::u64_value(*fencing_epoch),
         ]),
+        Message::RebuildRequired {
+            term, leader_id, acknowledged_index, acknowledged_term, config_epoch, fencing_epoch,
+        } => crate::preserves_rail::record("rebuild-required", vec![
+            crate::preserves_rail::u64_value(*term),
+            crate::preserves_rail::string(leader_id),
+            crate::preserves_rail::u64_value(*acknowledged_index),
+            crate::preserves_rail::u64_value(*acknowledged_term),
+            crate::preserves_rail::u64_value(*config_epoch),
+            crate::preserves_rail::u64_value(*fencing_epoch),
+        ]),
         _ => return Err(crate::error::Failure::invalid_harness("recovery encoding admitted a non-recovery message")),
     })
 }
@@ -101,6 +111,16 @@ fn parse_recovery_message(
             snapshot,
             config_epoch: required_u64(&fields[9], "Raft recovery config epoch")?,
             fencing_epoch: required_u64(&fields[10], "Raft recovery fencing epoch")?,
+        }));
+    }
+    if let Some(fields) = value.collect_simple_record("rebuild-required", Some(6)) {
+        return Ok(Some(Message::RebuildRequired {
+            term: required_u64(&fields[0], "Raft rebuild notice term")?,
+            leader_id: required_string(&fields[1], "Raft rebuild notice leader")?,
+            acknowledged_index: required_u64(&fields[2], "Raft rebuild notice acknowledged index")?,
+            acknowledged_term: required_u64(&fields[3], "Raft rebuild notice acknowledged term")?,
+            config_epoch: required_u64(&fields[4], "Raft rebuild notice config epoch")?,
+            fencing_epoch: required_u64(&fields[5], "Raft rebuild notice fencing epoch")?,
         }));
     }
     Ok(None)

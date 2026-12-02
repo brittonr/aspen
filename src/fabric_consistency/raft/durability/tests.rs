@@ -11,6 +11,7 @@ const UNCOMPACTED: ReplicaRetainedState<'static> = ReplicaRetainedState {
     term: TERM,
     voted_for: None,
     entries: &[],
+    rebuild: None,
 };
 
 // r[verify molten.fabric_consistency.live_service_ports]
@@ -232,3 +233,4 @@ include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durab
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/suffix.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/compaction.rs"));
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/paged.rs"));
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/rebuildtests.rs"));

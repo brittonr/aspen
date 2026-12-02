@@ -90,5 +90,10 @@ fn raft_descriptor(message: &molten_raft_core::model::Message) -> String {
         molten_raft_core::model::Message::ReadAcknowledgement { term, .. } => format!("raft-read-ack:t{term}"),
         molten_raft_core::model::Message::InstallSnapshot { term, .. } => format!("raft-snapshot:t{term}"),
         molten_raft_core::model::Message::SnapshotResponse { term, .. } => format!("raft-snapshot-reply:t{term}"),
+        molten_raft_core::model::Message::RebuildRequired {
+            term,
+            acknowledged_index,
+            ..
+        } => format!("raft-rebuild-required:t{term}:i{acknowledged_index}"),
     }
 }

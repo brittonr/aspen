@@ -24,6 +24,12 @@ pub(super) fn dispatch(transition: &mut MessagePlan<'_>, from: String, message: 
         message @ (Message::InstallSnapshot { .. } | Message::SnapshotResponse { .. }) => {
             dispatch_snapshot(transition, from, message)
         }
+        Message::RebuildRequired {
+            term,
+            acknowledged_index,
+            acknowledged_term,
+            ..
+        } => diskloss::notice::receive(transition, term, acknowledged_index, acknowledged_term),
     }
 }
 
@@ -62,7 +68,8 @@ fn dispatch_election(transition: &mut MessagePlan<'_>, from: String, message: Me
         | Message::ReadProbe { .. }
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
-        | Message::SnapshotResponse { .. } => {
+        | Message::SnapshotResponse { .. }
+        | Message::RebuildRequired { .. } => {
             Err(crate::denial::ReplicaError::Denied("election dispatch admitted a non-election message"))
         }
     }
@@ -110,7 +117,8 @@ fn dispatch_pre_vote(transition: &mut MessagePlan<'_>, from: String, message: Me
         | Message::ReadProbe { .. }
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
-        | Message::SnapshotResponse { .. } => {
+        | Message::SnapshotResponse { .. }
+        | Message::RebuildRequired { .. } => {
             Err(crate::denial::ReplicaError::Denied("pre-vote dispatch admitted a non-pre-vote message"))
         }
     }
@@ -161,7 +169,8 @@ fn dispatch_replication(transition: &mut MessagePlan<'_>, from: String, message:
         | Message::ReadProbe { .. }
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
-        | Message::SnapshotResponse { .. } => {
+        | Message::SnapshotResponse { .. }
+        | Message::RebuildRequired { .. } => {
             Err(crate::denial::ReplicaError::Denied("replication dispatch admitted a non-replication message"))
         }
     }
@@ -202,7 +211,8 @@ fn dispatch_snapshot(transition: &mut MessagePlan<'_>, from: String, message: Me
         | Message::AppendEntries { .. }
         | Message::AppendResponse { .. }
         | Message::ReadProbe { .. }
-        | Message::ReadAcknowledgement { .. } => {
+        | Message::ReadAcknowledgement { .. }
+        | Message::RebuildRequired { .. } => {
             Err(crate::denial::ReplicaError::Denied("snapshot dispatch admitted a non-snapshot message"))
         }
     }
@@ -241,7 +251,8 @@ fn dispatch_read(transition: &mut MessagePlan<'_>, from: String, message: Messag
         | Message::AppendEntries { .. }
         | Message::AppendResponse { .. }
         | Message::InstallSnapshot { .. }
-        | Message::SnapshotResponse { .. } => {
+        | Message::SnapshotResponse { .. }
+        | Message::RebuildRequired { .. } => {
             Err(crate::denial::ReplicaError::Denied("read dispatch admitted a non-read message"))
         }
     }

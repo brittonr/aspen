@@ -17,6 +17,13 @@ fn effect_ref(label: &str) -> crate::error::Result<String> {
 pub(in super::super) struct Quiet;
 
 impl ReplicaDurabilityEffects for Quiet {
+    fn persist_rebuild_marker(
+        &mut self,
+        _rebuild: Option<crate::fabric_consistency::raft::RebuildCause>,
+    ) -> crate::error::Result<String> {
+        effect_ref("cluster-rebuild-marker")
+    }
+
     fn persist_hard_state(
         &mut self,
         _term: u64,

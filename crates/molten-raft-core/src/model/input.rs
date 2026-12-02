@@ -152,6 +152,16 @@ pub enum Message {
         config_epoch: u64,
         fencing_epoch: u64,
     },
+    /// A leader's notice that the recipient acknowledged `acknowledged_index` (an entry of
+    /// `acknowledged_term`) in `term` and now reports a shorter log: it lost acknowledged state.
+    RebuildRequired {
+        term: u64,
+        leader_id: String,
+        acknowledged_index: u64,
+        acknowledged_term: u64,
+        config_epoch: u64,
+        fencing_epoch: u64,
+    },
 }
 
 impl Message {
@@ -170,7 +180,8 @@ impl Message {
             | Self::ReadProbe { term, .. }
             | Self::ReadAcknowledgement { term, .. }
             | Self::InstallSnapshot { term, .. }
-            | Self::SnapshotResponse { term, .. } => *term,
+            | Self::SnapshotResponse { term, .. }
+            | Self::RebuildRequired { term, .. } => *term,
         }
     }
 
@@ -187,7 +198,8 @@ impl Message {
             | Self::ReadProbe { config_epoch, .. }
             | Self::ReadAcknowledgement { config_epoch, .. }
             | Self::InstallSnapshot { config_epoch, .. }
-            | Self::SnapshotResponse { config_epoch, .. } => *config_epoch,
+            | Self::SnapshotResponse { config_epoch, .. }
+            | Self::RebuildRequired { config_epoch, .. } => *config_epoch,
         }
     }
 
@@ -204,7 +216,8 @@ impl Message {
             | Self::ReadProbe { fencing_epoch, .. }
             | Self::ReadAcknowledgement { fencing_epoch, .. }
             | Self::InstallSnapshot { fencing_epoch, .. }
-            | Self::SnapshotResponse { fencing_epoch, .. } => *fencing_epoch,
+            | Self::SnapshotResponse { fencing_epoch, .. }
+            | Self::RebuildRequired { fencing_epoch, .. } => *fencing_epoch,
         }
     }
 

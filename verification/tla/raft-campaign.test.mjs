@@ -12,12 +12,16 @@ const violation = (name, states = 2) => parseTlc(header + `Error: Invariant ${na
   "12 states generated, 9 distinct states found, 3 states left on queue.\n", 12);
 
 // r[verify molten.consensus.production_raft_formal_model]
-test("every run is a baseline or a mutant with a named Raft safety or stickiness invariant", () => {
+test("every run is a baseline, a mutant with a named Raft safety or stickiness invariant, or a reachability witness", () => {
   const invariants = new Set(["ElectionSafety", "LogMatching", "LeaderCompleteness", "StateMachineSafety",
     "ReadIndexLinearizable", "RejoinKeepsTerm"]);
+  // A witness negates a property that must be reachable; TLC must violate it with a trace.
+  const witnesses = new Set(["FreshCohortNeverElects"]);
   assert.ok(RUNS.some((run) => run.expected === null));
-  assert.ok(RUNS.filter((run) => run.expected !== null).length >= 3);
-  for (const run of RUNS) assert.ok(run.expected === null || invariants.has(run.expected), run.label);
+  assert.ok(RUNS.filter((run) => run.expected !== null && !run.witness).length >= 3);
+  for (const run of RUNS) {
+    assert.ok(run.expected === null || (run.witness ? witnesses : invariants).has(run.expected), run.label);
+  }
   assert.equal(new Set(RUNS.map((run) => run.config)).size, RUNS.length);
 });
 

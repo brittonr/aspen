@@ -76,6 +76,10 @@ where
 }
 
 impl<D: ReplicaDurabilityEffects, N, T, A, C> ReplicaDurabilityEffects for ReplicaPortBundle<D, N, T, A, C> {
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+        self.durability.persist_rebuild_marker(rebuild)
+    }
+
     fn persist_hard_state(
         &mut self,
         term: u64,

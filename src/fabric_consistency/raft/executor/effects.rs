@@ -4,6 +4,7 @@ pub(super) fn requires_durable_intent(effect: &ReplicaEffect) -> bool {
     matches!(
         effect,
         ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
             | ReplicaEffect::PersistEntries { .. }
             | ReplicaEffect::FlushLog { .. }
             | ReplicaEffect::PersistCommit { .. }
@@ -27,6 +28,7 @@ pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
             voted_for,
             is_recovery_required,
         } => ports.persist_hard_state(*term, voted_for.as_deref(), is_intent_required || *is_recovery_required),
+        ReplicaEffect::PersistRebuildMarker { rebuild } => ports.persist_rebuild_marker(*rebuild),
         ReplicaEffect::PersistEntries { truncate_from, entries } => ports.persist_entries(*truncate_from, entries),
         ReplicaEffect::FlushLog { through_index } => ports.flush_log(*through_index),
         ReplicaEffect::PersistCommit { through_index } => ports.persist_commit(*through_index),
@@ -63,6 +65,7 @@ pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
 pub(super) fn effect_kind(effect: &ReplicaEffect) -> ReplicaEffectKind {
     match effect {
         ReplicaEffect::PersistHardState { .. } => ReplicaEffectKind::PersistHardState,
+        ReplicaEffect::PersistRebuildMarker { .. } => ReplicaEffectKind::PersistRebuildMarker,
         ReplicaEffect::PersistEntries { .. } => ReplicaEffectKind::PersistEntries,
         ReplicaEffect::FlushLog { .. } => ReplicaEffectKind::FlushLog,
         ReplicaEffect::PersistCommit { .. } => ReplicaEffectKind::PersistCommit,

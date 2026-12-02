@@ -24,8 +24,8 @@ pub(super) async fn open(
     let peers = peer_clients(&group, node_id, run_directory, deadline).await?;
     let time = super::super::fixture::time_profile()?;
     let plan = super::super::fixture::start_plan(&group, node_id, &time.profile.profile_ref)?;
-    let durability = durability_port(run_directory, node_id, &plan)?;
-    let (plan, recovery) = recover(mode, &durability, plan)?;
+    let mut durability = durability_port(run_directory, node_id, &plan)?;
+    let (plan, recovery) = recover(mode, &mut durability, plan)?;
     let capacity = usize::try_from(time.profile.max_scheduler_queue_depth)
         .ok()
         .filter(|capacity| *capacity > 0)
@@ -114,11 +114,12 @@ fn durability_port(
     .reconcile_repaired_storage()
 }
 
-/// A fresh replica must find no durable state; a recovered replica must find
-/// some, and starts from the plan its durable log recovers.
+/// A fresh replica must find no durable state and starts through the empty start (its rebuild,
+/// which a fresh cohort completes at once); a recovered replica must find some, and starts from the
+/// plan its durable log recovers.
 fn recover(
     mode: super::Mode,
-    durability: &crate::fabric_consistency::raft::RedbReplicaPort,
+    durability: &mut crate::fabric_consistency::raft::RedbReplicaPort,
     plan: crate::fabric_consistency::raft::ReplicaStartPlan,
 ) -> crate::error::Result<(crate::fabric_consistency::raft::ReplicaStartPlan, Option<super::super::receipt::Recovery>)>
 {
@@ -126,14 +127,18 @@ fn recover(
         !durability.adapter().state().durable_log.is_empty() || !durability.adapter().state().snapshots.is_empty();
     match mode {
         super::Mode::Fresh if has_durable_state => {
-            Err(crate::capability_qualification::invalid("fresh live Raft replica found existing durable state"))
+            return Err(crate::capability_qualification::invalid(
+                "fresh live Raft replica found existing durable state",
+            ));
         }
-        super::Mode::Fresh => Ok((plan, None)),
         super::Mode::Recover if !has_durable_state => {
-            Err(crate::capability_qualification::invalid("recovered live Raft replica found no durable state"))
+            return Err(crate::capability_qualification::invalid("recovered live Raft replica found no durable state"));
         }
-        super::Mode::Recover => {
-            let recovered = durability.plan_recovery(plan)?;
+        super::Mode::Fresh | super::Mode::Recover => {}
+    }
+    match durability.plan_start(plan)? {
+        crate::fabric_consistency::raft::PlannedStart::Empty(plan) => Ok((*plan, None)),
+        crate::fabric_consistency::raft::PlannedStart::Recovered(recovered) => {
             let recovery = super::super::receipt::Recovery {
                 recovery_ref: recovered.recovery_ref,
                 durable_commit_index: recovered.durable_commit_index,
