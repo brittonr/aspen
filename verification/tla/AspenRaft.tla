@@ -70,7 +70,7 @@ VARIABLES
     pendingRead,   \* leader volatile ReadIndex request
     preVotes,      \* pre-candidate volatile round: its grants, itself included; {} = none
     contact,       \* follower volatile: the leader it heard since its timer last fired, or Nil
-    messages,      \* lossy, reordering, duplicating network
+    messages,      \* lossy, reordering, duplicating network, as canonical slots (see Network)
     readSeq,       \* request-ref allocator for linearizable reads
     \* Ghost history (never read by protocol actions):
     committed,     \* <<index, term, commitTerm>> committed by a leader
@@ -113,25 +113,182 @@ CommittedMax == IF committed = {} THEN 0
 Prefix(seq, n) == SubSeq(seq, 1, n)
 
 ----
-\* Network. A response that would exceed the bound is lost, which the model's
-\* lossy network permits anyway.
-Put(base, r) == IF Cardinality(base \cup {r}) <= MaxInFlight THEN base \cup {r} ELSE base
+\* Network. The network is a set of messages, stored canonically:
+\* messages.slot[a][b] holds the codes of the messages from a to b in strictly
+\* decreasing order in slots 1..MaxInFlight, then NoMessage, and
+\* messages.count is their total. A code packs the message's type and every
+\* field but msource and mdest, and no other field holds a server, so each
+\* message set has exactly one network value (count is a function of slot),
+\* and permuting Server permutes it as it permutes the set (SYMMETRY reduces
+\* exactly as before). A model checker that compiles the spec to code
+\* (warpspec) then handles a receipt per inbox entry (see Next) rather than
+\* per possible message, and an update rewrites one row and the count.
+
+Slots == 1..MaxInFlight
+NoMessage == 0
+EmptyNetwork == [count |-> 0, slot |-> [a \in Server |-> [b \in Server |-> [i \in Slots |-> NoMessage]]]]
+
+MessageTypes == <<"PV", "PVR", "RV", "RVR", "AE", "AER", "IS", "ISR", "RP", "RA">>
+NumTypes == Len(MessageTypes)
+TypeIndex(t) == CHOOSE k \in 1..NumTypes : MessageTypes[k] = t
+
+\* Mixed-radix digits of a code's payload.
+TermRadix == MaxTerm + 1                       \* a term, 0..MaxTerm
+IndexRadix == MaxLogLen + 2                    \* a log index or length, 0..MaxLogLen + 1
+ReadRadix == MaxReads + 1                      \* a read id, 0..MaxReads
+EntriesRadix == TermRadix ^ MaxMessageEntries  \* mentries, see SeqCode
+SnapshotRadix == TermRadix ^ MaxLogLen         \* msnapshot, see SeqCode
+PayloadRadix ==
+    LET sizes == {TermRadix * IndexRadix * TermRadix,                         \* PV, RV
+                  TermRadix * 2,                                              \* PVR, RVR
+                  TermRadix * IndexRadix * TermRadix * EntriesRadix * IndexRadix, \* AE
+                  TermRadix * 2 * IndexRadix * IndexRadix * IndexRadix,       \* AER
+                  TermRadix * SnapshotRadix,                                  \* IS
+                  TermRadix * IndexRadix * 2,                                 \* ISR
+                  TermRadix * ReadRadix * IndexRadix,                         \* RP
+                  TermRadix * ReadRadix}                                      \* RA
+    IN CHOOSE n \in sizes : \A k \in sizes : k <= n
+MaxCode == NumTypes * PayloadRadix
+
+Bit(b) == IF b THEN 1 ELSE 0
+InRadix(v, r) == v \in 0..(r - 1)
+
+\* A sequence of at most maxLen terms (each 1..MaxTerm) as base-TermRadix
+\* digits, first entry lowest; no digit is 0, so the digit count is the
+\* length. The recursion runs over the constant digit position only.
+RECURSIVE DigitsFrom(_, _, _)
+DigitsFrom(seq, k, maxLen) ==
+    IF k > maxLen THEN 0
+    ELSE (IF k <= Len(seq) THEN seq[k] ELSE 0) + TermRadix * DigitsFrom(seq, k + 1, maxLen)
+SeqCode(seq, maxLen) == DigitsFrom(seq, 1, maxLen)
+\* Each digit d of the first n is 1..MaxTerm, so ((d - 1) % MaxTerm) + 1 = d;
+\* that form gives the elements the type of log's (1..MaxTerm) for warpspec.
+SeqOf(code, maxLen) ==
+    LET n == Cardinality({k \in 1..maxLen : code \div (TermRadix ^ (k - 1)) # 0})
+    IN [k \in 1..n |-> ((((code \div (TermRadix ^ (k - 1))) % TermRadix) - 1) % MaxTerm) + 1]
+TermsFit(seq, maxLen) == Len(seq) <= maxLen /\ \A k \in 1..Len(seq) : seq[k] \in 1..MaxTerm
+
+\* Every field of m lies within its digit, so Encode is injective on m.
+Encodable(m) ==
+    /\ InRadix(m.mterm, TermRadix)
+    /\ CASE m.mtype \in {"PV", "RV"} -> InRadix(m.mlastIndex, IndexRadix) /\ InRadix(m.mlastTerm, TermRadix)
+         [] m.mtype \in {"PVR", "RVR"} -> TRUE
+         [] m.mtype = "AE" -> /\ InRadix(m.mprevIndex, IndexRadix) /\ InRadix(m.mprevTerm, TermRadix)
+                              /\ TermsFit(m.mentries, MaxMessageEntries) /\ InRadix(m.mcommit, IndexRadix)
+         [] m.mtype = "AER" -> /\ InRadix(m.mprevIndex, IndexRadix) /\ InRadix(m.mmatchIndex, IndexRadix)
+                               /\ InRadix(m.mconflictIndex, IndexRadix)
+         [] m.mtype = "IS" -> TermsFit(m.msnapshot, MaxLogLen) /\ m.msnapshot # <<>>
+         [] m.mtype = "ISR" -> InRadix(m.msnapIndex, IndexRadix)
+         [] m.mtype \in {"RP", "RA"} -> /\ InRadix(m.mread, ReadRadix)
+                                        /\ m.mtype = "RP" => InRadix(m.mrequired, IndexRadix)
+
+Encode(m) ==
+    LET payload ==
+          CASE m.mtype \in {"PV", "RV"} ->
+                 m.mterm + TermRadix * (m.mlastIndex + IndexRadix * m.mlastTerm)
+            [] m.mtype \in {"PVR", "RVR"} -> m.mterm + TermRadix * Bit(m.mgranted)
+            [] m.mtype = "AE" ->
+                 m.mterm + TermRadix * (m.mprevIndex + IndexRadix * (m.mprevTerm + TermRadix *
+                     (SeqCode(m.mentries, MaxMessageEntries) + EntriesRadix * m.mcommit)))
+            [] m.mtype = "AER" ->
+                 m.mterm + TermRadix * (Bit(m.msuccess) + 2 * (m.mprevIndex + IndexRadix *
+                     (m.mmatchIndex + IndexRadix * m.mconflictIndex)))
+            [] m.mtype = "IS" -> m.mterm + TermRadix * SeqCode(m.msnapshot, MaxLogLen)
+            [] m.mtype = "ISR" -> m.mterm + TermRadix * (m.msnapIndex + IndexRadix * Bit(m.maccepted))
+            [] m.mtype = "RP" -> m.mterm + TermRadix * (m.mread + ReadRadix * m.mrequired)
+            [] m.mtype = "RA" -> m.mterm + TermRadix * m.mread
+    IN TypeIndex(m.mtype) + NumTypes * payload
+
+\* Whether code c is a message of type t (an integer test, cheap for warpspec).
+IsType(c, t) == ((c - 1) % NumTypes) + 1 = TypeIndex(t)
+Payload(c) == (c - 1) \div NumTypes
+\* Payload digit at place value `place`, of radix `radix`.
+Digit(c, place, radix) == (Payload(c) \div place) % radix
+
+\* The message of type t from a to b with code c; one operator per record shape.
+DecodeVoteRequest(t, c, a, b) ==
+    [mtype |-> t, mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     mlastIndex |-> Digit(c, TermRadix, IndexRadix),
+     mlastTerm |-> Digit(c, TermRadix * IndexRadix, TermRadix)]
+DecodeVoteResponse(t, c, a, b) ==
+    [mtype |-> t, mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     mgranted |-> Digit(c, TermRadix, 2) = 1]
+DecodeAppend(c, a, b) ==
+    LET place == TermRadix * IndexRadix * TermRadix IN
+    [mtype |-> "AE", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     mprevIndex |-> Digit(c, TermRadix, IndexRadix),
+     mprevTerm |-> Digit(c, TermRadix * IndexRadix, TermRadix),
+     mentries |-> SeqOf(Digit(c, place, EntriesRadix), MaxMessageEntries),
+     mcommit |-> Digit(c, place * EntriesRadix, IndexRadix)]
+DecodeAppendResponse(c, a, b) ==
+    [mtype |-> "AER", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     msuccess |-> Digit(c, TermRadix, 2) = 1,
+     mprevIndex |-> Digit(c, TermRadix * 2, IndexRadix),
+     mmatchIndex |-> Digit(c, TermRadix * 2 * IndexRadix, IndexRadix),
+     mconflictIndex |-> Digit(c, TermRadix * 2 * IndexRadix * IndexRadix, IndexRadix)]
+DecodeSnapshot(c, a, b) ==
+    [mtype |-> "IS", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     msnapshot |-> SeqOf(Digit(c, TermRadix, SnapshotRadix), MaxLogLen)]
+DecodeSnapshotResponse(c, a, b) ==
+    [mtype |-> "ISR", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     msnapIndex |-> Digit(c, TermRadix, IndexRadix),
+     maccepted |-> Digit(c, TermRadix * IndexRadix, 2) = 1]
+DecodeReadProbe(c, a, b) ==
+    [mtype |-> "RP", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     mread |-> Digit(c, TermRadix, ReadRadix),
+     mrequired |-> Digit(c, TermRadix * ReadRadix, IndexRadix)]
+DecodeReadAck(c, a, b) ==
+    [mtype |-> "RA", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     mread |-> Digit(c, TermRadix, ReadRadix)]
+
+\* A row with code c inserted at its place (the row has a free slot), or removed.
+InsertCode(row, c) ==
+    [i \in Slots |-> IF row[i] > c THEN row[i]
+                     ELSE IF i = 1 THEN c
+                     ELSE IF row[i - 1] > c THEN c
+                     ELSE row[i - 1]]
+RemoveCode(row, c) ==
+    [i \in Slots |-> IF row[i] > c THEN row[i]
+                     ELSE IF i < MaxInFlight THEN row[i + 1]
+                     ELSE NoMessage]
+
+Holds(net, m) == \E i \in Slots : net.slot[m.msource][m.mdest][i] = Encode(m)
+\* Encode(m), failing the check if a field of m is outside its digit.
+CheckedCode(m) ==
+    IF Assert(Encodable(m), <<"message outside its encoding", m>>) THEN Encode(m) ELSE NoMessage
+\* net without the code c from a to b, which it holds: equal to
+\* [net EXCEPT !.count = @ - 1, !.slot[a][b] = RemoveCode(@, c)], written per
+\* source so that warpspec, with a runtime source a, rewrites only b's column.
+Without(net, a, b, c) ==
+    [count |-> net.count - 1,
+     slot |-> [x \in Server |-> [net.slot[x] EXCEPT ![b] = IF x = a THEN RemoveCode(@, c) ELSE @]]]
+Remove(net, m) == Without(net, m.msource, m.mdest, Encode(m))
+
+\* Add r unless it is in flight already. A response that would exceed the
+\* bound is lost, which the model's lossy network permits anyway.
+Put(base, r) ==
+    LET add == ~Holds(base, r) /\ base.count < MaxInFlight IN
+    [base EXCEPT !.count = IF add THEN @ + 1 ELSE @,
+                 !.slot[r.msource][r.mdest] = IF add THEN InsertCode(@, CheckedCode(r)) ELSE @]
 
 Send(m) ==
-    /\ m \notin messages
-    /\ Cardinality(messages) < MaxInFlight
-    /\ messages' = messages \cup {m}
+    /\ ~Holds(messages, m)
+    /\ messages.count < MaxInFlight
+    /\ messages' = [messages EXCEPT !.count = @ + 1,
+                                    !.slot[m.msource][m.mdest] = InsertCode(@, CheckedCode(m))]
 
 \* Consume m, or keep it for a later duplicate delivery.
-Base(m, keep) == IF keep THEN messages ELSE messages \ {m}
+Base(m, keep) == IF keep THEN messages ELSE Remove(messages, m)
 
 ----
 TypeOK ==
     /\ currentTerm \in [Server -> 0..MaxTerm]
     /\ votedFor \in [Server -> Server \cup {Nil}]
     /\ role \in [Server -> {Follower, Candidate, Leader}]
+    /\ log \in [Server -> Seq(1..MaxTerm)]
+    /\ snapIdx \in [Server -> 0..MaxLogLen]
+    /\ commitIndex \in [Server -> 0..MaxLogLen]
     /\ \A s \in Server :
-        /\ log[s] \in Seq(1..MaxTerm)
         /\ Len(log[s]) <= MaxLogLen
         /\ snapIdx[s] \in 0..commitIndex[s]
         /\ commitIndex[s] \in 0..Len(log[s])
@@ -141,7 +298,19 @@ TypeOK ==
     /\ preVotes \in [Server -> SUBSET Server]
     /\ contact \in [Server -> Server \cup {Nil}]
     /\ readSeq \in 0..MaxReads
-    /\ Cardinality(messages) <= MaxInFlight
+    /\ pendingRead \in [Server -> [id : 0..MaxReads, term : 0..MaxTerm, required : 0..MaxLogLen,
+                                   acks : SUBSET Server, mustObserve : 0..MaxLogLen]]
+    /\ committed \subseteq (1..MaxLogLen) \X (1..MaxTerm) \X (1..MaxTerm)
+    /\ applied \subseteq (1..MaxLogLen) \X (1..MaxTerm)
+    /\ reads \subseteq [id : 1..MaxReads, leader : Server, term : 0..MaxTerm,
+                        observed : 0..MaxLogLen, mustObserve : 0..MaxLogLen]
+    /\ messages \in [count : 0..MaxInFlight, slot : [Server -> [Server -> [Slots -> 0..MaxCode]]]]
+    /\ messages.count = Cardinality({x \in Server \X Server \X Slots : messages.slot[x[1]][x[2]][x[3]] # NoMessage})
+    \* Canonical: no message to oneself; each row's codes strictly decrease, then NoMessage.
+    /\ \A a, b \in Server : \A i \in Slots :
+        /\ a = b => messages.slot[a][b][i] = NoMessage
+        /\ i < MaxInFlight => \/ messages.slot[a][b][i + 1] < messages.slot[a][b][i]
+                              \/ messages.slot[a][b][i + 1] = NoMessage
 
 \* Quiet servers of the rejoin scenario: their leader's heartbeats keep
 \* reaching them, so their timers never fire while they hold its contact, their
@@ -163,7 +332,7 @@ EmptyInit ==
     /\ pendingRead = [s \in Server |-> NoRead]
     /\ preVotes = [s \in Server |-> {}]
     /\ contact = [s \in Server |-> Nil]
-    /\ messages = {}
+    /\ messages = EmptyNetwork
     /\ readSeq = 0
     /\ committed = {}
     /\ applied = {}
@@ -187,7 +356,7 @@ RejoinInit ==
     /\ pendingRead = [s \in Server |-> NoRead]
     /\ preVotes = [s \in Server |-> {}]
     /\ contact = [s \in Server |-> IF s = RejoinLeader THEN Nil ELSE RejoinLeader]
-    /\ messages = {}
+    /\ messages = EmptyNetwork
     /\ readSeq = 0
     /\ committed = {<<1, RejoinTerm, RejoinTerm>>}
     /\ applied = {<<1, RejoinTerm>>}
@@ -321,8 +490,9 @@ Restart(s) ==
     /\ contact' = [contact EXCEPT ![s] = Nil]
     /\ UNCHANGED <<currentTerm, votedFor, logVars, messages, readSeq, ghostVars>>
 
-DropMessage(m) ==
-    /\ messages' = messages \ {m}
+\* Lose the message in slot i from a to b.
+DropMessage(a, b, i) ==
+    /\ messages' = Without(messages, a, b, messages.slot[a][b][i])
     /\ UNCHANGED <<serverVars, logVars, readSeq, ghostVars>>
 
 ----
@@ -392,7 +562,7 @@ HandleRequestVote(s, m, keep) ==
 \* at its bound, which MaxLogLen stands for as it does for ClientRequest.
 HandleVoteResponse(s, m, keep) ==
     LET t == Term1(s, m)
-        votes == Votes1(s, m) \cup (IF m.mgranted THEN {m.msource} ELSE {})
+        votes == IF m.mgranted THEN Votes1(s, m) \cup {m.msource} ELSE Votes1(s, m)
     IN /\ messages' = Base(m, keep)
        /\ IF m.mterm < t \/ Role1(s, m) # Candidate
              THEN /\ ObserveOnly(s, m)
@@ -443,7 +613,7 @@ HandleAppendEntries(s, m, keep) ==
                         ELSE CHOOSE k \in changes : \A j \in changes : k <= j
                newLog == IF first = 0 THEN log[s]
                          ELSE Prefix(log[s], m.mprevIndex + first - 1)
-                              \o SubSeq(entries, first, n)
+                              \o [k \in 1..(n - first + 1) |-> entries[first + k - 1]]  \* SubSeq(entries, first, n)
                ack == m.mprevIndex + n
                newCommit == Min(Min(m.mcommit, ack), Len(newLog))
            IN /\ first = 0 \/ m.mprevIndex + first > commitIndex[s]   \* overwrite of a committed entry is an Err
@@ -611,18 +781,41 @@ HandlePreVoteResponse(s, m, keep) ==
                               pendingRead, contact>>
        /\ UNCHANGED <<logVars, readSeq, ghostVars>>
 
-Receive(m, keep) ==
-    LET s == m.mdest IN
-    CASE m.mtype = "PV"  -> HandlePreVote(s, m, keep)
-      [] m.mtype = "PVR" -> HandlePreVoteResponse(s, m, keep)
-      [] m.mtype = "RV"  -> HandleRequestVote(s, m, keep)
-      [] m.mtype = "RVR" -> HandleVoteResponse(s, m, keep)
-      [] m.mtype = "AE"  -> HandleAppendEntries(s, m, keep)
-      [] m.mtype = "AER" -> HandleAppendResponse(s, m, keep)
-      [] m.mtype = "IS"  -> HandleInstallSnapshot(s, m, keep)
-      [] m.mtype = "ISR" -> HandleSnapshotResponse(s, m, keep)
-      [] m.mtype = "RP"  -> HandleReadProbe(s, m, keep)
-      [] m.mtype = "RA"  -> HandleReadAck(s, m, keep)
+\* Receipt by b of the message from a with code c. Pre-vote messages exist
+\* only with PreVote and read probes and acknowledgements only with MaxReads
+\* > 0 (PreVoteOffIsInert checks the first), so those arms are FALSE
+\* otherwise, which disables nothing and lets warpspec drop their code.
+Receive(c, a, b, keep) ==
+    CASE IsType(c, "PV")  -> PreVote /\ HandlePreVote(b, DecodeVoteRequest("PV", c, a, b), keep)
+      [] IsType(c, "PVR") -> PreVote /\ HandlePreVoteResponse(b, DecodeVoteResponse("PVR", c, a, b), keep)
+      [] IsType(c, "RV")  -> HandleRequestVote(b, DecodeVoteRequest("RV", c, a, b), keep)
+      [] IsType(c, "RVR") -> HandleVoteResponse(b, DecodeVoteResponse("RVR", c, a, b), keep)
+      [] IsType(c, "AE")  -> HandleAppendEntries(b, DecodeAppend(c, a, b), keep)
+      [] IsType(c, "AER") -> HandleAppendResponse(b, DecodeAppendResponse(c, a, b), keep)
+      [] IsType(c, "IS")  -> HandleInstallSnapshot(b, DecodeSnapshot(c, a, b), keep)
+      [] IsType(c, "ISR") -> HandleSnapshotResponse(b, DecodeSnapshotResponse(c, a, b), keep)
+      [] IsType(c, "RP")  -> MaxReads > 0 /\ HandleReadProbe(b, DecodeReadProbe(c, a, b), keep)
+      [] IsType(c, "RA")  -> MaxReads > 0 /\ HandleReadAck(b, DecodeReadAck(c, a, b), keep)
+
+\* b's inbox: entry k is slot InboxSlot(k) of the row from InboxSource(k),
+\* rows in a fixed server order; each message to b is one nonempty entry, at
+\* or before InboxLast(b), the last nonempty one (0 for none). A receipt
+\* ranges over <<entry, keep>> in (1..InboxLast(b)) \X (0..Bit(Duplicates)), a
+\* product of ranges with a runtime end, which warpspec walks in one loop per
+\* receiver, the source a runtime value, rather than generating each handler
+\* once per source, slot and keep. The set of receipts, and so the state
+\* graph, is the same for any order.
+ServerOrder == CHOOSE f \in [1..Cardinality(Server) -> Server] : Range(f) = Server
+InboxSize == Cardinality(Server) * MaxInFlight
+InboxSource(k) == ServerOrder[((k - 1) \div MaxInFlight) + 1]
+InboxSlot(k) == ((k - 1) % MaxInFlight) + 1
+\* b's own row is always empty (TypeOK); testing the source first lets an
+\* unrolled entry from b fold away.
+InboxFull(b, k) == InboxSource(k) # b /\ messages.slot[InboxSource(k)][b][InboxSlot(k)] # NoMessage
+InboxLast(b) ==
+    IF \E k \in 1..InboxSize : InboxFull(b, k)
+    THEN CHOOSE k \in 1..InboxSize : InboxFull(b, k) /\ \A l \in (k + 1)..InboxSize : ~InboxFull(b, l)
+    ELSE 0
 
 ----
 Next ==
@@ -632,9 +825,13 @@ Next ==
         \/ Restarts /\ Restart(s)
         \/ \E p \in Server :
             \/ SendPreVote(s, p) \/ SendRequestVote(s, p) \/ SendAppend(s, p) \/ SendReadProbe(s, p)
-    \/ \E m \in messages :
-        \/ DropMessage(m)
-        \/ \E keep \in (IF Duplicates THEN BOOLEAN ELSE {FALSE}) : Receive(m, keep)
+    \/ \E b \in Server : \E k \in 1..InboxLast(b) :
+        InboxFull(b, k) /\ DropMessage(InboxSource(k), b, InboxSlot(k))
+    \/ \E b \in Server : \E e \in (1..InboxLast(b)) \X (0..Bit(Duplicates)) :
+        LET a == InboxSource(e[1])
+            i == InboxSlot(e[1])
+        IN /\ InboxFull(b, e[1])
+           /\ Receive(messages.slot[a][b][i], a, b, e[2] = 1)
 
 Spec == Init /\ [][Next]_vars
 
@@ -687,5 +884,7 @@ RejoinKeepsTerm ==
 \* the projection argument in docs/raft-tla.md.
 PreVoteOffIsInert ==
     ~PreVote => /\ \A s \in Server : preVotes[s] = {} /\ contact[s] = Nil
-                /\ \A m \in messages : m.mtype \notin {"PV", "PVR"}
+                /\ \A a, b \in Server : \A i \in Slots :
+                       LET c == messages.slot[a][b][i]
+                       IN c = NoMessage \/ (~IsType(c, "PV") /\ ~IsType(c, "PVR"))
 ====
