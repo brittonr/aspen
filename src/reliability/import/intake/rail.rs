@@ -49,6 +49,10 @@ pub(super) struct Target {
     pub facts: Facts,
     pub peer_address: String,
     pub endpoints: Vec<String>,
+    /// The member's admitted state root, under which a disk loss deletes its Raft namespace;
+    /// absent from older targets.
+    #[serde(default = "absent_state_root")]
+    pub state_root: Option<String>,
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
@@ -125,10 +129,69 @@ pub(super) struct NodeEffect {
     /// records.
     #[serde(default = "absent_boot_id")]
     pub after_boot_id: Option<String>,
+    /// What a disk loss deleted of the node's Raft namespace; absent from older records.
+    #[serde(default = "absent_wipe")]
+    pub wipe: Option<Wipe>,
+    /// The rebuild the node reported after a disk loss; absent from older records.
+    #[serde(default = "absent_rebuild")]
+    pub rebuild: Option<Rebuild>,
+}
+
+/// A disk loss's deletion of one node's Raft namespace.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Wipe {
+    pub paths: Vec<String>,
+    pub removed: Vec<String>,
+    pub absent: bool,
+    /// Why the driver stopped and deleted nothing; absent from older records.
+    #[serde(default = "absent_refusal")]
+    pub refusal: Option<String>,
+}
+
+/// What a node restarted after a disk loss reported of its rebuild.
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Rebuild {
+    pub entered: bool,
+    pub finished: bool,
+}
+
+impl Wipe {
+    /// Exactly the Raft namespace under the member's admitted `state_root`, whose store existed
+    /// and none of which remained, with nothing refused.
+    // r[impl molten.testing.live_disk_loss_evidence]
+    fn is_namespace_lost(&self, state_root: Option<&str>) -> bool {
+        let namespace = state_root.map(crate::live_reliability::campaign::faults::raft_namespace);
+        let is_namespace = namespace.is_some_and(|namespace| self.paths == namespace);
+        let is_removed = self.paths.first().is_some_and(|store| self.removed.contains(store));
+        let is_bounded = self.removed.iter().all(|path| self.paths.contains(path));
+        is_namespace && is_removed && is_bounded && self.absent && self.refusal.is_none()
+    }
 }
 
 /// Records written before VM faults carry no boot id.
 const fn absent_boot_id() -> Option<String> {
+    None
+}
+
+/// Records written before disk losses carry no wipe.
+const fn absent_wipe() -> Option<Wipe> {
+    None
+}
+
+/// Records written before disk losses carry no rebuild.
+const fn absent_rebuild() -> Option<Rebuild> {
+    None
+}
+
+/// Targets written before disk losses carry no state root.
+const fn absent_state_root() -> Option<String> {
+    None
+}
+
+/// Records written before target binding carry no refusal.
+const fn absent_refusal() -> Option<String> {
     None
 }
 
@@ -147,6 +210,18 @@ impl NodeEffect {
         let has_boot_ids = self.before_boot_id.is_some() && self.after_boot_id.is_some();
         has_boot_ids && self.before_boot_id != self.after_boot_id && self.restarted_pid.is_some()
     }
+
+    /// A disk loss deleted the node's Raft namespace under its admitted `state_root`, the node
+    /// came back under a different nonzero PID than the nonzero one stopped, and it reported its
+    /// rebuild entered and finished.
+    // r[impl molten.testing.live_disk_loss_evidence]
+    fn has_lost_state_and_rebuilt(&self, state_root: Option<&str>) -> bool {
+        let has_rebuilt = self.rebuild.is_some_and(|rebuild| rebuild.entered && rebuild.finished);
+        let pids = self.before_pid.zip(self.restarted_pid);
+        let has_distinct_pids = pids.is_some_and(|(before, after)| before != 0 && after != 0 && before != after);
+        let is_lost = self.wipe.as_ref().is_some_and(|wipe| wipe.is_namespace_lost(state_root));
+        has_rebuilt && has_distinct_pids && is_lost
+    }
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
@@ -163,7 +238,8 @@ pub(super) struct Rule {
 impl Effect {
     /// Recomputes OnixOS `classify_effect` from the per-node evidence rather than trusting the
     /// record's own `observed`/`healed` flags.
-    pub(super) fn is_observed_and_healed(&self) -> bool {
+    pub(super) fn is_observed_and_healed(&self, targets: &Targets) -> bool {
+        let state_root = |node: &str| targets.node(node).and_then(|target| target.state_root.as_deref());
         let every =
             |predicate: &dyn Fn(&NodeEffect) -> bool| !self.nodes.is_empty() && self.nodes.iter().all(predicate);
         let is_observed = match self.class.as_str() {
@@ -173,8 +249,14 @@ impl Effect {
             }
             "process_restart" | "majority_stop" => every(&|node| node.has_vanished() && node.has_new_pid()),
             "vm_reboot" | "vm_power_loss" => every(&|node| node.has_vanished() && node.has_rebooted()),
+            "disk_loss" => {
+                every(&|node| node.has_vanished() && node.has_lost_state_and_rebuilt(state_root(&node.node)))
+            }
             _ => false,
         };
-        self.applied && self.observed && self.healed && is_observed && every(&|node| node.residual_removed)
+        // Only a disk loss deletes state; a wipe in any other record is not that fault's effect.
+        let is_kind = self.class == "disk_loss" || self.nodes.iter().all(|node| node.wipe.is_none());
+        let is_healed = self.applied && self.observed && self.healed && is_kind;
+        is_healed && is_observed && every(&|node| node.residual_removed)
     }
 }

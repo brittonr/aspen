@@ -175,3 +175,118 @@ fn majority_stop_policy_without_a_strict_surviving_majority_is_refused() {
         assert_eq!(super::tests::convert(&scenario).err(), Some(super::Issue::FaultPolicy));
     }
 }
+
+// r[verify molten.testing.live_disk_loss_evidence]
+#[test]
+fn retained_disk_loss_campaign_imports_as_disk_loss_evidence() {
+    let scenario = super::fixture::Scenario::disk_loss();
+    let intake = super::tests::convert(&scenario).expect("complete campaign");
+    assert_eq!(intake.observed.faults[0].mechanism, "disk-loss");
+    let receipt = super::tests::import(&intake, &scenario.operator).expect("imported campaign");
+    assert_eq!(receipt.status, "bounded-valid");
+}
+
+// r[verify molten.testing.live_disk_loss_evidence]
+#[test]
+fn disk_loss_without_an_observed_wipe_or_rebuild_is_refused() {
+    let unobserved: [(&str, serde_json::Value); 9] = [
+        ("wipe", serde_json::Value::Null),
+        ("wipe/absent", false.into()),
+        ("wipe/removed", serde_json::json!(["/var/lib/molten/ledger/coordination/snapshots"])),
+        ("wipe/paths", serde_json::json!(["/var/lib/molten/ledger/coordination/fabric-durability.redb"])),
+        (
+            "wipe/paths",
+            serde_json::json!([
+                "/var/lib/molten/ledger/coordination/fabric-durability.redb",
+                "/srv/molten/ledger/coordination/snapshots"
+            ]),
+        ),
+        (
+            "wipe/removed",
+            serde_json::json!([
+                "/var/lib/molten/ledger/coordination/fabric-durability.redb",
+                "/var/lib/molten/ledger/coordination/snapshots",
+                "/var/lib/molten/startup-receipt.preserves"
+            ]),
+        ),
+        ("rebuild", serde_json::Value::Null),
+        ("rebuild/entered", false.into()),
+        ("rebuild/finished", false.into()),
+    ];
+    for (pointer, value) in unobserved {
+        let mut scenario = super::fixture::Scenario::disk_loss();
+        *scenario.effect["nodes"][0].pointer_mut(&format!("/{pointer}")).expect(pointer) = value.clone();
+        let refused = super::tests::convert(&scenario).err();
+        assert_eq!(refused, Some(super::Issue::EffectRecord), "{pointer} = {value}");
+    }
+    let mut restarted = super::fixture::Scenario::disk_loss();
+    restarted.effect["nodes"][0]["restarted_pid"] = serde_json::json!(923);
+    assert_eq!(super::tests::convert(&restarted).err(), Some(super::Issue::EffectRecord));
+}
+
+// r[verify molten.testing.live_disk_loss_evidence]
+#[test]
+fn a_wipe_is_disk_loss_evidence_only_under_the_disk_loss_policy() {
+    let mut restart = super::fixture::Scenario::restart();
+    let wipe = super::fixture::Scenario::disk_loss().effect["nodes"][0]["wipe"].clone();
+    restart.effect["nodes"][0]["wipe"] = wipe;
+    assert_eq!(super::tests::convert(&restart).err(), Some(super::Issue::EffectRecord));
+    let mut relabelled = super::fixture::Scenario::disk_loss();
+    relabelled.operator.fault.fault = crate::live_reliability::fault::Mechanism::ProcessRestart {
+        endpoint: super::fixture::endpoint("192.168.1.2"),
+        down_ms: 500,
+        snapshot_catch_up: false,
+    };
+    assert_eq!(super::tests::convert(&relabelled).err(), Some(super::Issue::FaultPolicy));
+}
+
+// r[verify molten.testing.live_disk_loss_evidence]
+#[test]
+fn disk_loss_binds_the_admitted_state_root_and_both_pids() {
+    // A whole namespace, but under another state root than the member's admitted one.
+    let elsewhere = crate::live_reliability::campaign::faults::raft_namespace("/srv/molten");
+    let mut moved = super::fixture::Scenario::disk_loss();
+    moved.effect["nodes"][0]["wipe"] = serde_json::json!({"paths":elsewhere,"removed":elsewhere,"absent":true});
+    assert_eq!(super::tests::convert(&moved).err(), Some(super::Issue::EffectRecord));
+    for (field, value) in [
+        ("before_pid", serde_json::Value::Null),
+        ("before_pid", 0.into()),
+        ("restarted_pid", 0.into()),
+    ] {
+        let mut scenario = super::fixture::Scenario::disk_loss();
+        scenario.effect["nodes"][0][field] = value.clone();
+        assert_eq!(super::tests::convert(&scenario).err(), Some(super::Issue::EffectRecord), "{field} = {value}");
+    }
+    let mut refused = super::fixture::Scenario::disk_loss();
+    refused.effect["nodes"][0]["wipe"]["refusal"] = "ssh-destination-is-not-the-member".into();
+    assert_eq!(super::tests::convert(&refused).err(), Some(super::Issue::EffectRecord));
+}
+
+// r[verify molten.testing.live_disk_loss_evidence]
+#[test]
+fn import_judges_a_disk_loss_by_its_loaded_effect_record() {
+    let scenario = super::fixture::Scenario::disk_loss();
+    let intake = super::tests::convert(&scenario).expect("complete campaign");
+    let record = intake.observed.faults[0].effect_record.clone().expect("the record travels with the observation");
+    let mut unloaded = super::tests::convert(&scenario).expect("complete campaign");
+    unloaded.observed.faults[0].effect_record = None;
+    let refused = Some(crate::live_reliability::evidence::Issue::Fault);
+    assert_eq!(super::tests::import(&unloaded, &scenario.operator).err(), refused, "a label is not a record");
+    let mut altered = super::tests::convert(&scenario).expect("complete campaign");
+    altered.observed.faults[0].effect_record = Some(format!("{record}\n"));
+    assert_eq!(
+        super::tests::import(&altered, &scenario.operator).err(),
+        refused,
+        "the record must be the bound one"
+    );
+    let mut restart = super::fixture::Scenario::restart();
+    let mut relabelled = super::tests::convert(&restart).expect("complete restart");
+    let lost = crate::live_reliability::fault::Mechanism::DiskLoss {
+        endpoint: super::fixture::endpoint("192.168.1.1"),
+        down_ms: 500,
+    };
+    relabelled.observed.faults[0].mechanism = "disk-loss".into();
+    relabelled.expected.fault.profile.fault = lost.clone();
+    restart.operator.fault.fault = lost;
+    assert_eq!(super::tests::import(&relabelled, &restart.operator).err(), refused, "a relabelled restart");
+}

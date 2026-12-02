@@ -65,6 +65,7 @@ fn restart_run_over(
         healed: 3,
         recovered: 4,
         effect_ref: effect.clone(),
+        effect_record: None,
     });
     for read in &mut evidence.recovery {
         read.ready_event += 5;

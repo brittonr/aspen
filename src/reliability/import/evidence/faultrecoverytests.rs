@@ -86,6 +86,7 @@ fn selected_fault_without_observed_effect_and_teardown_gap_are_rejected() {
         healed: 3,
         recovered: 4,
         effect_ref: effect,
+        effect_record: None,
     });
     assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
     evidence.faults.clear();
@@ -144,6 +145,7 @@ fn observed_partition_heal_and_recovery_remain_bounded_observations() {
         healed: 3,
         recovered: 4,
         effect_ref: effect,
+        effect_record: None,
     });
     for read in &mut evidence.recovery {
         read.ready_event += 5;
@@ -210,6 +212,7 @@ fn quorum_loss_fixture(before_stop: usize, inside_outcome: &str) -> (super::Expe
         healed: 7,
         recovered: 8,
         effect_ref: effect.clone(),
+        effect_record: None,
     });
     for read in &mut evidence.recovery {
         read.ready_event += 9;

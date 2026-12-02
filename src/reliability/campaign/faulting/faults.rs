@@ -10,7 +10,9 @@
 //!   when it answers with a new boot id;
 //! - VM power loss: on the physical host, `systemctl kill -s SIGKILL` of the guest's
 //!   `cloud-hypervisor-<vm>` unit and a stop for the hold; healed by starting the unit and waiting
-//!   for the guest's new boot.
+//!   for the guest's new boot;
+//! - disk loss: the crash, then the deletion of exactly the member's Raft namespace (see
+//!   [`diskloss`]); healed by a start, recovered once its probe reports its rebuild finished.
 //!
 //! The retained `onixos.live-fault-effect.v1` record states what each node showed.
 
@@ -66,6 +68,10 @@ pub struct NodeState {
     pub dropped: (u64, u64),
     pub control_probe_ok: bool,
     pub residual_removed: bool,
+    /// A disk loss's deletion of the member's Raft namespace.
+    pub wipe: Option<diskloss::Wipe>,
+    /// A disk loss's rebuild, as the restarted member reported it.
+    pub rebuild: Option<diskloss::Rebuild>,
 }
 
 /// The selected fault, or `None` for a no-fault campaign.
@@ -112,6 +118,9 @@ pub fn select(
             *down_ms,
             hosts(std::slice::from_ref(endpoint))?,
         ),
+        crate::live_reliability::fault::Mechanism::DiskLoss { endpoint, down_ms } => {
+            crash("disk-loss", "disk_loss", "ssh_guest", "disk-loss", *down_ms, hosts(std::slice::from_ref(endpoint))?)
+        }
         crate::live_reliability::fault::Mechanism::TemporaryPartition {
             left,
             right,
@@ -156,12 +165,25 @@ pub fn apply(session: &super::effects::Session<'_>, selected: &Selected) -> (Vec
                     reboot.is_success() || reboot.exit == SSH_DISCONNECTED
                 }
                 "vm_power_loss" => session.run(host, &super::actions::Action::VmKill).is_success(),
+                "disk_loss" => {
+                    let wipe = diskloss::lose(session, host, state.before_pid);
+                    let has_lost_state = wipe.has_lost_state();
+                    state.wipe = Some(wipe);
+                    has_lost_state
+                }
                 _ => session.run(host, &super::actions::Action::KillStop).is_success(),
             };
             state
         })
         .collect();
     (states, is_applied)
+}
+
+/// A disk loss counts as applied only once its target reported a rebuild: a member that starts
+/// as a voter did not lose its Raft state. Every other fault is unaffected.
+// r[impl molten.testing.live_cohort_disk_loss]
+pub fn has_entered_rebuild(selected: &Selected, states: &[NodeState]) -> bool {
+    selected.class != "disk_loss" || states.iter().all(|state| state.rebuild.is_some_and(|rebuild| rebuild.entered))
 }
 
 /// Peer addresses on the other side of a partition from `host`.
@@ -186,6 +208,11 @@ pub fn boot_id(session: &super::effects::Session<'_>, host: &super::config::Host
     let id = output.text();
     (output.is_success() && !id.is_empty()).then(|| id.to_owned())
 }
+
+#[path = "diskloss.rs"]
+pub mod diskloss;
+
+pub use diskloss::raft_namespace;
 
 #[path = "faultphases.rs"]
 mod phases;

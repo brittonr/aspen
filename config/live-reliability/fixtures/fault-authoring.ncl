@@ -50,6 +50,10 @@ let healing = fun heal => {
       endpoint = "node-a:7180",
       down_ms = 5000,
     },
+    disk_loss = Faults.disk_loss nodes bounds {
+      endpoint = "node-b:7180",
+      down_ms = bounds.heal_deadline_ms,
+    },
   },
   denied = {
     restart_over_heal = Faults.process_restart nodes bounds { endpoint = "node-a:7180", down_ms = 11 },
@@ -92,5 +96,12 @@ let healing = fun heal => {
     catch_up_outside_cohort = Faults.snapshot_catch_up nodes (healing 3600000) { endpoint = "other:7180", down_ms = 1 },
     catch_up_over_down = Faults.snapshot_catch_up nodes (healing 5000) { endpoint = "node-a:7180", down_ms = 5001 },
     catch_up_long_down = Faults.snapshot_catch_up nodes (healing 3600000) { endpoint = "node-a:7180", down_ms = 120001 },
+    disk_loss_over_heal = Faults.disk_loss nodes bounds { endpoint = "node-b:7180", down_ms = 11 },
+    disk_loss_outside_cohort = Faults.disk_loss nodes bounds { endpoint = "other:7180", down_ms = 1 },
+    disk_loss_reboot_heal = Faults.disk_loss nodes (healing 120001) { endpoint = "node-b:7180", down_ms = 1 },
+    disk_loss_several_members = Faults.disk_loss nodes bounds { endpoints = majority, down_ms = 1 },
+    disk_loss_catch_up_mark = Faults.disk_loss nodes bounds {
+      endpoint = "node-b:7180", down_ms = 1, snapshot_catch_up = true,
+    },
   },
 }

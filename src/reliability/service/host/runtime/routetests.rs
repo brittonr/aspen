@@ -142,13 +142,21 @@ fn probed(
     request: &super::super::super::protocol::Request,
     state: &crate::fabric_consistency::raft::ReplicaState,
 ) -> super::super::super::protocol::Response {
+    rebuilt(request, state, None)
+}
+
+fn rebuilt(
+    request: &super::super::super::protocol::Request,
+    state: &crate::fabric_consistency::raft::ReplicaState,
+    rebuild: Option<super::super::super::protocol::RebuildStatus>,
+) -> super::super::super::protocol::Response {
     let answered = super::super::super::protocol::response(
         request,
         super::super::super::protocol::Outcome::Ok,
         serde_json::Value::Null,
         None,
     );
-    super::super::probe::advised(answered, request, state)
+    super::super::probe::advised(answered, request, state, rebuild)
 }
 
 // r[verify molten.consensus.reliability_probe_leader]
@@ -188,4 +196,45 @@ fn a_response_without_a_leader_still_parses_and_one_with_it_round_trips() {
     let decoded: super::super::super::protocol::Response = serde_json::from_str(&wire).expect("decoded");
     assert_eq!(decoded, response);
     assert_eq!(decoded.leader_id.as_deref(), Some("node-c"));
+}
+
+// r[verify molten.consensus.reliability_probe_rebuild]
+#[test]
+fn only_an_unchallenged_probe_reports_the_process_rebuild() {
+    type Status = super::super::super::protocol::RebuildStatus;
+    let unchallenged = request(super::super::super::protocol::Phase::Probe, None);
+    let rebuilding = rebuilt(&unchallenged, &state(None), Some(Status::Rebuilding));
+    assert_eq!(rebuilding.rebuild, Some(Status::Rebuilding));
+    let wire = serde_json::to_value(&rebuilding).expect("wire");
+    assert_eq!(wire["rebuild"], "rebuilding");
+    let decoded: super::super::super::protocol::Response = serde_json::from_value(wire).expect("decoded");
+    assert_eq!(decoded, rebuilding);
+    let voter = serde_json::to_value(probed(&unchallenged, &state(None))).expect("voter");
+    assert!(voter.get("rebuild").is_none(), "a process that never rebuilt reports nothing: {voter}");
+    let mut challenged = unchallenged;
+    challenged.probe = Some(super::super::super::authority::Challenge {
+        nonce: [7; 32],
+        node_id: "node-b".into(),
+        endpoint: ENDPOINTS[1].into(),
+        source_binding_ref: reference("source-binding"),
+        startup_ref: reference("startup"),
+        health_ref: reference("health"),
+    });
+    assert_eq!(rebuilt(&challenged, &state(None), Some(Status::Rebuilt)).rebuild, None);
+}
+
+// r[verify molten.consensus.reliability_probe_rebuild]
+#[test]
+fn a_process_reports_rebuilding_while_it_rebuilds_and_rebuilt_for_the_rest_of_its_life() {
+    type Status = super::super::super::protocol::RebuildStatus;
+    let advance = super::super::probe::advance;
+    assert_eq!(advance(None, Some(false)), None, "a voter start reports no rebuild");
+    let started = advance(None, Some(true));
+    assert_eq!(started, Some(Status::Rebuilding));
+    assert_eq!(advance(started, None), started, "unreadable health keeps the status");
+    let admitted = advance(started, Some(false));
+    assert_eq!(admitted, Some(Status::Rebuilt));
+    assert_eq!(advance(admitted, Some(false)), admitted, "a finished rebuild stays reported");
+    assert_eq!(advance(admitted, Some(true)), started, "a detected rebuild reports rebuilding again");
+    assert_eq!(advance(None, None), None);
 }

@@ -175,6 +175,8 @@ impl Run<'_, '_> {
         self.lifecycle("heal");
         let is_recovered = super::faults::recover(self.session, selected, &mut states, profile.recovery_deadline_ms);
         self.lifecycle("recovery");
+        // A disk loss is applied only once its member reported the rebuild it caused.
+        let is_applied = is_applied && super::faults::has_entered_rebuild(selected, &states);
         for (holds, issue) in [
             (is_applied, "fault-not-applied"),
             (is_observed, "fault-not-observed"),

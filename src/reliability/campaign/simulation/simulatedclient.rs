@@ -6,7 +6,7 @@ pub(super) fn answer(
     request: &crate::live_reliability::protocol::Request,
     target: &str,
 ) -> crate::live_reliability::protocol::Response {
-    let Some(node) = state.node_at(target) else {
+    let Some(node) = state.node_where(|member| member.endpoint == target) else {
         return crate::live_reliability::protocol::uncertain(request, "forward-target-outside-admitted-cohort".into());
     };
     let Some(member) = state.members.get(&node).filter(|member| member.running && member.rebooting_until.is_none())
@@ -14,12 +14,14 @@ pub(super) fn answer(
         return crate::live_reliability::protocol::uncertain(request, "connection refused".into());
     };
     let (is_quorate, term, observes) = (state.quorum.contains(&node), member.term, member.observes);
+    let rebuild = super::remote::rebuild_status(member, state.now_ns);
     match request.phase {
         crate::live_reliability::protocol::Phase::Probe => {
             let mut response =
                 reply(request, crate::live_reliability::protocol::Outcome::Ok, serde_json::Value::Null, None);
             response.fence_term = Some(term);
             response.leader_id = state.leader.clone().filter(|_| observes);
+            response.rebuild = rebuild;
             response
         }
         crate::live_reliability::protocol::Phase::Teardown => teardown(state, request, &node),

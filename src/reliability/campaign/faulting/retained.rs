@@ -54,7 +54,8 @@ fn targets(config: &super::config::Selection) -> serde_json::Value {
         .map(|host| {
             serde_json::json!({"facts":{"node_id":host.node,"marker":"real_host",
             "capabilities":["ssh_process","ssh_network","ssh_host"]},"ssh_target":host.ssh,
-            "service_unit":host.unit,"peer_address":host.peer_address,"endpoints":[host.endpoint]})
+            "service_unit":host.unit,"peer_address":host.peer_address,"endpoints":[host.endpoint],
+            "state_root":host.state_root})
         })
         .collect();
     serde_json::json!({"controller_address":config.controller_address,"targets":targets})

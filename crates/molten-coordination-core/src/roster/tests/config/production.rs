@@ -178,6 +178,28 @@ fn malformed_policies_are_refused_at_parse() {
     assert!(parse_consensus_engine_production_policy(&policy_record(first_schema)).is_err());
 }
 
+#[test]
+fn a_policy_without_single_member_disk_loss_evidence_is_denied() {
+    // r[verify molten.fabric_consistency.production_disk_loss_evidence]
+    let (descriptor, binding) = (live_descriptor(), source_binding());
+    let class = "single-member-disk-loss";
+    let others: Vec<&str> = PRODUCTION_EVIDENCE_CLASSES.iter().copied().filter(|other| *other != class).collect();
+    let without = policy(&PolicyFields {
+        classes: &others,
+        ..live_policy_fields()
+    });
+    let text = diagnostics(&decide(&descriptor, Some(&without), Some(&binding)));
+    assert_eq!(text, "production policy synthetic-lan-policy binds no accepted single-member-disk-loss evidence");
+    let only = policy_value(&PolicyFields {
+        classes: &[class],
+        ..live_policy_fields()
+    });
+    let parsed = parse_consensus_engine_production_policy(&only).expect("the class parses");
+    assert_eq!(parsed.evidence.get(class), Some(&evidence_ref(class)));
+    let complete = policy(&live_policy_fields());
+    assert!(decide(&descriptor, Some(&complete), Some(&binding)).is_admitted());
+}
+
 #[hegel::test(test_cases = 32)]
 fn hegel_a_policy_admits_exactly_its_own_source_binding(tc: hegel::TestCase) {
     // r[verify molten.fabric_consistency.production_admission_source_binding]

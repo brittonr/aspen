@@ -44,7 +44,7 @@ pub(super) fn observe(
         || record.class != selected.class
         || record.mechanism != selected.mechanism
         || record.target_node != fault.target_node
-        || !record.is_observed_and_healed()
+        || !record.is_observed_and_healed(input.targets)
     {
         return Err(super::Issue::EffectRecord);
     }
@@ -52,7 +52,9 @@ pub(super) fn observe(
         return Err(super::Issue::EffectHold);
     }
     bind_sides(input, &record, fault)?;
-    stages(input.events, &selected, super::digest(bytes)).map(Some)
+    let mut fault = stages(input.events, &selected, super::digest(bytes))?;
+    fault.effect_record = Some(String::from_utf8(bytes.clone()).map_err(|_| super::Issue::EffectRecord)?);
+    Ok(Some(fault))
 }
 
 /// A no-fault campaign selects no rail fault, retains no effect record, and its history records
@@ -89,6 +91,7 @@ fn select<'a>(
         crate::live_reliability::fault::Mechanism::VmPowerLoss { down_ms, .. } => {
             ("vm-power-loss", "vm_power_loss", *down_ms)
         }
+        crate::live_reliability::fault::Mechanism::DiskLoss { down_ms, .. } => ("disk-loss", "disk_loss", *down_ms),
         crate::live_reliability::fault::Mechanism::NoFault => return Err(super::Issue::FaultPolicy),
     };
     if fault.class != class {
@@ -113,6 +116,7 @@ fn bind_sides(input: &Input<'_>, record: &super::rail::Effect, fault: &super::ra
     };
     match &input.policy.fault {
         crate::live_reliability::fault::Mechanism::ProcessRestart { endpoint, .. }
+        | crate::live_reliability::fault::Mechanism::DiskLoss { endpoint, .. }
         | crate::live_reliability::fault::Mechanism::VmReboot { endpoint, .. }
         | crate::live_reliability::fault::Mechanism::VmPowerLoss { endpoint, .. } => {
             bind_stopped(record, fault, &nodes(std::slice::from_ref(endpoint))?)
@@ -220,5 +224,32 @@ fn stages(
         healed,
         recovered: position("lifecycle", "recovery", Some(healed))?,
         effect_ref,
+        effect_record: None,
     })
+}
+
+/// Whether `record` is a disk-loss effect record for fault `fault_id` that shows, on every node,
+/// the process stopped, exactly the Raft namespace under one state root deleted, both PIDs and the
+/// rebuild entered and finished. Standalone import judges a disk loss by this record; intake has
+/// already bound its state root to the member's admitted one.
+// r[impl molten.testing.live_disk_loss_evidence]
+pub fn is_disk_loss_record(record: &[u8], fault_id: &str) -> bool {
+    let Ok(effect) = super::parse::<super::rail::Effect>(record) else {
+        return false;
+    };
+    let store = crate::live_reliability::campaign::faults::diskloss::RAFT_NAMESPACE[0];
+    let root = |wipe: &super::rail::Wipe| wipe.paths.first()?.strip_suffix(store)?.strip_suffix('/').map(str::to_owned);
+    let targets = effect.nodes.iter().map(|node| super::rail::Target {
+        facts: super::rail::Facts {
+            node_id: node.node.clone(),
+        },
+        peer_address: node.peer_address.clone(),
+        endpoints: Vec::new(),
+        state_root: node.wipe.as_ref().and_then(root),
+    });
+    let targets = super::rail::Targets {
+        targets: targets.collect(),
+    };
+    let is_kind = effect.class == "disk_loss" && effect.mechanism == "disk-loss" && effect.fault_id == fault_id;
+    effect.schema == "onixos.live-fault-effect.v1" && is_kind && effect.is_observed_and_healed(&targets)
 }

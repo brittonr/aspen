@@ -68,6 +68,8 @@ let deployment = {
   forward_script = "nix-env -p /nix/var/nix/profiles/system --switch-generation 2 && /nix/var/nix/profiles/system/bin/switch-to-configuration switch",
   redb_path = "/var/lib/molten/coordination/registry.redb",
   redb_max_bytes = 1073741824,
+  # The disk loss targets the second guest, not the first host it would default to.
+  disk_loss_node = "node:aspen1",
 }
 in
 (import "../cohort-campaign.ncl") deployment

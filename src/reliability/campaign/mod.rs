@@ -65,6 +65,12 @@ mod configtests;
 #[path = "evidence/coveragetests.rs"]
 mod coveragetests;
 #[cfg(test)]
+#[path = "simulation/disklossbindtests.rs"]
+mod disklossbindtests;
+#[cfg(test)]
+#[path = "faulting/disklosstests.rs"]
+mod disklosstests;
+#[cfg(test)]
 #[path = "execution/drivertests.rs"]
 mod drivertests;
 #[cfg(test)]

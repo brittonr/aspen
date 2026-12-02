@@ -47,6 +47,7 @@ pub struct Host {
     pub(super) fail_stop: FailStop,
     /// Recoveries this host has run; each takes its quorum-read refs from its own round.
     pub(super) recovery_rounds: u64,
+    pub(super) rebuild: Option<super::super::protocol::RebuildStatus>,
 }
 
 /// Sticky fail-stop latch. A quarantined replica (`ReplicaExecutionOutcome::Failed`) or a failed
@@ -170,6 +171,7 @@ impl Host {
         context: super::session::Context,
     ) -> Self {
         Self {
+            rebuild: super::probe::advance(None, super::probe::is_rebuilding(&replica)),
             admission,
             replica,
             ingress,
