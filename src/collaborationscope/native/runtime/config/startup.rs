@@ -15,13 +15,12 @@ pub(super) async fn start(
     )?
     .reconcile_repaired_storage()?;
     // r[impl molten.consensus.durable_log_compaction]
-    let durability = match retention_authority_ref {
+    let mut durability = match retention_authority_ref {
         Some(authority_ref) => durability.with_retention_authority(authority_ref)?,
         None => durability,
     };
-    if has_raft_state {
-        admitted.plan = durability.plan_recovery(admitted.plan)?.start_plan;
-    }
+    // r[impl molten.consensus.disk_loss_rebuild_entry]
+    admitted.plan = durability.plan_start(admitted.plan)?.into_start_plan();
     let application = application(root, input, has_raft_state)?;
     let identity = identity(&admitted.plan);
     let (sender, inbox) = tokio::sync::mpsc::channel(

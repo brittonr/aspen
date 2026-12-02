@@ -54,11 +54,8 @@ pub async fn start(input: Startup) -> crate::error::Result<super::runtime::Host>
             port_bindings: replica_bindings(input.bindings),
         })?;
     admit_production(&mut plan, input.production.as_ref())?;
-    let durability = input.durability.reconcile_repaired_storage()?;
-    if input.is_recovery {
-        plan = durability.plan_recovery(plan)?.start_plan;
-        admit_production(&mut plan, input.production.as_ref())?;
-    }
+    let mut durability = input.durability.reconcile_repaired_storage()?;
+    plan = plan_start(&mut durability, plan, input.production.as_ref())?;
     let identity = identity(&input.group, &plan);
     let capacity = usize::try_from(input.timer.profile.max_scheduler_queue_depth)
         .ok()
@@ -107,6 +104,25 @@ pub async fn start(input: Startup) -> crate::error::Result<super::runtime::Host>
             production_expires_at: input.production.as_ref().map(|pinned| pinned.expires_at()),
         },
     ))
+}
+
+/// Plan the start over this host's Raft namespace. An empty namespace is a fresh cohort's first
+/// start or a replaced disk: either way the member rebuilds, and votes only once every other voter
+/// has reported. A recovered plan is admitted for production again.
+// r[impl molten.consensus.disk_loss_rebuild_entry]
+fn plan_start(
+    durability: &mut crate::fabric_consistency::raft::RedbReplicaPort,
+    plan: crate::fabric_consistency::raft::ReplicaStartPlan,
+    pinned: Option<&crate::fabric_consistency::raft::source::PinnedProductionAdmission>,
+) -> crate::error::Result<crate::fabric_consistency::raft::ReplicaStartPlan> {
+    match durability.plan_start(plan)? {
+        crate::fabric_consistency::raft::PlannedStart::Empty(plan) => Ok(*plan),
+        crate::fabric_consistency::raft::PlannedStart::Recovered(recovered) => {
+            let mut plan = recovered.start_plan;
+            admit_production(&mut plan, pinned)?;
+            Ok(plan)
+        }
+    }
 }
 
 /// Bind `plan` to the start's pinned production admission, if it has one, and accept only the

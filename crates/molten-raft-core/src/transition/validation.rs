@@ -13,6 +13,7 @@ pub(super) fn validate_replica_state(
     if state.membership.voter_count().is_none() || !state.membership.voters.contains(&state.node_id) {
         return Err(crate::denial::ReplicaError::Denied("Raft state has invalid static membership"));
     }
+    diskloss::validate(state)?;
     if state.log.len() > state.profile.max_log_entries {
         return Err(crate::denial::ReplicaError::Denied("Raft state exceeds its admitted log bound"));
     }

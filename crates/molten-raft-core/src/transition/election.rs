@@ -65,6 +65,10 @@ pub(super) fn handle_timeout(
     if matches!(state.rejoin, ReplicaRejoin::Recovering(_)) {
         return rejoin::retry(state, identity);
     }
+    // r[impl molten.consensus.disk_loss_rebuild]
+    if matches!(state.rejoin, ReplicaRejoin::Rebuilding(_)) {
+        return diskloss::retry(state, identity);
+    }
     let next_term = state
         .current_term
         .checked_add(NEXT_TERM_STEP)

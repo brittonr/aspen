@@ -97,6 +97,11 @@ impl Cluster {
         crate::node_state::DirectoryRoot::open_existing(&self.nodes[node_id].root)
     }
 
+    /// The node root directory of `node_id`, for faults that act on its files while it is stopped.
+    pub(super) fn root_path(&self, node_id: &str) -> std::path::PathBuf {
+        self.nodes[node_id].root.to_path_buf()
+    }
+
     /// Commit a fresh write of `value` through `via` and name the term leader that executed it.
     /// Every admitting host records the invocation's nonce durably before any effect, so its marker
     /// sits on `via` and, when `via` forwarded it, on the leader alone among `others`.

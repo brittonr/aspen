@@ -161,6 +161,8 @@ fn apply_failed_response(transition: &mut MessagePlan<'_>, input: AppendResponse
     if response_next != local_next {
         return Ok(());
     }
+    // r[impl molten.consensus.disk_loss_rebuild_entry]
+    diskloss::notice::observe_failed_append(transition, &input.from, input.match_index);
     let decremented = local_next.checked_sub(NEXT_LOG_INDEX_STEP).unwrap_or(INITIAL_LOG_INDEX).max(INITIAL_LOG_INDEX);
     let retry_index = input.conflict_index.clamp(INITIAL_LOG_INDEX, decremented);
     transition.next.next_index.insert(input.from.clone(), retry_index);

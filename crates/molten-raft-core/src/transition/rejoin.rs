@@ -100,7 +100,8 @@ pub(super) fn dispatch(transition: &mut MessagePlan<'_>, from: String, message: 
         | Message::ReadProbe { .. }
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
-        | Message::SnapshotResponse { .. } => {
+        | Message::SnapshotResponse { .. }
+        | Message::RebuildRequired { .. } => {
             Err(crate::denial::ReplicaError::Denied("recovery dispatch admitted an ordinary Raft message"))
         }
     }
@@ -117,7 +118,9 @@ fn corpus_ref(
     Ok(identity.recovery_corpus_ref(corpus)?)
 }
 
-fn report(
+/// Answer a recovery query with this member's term, commit, log extent and the entries from
+/// `from_index`; a rebuilding member answers only term-only queries (`diskloss::fence::answer`).
+pub(super) fn report(
     transition: &mut MessagePlan<'_>,
     to: String,
     round_ref: String,

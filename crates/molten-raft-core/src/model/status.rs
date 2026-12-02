@@ -27,7 +27,11 @@ pub struct QuorumContact {
 pub enum ReplicaRejoin {
     Voter,
     Recovering(RecoveryRound),
-    VoteFenced { through_term: u64 },
+    VoteFenced {
+        through_term: u64,
+    },
+    /// Rebuilding after the loss of every durable byte (`model::rebuild`); never votes or leads.
+    Rebuilding(Rebuild),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

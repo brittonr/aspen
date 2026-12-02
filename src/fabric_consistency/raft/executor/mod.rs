@@ -14,6 +14,7 @@ pub type ReplicaSendRoundFuture<'a> =
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplicaEffectKind {
     PersistHardState,
+    PersistRebuildMarker,
     PersistEntries,
     FlushLog,
     PersistCommit,
@@ -32,6 +33,7 @@ impl ReplicaEffectKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::PersistHardState => "persist-hard-state",
+            Self::PersistRebuildMarker => "persist-rebuild-marker",
             Self::PersistEntries => "persist-entries",
             Self::FlushLog => "flush-log",
             Self::PersistCommit => "persist-commit",
@@ -87,13 +89,15 @@ pub enum ReplicaExecutionOutcome {
 }
 
 /// What a snapshot persistence leaves in place, taken from the transition's planned state: the hard
-/// state and the log entries above the snapshot boundary. A durability port that compacts records
-/// the snapshot covers rewrites exactly this state before it truncates them.
+/// state, the log entries above the snapshot boundary, and an unfinished rebuild. A durability port
+/// that compacts records the snapshot covers rewrites exactly this state before it truncates them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReplicaRetainedState<'a> {
     pub term: u64,
     pub voted_for: Option<&'a str>,
     pub entries: &'a [ReplicatedEntry],
+    /// The cause of the rebuild the member is in, whose durable marker must outlive compaction.
+    pub rebuild: Option<RebuildCause>,
 }
 
 impl<'a> ReplicaRetainedState<'a> {
@@ -103,6 +107,10 @@ impl<'a> ReplicaRetainedState<'a> {
             term: planned.current_term,
             voted_for: planned.voted_for.as_deref(),
             entries: &planned.log[start..],
+            rebuild: match &planned.rejoin {
+                ReplicaRejoin::Rebuilding(rebuild) => Some(rebuild.cause),
+                ReplicaRejoin::Voter | ReplicaRejoin::Recovering(_) | ReplicaRejoin::VoteFenced { .. } => None,
+            },
         }
     }
 }
@@ -114,6 +122,10 @@ pub trait ReplicaDurabilityEffects {
         voted_for: Option<&str>,
         is_recovery_required: bool,
     ) -> crate::error::Result<String>;
+
+    /// Durably record that this member rebuilds after losing its Raft state (`Some(cause)`), or
+    /// that its rebuild was admitted (`None`). Recovery replay takes the latest record.
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String>;
 
     fn persist_entries(
         &mut self,

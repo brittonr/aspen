@@ -95,6 +95,11 @@ impl RedbReplicaPort {
             )]),
             crate::fabric_durability::DurabilityLevel::MachineLoss,
         )?;
+        // r[impl molten.consensus.disk_loss_rebuild_entry]
+        // Truncation removes every record before the base, an earlier rebuild marker included.
+        if let Some(cause) = retained.rebuild {
+            self.append_rebuild_marker(Some(cause))?;
+        }
         if last_step <= Some(CompactionStep::BaseWritten) {
             return Ok(base_ref);
         }

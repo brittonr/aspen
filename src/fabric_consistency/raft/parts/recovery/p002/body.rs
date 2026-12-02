@@ -39,6 +39,9 @@ fn replay_value(
     if suffix_disposition(value)?.is_some() {
         return Ok(());
     }
+    if super::durability::rebuild::replay_marker(state, value)? {
+        return Ok(());
+    }
     if let Some(fields) = value.collect_simple_record("raft-hard-state-v2", Some(HARD_STATE_ARITY + 1))
         .or_else(|| value.collect_simple_record("raft-hard-state-v1", Some(HARD_STATE_ARITY)))
     {
@@ -123,7 +126,9 @@ fn apply_hard_state(
     }
     state.current_term = term;
     state.voted_for = voted_for;
-    state.rejoin = if is_recovery_required {
+    state.rejoin = if matches!(state.rejoin, ReplicaRejoin::Rebuilding(_)) {
+        state.rejoin.clone()
+    } else if is_recovery_required {
         ReplicaRejoin::Recovering(RecoveryRound {
             round_ref: state.active_election_timer_ref.clone(),
             fence_term: None,

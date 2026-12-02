@@ -101,3 +101,26 @@ fn recovery_barrier_rejects_zero_term_on_encode_and_decode() {
     ])).expect("unchecked zero-term barrier bytes");
     assert!(parse_replica_message(&bytes).is_err());
 }
+
+// r[verify molten.consensus.disk_loss_rebuild_entry]
+#[test]
+fn a_rebuild_notice_round_trips_and_one_naming_no_entry_is_refused() {
+    let mut envelope = recovery_report(2, 0);
+    let notice = |acknowledged_index, acknowledged_term| Message::RebuildRequired {
+        term: 2,
+        leader_id: super::tests::NODE_A.to_string(),
+        acknowledged_index,
+        acknowledged_term,
+        config_epoch: envelope.message.config_epoch(),
+        fencing_epoch: envelope.message.fencing_epoch(),
+    };
+    let valid = notice(3, 1);
+    let refused = [notice(0, 1), notice(3, 0), notice(3, 3)];
+    envelope.message = valid;
+    let encoded = replica_message(&envelope).expect("canonical notice");
+    assert_eq!(parse_replica_message(&encoded.bytes).expect("decoded notice"), envelope);
+    for message in refused {
+        envelope.message = message;
+        assert!(replica_message(&envelope).is_err(), "{:?}", envelope.message);
+    }
+}

@@ -11,6 +11,9 @@ pub(super) fn aggregate(
         "recovering"
     } else if matches!(state.rejoin, ReplicaRejoin::VoteFenced { .. }) {
         "vote-fenced"
+    } else if matches!(state.rejoin, ReplicaRejoin::Rebuilding(_)) {
+        // r[impl molten.consensus.disk_loss_rebuild_entry]
+        "rebuilding"
     } else if ledger.saturated
         || ledger.diagnostic.is_some()
         || ledger.transport_diagnostic.is_some()

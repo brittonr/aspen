@@ -163,6 +163,10 @@ impl UncertaintyPorts {
 }
 
 impl ReplicaDurabilityEffects for UncertaintyPorts {
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+        self.durable.persist_rebuild_marker(rebuild)
+    }
+
     fn persist_hard_state(&mut self, term: u64, vote: Option<&str>, required: bool) -> crate::error::Result<String> {
         self.durable.persist_hard_state(term, vote, required)
     }
