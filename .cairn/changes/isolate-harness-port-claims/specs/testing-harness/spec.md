@@ -24,3 +24,26 @@ r[molten.testing.reliability_harness_port_lanes] The reliability harness MUST st
 - GIVEN the test binary re-executed to run only this check, and a cluster reserved among ports below the candidate floor, which no harness cluster is handed
 - WHEN its lowest port is claimed while the cluster holds it, and again after the cluster drops its claims
 - THEN the first claim is refused and the second succeeds, and the outer test passes only when that process passed exactly one test.
+
+### Requirement: Tests take loopback ports another socket must not take only through claims
+r[molten.testing.claimed_loopback_addresses] A molten test that needs a loopback address for a component to bind later, or an address every connection to is refused, MUST obtain it through the shared test-support claim mechanism the reliability harness uses, never by binding port 0 and releasing the socket. Such an address MUST lie outside the kernel's ephemeral range, MUST carry a claim that keeps every other claimant off the port on every loopback address, MUST have been free on its own loopback host over both TCP and UDP when claimed, and the test MUST hold the claim until the component has bound it or the test ends. A closed address MUST also keep a TCP socket bound to it that never listens, so no other socket can bind it and every connection to it is refused while it is held.
+
+#### Scenario: A forward to a closed address is denied before any effect
+- GIVEN a closed address held for the whole test while other threads bind and connect ephemeral loopback ports
+- WHEN a follower forwards a read to it
+- THEN a direct connection to it is refused, and the forward is denied as leader-unreachable.
+
+#### Scenario: A closed address cannot be taken
+- GIVEN a held closed address
+- WHEN another socket binds it, or a reservation scans only its port
+- THEN the bind fails and the reservation is denied, and every connection to it is still refused.
+
+#### Scenario: A fixed address stays the test's until its component binds it
+- GIVEN a client endpoint, transport, guest cohort or explicit-bind node test that needs fixed loopback addresses
+- WHEN the test claims them and holds the claims until the test ends
+- THEN no other claimant is handed those ports and the kernel never auto-assigns them, so the component binds the address the test chose.
+
+#### Scenario: A claim on a second loopback host covers every host
+- GIVEN an address claimed on 127.0.0.2
+- WHEN a 127.0.0.1 reservation scans its port, or a socket holds a port on 127.0.0.2 or on the wildcard address over UDP or TCP
+- THEN the reservation is denied and the probe refuses the held port, and the port is claimable on 127.0.0.2 once released.

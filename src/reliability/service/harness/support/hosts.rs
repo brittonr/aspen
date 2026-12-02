@@ -18,7 +18,7 @@ pub(super) struct Cluster {
     nodes: std::collections::BTreeMap<String, Node>,
     pub client: super::client::Session,
     /// Every node's ports stay claimed across its restarts, so no other socket takes one meanwhile.
-    _ports: super::ports::Claims,
+    _ports: crate::test_loopback::PortClaims,
 }
 
 impl Cluster {

@@ -161,7 +161,7 @@ async fn unicast_capability_denies_a_different_unicast_ip_at_bind() {
 #[test]
 fn client_endpoint_recognizes_only_inputs_bound_to_its_address_and_capability() {
     let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF);
-    let address = fixed_client_addr();
+    let (address, _claim) = fixed_client_addr();
     let client = ClientEndpoint::new(address, capability.clone()).expect("client endpoint");
     let endpoint = derived_endpoint(&capability.public_endpoint_identity(), unicast([127, 0, 0, 1], 7_400))
         .expect("derived endpoint");
@@ -176,7 +176,7 @@ fn client_endpoint_recognizes_only_inputs_bound_to_its_address_and_capability() 
 #[tokio::test]
 async fn derived_endpoint_matches_the_bound_listener_handoff() {
     let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF);
-    let address = fixed_client_addr();
+    let (address, _claim) = fixed_client_addr();
     let listener =
         listener_bound(capability.clone(), address, Default::default()).await.expect("explicit-address listener");
     let derived = derived_endpoint(&capability.public_endpoint_identity(), address).expect("derived endpoint");

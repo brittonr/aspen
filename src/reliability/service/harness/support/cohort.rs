@@ -72,7 +72,7 @@ pub(super) struct Material {
     pub workload: crate::live_reliability::profile::Register,
     pub nodes: Vec<NodeMaterial>,
     /// The claims on every node's ports; whoever runs the hosts holds them until the hosts stop.
-    pub ports: super::ports::Claims,
+    pub ports: crate::test_loopback::PortClaims,
 }
 
 pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::error::Result<Material> {

@@ -26,16 +26,18 @@ struct Cohort {
     root: crate::test_support::ProcessWorkspace,
     input: GuestInput,
     input_path: std::path::PathBuf,
+    /// The guests' addresses stay claimed for the cohort's life, across every guest restart.
+    _ports: crate::test_loopback::PortClaims,
 }
 
 impl Cohort {
     fn new(label: &str) -> Self {
         let root = crate::test_support::process_workspace(label).expect("cohort workspace");
-        let addresses = [(); 3].map(|()| {
-            std::net::UdpSocket::bind((std::net::Ipv4Addr::LOCALHOST, 0))
-                .and_then(|socket| socket.local_addr())
-                .expect("reserved loopback address")
-        });
+        let (ports, claims) =
+            crate::test_loopback::claim_ports(std::net::Ipv4Addr::LOCALHOST, 3).expect("claimed ports");
+        let addresses = <[u16; 3]>::try_from(ports)
+            .expect("three claimed ports")
+            .map(|port| std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port)));
         let mut input = fixture_input(addresses);
         // Unoptimized test builds on a shared host need slow ticks for stable leadership. A 500 ms
         // tick gives a 2 s send bound and 5.5-11 s election timeouts, so a recovering cohort, which
@@ -51,6 +53,7 @@ impl Cohort {
             root,
             input,
             input_path,
+            _ports: claims,
         }
     }
 

@@ -10,11 +10,10 @@ fn live_timeout() -> std::time::Duration {
     std::time::Duration::from_secs(TEST_TIMEOUT_SECONDS)
 }
 
-/// A free loopback address, released for the client endpoint to bind as its fixed address.
-fn fixed_client_addr() -> std::net::SocketAddr {
-    std::net::UdpSocket::bind((std::net::Ipv4Addr::LOCALHOST, 0))
-        .and_then(|socket| socket.local_addr())
-        .expect("reserved client address")
+/// A claimed loopback address for the client endpoint to bind as its fixed address. Hold the claim
+/// until the test ends, so no other socket takes the address before the endpoint binds it.
+fn fixed_client_addr() -> (std::net::SocketAddr, crate::test_loopback::PortClaims) {
+    crate::test_loopback::claim_address(std::net::Ipv4Addr::LOCALHOST).expect("claimed client address")
 }
 
 fn client_input_from(endpoint: Endpoint, bind_addr: std::net::SocketAddr) -> ClientInput {
@@ -46,7 +45,7 @@ async fn exchange_with_live(client: &ClientEndpoint, live: &mut Listener) -> Fra
 async fn an_exchange_to_a_stopped_peer_returns_within_its_timeout_and_the_next_one_shot_rebinds_its_address() {
     let stopped = stopped_peer().await;
     let mut live = listener_with_secret(LIVE_SECRET_BYTE).await;
-    let fixed = fixed_client_addr();
+    let (fixed, _claim) = fixed_client_addr();
     let started = tokio::time::Instant::now();
     let error = exchange_frame(client_input_from(stopped, fixed), PAYLOAD, STOPPED_PEER_TIMEOUT)
         .await
@@ -72,8 +71,8 @@ async fn an_exchange_to_a_stopped_peer_returns_within_its_timeout_and_the_next_o
 async fn a_persistent_client_endpoint_dials_a_live_peer_right_after_a_stopped_one() {
     let stopped = stopped_peer().await;
     let mut live = listener_with_secret(LIVE_SECRET_BYTE).await;
-    let client = ClientEndpoint::new(fixed_client_addr(), client_input(stopped.clone()).capability)
-        .expect("client endpoint");
+    let (fixed, _claim) = fixed_client_addr();
+    let client = ClientEndpoint::new(fixed, client_input(stopped.clone()).capability).expect("client endpoint");
     let started = tokio::time::Instant::now();
     let error = client
         .exchange_frame(client_input_from(stopped, client.bind_addr()), PAYLOAD, STOPPED_PEER_TIMEOUT)
@@ -93,8 +92,8 @@ async fn a_persistent_client_endpoint_dials_a_live_peer_right_after_a_stopped_on
 #[tokio::test]
 async fn a_closed_client_endpoint_is_rebuilt_on_its_fixed_address() {
     let mut live = listener().await;
-    let client = ClientEndpoint::new(fixed_client_addr(), client_input(live.handoff().clone()).capability)
-        .expect("client endpoint");
+    let (fixed, _claim) = fixed_client_addr();
+    let client = ClientEndpoint::new(fixed, client_input(live.handoff().clone()).capability).expect("client endpoint");
     exchange_with_live(&client, &mut live).await;
     client.close_bound_endpoint().await;
     let rebuilt = exchange_with_live(&client, &mut live).await;
@@ -105,7 +104,7 @@ async fn a_closed_client_endpoint_is_rebuilt_on_its_fixed_address() {
 #[tokio::test]
 async fn a_client_endpoint_retries_its_bind_until_the_address_is_released() {
     let mut live = listener().await;
-    let fixed = fixed_client_addr();
+    let (fixed, _claim) = fixed_client_addr();
     let held = std::net::UdpSocket::bind(fixed).expect("hold the client address");
     let release = tokio::spawn(async move {
         tokio::time::sleep(HELD_ADDRESS).await;
@@ -121,7 +120,7 @@ async fn a_client_endpoint_retries_its_bind_until_the_address_is_released() {
 #[tokio::test]
 async fn a_client_endpoint_whose_address_stays_taken_fails_classified_within_its_timeout() {
     let live = listener().await;
-    let fixed = fixed_client_addr();
+    let (fixed, _claim) = fixed_client_addr();
     let _held = std::net::UdpSocket::bind(fixed).expect("hold the client address");
     let input = client_input_from(live.handoff().clone(), fixed);
     let client = ClientEndpoint::new(fixed, input.capability.clone()).expect("client");
@@ -136,10 +135,12 @@ async fn a_client_endpoint_whose_address_stays_taken_fails_classified_within_its
 #[tokio::test]
 async fn a_client_endpoint_denies_an_input_bound_to_another_address_or_capability() {
     let live = listener().await;
-    let input = client_input_from(live.handoff().clone(), fixed_client_addr());
+    let (fixed, _claim) = fixed_client_addr();
+    let input = client_input_from(live.handoff().clone(), fixed);
     let client = ClientEndpoint::new(input.bind_addr, input.capability.clone()).expect("client");
     let mut other_address = input.clone();
-    other_address.bind_addr = fixed_client_addr();
+    let (other, _other_claim) = fixed_client_addr();
+    other_address.bind_addr = other;
     let mut other_capability = input;
     other_capability.capability = peer_capability("node-a");
     for foreign in [other_address, other_capability] {
