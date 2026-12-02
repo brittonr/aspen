@@ -217,6 +217,7 @@ fn fastpath_live_commands_round_trip_and_unknown_commands_are_refused() {
     let puts = vec![super::script::Put::new("session-a", "k1"), super::script::Put::new("session-b", "k1")];
     let commands = [
         Command::Campaign,
+        Command::Lapse,
         Command::Heartbeat,
         Command::Submit {
             puts,

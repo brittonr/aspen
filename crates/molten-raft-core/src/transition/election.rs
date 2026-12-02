@@ -1,3 +1,4 @@
+pub(super) mod poll;
 pub(super) mod quorum;
 
 use super::*;
@@ -65,18 +66,27 @@ pub(super) fn handle_timeout(
     if matches!(state.rejoin, ReplicaRejoin::Recovering(_)) {
         return rejoin::retry(state, identity);
     }
-    let next_term = state
+    poll::begin(state, identity)
+}
+
+/// Start a real election once a quorum granted the pre-vote: the term after the current one, a
+/// vote for itself persisted before any `RequestVote` leaves (the plan's hard-state write), and a
+/// fresh election timer, which `finish_message` arms because the term changed.
+// r[impl molten.consensus.raft_pre_vote]
+pub(super) fn begin_campaign(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> {
+    let next = &mut transition.next;
+    next.current_term = next
         .current_term
         .checked_add(NEXT_TERM_STEP)
         .ok_or(crate::denial::ReplicaError::Overflow("Raft term overflow"))?;
-    let mut next = state.clone();
-    next.current_term = next_term;
     if matches!(next.rejoin, ReplicaRejoin::VoteFenced { .. }) {
         next.rejoin = ReplicaRejoin::Voter;
     }
     next.role = ReplicaRole::Candidate;
     next.voted_for = Some(next.node_id.clone());
     next.leader_id = None;
+    next.is_leader_contact_fresh = false;
+    next.pre_vote = None;
     next.votes_received.clear();
     next.votes_received.insert(next.node_id.clone());
     next.pending_reads.clear();
@@ -84,25 +94,19 @@ pub(super) fn handle_timeout(
     next.match_index.clear();
     next.quorum_confirmed_term = None;
     next.quorum_contact = None;
-
-    let mut effects = Vec::with_capacity(state.profile.max_effects_per_step);
-    effects.push(ReplicaEffect::PersistHardState {
-        term: next.current_term,
-        voted_for: next.voted_for.clone(),
-        is_recovery_required: false,
-    });
-    for voter in support::peers(&next) {
-        effects.push(support::send_effect(&next, voter, Message::RequestVote {
+    transition.persist_hard_state = true;
+    for voter in support::peers(&transition.next) {
+        let next = &transition.next;
+        transition.effects.push(support::send_effect(next, voter, Message::RequestVote {
             term: next.current_term,
             candidate_id: next.node_id.clone(),
-            last_log_index: support::last_log_index(&next),
-            last_log_term: support::last_log_term(&next),
+            last_log_index: support::last_log_index(next),
+            last_log_term: support::last_log_term(next),
             config_epoch: next.membership.config_epoch,
             fencing_epoch: next.profile.fencing_epoch,
         }));
     }
-    effects.push(support::arm_election_timer(&mut next, identity)?);
-    finish(next, effects)
+    Ok(())
 }
 
 // r[impl molten.consensus.raft_timer_lifecycle_safety]
@@ -151,6 +155,8 @@ pub(super) fn handle_request_vote(
         transition.next.pending_reads.clear();
         transition.next.quorum_confirmed_term = None;
         transition.next.quorum_contact = None;
+        transition.next.is_leader_contact_fresh = false;
+        transition.next.pre_vote = None;
     }
     transition.effects.push(support::send_effect(
         &transition.next,

@@ -33,6 +33,8 @@ mod process;
 mod provision;
 #[path = "support/register.rs"]
 mod register;
+#[path = "scenarios/rejoin/scenario.rs"]
+mod rejoin;
 #[path = "scenarios/replay.rs"]
 mod replay;
 #[path = "scenarios/survivor.rs"]

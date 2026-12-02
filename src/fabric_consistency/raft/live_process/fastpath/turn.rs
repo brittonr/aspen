@@ -54,12 +54,15 @@ pub(super) struct Replica {
     /// Base responses a fast-first leader holds while a fast attempt is undecided.
     deferred: std::collections::VecDeque<ReplicaEvent>,
     held_turns: usize,
-    /// Base responses a canonical candidate or leader holds per peer.
+    /// Base responses a canonical pre-candidate, candidate or leader holds per peer.
     canonical: std::collections::BTreeMap<String, std::collections::VecDeque<ReplicaEvent>>,
     /// Rounds of canonical responses handled, one response per peer each.
     rounds: usize,
     idle_turns: usize,
     turn: usize,
+    /// The term through which this node's leader messages count as arriving too late: until its
+    /// term rises past it, the node reports the lapse again before it judges each pre-vote.
+    pub(super) lapsed_through: Option<u64>,
     pub(super) pending: Vec<Pending>,
     /// Submissions held back until this node leads a recovering term.
     pub(super) waiting: Vec<crate::fabric_consistency::fastpath::shell::FastPathOperation>,
@@ -81,6 +84,7 @@ impl Replica {
             rounds: 0,
             idle_turns: 0,
             turn: 0,
+            lapsed_through: None,
             pending: Vec::new(),
             waiting: Vec::new(),
             replies: Vec::new(),
@@ -177,17 +181,36 @@ impl Replica {
             self.deferred.push_back(event);
             return Ok(());
         }
+        if self.is_lapsed_pre_vote(&event) {
+            self.handle(ReplicaEvent::LeaderContactLapsed).await?;
+        }
         let sender = match &event {
             ReplicaEvent::Message { envelope } => Some(envelope.from.clone()),
             _ => None,
         };
         match sender {
-            Some(sender) if self.switches.is_canonical && self.state().role != ReplicaRole::Follower => {
+            Some(sender) if self.switches.is_canonical && self.is_collecting_responses() => {
                 self.canonical.entry(sender).or_default().push_back(event);
                 self.release_canonical().await
             }
             _ => self.handle(event).await,
         }
+    }
+
+    /// Whether `event` is a pre-vote this node judges while its leader's messages count as late.
+    fn is_lapsed_pre_vote(&self, event: &ReplicaEvent) -> bool {
+        let ReplicaEvent::Message { envelope } = event else {
+            return false;
+        };
+        let is_lapsed = self.lapsed_through.is_some_and(|term| self.state().current_term <= term);
+        is_lapsed && matches!(envelope.message, Message::PreVote { .. })
+    }
+
+    /// Whether this replica collects responses from its peers: it leads, campaigns, or has a
+    /// pre-vote round open.
+    fn is_collecting_responses(&self) -> bool {
+        let state = self.state();
+        state.role != ReplicaRole::Follower || state.pre_vote.is_some()
     }
 
     /// Handle one held response per peer, in node order, for as long as every peer has one.

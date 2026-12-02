@@ -34,6 +34,11 @@ pub enum ReplicaEvent {
     },
     BeginDrain,
     Stop,
+    /// At least the minimum election timeout has passed since this voter last heard from a current
+    /// leader, before its own randomized election timer fired: the voter stops counting that
+    /// leader as fresh when it judges a pre-vote. The live shell lets the election timer end
+    /// contact; the fast-path simulation sends this event to model delayed leader messages.
+    LeaderContactLapsed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +76,28 @@ pub enum Message {
     VoteResponse {
         term: u64,
         voter_id: String,
+        granted: bool,
+        config_epoch: u64,
+        fencing_epoch: u64,
+    },
+    /// A pre-candidate's question (Raft dissertation §9.6): would the recipient vote for it in
+    /// `term`, the term after the pre-candidate's current one? Neither side adopts `term`.
+    PreVote {
+        term: u64,
+        candidate_id: String,
+        /// The pre-candidate's round; a response names it so a response to an earlier round is
+        /// recognised as stale.
+        round_ref: String,
+        last_log_index: u64,
+        last_log_term: u64,
+        config_epoch: u64,
+        fencing_epoch: u64,
+    },
+    /// The answer to [`Message::PreVote`]: `term` and `round_ref` echo the request.
+    PreVoteResponse {
+        term: u64,
+        voter_id: String,
+        round_ref: String,
         granted: bool,
         config_epoch: u64,
         fencing_epoch: u64,
@@ -128,12 +155,16 @@ pub enum Message {
 }
 
 impl Message {
+    /// The message's term. For [`Message::PreVote`] and [`Message::PreVoteResponse`] it is the
+    /// term a pre-candidate asks about, never a term any replica holds, so no replica adopts it.
     pub const fn term(&self) -> u64 {
         match self {
             Self::RequestVote { term, .. }
             | Self::RecoveryQuery { term, .. }
             | Self::RecoveryReport { term, .. }
             | Self::VoteResponse { term, .. }
+            | Self::PreVote { term, .. }
+            | Self::PreVoteResponse { term, .. }
             | Self::AppendEntries { term, .. }
             | Self::AppendResponse { term, .. }
             | Self::ReadProbe { term, .. }
@@ -149,6 +180,8 @@ impl Message {
             | Self::RecoveryQuery { config_epoch, .. }
             | Self::RecoveryReport { config_epoch, .. }
             | Self::VoteResponse { config_epoch, .. }
+            | Self::PreVote { config_epoch, .. }
+            | Self::PreVoteResponse { config_epoch, .. }
             | Self::AppendEntries { config_epoch, .. }
             | Self::AppendResponse { config_epoch, .. }
             | Self::ReadProbe { config_epoch, .. }
@@ -164,6 +197,8 @@ impl Message {
             | Self::RecoveryQuery { fencing_epoch, .. }
             | Self::RecoveryReport { fencing_epoch, .. }
             | Self::VoteResponse { fencing_epoch, .. }
+            | Self::PreVote { fencing_epoch, .. }
+            | Self::PreVoteResponse { fencing_epoch, .. }
             | Self::AppendEntries { fencing_epoch, .. }
             | Self::AppendResponse { fencing_epoch, .. }
             | Self::ReadProbe { fencing_epoch, .. }
@@ -171,5 +206,10 @@ impl Message {
             | Self::InstallSnapshot { fencing_epoch, .. }
             | Self::SnapshotResponse { fencing_epoch, .. } => *fencing_epoch,
         }
+    }
+
+    /// Whether the message belongs to a pre-vote round, whose term no recipient adopts.
+    pub const fn is_pre_vote(&self) -> bool {
+        matches!(self, Self::PreVote { .. } | Self::PreVoteResponse { .. })
     }
 }

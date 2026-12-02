@@ -135,9 +135,7 @@ fn a_replicated_entry_using_only_some_reserved_refs_is_rejected() {
 fn a_leader_at_its_log_bound_appends_no_noop() {
     let node_a = started_state(support::NODE_A);
     let mut node_b = started_state(support::NODE_B);
-    let mut campaign = apply(&node_a, ReplicaEvent::ElectionTimeout {
-        timer_ref: node_a.active_election_timer_ref.clone(),
-    });
+    let mut campaign = support::campaign(&node_a, &[&node_b]);
     campaign.next.profile.max_log_entries = 0;
     node_b.profile.max_log_entries = 0;
     let vote = deliver(&node_b, &campaign);

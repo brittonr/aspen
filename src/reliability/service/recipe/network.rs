@@ -128,6 +128,6 @@ const MAX_TRANSPORT_TIMEOUT_MS: u64 = 5000;
 
 /// Half the minimum election timeout, capped: a send to a stopped voter then leaves the survivors
 /// room to hear the leader before they time out.
-fn transport_timeout_ms(tick_ms: u64) -> u64 {
+pub(super) fn transport_timeout_ms(tick_ms: u64) -> u64 {
     MAX_TRANSPORT_TIMEOUT_MS.min(super::node::ELECTION_MIN_TICKS.saturating_mul(tick_ms) / 2)
 }

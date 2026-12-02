@@ -25,6 +25,17 @@ export const RUNS = Object.freeze([
   // r[verify molten.consensus.live_raft_static_voter_counts]
   { label: "baseline-five-voters", model: RAFT, config: "AspenRaftFive.cfg", expected: null },
   { label: "five-voter-minority-quorum", model: RAFT, config: "AspenRaftFiveMinorityQuorum.cfg", expected: "ElectionSafety" },
+  // Pre-vote and leader stickiness. The configs above run with PreVote off;
+  // docs/raft-tla.md explains why their results carry over to pre-vote. A
+  // baseline from the empty state with pre-vote on, the rejoin scenario with
+  // three and five voters, and two mutants that must let the rejoiner raise
+  // the term.
+  // r[verify molten.consensus.raft_leader_stickiness]
+  { label: "baseline-pre-vote", model: RAFT, config: "AspenRaftPreVote.cfg", expected: null },
+  { label: "pre-vote-rejoin", model: RAFT, config: "AspenRaftPreVoteRejoin.cfg", expected: null },
+  { label: "pre-vote-rejoin-five-voters", model: RAFT, config: "AspenRaftPreVoteRejoinFive.cfg", expected: null },
+  { label: "rejoin-without-stickiness", model: RAFT, config: "AspenRaftRejoinWithoutStickiness.cfg", expected: "RejoinKeepsTerm" },
+  { label: "rejoin-without-pre-vote", model: RAFT, config: "AspenRaftRejoinWithoutPreVote.cfg", expected: "RejoinKeepsTerm" },
   // The live-trace observation window; its Init precondition is the
   // LeaderCompleteness invariant checked above.
   { label: "read-index-window", model: "RaftReadIndexWindow.tla", config: "RaftReadIndexWindow.cfg", expected: null },

@@ -36,6 +36,7 @@ pub(super) fn handle_install(transition: &mut MessagePlan<'_>, input: InstallInp
     transition.next.role = ReplicaRole::Follower;
     transition.next.leader_id = Some(input.leader_id);
     transition.next.pending_reads.clear();
+    election::poll::observe_leader_contact(&mut transition.next);
     if snapshot_index > transition.next.commit_index {
         install(transition, input.snapshot)?;
     }

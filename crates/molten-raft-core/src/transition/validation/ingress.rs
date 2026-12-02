@@ -37,8 +37,8 @@ fn validate_sender(envelope: &ReplicaMessageEnvelope) -> crate::denial::Result<(
     let embedded_sender = match &envelope.message {
         Message::RecoveryQuery { requester_id, .. } => requester_id,
         Message::RecoveryReport { peer_id, .. } => peer_id,
-        Message::RequestVote { candidate_id, .. } => candidate_id,
-        Message::VoteResponse { voter_id, .. } => voter_id,
+        Message::RequestVote { candidate_id, .. } | Message::PreVote { candidate_id, .. } => candidate_id,
+        Message::VoteResponse { voter_id, .. } | Message::PreVoteResponse { voter_id, .. } => voter_id,
         Message::AppendEntries { leader_id, .. }
         | Message::ReadProbe { leader_id, .. }
         | Message::InstallSnapshot { leader_id, .. } => leader_id,
@@ -59,6 +59,9 @@ fn validate_request_ref(message: &Message) -> crate::denial::Result<()> {
         }
         Message::InstallSnapshot { snapshot, .. } => {
             validate_content_ref(&snapshot.snapshot_ref, "Raft installed snapshot ref")
+        }
+        Message::PreVote { round_ref, .. } | Message::PreVoteResponse { round_ref, .. } => {
+            validate_content_ref(round_ref, "Raft pre-vote round ref")
         }
         Message::RecoveryQuery { .. }
         | Message::RecoveryReport { .. }

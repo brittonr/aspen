@@ -60,8 +60,16 @@ impl DurableLeader {
         let node_a = compaction_bounded(super::tests::started_state(&group, super::tests::NODE_A));
         let node_b = compaction_bounded(super::tests::started_state(&group, super::tests::NODE_B));
         let mut durable = Self { leader: node_a.clone(), follower: node_b, port };
-        let election = durable.step(ReplicaEvent::ElectionTimeout {
+        // The timeout opens a pre-vote round; the follower's grant starts the real election.
+        let round = durable.step(ReplicaEvent::ElectionTimeout {
             timer_ref: node_a.active_election_timer_ref.clone(),
+        });
+        let answer = apply_replica_event(&durable.follower, ReplicaEvent::Message {
+            envelope: super::tests::sent_envelope_to(&round, super::tests::NODE_B),
+        })
+        .expect("pre-vote");
+        let election = durable.step(ReplicaEvent::Message {
+            envelope: super::tests::sent_envelope_to(&answer, super::tests::NODE_A),
         });
         let vote = apply_replica_event(&durable.follower, ReplicaEvent::Message {
             envelope: super::tests::sent_envelope_to(&election, super::tests::NODE_B),

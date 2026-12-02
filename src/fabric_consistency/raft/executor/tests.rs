@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "tests/campaign.rs"]
+mod campaign;
 #[path = "loss.rs"]
 mod loss;
 
@@ -143,34 +145,6 @@ impl ReplicaControlEffects for RecordingPorts {
 
 // r[verify molten.fabric_consistency.live_service_ports]
 #[tokio::test]
-async fn election_persists_its_vote_before_sending_and_clears_intent_after_success() {
-    let group = super::tests::active_group();
-    let state = super::tests::started_state(&group, super::tests::NODE_A);
-    let mut ports = RecordingPorts::default();
-    let outcome = execute_replica_event(
-        &state,
-        ReplicaEvent::ElectionTimeout {
-            timer_ref: state.active_election_timer_ref.clone(),
-        },
-        &mut ports,
-    )
-    .await;
-    let ReplicaExecutionOutcome::Applied(applied) = outcome else {
-        panic!("expected applied election effects");
-    };
-
-    let first_send = ports.executed.iter().position(|kind| *kind == ReplicaEffectKind::Send).expect("vote requests");
-    assert!(ports.executed[..first_send].contains(&ReplicaEffectKind::PersistHardState));
-    assert_eq!(
-        ports.hard_states.first(),
-        Some(&(applied.next.current_term, Some(applied.next.node_id.clone()), true))
-    );
-    assert_eq!(ports.hard_states.last(), Some(&(applied.next.current_term, applied.next.voted_for.clone(), false)));
-    assert_eq!(applied.next.role, ReplicaRole::Candidate);
-}
-
-// r[verify molten.fabric_consistency.live_service_ports]
-#[tokio::test]
 async fn effect_shell_stops_before_transport_when_log_flush_fails() {
     let (leader, _follower) = super::tests::elect_node_a();
     let mut ports = RecordingPorts {
@@ -254,43 +228,4 @@ async fn commit_or_application_failure_prevents_state_publication_and_retains_in
             assert!(!ports.executed.contains(&ReplicaEffectKind::ApplyCommitted));
         }
     }
-}
-
-// r[verify molten.consensus.raft_timer_lifecycle_safety]
-#[tokio::test]
-async fn election_arms_carry_the_planned_term_role_and_whether_the_timer_fired() {
-    let group = super::tests::active_group();
-    let state = super::tests::started_state(&group, super::tests::NODE_A);
-    let mut ports = RecordingPorts::default();
-    let timeout = ReplicaEvent::ElectionTimeout {
-        timer_ref: state.active_election_timer_ref.clone(),
-    };
-    let ReplicaExecutionOutcome::Applied(candidate) = execute_replica_event(&state, timeout, &mut ports).await else {
-        panic!("expected an election");
-    };
-    let term = candidate.next.current_term;
-    let fired = ElectionArm {
-        term,
-        role: ReplicaRole::Candidate,
-        is_after_timeout: true,
-    };
-    assert_eq!(ports.election_arms, vec![fired]);
-
-    let (leader, follower) = super::tests::elect_node_a();
-    let proposal = apply_replica_event(&leader, ReplicaEvent::Propose {
-        request_ref: super::tests::test_ref("arm-request"),
-        command_ref: super::tests::test_ref("arm-command"),
-        command_schema_ref: super::tests::test_ref("arm-schema"),
-    })
-    .expect("proposal plan");
-    let append = super::tests::sent_envelope_to(&proposal, &follower.node_id);
-    let mut ports = RecordingPorts::default();
-    let replicated = execute_replica_event(&follower, ReplicaEvent::Message { envelope: append }, &mut ports).await;
-    assert!(matches!(replicated, ReplicaExecutionOutcome::Applied(_)), "{replicated:?}");
-    let kept = ElectionArm {
-        term: follower.current_term,
-        role: ReplicaRole::Follower,
-        is_after_timeout: false,
-    };
-    assert_eq!(ports.election_arms, vec![kept], "a leader message re-arms without a fired timer");
 }

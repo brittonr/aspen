@@ -2,35 +2,34 @@ use super::*;
 
 mod propagation;
 
-/// Elect the first node with the second node's vote, without handling the initial appends.
+/// Elect the first node with the second node's pre-vote and vote, without handling the initial
+/// appends: the timeout opens a pre-vote round, and node B's grant starts the real election.
 pub(super) async fn elect_node_a(node_a: &mut Node, node_b: &mut Node, node_c: &mut Node) -> crate::error::Result<()> {
     let timer_ref = node_a.service.state().active_election_timer_ref.clone();
-    let session_b = node_b.session_ref.clone();
-    let session_c = node_c.session_ref.clone();
-    let election = node_a.service.handle_event(ReplicaEvent::ElectionTimeout { timer_ref });
-    let receive_b = receive_replica_event(&mut node_b.listener, &session_b, timeout());
-    let receive_c = receive_replica_event(&mut node_c.listener, &session_c, timeout());
-    let (election, vote_request_b, vote_request_c) = tokio::join!(election, receive_b, receive_c);
-    require_applied(election)?;
-    let vote_request_b = vote_request_b?;
-    let _vote_request_c = vote_request_c?;
-
-    let session_a = node_a.session_ref.clone();
-    let vote = node_b.service.handle_event(vote_request_b.event);
-    let receive_a = receive_replica_event(&mut node_a.listener, &session_a, timeout());
-    let (vote, vote_response) = tokio::join!(vote, receive_a);
-    require_applied(vote)?;
-
-    let session_b = node_b.session_ref.clone();
-    let session_c = node_c.session_ref.clone();
-    let leadership = node_a.service.handle_event(vote_response?.event);
-    let receive_b = receive_replica_event(&mut node_b.listener, &session_b, timeout());
-    let receive_c = receive_replica_event(&mut node_c.listener, &session_c, timeout());
-    let (leadership, initial_append_b, initial_append_c) = tokio::join!(leadership, receive_b, receive_c);
-    require_applied(leadership)?;
-    let _initial_append_b = initial_append_b?;
-    let _initial_append_c = initial_append_c?;
+    let pre_vote_b = broadcast_from_a(node_a, node_b, node_c, ReplicaEvent::ElectionTimeout { timer_ref }).await?;
+    let grant = answer_from_b(node_a, node_b, pre_vote_b).await?;
+    let vote_request_b = broadcast_from_a(node_a, node_b, node_c, grant.event).await?;
+    let vote_response = answer_from_b(node_a, node_b, vote_request_b).await?;
+    let _initial_append_b = broadcast_from_a(node_a, node_b, node_c, vote_response.event).await?;
     Ok(())
+}
+
+/// Handle `event` at node A and receive what it sends to both peers; return node B's message.
+async fn broadcast_from_a(
+    node_a: &mut Node,
+    node_b: &mut Node,
+    node_c: &mut Node,
+    event: ReplicaEvent,
+) -> crate::error::Result<ReceivedReplicaEvent> {
+    let session_b = node_b.session_ref.clone();
+    let session_c = node_c.session_ref.clone();
+    let handled = node_a.service.handle_event(event);
+    let receive_b = receive_replica_event(&mut node_b.listener, &session_b, timeout());
+    let receive_c = receive_replica_event(&mut node_c.listener, &session_c, timeout());
+    let (handled, received_b, received_c) = tokio::join!(handled, receive_b, receive_c);
+    require_applied(handled)?;
+    let _received_c = received_c?;
+    received_b
 }
 
 pub(super) async fn replicate_request(
@@ -79,7 +78,7 @@ pub(super) async fn quorum_read(
     request_ref: &str,
 ) -> crate::error::Result<()> {
     let (_, probe_b) = start_quorum_read(node_a, node_b, node_c, request_ref).await?;
-    let response = quorum_read_acknowledgement(node_a, node_b, probe_b).await?;
+    let response = answer_from_b(node_a, node_b, probe_b).await?;
     let outcome = node_a.service.handle_event(response.event).await;
     match outcome {
         ReplicaExecutionOutcome::Applied(applied)
@@ -115,16 +114,17 @@ pub(super) async fn start_quorum_read(
     Ok((started, probe_b))
 }
 
-pub(super) async fn quorum_read_acknowledgement(
+/// Handle what node B received from node A and receive node B's answer at node A.
+pub(super) async fn answer_from_b(
     node_a: &mut Node,
     node_b: &mut Node,
-    probe_b: ReceivedReplicaEvent,
+    received_b: ReceivedReplicaEvent,
 ) -> crate::error::Result<ReceivedReplicaEvent> {
     let session_a = node_a.session_ref.clone();
-    let acknowledge = node_b.service.handle_event(probe_b.event);
+    let answer = node_b.service.handle_event(received_b.event);
     let receive_a = receive_replica_event(&mut node_a.listener, &session_a, timeout());
-    let (acknowledge, response) = tokio::join!(acknowledge, receive_a);
-    require_applied(acknowledge)?;
+    let (answer, response) = tokio::join!(answer, receive_a);
+    require_applied(answer)?;
     response
 }
 

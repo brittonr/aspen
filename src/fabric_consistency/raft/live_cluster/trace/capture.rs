@@ -52,8 +52,9 @@ async fn records_read_index_after_leader_change() {
     println!("{CAPTURE_TAG} {} {}", crate::codec::content_ref_from_bytes(&bytes), hex::encode(&bytes));
 }
 
-// Only these turns are applied; no inbox/timer loop runs. C receives frames but does not
-// handle Raft events. A's first write is acknowledged before B learns of any commit.
+// Only these turns are applied; no inbox/timer loop runs. C handles only B's pre-vote and vote
+// request: A still leads with quorum contact, so it would refuse B's pre-vote, while C never heard
+// A. A's first write is acknowledged before B learns of any commit.
 async fn run_turns(
     a: &mut super::Node,
     b: &mut super::Node,
@@ -67,7 +68,7 @@ async fn run_turns(
 
     let (first_leader, earlier_index, earlier_ack) = write_before_change(a, b, c, &earlier_request).await;
 
-    super::workflow::elect_node_a(b, a, c).await.expect("trace elect B");
+    super::workflow::elect_node_a(b, c, a).await.expect("trace elect B");
     let checkpoint = observe_new_leader(b.service.state(), &first_leader, earlier_index, &earlier_request);
 
     let outcome = b
@@ -199,9 +200,7 @@ async fn complete_quorum_read(
         crate::codec::sequence(pending.acknowledgements.iter().map(crate::codec::string).collect()),
     ]);
 
-    let received = super::workflow::quorum_read_acknowledgement(leader, follower, probe)
-        .await
-        .expect("trace receive A ACK");
+    let received = super::workflow::answer_from_b(leader, follower, probe).await.expect("trace receive A ACK");
     let ack = observations::observed_ack(&received, &started.next, pending);
     let outcome = leader.service.handle_event(received.event).await;
     let applied = super::workflow::require_applied_transition(outcome).expect("trace handle A ACK on B");

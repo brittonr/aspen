@@ -12,9 +12,9 @@ const violation = (name, states = 2) => parseTlc(header + `Error: Invariant ${na
   "12 states generated, 9 distinct states found, 3 states left on queue.\n", 12);
 
 // r[verify molten.consensus.production_raft_formal_model]
-test("every run is a baseline or a mutant with a named Raft safety invariant", () => {
+test("every run is a baseline or a mutant with a named Raft safety or stickiness invariant", () => {
   const invariants = new Set(["ElectionSafety", "LogMatching", "LeaderCompleteness", "StateMachineSafety",
-    "ReadIndexLinearizable"]);
+    "ReadIndexLinearizable", "RejoinKeepsTerm"]);
   assert.ok(RUNS.some((run) => run.expected === null));
   assert.ok(RUNS.filter((run) => run.expected !== null).length >= 3);
   for (const run of RUNS) assert.ok(run.expected === null || invariants.has(run.expected), run.label);

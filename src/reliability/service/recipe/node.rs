@@ -147,6 +147,15 @@ pub(in crate::live_reliability::service) fn rebind_durable_log_records(
     Ok(())
 }
 
+/// Test-only: run one node's Raft timers on another tick. A faster tick also shortens the node's
+/// peer exchange timeout by the recipe's rule, so it stays below the node's minimum election
+/// timeout as the service admission requires; a slower tick keeps the recipe's timeout.
+#[cfg(test)]
+pub(in crate::live_reliability::service) fn retick(config: &mut super::super::decoder::Configuration, tick_ms: u64) {
+    config.time.tick_ms = tick_ms;
+    config.transport.timeout_ms = config.transport.timeout_ms.min(super::network::transport_timeout_ms(tick_ms));
+}
+
 pub(super) const ELECTION_MIN_TICKS: u64 = 20;
 const ELECTION_MAX_TICKS: u64 = 40;
 // The reliability registry is a long-running service: these are rates, concurrency and retention

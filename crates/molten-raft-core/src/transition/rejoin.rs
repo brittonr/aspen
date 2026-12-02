@@ -95,6 +95,8 @@ pub(super) fn dispatch(transition: &mut MessagePlan<'_>, from: String, message: 
         message @ Message::RecoveryReport { .. } => receive(transition, from, message),
         Message::RequestVote { .. }
         | Message::VoteResponse { .. }
+        | Message::PreVote { .. }
+        | Message::PreVoteResponse { .. }
         | Message::AppendEntries { .. }
         | Message::AppendResponse { .. }
         | Message::ReadProbe { .. }

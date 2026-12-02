@@ -173,6 +173,9 @@ impl Forgery {
 pub(super) enum Command {
     /// Fire this node's election timeout.
     Campaign,
+    /// Model this node's leader messages arriving too late: report that its minimum election
+    /// timeout passed without leader contact, now and before each pre-vote it judges in this term.
+    Lapse,
     /// Fire this node's heartbeat timeout.
     Heartbeat,
     /// Submit the puts in order, in one turn.
@@ -210,6 +213,7 @@ pub(super) fn command_value(command: &Command) -> preserves::IOValue {
     };
     match command {
         Command::Campaign => crate::preserves_rail::record("campaign", Vec::new()),
+        Command::Lapse => crate::preserves_rail::record("lapse", Vec::new()),
         Command::Heartbeat => crate::preserves_rail::record("heartbeat", Vec::new()),
         Command::Submit { puts, when } => crate::preserves_rail::record("submit", vec![
             crate::preserves_rail::sequence(puts.iter().map(put_value).collect()),
@@ -234,8 +238,9 @@ fn named<T: Copy>(all: &[T], name: &str, label: impl Fn(T) -> &'static str) -> c
 }
 
 /// Every command record label with its arity.
-const COMMAND_SHAPES: [(&str, usize); 8] = [
+const COMMAND_SHAPES: [(&str, usize); 9] = [
     ("campaign", 0),
+    ("lapse", 0),
     ("heartbeat", 0),
     ("stop", 0),
     ("submit", 2),
@@ -256,6 +261,7 @@ pub(super) fn command_of(value: &preserves::Value<preserves::IOValue>) -> crate:
     let peer = || canonical::required_string(&fields[0], "command peer");
     match label {
         "campaign" => Ok(Command::Campaign),
+        "lapse" => Ok(Command::Lapse),
         "heartbeat" => Ok(Command::Heartbeat),
         "stop" => Ok(Command::Stop),
         "submit" => {
