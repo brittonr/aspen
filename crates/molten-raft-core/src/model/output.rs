@@ -50,6 +50,11 @@ pub enum ReplicaEffect {
         /// Persisted atomically with term and vote; cleared only by peer admission.
         is_recovery_required: bool,
     },
+    /// The durable rebuild marker: `Some(cause)` while the member rebuilds, `None` once admitted.
+    /// It is the first effect of every step that enters a rebuild, so a restart resumes it.
+    PersistRebuildMarker {
+        rebuild: Option<RebuildCause>,
+    },
     PersistEntries {
         truncate_from: Option<u64>,
         entries: Vec<ReplicatedEntry>,

@@ -4,6 +4,7 @@
 
 mod barrier;
 mod bounds;
+mod diskloss;
 mod liveness;
 mod properties;
 mod rejoin;

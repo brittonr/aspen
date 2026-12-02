@@ -127,7 +127,7 @@ fn clear_fresh_signals(directory: &std::path::Path) -> crate::error::Result<()> 
         directory.join(super::receipt::CHECKPOINT_FILE),
     ];
     for node_id in super::fixture::NODES {
-        for phase in ["endpoint", "ready", "checkpoint"] {
+        for phase in ["endpoint", "ready", "admitted", "checkpoint"] {
             paths.push(super::receipt::node_file(directory, node_id, phase));
         }
     }

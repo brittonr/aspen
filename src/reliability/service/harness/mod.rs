@@ -13,6 +13,8 @@
 mod client;
 #[path = "support/cohort.rs"]
 mod cohort;
+#[path = "scenarios/diskloss/mod.rs"]
+mod diskloss;
 #[path = "scenarios/durability.rs"]
 mod durability;
 #[path = "scenarios/failover.rs"]

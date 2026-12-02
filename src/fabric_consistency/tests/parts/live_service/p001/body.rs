@@ -60,6 +60,10 @@ fn host_start_denies_group_policy_not_admitted_by_manifest() {
 struct DurabilityPort;
 
 impl ReplicaDurabilityEffects for DurabilityPort {
+    fn persist_rebuild_marker(&mut self, _rebuild: Option<crate::fabric_consistency::raft::RebuildCause>) -> crate::error::Result<String> {
+        Ok(test_ref("service-rebuild-marker"))
+    }
+
     fn persist_hard_state(&mut self, _term: u64, _voted_for: Option<&str>, _is_recovery_required: bool) -> crate::error::Result<String> {
         Ok(test_ref("service-hard-state"))
     }

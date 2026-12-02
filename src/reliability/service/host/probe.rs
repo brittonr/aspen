@@ -31,6 +31,12 @@ impl super::runtime::Host {
             })
             .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()));
         };
+        // r[impl molten.consensus.disk_loss_rebuild]
+        if matches!(self.replica.state().rejoin, crate::fabric_consistency::raft::ReplicaRejoin::Rebuilding(_)) {
+            return Err(crate::error::Failure::invalid_harness(
+                "readiness denied: this member is rebuilding its lost Raft state and cannot vote yet",
+            ));
+        }
         if challenge.node_id != self.replica.state().node_id
             || challenge.endpoint != self.admission.endpoint.to_string()
             || challenge.source_binding_ref != before.source_binding_ref

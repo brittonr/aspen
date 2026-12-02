@@ -1,16 +1,17 @@
-//! The fresh generation: node A leads and commits one request with a quorum
-//! acknowledgement, nodes B and C follow, and every replica publishes its
-//! checkpoint receipt once the producer asks for it.
+//! The fresh generation: every replica starts over an empty Raft namespace, so in its rebuild, and
+//! completes it with every peer up; then node A leads and commits one request with a quorum
+//! acknowledgement, nodes B and C follow, and every replica publishes its checkpoint receipt once
+//! the producer asks for it.
 
-/// Node A: campaign on the start signal, commit one request with quorum while
-/// node C withholds acknowledgement, then catch node C up.
+/// Node A: once every replica is a voter, campaign, commit one request with quorum while node C
+/// withholds acknowledgement, then catch node C up.
 pub(super) async fn leader(
     node: &mut super::Node,
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
 ) -> crate::error::Result<()> {
     super::publish(run_directory, &node.node_id, "ready")?;
-    super::await_value(&run_directory.join(super::super::receipt::START_FILE), deadline).await?;
+    complete_rebuild(node, run_directory, deadline).await?;
     super::election_timeout(node).await?;
     let mut is_proposed = false;
     let mut is_catch_up_started = false;
@@ -73,6 +74,7 @@ pub(super) async fn follower(
     deadline: &mut super::Deadline,
 ) -> crate::error::Result<()> {
     super::publish(run_directory, &node.node_id, "ready")?;
+    complete_rebuild(node, run_directory, deadline).await?;
     let is_lagging = node.node_id == super::super::fixture::NODE_C;
     for _turn in 0..super::PHASE_TURNS {
         deadline.require_before()?;
@@ -110,3 +112,35 @@ fn checkpoint_if_requested(node: &super::Node, run_directory: &std::path::Path) 
     }
     super::super::super::peer::write_value(&output, &super::node_receipt(node)?.value())
 }
+
+/// On the start signal (every replica is up), query every peer through the rebuild's election
+/// timeout, answer the peers' queries, and publish `admitted` once every report is in; return once
+/// every replica is admitted. Every report shows an empty log, so each replica is a voter of term 0
+/// and node A's campaign is the cohort's first election.
+async fn complete_rebuild(
+    node: &mut super::Node,
+    run_directory: &std::path::Path,
+    deadline: &mut super::Deadline,
+) -> crate::error::Result<()> {
+    super::await_value(&run_directory.join(super::super::receipt::START_FILE), deadline).await?;
+    super::election_timeout(node).await?;
+    for _turn in 0..super::PHASE_TURNS {
+        deadline.require_before()?;
+        if !matches!(node.service.state().rejoin, crate::fabric_consistency::raft::ReplicaRejoin::Rebuilding(_)) {
+            super::publish(run_directory, &node.node_id, ADMITTED)?;
+        }
+        let is_cohort_admitted = super::super::fixture::NODES
+            .iter()
+            .all(|peer| super::super::receipt::node_file(run_directory, peer, ADMITTED).is_file());
+        if is_cohort_admitted {
+            return Ok(());
+        }
+        let Some(event) = super::poll_event(node).await? else {
+            continue;
+        };
+        super::require_applied(node.service.handle_event(event).await)?;
+    }
+    Err(super::exceeded_bound())
+}
+
+const ADMITTED: &str = "admitted";

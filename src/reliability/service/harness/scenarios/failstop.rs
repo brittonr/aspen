@@ -24,7 +24,9 @@ fn a_quarantined_leader_answers_uncertainty_and_fail_stops_while_plain_denials_k
     let mut cluster =
         super::hosts::Cluster::start("failstop", [leader, follower, follower]).expect("three reliability hosts");
     let [a, b, c] = super::cohort::NODES;
-    let first = cluster.expect(cluster.leader_via(b, super::cohort::VALUES[0], &[a, c]), "first leader");
+    // The hosts start empty: the first commit counts once every member's rebuild is done.
+    let first = cluster.settled(|cluster| cluster.leader_via(b, super::cohort::VALUES[0], &[a, c]));
+    let first = cluster.expect(first, "first leader");
     assert_eq!(first.leader, a, "node A, with the fastest timers, leads");
     let endpoint = cluster.endpoint(a);
 

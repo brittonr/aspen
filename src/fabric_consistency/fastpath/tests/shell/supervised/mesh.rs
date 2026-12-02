@@ -36,6 +36,7 @@ impl KernelReplica {
         self.outbox.extend(transition.effects.into_iter().filter_map(|effect| match effect {
             Effect::Send { envelope } => Some(envelope),
             Effect::PersistHardState { .. }
+            | Effect::PersistRebuildMarker { .. }
             | Effect::PersistEntries { .. }
             | Effect::FlushLog { .. }
             | Effect::PersistCommit { .. }

@@ -6,10 +6,11 @@
 //! ([`super::begin_campaign`]). Opening, answering and closing a round persist nothing: the term,
 //! the vote and the log stay as they were, and the round itself is volatile.
 //!
-//! A voter grants a pre-vote only when it could vote in that term (it is not recovering, and a vote
-//! fence has passed), its vote there is still free for the pre-candidate as a vote request would
-//! judge it (the term is not below its own, and in its own term it voted for no one else), the
-//! pre-candidate's log is at least as up to date as its own, and it does not hold a fresh leader:
+//! A voter grants a pre-vote only when it could vote in that term (it is neither recovering nor
+//! rebuilding after a disk loss, and a vote fence has passed), its vote there is still free for the
+//! pre-candidate as a vote request would judge it (the term is not below its own, and in its own
+//! term it voted for no one else), the pre-candidate's log is at least as up to date as its own,
+//! and it does not hold a fresh leader:
 //! - a follower holds one while it heard from the leader of its current term since its election
 //!   timer last fired and no lapse was reported ([`ReplicaState::is_leader_contact_fresh`]). The
 //!   shell arms every election timer for at least the profile's minimum election timeout, so a
@@ -48,7 +49,8 @@ pub(in crate::transition) struct PreVoteResponseInput {
     pub is_granted: bool,
 }
 
-/// Open a pre-vote round: the election timeout of a running voter that is not recovering.
+/// Open a pre-vote round: the election timeout of a running voter that is neither recovering nor
+/// rebuilding (each of those re-queries its peers instead).
 // r[impl molten.consensus.raft_pre_vote]
 pub(super) fn begin(
     state: &ReplicaState,
@@ -146,13 +148,15 @@ pub(in crate::transition) fn handle_lapse(state: &ReplicaState) -> crate::denial
     finish(next, Vec::new())
 }
 
-/// Whether `state` could cast a vote in `term`: a recovering participant never can, and a fenced
-/// voter only past its fence.
+/// Whether `state` could cast a vote in `term`: a recovering participant never can, nor can a
+/// member rebuilding after a disk loss before its admission, and a fenced voter only past its
+/// fence.
+// r[impl molten.consensus.disk_loss_rebuild]
 fn can_vote_in(state: &ReplicaState, term: u64) -> bool {
     match state.rejoin {
         ReplicaRejoin::Voter => true,
         ReplicaRejoin::VoteFenced { through_term } => term > through_term,
-        ReplicaRejoin::Recovering(_) => false,
+        ReplicaRejoin::Recovering(_) | ReplicaRejoin::Rebuilding(_) => false,
     }
 }
 
@@ -178,8 +182,8 @@ fn holds_fresh_leader(state: &ReplicaState, candidate_id: &str) -> bool {
 }
 
 /// Leader contact is a follower's, of a known leader, with no round open; an open round belongs to
-/// a running follower voter that is not recovering, asks about the next term, and holds the grants
-/// of voters, its own included, short of a quorum.
+/// a running follower voter that is neither recovering nor rebuilding, asks about the next term,
+/// and holds the grants of voters, its own included, short of a quorum.
 pub(in crate::transition) fn validate(state: &ReplicaState) -> crate::denial::Result<()> {
     if state.is_leader_contact_fresh
         && (state.role != ReplicaRole::Follower || state.leader_id.is_none() || state.pre_vote.is_some())
@@ -192,7 +196,7 @@ pub(in crate::transition) fn validate(state: &ReplicaState) -> crate::denial::Re
     validation::validate_content_ref(&round.round_ref, "Raft pre-vote round ref")?;
     let is_valid = state.role == ReplicaRole::Follower
         && state.leader_id.is_none()
-        && !matches!(state.rejoin, ReplicaRejoin::Recovering(_))
+        && matches!(state.rejoin, ReplicaRejoin::Voter | ReplicaRejoin::VoteFenced { .. })
         && state.current_term.checked_add(NEXT_TERM_STEP) == Some(round.term)
         && round.grants.contains(&state.node_id)
         && round.grants.iter().all(|voter| state.membership.voters.contains(voter))

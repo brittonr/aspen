@@ -1,17 +1,22 @@
 //! Two of three recipe-configured hosts elect a leader and commit while the third voter is down.
-//! The down voter sorts first, so every Raft step of the survivors dials it before the live voter
-//! from the same fixed client address: that send returns within the transport timeout and frees the
-//! address instead of holding the host for Iroh's endpoint close drain.
+//! Every host starts empty, so the cohort first elects and commits with all three up (an empty
+//! start rebuilds, and a fresh cohort elects only once every member has reported); then the first
+//! voter stops. The down voter sorts first, so every Raft step of the survivors dials it before the
+//! live voter from the same fixed client address: that send returns within the transport timeout
+//! and frees the address instead of holding the host for Iroh's endpoint close drain.
 
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[test]
 fn two_recipe_hosts_elect_and_commit_while_the_first_voter_is_down() {
-    let mut cluster = super::hosts::Cluster::provisioned("one-voter-down", Default::default()).expect("node roots");
+    let mut cluster = super::hosts::Cluster::start("one-voter-down", Default::default()).expect("three hosts");
     let [a, b, c] = super::cohort::NODES;
-    for node_id in [b, c] {
-        let launched = cluster.launch(node_id);
-        cluster.expect(launched, "start a live voter");
-    }
+    let settled = cluster.settled(|cluster| cluster.leader_write(super::cohort::VALUES[1]));
+    cluster.expect(settled, "the full cohort elects and commits once");
+    let teardown = cluster.expect(cluster.client.teardown(cluster.endpoint(a)), "sign teardown");
+    let stopped = super::client::send(&teardown, cluster.endpoint(a));
+    assert_eq!(stopped.outcome, crate::live_reliability::protocol::Outcome::Ok, "{stopped:?}");
+    let exit = cluster.exit(a);
+    assert!(exit.is_stopped(), "the first voter stops: {exit:?}");
     let first = cluster.expect(cluster.leader_via(b, super::cohort::VALUES[0], &[c]), "elect and commit");
     assert_ne!(first.leader, a, "the down voter cannot lead");
     for node_id in [b, c] {

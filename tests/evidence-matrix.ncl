@@ -245,7 +245,7 @@ let MatrixContract = import "evidence-matrix-contract.ncl" in
       target = "src/capability_qualification/products/control_plane/mod.rs",
       command = "$SIGNED_OUTPUT/bin/molten evidence qualify --source-root $SOURCE_ROOT --scenario raft-failover-commit-survives --out $RUN/raft-failover-commit-survives.preserves",
       artifact_refs = ["blake3:7498527d5ed9f936891980e9da67641f2c8fc61f88baf32d53e27675ec0e750b"],
-      receipt_ref = "blake3:1ec361d6aed8c9b8962763d27fd63867b2a00181f6629d3be869d10ef2399109",
+      receipt_ref = "blake3:b6a73f8242d526accfe8ad967958577174c4b6af51d1fe0298dbe8f8d8ca9a92",
       caveats = ["three replica processes on one host over Iroh with Redb logs; committed entry survives SIGKILL of every process and durable restart; campaigns are signal-driven, not timer-driven elections; not VM or cross-host evidence"],
     },
     {

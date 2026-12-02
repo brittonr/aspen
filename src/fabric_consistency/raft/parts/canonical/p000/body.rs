@@ -75,7 +75,9 @@ fn message_value(message: &Message) -> crate::error::Result<preserves::IOValue> 
         message @ (Message::InstallSnapshot { .. } | Message::SnapshotResponse { .. }) => {
             snapshot_message_value(message)
         }
-        message @ (Message::RecoveryQuery { .. } | Message::RecoveryReport { .. }) => {
+        message @ (Message::RecoveryQuery { .. }
+        | Message::RecoveryReport { .. }
+        | Message::RebuildRequired { .. }) => {
             recovery_message_value(message)
         }
     }

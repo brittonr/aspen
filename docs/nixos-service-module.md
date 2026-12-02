@@ -259,6 +259,21 @@ campaign rail: it is coordination authority, not production approval.
 }
 ```
 
+### After a member's disk is replaced
+
+A member whose Raft namespace is empty when the service starts rebuilds on its own. The other members keep running, and membership does not change:
+
+1. Replace the disk and restore or re-provision the member's node state root, grant and keys as for a new host, so `molten-coordination-authority.service` runs `reliability service init` as usual. Do not copy another member's Raft namespace, and do not restore an old copy of this member's own.
+2. Start the service; it also starts on its own at boot. The first durable record it writes is the rebuild marker. The member is not ready while it rebuilds: health reports `rebuilding` and signed readiness is denied. It votes again after one election, at its fence term, once that term's leader has committed an entry.
+3. Wait until readiness passes before stopping any other member. In a three-member cohort, the rebuild needs both other members up; a member that stays down only delays it.
+
+A cohort whose members all start with empty namespaces (the full-cohort reset) takes the same path: every member hears that every other one is empty and the cohort elects normally, in whatever order the members start. It needs all members up before its first election.
+
+Outside the declared failure model:
+
+- **Two members losing their state at once**, or a member losing it while another has never joined. The cohort stays safe but may stay unavailable; reset the whole cohort.
+- **Restoring a member from a stale backup** of its own Raft namespace. It is not empty, so it starts as a voter. Its leader moves it into a rebuild (`RebuildRequired`) when it fails an append below what it acknowledged, but a vote it grants before that is not prevented. Wipe the namespace instead.
+
 ## Validation boundary
 
 `checks.x86_64-linux.molten-module-eval` consumes the public, system-independent
