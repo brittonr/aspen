@@ -1,0 +1,242 @@
+{
+  "schema": "molten.live-cohort-runbook-transcript.v1",
+  "run_id": "fixture-operator-recovery",
+  "steps": [
+    {
+      "id": "cold-restart",
+      "kind": "cold-restart",
+      "started_ns": 100,
+      "executed": [
+        {
+          "host": "node-a",
+          "command": "runbook cold-restart",
+          "at_ns": 100,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        },
+        {
+          "host": "node-b",
+          "command": "runbook cold-restart",
+          "at_ns": 100,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        },
+        {
+          "host": "node-c",
+          "command": "runbook cold-restart",
+          "at_ns": 100,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        }
+      ],
+      "after": {
+        "at_ns": 150000000,
+        "units_active": true,
+        "agreed_term": 5,
+        "reads": [
+          {
+            "endpoint": "192.168.1.1:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          },
+          {
+            "endpoint": "192.168.1.2:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          },
+          {
+            "endpoint": "192.168.1.3:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "grant-renewal",
+      "kind": "grant-renewal",
+      "started_ns": 200,
+      "executed": [
+        {
+          "host": "node-a",
+          "command": "runbook grant-renewal",
+          "at_ns": 200,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        },
+        {
+          "host": "node-b",
+          "command": "runbook grant-renewal",
+          "at_ns": 200,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        },
+        {
+          "host": "node-c",
+          "command": "runbook grant-renewal",
+          "at_ns": 200,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        }
+      ],
+      "after": {
+        "at_ns": 250000000,
+        "units_active": true,
+        "agreed_term": 5,
+        "reads": [
+          {
+            "endpoint": "192.168.1.1:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          },
+          {
+            "endpoint": "192.168.1.2:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          },
+          {
+            "endpoint": "192.168.1.3:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "rollback",
+      "kind": "rollback",
+      "started_ns": 300,
+      "executed": [
+        {
+          "host": "node-a",
+          "command": "runbook rollback",
+          "at_ns": 300,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        },
+        {
+          "host": "node-b",
+          "command": "runbook rollback",
+          "at_ns": 300,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        },
+        {
+          "host": "node-c",
+          "command": "runbook rollback",
+          "at_ns": 300,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        }
+      ],
+      "after": {
+        "at_ns": 350000000,
+        "units_active": true,
+        "agreed_term": 5,
+        "reads": [
+          {
+            "endpoint": "192.168.1.1:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          },
+          {
+            "endpoint": "192.168.1.2:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          },
+          {
+            "endpoint": "192.168.1.3:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "roll-forward",
+      "kind": "roll-forward",
+      "started_ns": 400,
+      "executed": [
+        {
+          "host": "node-a",
+          "command": "runbook roll-forward",
+          "at_ns": 400,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        },
+        {
+          "host": "node-b",
+          "command": "runbook roll-forward",
+          "at_ns": 400,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        },
+        {
+          "host": "node-c",
+          "command": "runbook roll-forward",
+          "at_ns": 400,
+          "exit": 0,
+          "stdout_b3": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+        }
+      ],
+      "after": {
+        "at_ns": 450000000,
+        "units_active": true,
+        "agreed_term": 5,
+        "reads": [
+          {
+            "endpoint": "192.168.1.1:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          },
+          {
+            "endpoint": "192.168.1.2:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          },
+          {
+            "endpoint": "192.168.1.3:7500",
+            "outcome": "ok",
+            "value": {
+              "type": "integer",
+              "value": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

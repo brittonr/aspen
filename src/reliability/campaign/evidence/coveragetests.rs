@@ -2,31 +2,30 @@
 //! bundle with that ref, assembled for the policy's environment and startup source binding. A
 //! bundle's summaries must also have run on the binding the bundle names.
 
-type Files = std::collections::BTreeMap<String, Vec<u8>>;
-
 const ENV: &str = "onix-home-lan-3vm-v1";
-const REV: &str = "0123456789abcdef0123456789abcdef01234567";
 const CLASSES: [&str; 2] = ["crash-and-restart", "elections"];
 
 fn binding(label: &str) -> String {
     crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
 }
 
-/// One live run of `class` on `source_binding_ref`, its summary and the bundle input naming it.
+fn site(environment: &str, source_binding_ref: &str) -> super::contentfixtures::Site {
+    super::contentfixtures::Site {
+        environment: environment.into(),
+        binding: source_binding_ref.into(),
+    }
+}
+
+/// One live process-restart run on `site`, and the `class` bundle input naming it.
+fn input(class: &str, site: &super::contentfixtures::Site) -> (super::bundle::Input, super::contentfixtures::Files) {
+    let scenario = crate::live_reliability::intake::fixture::Scenario::restart();
+    let run = super::contentfixtures::workload(scenario, "run-a", site);
+    super::contentfixtures::bundled(class, site, vec![("run-a", run)])
+}
+
 fn assembled(class: &str, environment: &str, source_binding_ref: &str) -> super::bundle::Assembled {
-    let summary = serde_json::json!({
-        "schema": super::SUMMARY_SCHEMA, "run_id": "run-a", "environment": environment, "aspen_rev": REV,
-        "mode": "live", "production_admission": "denied", "source_binding_ref": source_binding_ref,
-    });
-    let files = Files::from([("run-a/summary.json".into(), serde_json::to_vec(&summary).expect("summary"))]);
-    let input: super::bundle::Input = serde_json::from_value(serde_json::json!({
-        "schema": super::bundle::INPUT_SCHEMA, "class": class, "environment": environment, "aspen_rev": REV,
-        "binding_ref": source_binding_ref,
-        "entries": [{"run_id": "run-a", "artifacts": [{"role": "summary", "path": "run-a/summary.json"}]}],
-    }))
-    .expect("bundle input");
-    super::bundle::assemble(&input, &mut |path: &str| files.get(path).cloned().ok_or(super::bundle::Issue::Read))
-        .expect("assembled bundle")
+    let (input, files) = input(class, &site(environment, source_binding_ref));
+    super::contentfixtures::assemble(&input, &files).expect("assembled bundle")
 }
 
 /// The kernel's parse of a policy binding `evidence` on `source_binding_ref`.
@@ -101,18 +100,11 @@ fn a_bundle_assembled_for_another_binding_or_environment_is_refused() {
 // r[verify molten.fabric_consistency.production_evidence_binding]
 #[test]
 fn a_bundle_whose_summaries_ran_on_another_binding_does_not_assemble() {
-    let summary = serde_json::json!({
-        "schema": super::SUMMARY_SCHEMA, "run_id": "run-a", "environment": ENV, "aspen_rev": REV,
-        "mode": "live", "production_admission": "denied", "source_binding_ref": binding("upgraded binding.json"),
+    let (input, mut files) = input(CLASSES[0], &site(ENV, &binding("evidenced binding.json")));
+    super::contentfixtures::edit(&mut files, "run-a/summary.json", |summary| {
+        summary["source_binding_ref"] = binding("upgraded binding.json").into();
     });
-    let bytes = serde_json::to_vec(&summary).expect("summary");
-    let input: super::bundle::Input = serde_json::from_value(serde_json::json!({
-        "schema": super::bundle::INPUT_SCHEMA, "class": CLASSES[0], "environment": ENV, "aspen_rev": REV,
-        "binding_ref": binding("evidenced binding.json"),
-        "entries": [{"run_id": "run-a", "artifacts": [{"role": "summary", "path": "run-a/summary.json"}]}],
-    }))
-    .expect("bundle input");
-    let outcome = super::bundle::assemble(&input, &mut |_: &str| Ok(bytes.clone()));
+    let outcome = super::contentfixtures::assemble(&input, &files);
     assert_eq!(outcome.err(), Some(super::bundle::Issue::SummaryBinding));
     assert_eq!(super::bundle::Issue::SummaryBinding.as_str(), "summary-binding");
 }

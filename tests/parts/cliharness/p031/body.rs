@@ -152,26 +152,63 @@ fn verify_production_policy_admits_only_the_startup_source_binding_it_names() ->
     Ok(())
 }
 
-/// Assembles one `class` bundle beneath `root` from a live summary run on `source_binding_ref`.
-fn admission_bundle(
+/// Small retained campaign runs (`tests/fixtures/production-evidence`, generated and checked by the
+/// library test `committed_cli_fixtures_are_the_generated_runs`): a process restart, a disk loss,
+/// and a replay, membership-probe, runbook and soak run of the `cli-harness-lan` fixture cohort.
+fn evidence_fixtures() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/production-evidence")
+}
+
+/// The startup source binding every fixture member signed its readiness on.
+fn fixture_binding() -> String {
+    admission_ref("source-binding")
+}
+
+/// Every regular file beneath `run`, by its `/`-separated path relative to it; at most the 64
+/// artifacts a bundled run may list.
+fn run_files(run: &std::path::Path) -> CliResult<std::collections::BTreeSet<String>> {
+    let mut found = std::collections::BTreeSet::new();
+    let mut pending = vec![run.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        if found.len() + pending.len() > 64 {
+            return Err("fixture run exceeds the bundle's artifact bound".into());
+        }
+        for entry in std::fs::read_dir(&directory)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            found.insert(path.strip_prefix(run)?.to_string_lossy().into_owned());
+        }
+    }
+    Ok(found)
+}
+
+/// Runs `evidence-bundle` for a `class` bundle on the fixture binding of every file of `runs`
+/// beneath `root`, writing the input and bundle into `dir`.
+fn assemble_bundle(
+    dir: &std::path::Path,
     root: &std::path::Path,
-    class: &str,
-    source_binding_ref: &str,
-) -> CliResult<(std::path::PathBuf, String)> {
-    let run = format!("run-{}", &source_binding_ref[7..15]);
-    std::fs::create_dir_all(root.join(&run))?;
-    let rev = "0123456789abcdef0123456789abcdef01234567";
-    std::fs::write(root.join(&run).join("summary.json"), serde_json::to_vec(&serde_json::json!({
-        "schema": "molten.live-cohort-campaign-summary.v1", "run_id": run, "environment": "cli-harness-lan",
-        "aspen_rev": rev, "mode": "live", "production_admission": "denied", "source_binding_ref": source_binding_ref,
-    }))?)?;
-    let input = root.join(format!("{run}-input.json"));
+    (class, runs): (&str, &[&str]),
+) -> CliResult<(std::process::Output, std::path::PathBuf)> {
+    let entries = runs
+        .iter()
+        .map(|run| {
+            let artifacts: Vec<_> = run_files(&root.join(run))?
+                .iter()
+                .map(|path| serde_json::json!({"role": path.replace('/', "."), "path": format!("{run}/{path}")}))
+                .collect();
+            Ok(serde_json::json!({"run_id": run, "artifacts": artifacts}))
+        })
+        .collect::<CliResult<Vec<_>>>()?;
+    let name = format!("{class}-{}", runs.join("+"));
+    let input = dir.join(format!("{name}-input.json"));
     std::fs::write(&input, serde_json::to_vec(&serde_json::json!({
         "schema": "molten.production-evidence-bundle-input.v1", "class": class, "environment": "cli-harness-lan",
-        "aspen_rev": rev, "binding_ref": source_binding_ref,
-        "entries": [{"run_id": run, "artifacts": [{"role": "summary", "path": format!("{run}/summary.json")}]}],
+        "aspen_rev": "0123456789abcdef0123456789abcdef01234567", "binding_ref": fixture_binding(), "entries": entries,
     }))?)?;
-    let bundle = root.join(format!("{run}-bundle.json"));
+    let bundle = dir.join(format!("{name}-bundle.json"));
     let assembled = molten_cmd()
         .args(["reliability", "evidence-bundle", "--input"])
         .arg(&input)
@@ -180,6 +217,16 @@ fn admission_bundle(
         .arg("--out")
         .arg(&bundle)
         .output()?;
+    Ok((assembled, bundle))
+}
+
+/// An assembled `class` bundle of `runs` beneath `root` and its printed `evidence.<class>` ref.
+fn admission_bundle(
+    dir: &std::path::Path,
+    root: &std::path::Path,
+    (class, runs): (&str, &[&str]),
+) -> CliResult<(std::path::PathBuf, String)> {
+    let (assembled, bundle) = assemble_bundle(dir, root, (class, runs))?;
     assert_success(&assembled, "evidence bundle");
     let printed = stdout(&assembled);
     let evidence_ref = printed.trim().rsplit(" = ").next().ok_or("no printed evidence ref")?.to_owned();
@@ -187,9 +234,9 @@ fn admission_bundle(
 }
 
 /// Exports a policy on `policy_binding` that binds `evidence_ref` for `class`, then runs the
-/// evidence check over `bundle`.
+/// evidence check over `bundle` with its artifacts beneath `root`.
 fn check_policy_evidence(
-    dir: &std::path::Path,
+    (dir, root): (&std::path::Path, &std::path::Path),
     (class, policy_binding): (&str, &str),
     (bundle, evidence_ref): &(std::path::PathBuf, String),
 ) -> CliResult<(std::process::Output, serde_json::Value)> {
@@ -202,46 +249,49 @@ fn check_policy_evidence(
         .arg("--bundle")
         .arg(bundle)
         .arg("--root")
-        .arg(dir)
+        .arg(root)
         .output()?;
-    let printed = serde_json::from_str(stdout(&outcome).trim())?;
+    let printed = serde_json::from_str(stdout(&outcome).trim()).unwrap_or(serde_json::Value::Null);
     Ok((outcome, printed))
 }
 
 // r[verify molten.fabric_consistency.production_evidence_binding]
+// r[verify molten.fabric_consistency.production_evidence_content]
 #[test]
 fn verify_policy_evidence_requires_bundles_assembled_for_the_policy_binding() -> CliResult<()> {
     let dir = temp_dir("production-policy-evidence")?;
-    let evidenced = admission_ref("evidenced binding.json");
+    let (root, evidenced) = (evidence_fixtures(), fixture_binding());
     let upgraded = admission_ref("upgraded binding.json");
-
-    let matching = admission_bundle(&dir, "crash-and-restart", &evidenced)?;
-    let (outcome, printed) = check_policy_evidence(&dir, ("crash-and-restart", &evidenced), &matching)?;
-    assert_success(&outcome, "a bundle assembled for the policy binding");
+    let matching = admission_bundle(&dir, &root, ("crash-and-restart", &["fixture-process-restart"]))?;
+    let (outcome, printed) = check_policy_evidence((&dir, &root), ("crash-and-restart", &evidenced), &matching)?;
+    assert_success(&outcome, "a bundle of a re-imported run on the policy binding");
     assert_eq!(printed["diagnostics"], serde_json::json!([]));
 
-    let rebuilt = admission_bundle(&dir, "crash-and-restart", &upgraded)?;
-    let (outcome, printed) = check_policy_evidence(&dir, ("crash-and-restart", &evidenced), &rebuilt)?;
+    let (outcome, printed) = check_policy_evidence((&dir, &root), ("crash-and-restart", &upgraded), &matching)?;
     assert!(!outcome.status.success(), "a bundle assembled for another binding must be refused");
-    let expected = format!("assembled for startup source binding {upgraded}, not the policy's {evidenced}");
+    let expected = format!("assembled for startup source binding {evidenced}, not the policy's {upgraded}");
     assert!(printed["diagnostics"].to_string().contains(&expected), "{printed}");
     Ok(())
 }
 
 // r[verify molten.fabric_consistency.production_disk_loss_evidence]
+// r[verify molten.fabric_consistency.production_evidence_classes]
 #[test]
 fn single_member_disk_loss_runs_bundle_and_verify_as_their_own_evidence_class() -> CliResult<()> {
     let dir = temp_dir("production-disk-loss-evidence")?;
-    let evidenced = admission_ref("disk-loss binding.json");
+    let (root, evidenced) = (evidence_fixtures(), fixture_binding());
     let class = "single-member-disk-loss";
-    let bundle = admission_bundle(&dir, class, &evidenced)?;
-    let (outcome, printed) = check_policy_evidence(&dir, (class, &evidenced), &bundle)?;
+    let bundle = admission_bundle(&dir, &root, (class, &["fixture-disk-loss"]))?;
+    let (outcome, printed) = check_policy_evidence((&dir, &root), (class, &evidenced), &bundle)?;
     assert_success(&outcome, "a disk-loss bundle the policy binds");
     assert_eq!(printed["diagnostics"], serde_json::json!([]));
-    // The bundle is evidence for its own class only.
-    let (outcome, printed) = check_policy_evidence(&dir, ("crash-and-restart", &evidenced), &bundle)?;
+    // The bundle is evidence for its own class only, and its run assembles for no other class.
+    let (outcome, printed) = check_policy_evidence((&dir, &root), ("crash-and-restart", &evidenced), &bundle)?;
     assert!(!outcome.status.success(), "a disk-loss bundle is not crash-and-restart evidence: {printed}");
     let expected = "no bundle was supplied for evidence class crash-and-restart";
     assert!(printed["diagnostics"].to_string().contains(expected), "{printed}");
+    let (assembled, _) = assemble_bundle(&dir, &root, ("crash-and-restart", &["fixture-disk-loss"]))?;
+    assert_failure(&assembled, "a disk-loss run as crash-and-restart evidence");
+    assert!(stderr(&assembled).contains("bundle-denied:run-kind-inadmissible"), "{}", stderr(&assembled));
     Ok(())
 }

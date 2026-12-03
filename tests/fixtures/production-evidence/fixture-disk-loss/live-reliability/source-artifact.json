@@ -1,0 +1,13 @@
+{
+  "schema": "onixos.live-source-artifact.v1",
+  "run_id": "fixture-disk-loss",
+  "build_ref": "/nix/store/molten-startup-source-binding",
+  "inventory_ref": "nixos-test-driver:molten",
+  "profile": "blake3:7c4f1cb55bc8bc532f05275f77f94a696de458129448ebbb62c9ac820f7e0a7b",
+  "product_profile": "blake3:35e4af8dc7dc5c2061adc34d4f7b78e9431ca00f0b4f360cc44005bcb8545653",
+  "product_executable": "blake3:77b3340f89688e7e74236e6448add9ab9ef39d57b1087d0492ca653e195ad9eb",
+  "plan": "blake3:a20504a00629cac4846a48c77f1825496ad84f8fd97ad955ab72f667c0cbc4d3",
+  "checkers": [
+    "blake3:ec3f96e370e58fa95ff319d73333377a82d0f10160ac75d642d1ed69ba0897b7"
+  ]
+}

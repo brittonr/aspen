@@ -7,16 +7,16 @@ const NODES: [(&str, &str); 3] = [
     ("node-c", "192.168.1.3"),
 ];
 
-pub(super) fn reference(label: &str) -> String {
+pub(crate) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-pub(super) fn endpoint(address: &str) -> String {
+pub(crate) fn endpoint(address: &str) -> String {
     format!("{address}:7500")
 }
 
 /// Mutable campaign inputs; [`Scenario::campaign`] renders the retained bytes.
-pub(super) struct Scenario {
+pub(crate) struct Scenario {
     pub rail: serde_json::Value,
     /// The retained effect record; `null` retains no `effects/` file at all.
     pub effect: serde_json::Value,
@@ -27,11 +27,13 @@ pub(super) struct Scenario {
     pub operator: super::Operator,
     register: crate::live_reliability::profile::Register,
     fault_id: String,
+    /// The rail's `run_scope_id`, which the source artifact, effect record and receipt repeat.
+    run_id: String,
 }
 
 impl Scenario {
     /// `node-c | node-a node-b` for 500 ms, as the OnixOS self-test partitions `c|ab`.
-    pub(super) fn partition() -> Self {
+    pub(crate) fn partition() -> Self {
         let rule = |node: &str, drops: &[&str]| {
             serde_json::json!({"node":node,"table":"onixos_live_partition_c",
             "drop_addresses":drops,"ruleset":"table inet onixos_live_partition_c {}\n"})
@@ -58,7 +60,7 @@ impl Scenario {
     }
 
     /// The leader on `node-a` killed and restarted under a new PID.
-    pub(super) fn restart() -> Self {
+    pub(crate) fn restart() -> Self {
         let nodes = vec![
             serde_json::json!({"node":"node-a","peer_address":"192.168.1.1","dropped_packets":0,
             "dropped_bytes":0,"control_probe_ok":true,"before_pid":923,"process_vanished":true,
@@ -76,7 +78,7 @@ impl Scenario {
 
     /// No fault: the rail selects none, retains no effect, and records no fault stage, heal or
     /// recovery.
-    pub(super) fn no_fault() -> Self {
+    pub(crate) fn no_fault() -> Self {
         let mut scenario = Self::restart();
         scenario.rail["faults"] = serde_json::json!([]);
         scenario.effect = serde_json::Value::Null;
@@ -102,18 +104,7 @@ impl Scenario {
             effect["sides"] = sides.clone();
         }
         let register = register();
-        let readiness = NODES
-            .iter()
-            .map(|(node, address)| {
-                let (expected, verified) = crate::live_reliability::evidenceproof::tests::fixture(&endpoint(address));
-                let admission =
-                    serde_json::json!({"probe_public_key":expected.probe_public_key,"state":expected.state});
-                let document = serde_json::json!({"schema":"molten.live-readiness-observation.v2","node":node,
-                    "node_id":expected.challenge.node_id,"endpoint":endpoint(address),"setup_admission":admission,
-                    "admission":admission,"challenge":expected.challenge,"verified":verified});
-                ((*node).to_owned(), document)
-            })
-            .collect();
+        let readiness = readiness(&crate::live_reliability::evidenceproof::tests::source_binding());
         Self {
             rail: rail_profile(fault),
             effect,
@@ -132,11 +123,26 @@ impl Scenario {
             }),
             register,
             fault_id,
+            run_id: "molten-live-run".into(),
         }
     }
 
+    /// The same campaign as the cohort driver retains run `run_id` in `environment`, its members
+    /// signing readiness on `source_binding_ref`.
+    pub(crate) fn retained_as(mut self, run_id: &str, environment: &str, source_binding_ref: &str) -> Self {
+        self.rail["authority"]["run_scope_id"] = run_id.into();
+        self.rail["authority"]["environment"] = environment.into();
+        self.rail_receipt["run_id"] = run_id.into();
+        if !self.effect.is_null() {
+            self.effect["run_id"] = run_id.into();
+        }
+        self.readiness = readiness(source_binding_ref);
+        self.run_id = run_id.into();
+        self
+    }
+
     /// Renders retained bytes; invocations bind the source digest, effect stages the record digest.
-    pub(super) fn campaign(&self) -> super::Campaign {
+    pub(crate) fn campaign(&self) -> super::Campaign {
         let bytes = |value: &serde_json::Value| serde_json::to_vec_pretty(value).expect("fixture json");
         let profile = bytes(&self.rail);
         let product_profile = serde_json::to_vec(&self.register).expect("register");
@@ -144,7 +150,7 @@ impl Scenario {
         let plan = serde_json::to_vec(&crate::live_reliability::generator::generate(&admitted).expect("plan"))
             .expect("plan json");
         let source_artifact =
-            bytes(&serde_json::json!({"schema":"onixos.live-source-artifact.v1","run_id":"molten-live-run",
+            bytes(&serde_json::json!({"schema":"onixos.live-source-artifact.v1","run_id":self.run_id,
             "build_ref":"/nix/store/molten-startup-source-binding","inventory_ref":"nixos-test-driver:molten",
             "profile":super::digest(&profile),"product_profile":super::digest(&product_profile),
             "product_executable":reference("molten executable"),"plan":super::digest(&plan),
@@ -182,6 +188,22 @@ impl Scenario {
             readiness: self.readiness.iter().map(|(node, document)| (node.clone(), bytes(document))).collect(),
         }
     }
+}
+
+/// Every node's retained readiness observation, signed on `source_binding_ref`.
+fn readiness(source_binding_ref: &str) -> std::collections::BTreeMap<String, serde_json::Value> {
+    NODES
+        .iter()
+        .map(|(node, address)| {
+            let (expected, verified) =
+                crate::live_reliability::evidenceproof::tests::fixture_bound(&endpoint(address), source_binding_ref);
+            let admission = serde_json::json!({"probe_public_key":expected.probe_public_key,"state":expected.state});
+            let document = serde_json::json!({"schema":"molten.live-readiness-observation.v2","node":node,
+                "node_id":expected.challenge.node_id,"endpoint":endpoint(address),"setup_admission":admission,
+                "admission":admission,"challenge":expected.challenge,"verified":verified});
+            ((*node).to_owned(), document)
+        })
+        .collect()
 }
 
 fn register() -> crate::live_reliability::profile::Register {

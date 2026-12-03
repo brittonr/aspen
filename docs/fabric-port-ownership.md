@@ -366,7 +366,10 @@ restart, which is refused over any plan with fewer. `--dry-run` drives an in-mem
 its summary says `mode = "dry-run"` and classifies the run `dry-run-complete` or `dry-run-incomplete`, never a
 `bounded-live-*` class. `molten reliability evidence-bundle` assembles a
 `molten.production-evidence-bundle.v1`, whose `evidence.<class>` ref is the BLAKE3 of the canonical bundle. It refuses
-dry-run summaries. No campaign or bundle grants production admission.
+dry-run summaries, and it re-judges every run from its retained files: a workload run's `live-reliability/` tree and
+`import-inputs/` re-run intake and import to `bounded-valid`, a replay, membership-probe or runbook transcript re-runs
+its validator, and a soak's samples are re-evaluated against its declared bounds. A run must be of a kind its class
+admits (`campaign::classes`); a summary alone is refused. No campaign or bundle grants production admission.
 
 ## Non-claims
 

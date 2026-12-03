@@ -1,0 +1,43 @@
+{
+  "schema": "onixos.live-fault-effect.v1",
+  "run_id": "fixture-disk-loss",
+  "fault_id": "disk-loss",
+  "class": "disk_loss",
+  "mechanism": "disk-loss",
+  "target_node": "node-b",
+  "hold_ms": 500,
+  "nodes": [
+    {
+      "node": "node-b",
+      "peer_address": "192.168.1.2",
+      "rule": null,
+      "dropped_packets": 0,
+      "dropped_bytes": 0,
+      "control_probe_ok": true,
+      "before_pid": 923,
+      "process_vanished": true,
+      "restarted_pid": 1017,
+      "residual_removed": true,
+      "before_boot_id": null,
+      "after_boot_id": null,
+      "wipe": {
+        "paths": [
+          "/var/lib/molten/ledger/coordination/fabric-durability.redb",
+          "/var/lib/molten/ledger/coordination/snapshots"
+        ],
+        "removed": [
+          "/var/lib/molten/ledger/coordination/fabric-durability.redb",
+          "/var/lib/molten/ledger/coordination/snapshots"
+        ],
+        "absent": true
+      },
+      "rebuild": {
+        "entered": true,
+        "finished": true
+      }
+    }
+  ],
+  "applied": true,
+  "observed": true,
+  "healed": true
+}

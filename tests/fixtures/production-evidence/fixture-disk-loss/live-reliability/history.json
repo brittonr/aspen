@@ -1,0 +1,347 @@
+{
+  "schema_version": 2,
+  "workload_profile": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c",
+  "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1",
+  "profile": {
+    "profile_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c",
+    "model": "register",
+    "independent_key_decomposition": false,
+    "bounds": {
+      "max_operations": 9,
+      "max_states": 100,
+      "max_branches": 100,
+      "max_depth": 9,
+      "max_memo_bytes": 4096,
+      "max_reductions": 10
+    }
+  },
+  "completeness": {
+    "invocations": 9,
+    "completions": 9,
+    "pending": 0,
+    "applied_faults": 1,
+    "observed_faults": 1
+  },
+  "events": [
+    {
+      "kind": "lifecycle",
+      "phase": "setup",
+      "controller_time_ns": 1000000,
+      "event_index": 0
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "control",
+      "controller_time_ns": 2000000,
+      "event_index": 1
+    },
+    {
+      "kind": "invoke",
+      "event_index": 2,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:0",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:0:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "write",
+        "value": {
+          "type": "integer",
+          "value": 2
+        }
+      },
+      "controller_time_ns": 10000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 3,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:0:attempt:0",
+      "outcome": "ok",
+      "output": null,
+      "controller_time_ns": 11000000,
+      "finalization": null
+    },
+    {
+      "kind": "invoke",
+      "event_index": 4,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:1",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:1:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "read"
+      },
+      "controller_time_ns": 12000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 5,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:1:attempt:0",
+      "outcome": "ok",
+      "output": {
+        "type": "integer",
+        "value": 2
+      },
+      "controller_time_ns": 13000000,
+      "finalization": null
+    },
+    {
+      "kind": "invoke",
+      "event_index": 6,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:2",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:2:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "read"
+      },
+      "controller_time_ns": 14000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 7,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:2:attempt:0",
+      "outcome": "ok",
+      "output": {
+        "type": "integer",
+        "value": 2
+      },
+      "controller_time_ns": 15000000,
+      "finalization": null
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "fault",
+      "controller_time_ns": 100000000,
+      "event_index": 8
+    },
+    {
+      "kind": "fault",
+      "fault_attempt_id": "disk-loss",
+      "phase": "selected",
+      "effect_record_ref": null,
+      "controller_time_ns": 101000000,
+      "event_index": 9
+    },
+    {
+      "kind": "fault",
+      "fault_attempt_id": "disk-loss",
+      "phase": "applied",
+      "effect_record_ref": "blake3:47241455b4d2384c168c1277c27b402e787dbbd200000aa41149b7900c1b9fca",
+      "controller_time_ns": 102000000,
+      "event_index": 10
+    },
+    {
+      "kind": "fault",
+      "fault_attempt_id": "disk-loss",
+      "phase": "observed",
+      "effect_record_ref": "blake3:47241455b4d2384c168c1277c27b402e787dbbd200000aa41149b7900c1b9fca",
+      "controller_time_ns": 103000000,
+      "event_index": 11
+    },
+    {
+      "kind": "invoke",
+      "event_index": 12,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:3",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:3:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "read"
+      },
+      "controller_time_ns": 110000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 13,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:3:attempt:0",
+      "outcome": "ok",
+      "output": {
+        "type": "integer",
+        "value": 2
+      },
+      "controller_time_ns": 111000000,
+      "finalization": null
+    },
+    {
+      "kind": "invoke",
+      "event_index": 14,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:4",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:4:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "write",
+        "value": {
+          "type": "integer",
+          "value": 2
+        }
+      },
+      "controller_time_ns": 112000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 15,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:4:attempt:0",
+      "outcome": "ok",
+      "output": null,
+      "controller_time_ns": 113000000,
+      "finalization": null
+    },
+    {
+      "kind": "invoke",
+      "event_index": 16,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:5",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:5:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "read"
+      },
+      "controller_time_ns": 114000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 17,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:5:attempt:0",
+      "outcome": "ok",
+      "output": {
+        "type": "integer",
+        "value": 2
+      },
+      "controller_time_ns": 115000000,
+      "finalization": null
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "heal",
+      "controller_time_ns": 802000000,
+      "event_index": 18
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "recovery",
+      "controller_time_ns": 803000000,
+      "event_index": 19
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "stable-membership",
+      "controller_time_ns": 804000000,
+      "event_index": 20
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "stable-membership",
+      "controller_time_ns": 1004000000,
+      "event_index": 21
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "ready",
+      "controller_time_ns": 1005000000,
+      "event_index": 22
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "final-observation",
+      "controller_time_ns": 1006000000,
+      "event_index": 23
+    },
+    {
+      "kind": "invoke",
+      "event_index": 24,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:6",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:6:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "read"
+      },
+      "controller_time_ns": 1010000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 25,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:6:attempt:0",
+      "outcome": "ok",
+      "output": {
+        "type": "integer",
+        "value": 2
+      },
+      "controller_time_ns": 1011000000,
+      "finalization": null
+    },
+    {
+      "kind": "invoke",
+      "event_index": 26,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:7",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:7:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "read"
+      },
+      "controller_time_ns": 1012000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 27,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:7:attempt:0",
+      "outcome": "ok",
+      "output": {
+        "type": "integer",
+        "value": 2
+      },
+      "controller_time_ns": 1013000000,
+      "finalization": null
+    },
+    {
+      "kind": "invoke",
+      "event_index": 28,
+      "logical_operation_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:8",
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:8:attempt:0",
+      "retry_of_attempt": null,
+      "process": "client-0",
+      "object_key": "key",
+      "input": {
+        "function": "read"
+      },
+      "controller_time_ns": 1014000000,
+      "source_artifact": "blake3:224f5b74419543b6f15f981e57c0dc2b054e49582f96ea188115c132b31f71f1"
+    },
+    {
+      "kind": "complete",
+      "event_index": 29,
+      "attempt_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c:operation:8:attempt:0",
+      "outcome": "ok",
+      "output": {
+        "type": "integer",
+        "value": 2
+      },
+      "controller_time_ns": 1015000000,
+      "finalization": null
+    },
+    {
+      "kind": "lifecycle",
+      "phase": "teardown",
+      "controller_time_ns": 1100000000,
+      "event_index": 30
+    }
+  ]
+}

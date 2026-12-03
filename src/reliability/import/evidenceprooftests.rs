@@ -6,10 +6,31 @@ pub(crate) fn fixture(endpoint: &str) -> (super::ExpectedReadiness, super::Readi
     fixture_with(endpoint, |_| {})
 }
 
+/// The startup source binding the fixture's nodes run on.
+pub(crate) fn source_binding() -> String {
+    reference("source-binding")
+}
+
+/// The fixture as signed by nodes running on `source_binding_ref`.
+pub(crate) fn fixture_bound(
+    endpoint: &str,
+    source_binding_ref: &str,
+) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
+    signed(endpoint, source_binding_ref, |_| {})
+}
+
 /// The fixture with its probe state edited before the probe is signed, as a node holding another
 /// grant would sign it.
 pub(crate) fn fixture_with(
     endpoint: &str,
+    edit: impl FnOnce(&mut crate::live_reliability::authority::ProbeState),
+) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
+    signed(endpoint, &source_binding(), edit)
+}
+
+fn signed(
+    endpoint: &str,
+    source_binding_ref: &str,
     edit: impl FnOnce(&mut crate::live_reliability::authority::ProbeState),
 ) -> (super::ExpectedReadiness, super::ReadinessEvidence) {
     let key = iroh::SecretKey::from_bytes(&[91; 32]);
@@ -17,7 +38,7 @@ pub(crate) fn fixture_with(
         nonce: [13; 32],
         node_id: format!("node-{endpoint}"),
         endpoint: endpoint.into(),
-        source_binding_ref: reference("source-binding"),
+        source_binding_ref: source_binding_ref.into(),
         startup_ref: reference("startup"),
         health_ref: reference("health"),
     };

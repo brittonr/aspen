@@ -270,7 +270,7 @@ mod recovery;
 
 #[cfg(test)]
 #[path = "intake/fixture.rs"]
-mod fixture;
+pub(crate) mod fixture;
 
 #[cfg(test)]
 #[path = "intake/faults/fixturefaults.rs"]

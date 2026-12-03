@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "history_id": "blake3:d201daf0aa5c04c3ed32a6f1c07cffd248fe3577af30a1522166b52ccf26d1b5",
+  "checker_id": "chaoscontrol-semantic-checker.v1",
+  "model": "register",
+  "profile_id": "blake3:ca36d591bd1c4fc8bfde77d86767155e828eb9573b697338f3cf78bdc84c4b5c",
+  "bounds": {
+    "max_operations": 9,
+    "max_states": 100,
+    "max_branches": 100,
+    "max_depth": 9,
+    "max_memo_bytes": 4096,
+    "max_reductions": 10
+  },
+  "completeness": {
+    "invocations": 9,
+    "completions": 9,
+    "pending": 0,
+    "applied_faults": 1,
+    "observed_faults": 1
+  },
+  "verdict": "valid",
+  "witness": [],
+  "invalid": null,
+  "unknown": null,
+  "reference_status": "not_run"
+}

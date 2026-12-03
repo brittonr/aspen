@@ -30,10 +30,11 @@ pub(super) fn verify(path: std::path::PathBuf, root: std::path::PathBuf) -> molt
     Ok(())
 }
 
-/// Re-verifies every bundle beneath `root`, then checks that they are exactly the evidence the
-/// exported `policy` binds, each assembled for its environment and startup source binding. Prints
-/// the outcome; any finding is an error.
+/// Re-verifies every bundle beneath `root`, re-judging each run's retained content, then checks
+/// that they are exactly the evidence the exported `policy` binds, each assembled for its
+/// environment and startup source binding. Prints the outcome; any finding is an error.
 // r[impl molten.fabric_consistency.production_evidence_binding]
+// r[impl molten.fabric_consistency.production_evidence_content]
 pub(super) fn verify_policy_evidence(
     policy: std::path::PathBuf,
     bundles: Vec<std::path::PathBuf>,

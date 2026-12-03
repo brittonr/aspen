@@ -1,0 +1,88 @@
+{
+  "schema": "molten.live-cohort-membership-transcript.v1",
+  "run_id": "fixture-membership-probes",
+  "probes": [
+    {
+      "probe": {
+        "id": "non-member-grant",
+        "kind": "non-member-grant",
+        "host": "node-a",
+        "target": null,
+        "script": "molten reliability live-authority --probe non-member-grant",
+        "expect": "cohort has no such member"
+      },
+      "at_ns": 10,
+      "exit": 1,
+      "output": "error: invalid harness artifact: cohort has no such member\n",
+      "response": null
+    },
+    {
+      "probe": {
+        "id": "substituted-membership",
+        "kind": "substituted-membership",
+        "host": "node-a",
+        "target": null,
+        "script": "molten reliability live-authority --probe substituted-membership",
+        "expect": "live cohort names, keys or grant lifetime are not admitted"
+      },
+      "at_ns": 20,
+      "exit": 1,
+      "output": "error: invalid harness artifact: live cohort names, keys or grant lifetime are not admitted\n",
+      "response": null
+    },
+    {
+      "probe": {
+        "id": "foreign-teardown",
+        "kind": "foreign-teardown",
+        "host": "node-a",
+        "target": "node-b",
+        "script": null,
+        "expect": "teardown-outside-local-endpoint"
+      },
+      "at_ns": 30,
+      "exit": null,
+      "output": "",
+      "response": {
+        "schema": "onixos.live-client.v1",
+        "run_id": "molten-raft-cohort-cli-harness-lan",
+        "endpoint": "192.168.1.1:7500",
+        "operation_id": null,
+        "outcome": "fail",
+        "value": null,
+        "diagnostic": "teardown-outside-local-endpoint",
+        "pre_effect_denial": true
+      }
+    }
+  ],
+  "after": {
+    "at_ns": 40000000,
+    "units_active": true,
+    "agreed_term": 5,
+    "reads": [
+      {
+        "endpoint": "192.168.1.1:7500",
+        "outcome": "ok",
+        "value": {
+          "type": "integer",
+          "value": 1
+        }
+      },
+      {
+        "endpoint": "192.168.1.2:7500",
+        "outcome": "ok",
+        "value": {
+          "type": "integer",
+          "value": 1
+        }
+      },
+      {
+        "endpoint": "192.168.1.3:7500",
+        "outcome": "ok",
+        "value": {
+          "type": "integer",
+          "value": 1
+        }
+      }
+    ]
+  }
+}
