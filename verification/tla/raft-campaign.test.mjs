@@ -16,7 +16,7 @@ test("every run is a baseline, a mutant with a named Raft safety or stickiness i
   const invariants = new Set(["ElectionSafety", "LogMatching", "LeaderCompleteness", "StateMachineSafety",
     "ReadIndexLinearizable", "RejoinKeepsTerm"]);
   // A witness negates a property that must be reachable; TLC must violate it with a trace.
-  const witnesses = new Set(["FreshCohortNeverElects"]);
+  const witnesses = new Set(["FreshCohortNeverElects", "SnapshotOnlyReportNeverCounted"]);
   assert.ok(RUNS.some((run) => run.expected === null));
   assert.ok(RUNS.filter((run) => run.expected !== null && !run.witness).length >= 3);
   for (const run of RUNS) {

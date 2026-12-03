@@ -63,6 +63,15 @@ the received message) keep their set meaning; `TypeOK` checks the canonical
 form and the count, and a field outside its digit fails an `Assert`. A receipt
 walks the receiver's inbox (`InboxLast`), one entry per in-flight message.
 
+The encoding covers both modules: one type table in `AspenRaft.tla` holds the
+ten base types and the disk-loss model's recovery query `RQ` and report `RR`,
+which only `AspenRaftDiskLoss.tla` sends and receives. Its `NextDL` drops and
+receives through the same inbox walk, with `DropMessage(a, b, i)` and
+`ReceiveDL(c, a, b, keep)`. Two unused types change no base state: codes are
+still a bijective image of message sets (`AspenRaft.cfg` re-checked below).
+
+r[impl molten.consensus.raft_models_warpspec_cross_check]
+
 ## Checked invariants
 
 | Invariant | Statement |
@@ -272,9 +281,10 @@ what that incarnation committed and applied.
 
 | Phase | Model | Rust |
 | --- | --- | --- |
-| Floor | grants no vote or pre-vote, opens no pre-vote round, acknowledges nothing; `SendRecoveryQuery`, `HandleRecoveryReport` until every other voter reported | `diskloss::dispatch` (floor), `diskloss::fence::observe_report` |
-| Answers | every member, in every phase, answers a query with its term and whether its log is empty (`HandleRecoveryQuery`) | `diskloss::fence::answer`, `rejoin::report` |
-| Fresh admission | `CompleteFloor` with every report empty: a voter in its own term when the floor is 0, else at `max(floor, term) + 1` with no vote | `diskloss::fence::admit_fresh` |
+| Floor | grants no vote or pre-vote, opens no pre-vote round, acknowledges nothing; `SendRecoveryQuery`, `HandleRecoveryReport` until every other voter reported in the current round | `diskloss::dispatch` (floor), `diskloss::fence::observe_report` |
+| Round refs | each loss or restart of a rebuilding member starts a fresh round: every query from it and report to it still in flight turns stale (`Staled`), queries carry `mstale = FALSE`, reports echo the query's, and a stale report is observed only for its term | `begin_rebuild` (a ref unique to the process start), `rebuild.round_ref != round_ref` in `observe_report` |
+| Answers | every member, in every phase, answers a query with its term, whether it holds a log entry past its snapshot boundary (`mhasEntries`) and whether it holds a snapshot (`mhasSnapshot`) (`HandleRecoveryQuery`) | `diskloss::fence::answer`, `rejoin::report` |
+| Fresh admission | `CompleteFloor` when no counted report shows an entry or a snapshot: a voter in its own term when the floor is 0, else at `max(floor, term) + 1` with no vote | `diskloss::fence::admit_fresh`, `has_peer_entries` |
 | Fence | `CompleteFloor` otherwise: durable term `max(floor, term) + 1`, no vote | `diskloss::fence::lift_above_floor` |
 | Catch-up | ordinary `HandleAppendEntries`, `HandleInstallSnapshot`, `HandleReadProbe`; votes refused (`RefuseVote`), pre-votes refused (`RefusePreVote`) and pre-vote responses ignored (`IgnorePreVoteResponse`), neither observing a term; no `Timeout` | `diskloss::dispatch` (fenced), `diskloss::refuse_vote`, `poll::can_vote_in` |
 | Admission | `Admit` once an entry of a term at or above the fence is committed | `diskloss::admit_if_caught_up`, `is_rebuild_caught_up` |
@@ -288,16 +298,26 @@ applies within the declared failure model, which the ghost `outOfModel` tracks:
 a loss that strikes while another member is not yet a voter (two members
 lacking settled state) is outside it, and only the safety invariants are
 checked after it. `FreshCohortNeverElects` is a reachability witness that TLC
-must violate: a cohort whose members all start empty elects a leader. The leader
-detection backstop (`RebuildRequired`) is not modeled.
+must violate: a cohort whose members all start empty elects a leader.
+`SnapshotOnlyReportNeverCounted` is another, tracked only with
+`WitnessSnapshotOnly`: a peer whose log is compacted into its snapshot
+(`Len(log) = snapIdx > 0`; the model keeps compacted entries in `log` as
+`1..snapIdx`) answers a floor member's current-round query, and the member
+counts the report as not empty. The leader detection backstop
+(`RebuildRequired`) is not modeled.
+
+r[impl molten.consensus.disk_loss_model_report_fidelity]
 
 | Config | Bounds | Expected | In the campaign |
 | --- | --- | --- | --- |
-| `AspenRaftDiskLoss.cfg` | 3 voters starting empty, 3 terms, log length 2, 1 in flight, restarts, one disk loss of any member | pass (exhaustive) | yes |
-| `AspenRaftDiskLossFreshCohort.cfg` | as above, no disk loss | `FreshCohortNeverElects` violated (witness) | yes |
-| `AspenRaftDiskLossNaiveRestart.cfg` | 3 voters from settled voters; an empty member starts as a voter | `ElectionSafety` violated | yes |
-| `AspenRaftDiskLossVoteBeforeCatchUp.cfg` | 3 voters from settled voters; admitted at the fence | `LeaderCompleteness` violated | yes |
-| `AspenRaftDiskLossFive.cfg` | 5 voters from settled voters, 2 terms, log length 1, 1 in flight, no restarts, one disk loss of `s1`, symmetry over the other four | exhaustive pass not reached | no |
+| `AspenRaftDiskLoss.cfg` | 3 voters starting empty, 3 terms, log length 1, 1 in flight, restarts, one disk loss of any member | pass (exhaustive) | yes |
+| `AspenRaftDiskLossFull.cfg` | as above at log length 2 | pass (exhaustive) | no: TLC on the Spark and warpspec |
+| `AspenRaftDiskLossFourTerms.cfg` | as `AspenRaftDiskLossFull.cfg` with 4 terms | exhaustive pass not yet recorded (warpspec run pending) | no: warpspec only |
+| `AspenRaftDiskLossFreshCohort.cfg` | 3 voters starting empty, 3 terms, log length 2, restarts, no disk loss | `FreshCohortNeverElects` violated (witness) | yes |
+| `AspenRaftDiskLossSnapshotOnlyReport.cfg` | 3 voters from settled voters, 2 terms, log length 1, no restarts, one disk loss of any member | `SnapshotOnlyReportNeverCounted` violated (witness) | yes |
+| `AspenRaftDiskLossNaiveRestart.cfg` | 3 voters from settled voters, 3 terms, log length 2, restarts; an empty member starts as a voter | `ElectionSafety` violated | yes |
+| `AspenRaftDiskLossVoteBeforeCatchUp.cfg` | as above; admitted at the fence | `LeaderCompleteness` violated | yes |
+| `AspenRaftDiskLossFive.cfg` | 5 voters from settled voters, 2 terms, log length 1, 1 in flight, no restarts, one disk loss of `s1`, symmetry over the other four | exhaustive pass not yet recorded (warpspec run pending) | no: warpspec only |
 | `AspenRaftDiskLossFiveMajorityFloor.cfg` | as above; floor from `N - Q + 1 = 3` reports | `ElectionSafety` violated | no |
 | `AspenRaftDiskLossPreVote.cfg` | pre-vote on: 3 voters starting empty, 3 terms, log length 1, 1 in flight, restarts, one disk loss of any member | pass (exhaustive) | yes |
 | `AspenRaftDiskLossPreVoteFreshCohort.cfg` | as above, no disk loss | `FreshCohortNeverElects` violated (witness) | yes |
@@ -310,6 +330,26 @@ one-worker search reaches the loss quickly; the baseline covers empty starts.
 The majority-floor mutant is why the floor needs every other voter: a
 candidate outside three reporters can hold the lost incarnation's vote while
 the reporters are below its term.
+
+**What the campaign bound reaches.** The campaign's baseline,
+`AspenRaftDiskLoss.cfg`, keeps three terms and runs at log length 1, so that
+it fits the 40-minute run limit with the slot encoding and the fidelity states
+(below). At that bound TLC still reaches every member's floor, both floor
+outcomes (fresh admission and the fence), refused votes and stale reports after
+a restart or a loss, admission after a fence, and deadlock freedom
+(`RebuildCanFinish`). It does not reach a fenced member catching up over an
+entry committed before the loss: that needs the earlier entry and a fence-term
+entry above it, so two indices. Two scratch action properties, not part of the
+model, checked this: "no fenced member is ever admitted" is violated at log
+length 1 (a 44-state trace in which the fence-term leader's no-op at index 1
+admits the member), and "no fenced member is admitted after an entry of a term
+below its fence was committed" holds on the whole log-1 graph (30,613,555
+states generated) and is violated at log length 2. That catch-up, with every
+safety invariant across it, is checked exhaustively only by
+`AspenRaftDiskLossFull.cfg` (three terms, log length 2) and
+`AspenRaftDiskLossFourTerms.cfg`, recorded below; in the campaign, the
+`vote-before-catch-up` mutant (log length 2) still shows that admission must
+wait for it.
 
 **Five voters.** What is model-checked for five voters is only the
 majority-floor counterexample: with the floor taken from three of four peers,
@@ -457,9 +497,68 @@ invariant holds at those bounds.
 
 GPU mode works on the GB10 (the smoke run above), but compiling these models'
 kernels to PTX is the bottleneck: cuda-oxide compiles the generated code twice
-(the `expand` and `expand_inline` kernels) in one rustc process, which had not
-finished after an hour for the 8.8 MB model or after 25 minutes for the 5 MB
-ones. The results here are CPU results.
+(the `expand` and `expand_inline` kernels) in one rustc process. The kernel
+builds for `AspenRaftReordering.cfg` and `AspenRaftPreVoteRejoin.cfg` (5 MB)
+had not finished after 2 h 15 min, nor the one for
+`AspenRaftPreVoteRejoinFiveFull.cfg` (8.8 MB) after 2 h 52 min, and were
+stopped on 2026-12-03. The results here are CPU results.
+
+### The disk-loss model
+
+`AspenRaftDiskLoss.tla` generates 4.6 to 5.2 MB of Rust for three voters and
+10.3 MB for five; it runs as
+
+```sh
+warpspec check --cpu --json --threads 4 --slots 2^28 --no-trace AspenRaftDiskLoss.tla AspenRaftDiskLossFull.cfg
+```
+
+**Encoding equality.** Observed on 2026-12-03 on the Spark, TLC 2.19, the
+model before the slot encoding (`AspenRaft.tla` and `AspenRaftDiskLoss.tla` of
+`50ef82c6e`) against after it (before the fidelity changes), at the bounds then
+committed (the baseline at log length 2, today's `AspenRaftDiskLossFull.cfg`
+without the fidelity changes). Before and after agree exactly:
+
+| Config | Workers | Generated | Distinct | Verdict |
+| --- | --- | --- | --- | --- |
+| `AspenRaftDiskLossFreshCohort.cfg` | 1 | 14,352 | 3,349 | `FreshCohortNeverElects`, depth 19, 19-state trace |
+| `AspenRaftDiskLossNaiveRestart.cfg` | 1 | 30,244 | 5,438 | `ElectionSafety`, depth 10, 10-state trace |
+| `AspenRaftDiskLossVoteBeforeCatchUp.cfg` | 1 | 9,544,497 | 1,408,718 | `LeaderCompleteness`, depth 21, 21-state trace |
+| `AspenRaftDiskLossPreVoteFreshCohort.cfg` | 1 | 2,135 | 349 | `FreshCohortNeverElects`, depth 22, 22-state trace |
+| `AspenRaftDiskLoss.cfg` (log length 2) | 8 | 345,395,233 | 43,435,073 | pass, empty queue (before 64 min, after 106 min on a loaded Spark) |
+
+`AspenRaft.cfg` on the merged tree, one worker: 13,434,718 generated,
+1,384,693 distinct, depth 39, pass, as before the encoding.
+
+**Final model, TLC and warpspec.** With the round refs and snapshot-aware
+reports, TLC (Spark) and warpspec CPU agree exactly:
+
+| Config | TLC workers | Generated | Distinct | Verdict (TLC = warpspec) |
+| --- | --- | --- | --- | --- |
+| `AspenRaftDiskLoss.cfg` (campaign, log length 1) | 8 | 30,613,555 | 4,046,659 | pass, depth 74 (TLC 534 s on a loaded Spark; warpspec 112 s, 4 threads) |
+| `AspenRaftDiskLossFreshCohort.cfg` | 1 | 17,103 | 4,022 | `FreshCohortNeverElects`, 19-state trace |
+| `AspenRaftDiskLossSnapshotOnlyReport.cfg` | 1 | 15,275 | 4,597 | `SnapshotOnlyReportNeverCounted`, 13-state trace |
+| `AspenRaftDiskLossNaiveRestart.cfg` | 1 | 30,244 | 5,438 | `ElectionSafety`, 10-state trace |
+| `AspenRaftDiskLossVoteBeforeCatchUp.cfg` | 1 | 10,090,417 | 1,514,503 | `LeaderCompleteness`, depth 21, 21-state trace |
+| `AspenRaftDiskLossPreVoteFreshCohort.cfg` | 1 | 2,615 | 429 | `FreshCohortNeverElects`, 22-state trace |
+
+warpspec on `AspenRaftDiskLossFull.cfg` (three terms, log length 2): pass,
+382,248,796 generated, 48,907,344 distinct, depth 92, in 169 s of search on 4
+threads (43,435,073 distinct before the fidelity changes), run on the final
+model before `ReceiveDL`'s tests were reordered (the same handler for every
+message). The base configurations re-run on the final `AspenRaft.tla` match
+the table above wherever they finished. TLC on `AspenRaftDiskLossPreVote.cfg`
+(final model, 8 workers): pass, 76,142,755 generated, 8,254,665 distinct,
+depth 85, 1,256 s (7,670,774 distinct before the fidelity changes); its
+warpspec run had not finished.
+
+**Still running on 2026-12-03 at this writing, not yet evidence:** TLC on
+`AspenRaftDiskLossFiveMajorityFloor.cfg` (one worker; final model, and before
+and after the encoding), the "after" equality run of
+`AspenRaftDiskLossPreVote.cfg`; warpspec on `AspenRaftDiskLossFive.cfg`,
+`AspenRaftDiskLossFourTerms.cfg`, `AspenRaftDiskLossFull.cfg` (final file),
+`AspenRaftDiskLossPreVote.cfg`, `AspenRaftDiskLossFiveMajorityFloor.cfg`,
+`AspenRaftPreVoteRejoinFiveFull.cfg` and the remaining five-voter base
+configurations.
 
 Non-claim: warpspec is a second, younger checker cross-validated on these
 configurations by exact agreement with TLC; its passing result on

@@ -122,13 +122,19 @@ Prefix(seq, n) == SubSeq(seq, 1, n)
 \* and permuting Server permutes it as it permutes the set (SYMMETRY reduces
 \* exactly as before). A model checker that compiles the spec to code
 \* (warpspec) then handles a receipt per inbox entry (see Next) rather than
-\* per possible message, and an update rewrites one row and the count.
+\* per possible message, and an update rewrites one row and the count. The
+\* encoding covers AspenRaftDiskLoss.tla too; TLC shows it leaves each model's
+\* state space unchanged (docs/raft-tla.md).
+\* r[impl molten.consensus.raft_models_warpspec_cross_check]
 
 Slots == 1..MaxInFlight
 NoMessage == 0
 EmptyNetwork == [count |-> 0, slot |-> [a \in Server |-> [b \in Server |-> [i \in Slots |-> NoMessage]]]]
 
-MessageTypes == <<"PV", "PVR", "RV", "RVR", "AE", "AER", "IS", "ISR", "RP", "RA">>
+\* RQ and RR, the rebuild's recovery query and report, are sent and received
+\* only by AspenRaftDiskLoss.tla; their codes live here so that one table
+\* covers both modules.
+MessageTypes == <<"PV", "PVR", "RV", "RVR", "AE", "AER", "IS", "ISR", "RP", "RA", "RQ", "RR">>
 NumTypes == Len(MessageTypes)
 TypeIndex(t) == CHOOSE k \in 1..NumTypes : MessageTypes[k] = t
 
@@ -146,7 +152,9 @@ PayloadRadix ==
                   TermRadix * SnapshotRadix,                                  \* IS
                   TermRadix * IndexRadix * 2,                                 \* ISR
                   TermRadix * ReadRadix * IndexRadix,                         \* RP
-                  TermRadix * ReadRadix}                                      \* RA
+                  TermRadix * ReadRadix,                                      \* RA
+                  TermRadix * 2,                                              \* RQ
+                  TermRadix * 2 * 2 * 2}                                      \* RR
     IN CHOOSE n \in sizes : \A k \in sizes : k <= n
 MaxCode == NumTypes * PayloadRadix
 
@@ -172,7 +180,7 @@ TermsFit(seq, maxLen) == Len(seq) <= maxLen /\ \A k \in 1..Len(seq) : seq[k] \in
 Encodable(m) ==
     /\ InRadix(m.mterm, TermRadix)
     /\ CASE m.mtype \in {"PV", "RV"} -> InRadix(m.mlastIndex, IndexRadix) /\ InRadix(m.mlastTerm, TermRadix)
-         [] m.mtype \in {"PVR", "RVR"} -> TRUE
+         [] m.mtype \in {"PVR", "RVR", "RQ", "RR"} -> TRUE
          [] m.mtype = "AE" -> /\ InRadix(m.mprevIndex, IndexRadix) /\ InRadix(m.mprevTerm, TermRadix)
                               /\ TermsFit(m.mentries, MaxMessageEntries) /\ InRadix(m.mcommit, IndexRadix)
          [] m.mtype = "AER" -> /\ InRadix(m.mprevIndex, IndexRadix) /\ InRadix(m.mmatchIndex, IndexRadix)
@@ -197,6 +205,9 @@ Encode(m) ==
             [] m.mtype = "ISR" -> m.mterm + TermRadix * (m.msnapIndex + IndexRadix * Bit(m.maccepted))
             [] m.mtype = "RP" -> m.mterm + TermRadix * (m.mread + ReadRadix * m.mrequired)
             [] m.mtype = "RA" -> m.mterm + TermRadix * m.mread
+            [] m.mtype = "RQ" -> m.mterm + TermRadix * Bit(m.mstale)
+            [] m.mtype = "RR" ->
+                 m.mterm + TermRadix * (Bit(m.mstale) + 2 * (Bit(m.mhasEntries) + 2 * Bit(m.mhasSnapshot)))
     IN TypeIndex(m.mtype) + NumTypes * payload
 
 \* Whether code c is a message of type t (an integer test, cheap for warpspec).
@@ -240,6 +251,14 @@ DecodeReadProbe(c, a, b) ==
 DecodeReadAck(c, a, b) ==
     [mtype |-> "RA", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
      mread |-> Digit(c, TermRadix, ReadRadix)]
+DecodeRecoveryQuery(c, a, b) ==
+    [mtype |-> "RQ", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     mstale |-> Digit(c, TermRadix, 2) = 1]
+DecodeRecoveryReport(c, a, b) ==
+    [mtype |-> "RR", mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b,
+     mstale |-> Digit(c, TermRadix, 2) = 1,
+     mhasEntries |-> Digit(c, TermRadix * 2, 2) = 1,
+     mhasSnapshot |-> Digit(c, TermRadix * 4, 2) = 1]
 
 \* A row with code c inserted at its place (the row has a free slot), or removed.
 InsertCode(row, c) ==
@@ -478,8 +497,9 @@ CreateSnapshot(s) ==
     /\ UNCHANGED <<serverVars, log, commitIndex, messages, readSeq, ghostVars>>
 
 \* Process restart: durable hard state, log, snapshot and commit survive
-\* (durable replay); every volatile field resets.
-Restart(s) ==
+\* (durable replay); every volatile field resets. RestartLocal leaves the
+\* network to the caller (AspenRaftDiskLoss.tla marks a rebuild's round stale).
+RestartLocal(s) ==
     /\ ~Quiet(s)
     /\ role' = [role EXCEPT ![s] = Follower]
     /\ votesGranted' = [votesGranted EXCEPT ![s] = {}]
@@ -488,7 +508,8 @@ Restart(s) ==
     /\ pendingRead' = [pendingRead EXCEPT ![s] = NoRead]
     /\ preVotes' = [preVotes EXCEPT ![s] = {}]
     /\ contact' = [contact EXCEPT ![s] = Nil]
-    /\ UNCHANGED <<currentTerm, votedFor, logVars, messages, readSeq, ghostVars>>
+    /\ UNCHANGED <<currentTerm, votedFor, logVars, readSeq, ghostVars>>
+Restart(s) == RestartLocal(s) /\ UNCHANGED messages
 
 \* Lose the message in slot i from a to b.
 DropMessage(a, b, i) ==
@@ -784,7 +805,8 @@ HandlePreVoteResponse(s, m, keep) ==
 \* Receipt by b of the message from a with code c. Pre-vote messages exist
 \* only with PreVote and read probes and acknowledgements only with MaxReads
 \* > 0 (PreVoteOffIsInert checks the first), so those arms are FALSE
-\* otherwise, which disables nothing and lets warpspec drop their code.
+\* otherwise, which disables nothing and lets warpspec drop their code. RQ and
+\* RR exist only in AspenRaftDiskLoss.tla, whose ReceiveDL handles them itself.
 Receive(c, a, b, keep) ==
     CASE IsType(c, "PV")  -> PreVote /\ HandlePreVote(b, DecodeVoteRequest("PV", c, a, b), keep)
       [] IsType(c, "PVR") -> PreVote /\ HandlePreVoteResponse(b, DecodeVoteResponse("PVR", c, a, b), keep)
