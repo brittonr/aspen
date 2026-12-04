@@ -12,7 +12,7 @@
 ## Phase 3: warpspec
 
 - [ ] [serial] warpspec CPU driver (pinned `8d28b08210cfbe3cef951aea79bd06a4b34c505b`) on every configuration TLC finishes, base and disk loss, with exact agreement on distinct states and one-worker depth, and the same invariant and trace length for mutants and witnesses. r[molten.consensus.raft_models_warpspec_cross_check]
-- [ ] [serial] warpspec on `AspenRaftDiskLossFive.cfg`, `AspenRaftDiskLossFourTerms.cfg` (new), `AspenRaftDiskLossFull.cfg` and `AspenRaftPreVoteRejoinFiveFull.cfg`, memory bounded by `--slots`; the five-voter majority-floor mutant violates `ElectionSafety`. r[molten.consensus.raft_models_warpspec_cross_check]
+- [x] [serial] warpspec on `AspenRaftDiskLossFive.cfg`, `AspenRaftDiskLossFourTerms.cfg` (new), `AspenRaftDiskLossFull.cfg` and `AspenRaftPreVoteRejoinFiveFull.cfg`, memory bounded by `--slots`; the five-voter majority-floor mutant violates `ElectionSafety`. r[molten.consensus.raft_models_warpspec_cross_check]
 
 ## Phase 4: Campaign and docs
 
@@ -29,4 +29,4 @@
 - Final model, TLC = warpspec CPU: campaign baseline (log length 1) 30,613,555 / 4,046,659, depth 74; FreshCohort 4,022, SnapshotOnlyReport 4,597 (13-state trace), NaiveRestart 5,438, VoteBeforeCatchUp 1,514,503 (21), PreVoteFreshCohort 429 (22). warpspec log-2 run 48,907,344 distinct, depth 92. Base configurations re-run by warpspec on the final `AspenRaft.tla` match the spike's TLC counts wherever finished.
 - Coverage probes (scratch action properties): admission after a fence is reachable at log length 1; catch-up over a pre-loss commit is not (holds on the whole graph) and is reachable at log length 2.
 - `node --test verification/tla/raft-campaign.test.mjs`: 3 passed. `anix build -L .#checks.x86_64-linux.production-raft-model` (aspen1, `AREMOTE_TIMEOUT=12000 ANIX_MAX_JOBS=1 ANIX_CORES=16`): built, exit 0, in 1,966 s for the whole check, so every campaign run fit its 40-minute limit.
-- Not finished at handoff: warpspec on the five-voter disk-loss baseline, the four-term run, `AspenRaftDiskLossFull.cfg` (final file), the disk-loss pre-vote baseline, the majority-floor mutant and `AspenRaftPreVoteRejoinFiveFull.cfg`.
+- Final Spark CPU results are recorded in `docs/raft-tla.md`: all four larger configurations passed, and the five-voter majority-floor mutant violated `ElectionSafety` in a 26-state trace in both checkers. Final pre-vote baseline counts match exactly; the pre-vote and majority-floor TLC counts also match before and after encoding, prior to the fidelity changes. The larger CPU passes are not TLC results.

@@ -525,6 +525,8 @@ without the fidelity changes). Before and after agree exactly:
 | `AspenRaftDiskLossVoteBeforeCatchUp.cfg` | 1 | 9,544,497 | 1,408,718 | `LeaderCompleteness`, depth 21, 21-state trace |
 | `AspenRaftDiskLossPreVoteFreshCohort.cfg` | 1 | 2,135 | 349 | `FreshCohortNeverElects`, depth 22, 22-state trace |
 | `AspenRaftDiskLoss.cfg` (log length 2) | 8 | 345,395,233 | 43,435,073 | pass, empty queue (before 64 min, after 106 min on a loaded Spark) |
+| `AspenRaftDiskLossPreVote.cfg` | 8 | 71,864,162 | 7,670,774 | pass, depth 84 |
+| `AspenRaftDiskLossFiveMajorityFloor.cfg` | 1 | 33,380,703 | 6,730,189 | `ElectionSafety`, depth 26, 26-state trace |
 
 `AspenRaft.cfg` on the merged tree, one worker: 13,434,718 generated,
 1,384,693 distinct, depth 39, pass, as before the encoding.
@@ -541,24 +543,20 @@ reports, TLC (Spark) and warpspec CPU agree exactly:
 | `AspenRaftDiskLossVoteBeforeCatchUp.cfg` | 1 | 10,090,417 | 1,514,503 | `LeaderCompleteness`, depth 21, 21-state trace |
 | `AspenRaftDiskLossPreVoteFreshCohort.cfg` | 1 | 2,615 | 429 | `FreshCohortNeverElects`, 22-state trace |
 
-warpspec on `AspenRaftDiskLossFull.cfg` (three terms, log length 2): pass,
-382,248,796 generated, 48,907,344 distinct, depth 92, in 169 s of search on 4
-threads (43,435,073 distinct before the fidelity changes), run on the final
-model before `ReceiveDL`'s tests were reordered (the same handler for every
-message). The base configurations re-run on the final `AspenRaft.tla` match
-the table above wherever they finished. TLC on `AspenRaftDiskLossPreVote.cfg`
-(final model, 8 workers): pass, 76,142,755 generated, 8,254,665 distinct,
-depth 85, 1,256 s (7,670,774 distinct before the fidelity changes); its
-warpspec run had not finished.
+On the final model, TLC and warpspec both passed `AspenRaftDiskLossPreVote.cfg`
+with 76,142,755 generated states, 8,254,665 distinct states and depth 85.
+The five-voter majority-floor mutant violated `ElectionSafety` in both tools
+with a 26-state trace. Final-model TLC generated 33,441,840 states, of which
+6,753,014 were distinct; the warpspec result did not report counts for that violation.
 
-**Still running on 2026-12-03 at this writing, not yet evidence:** TLC on
-`AspenRaftDiskLossFiveMajorityFloor.cfg` (one worker; final model, and before
-and after the encoding), the "after" equality run of
-`AspenRaftDiskLossPreVote.cfg`; warpspec on `AspenRaftDiskLossFive.cfg`,
-`AspenRaftDiskLossFourTerms.cfg`, `AspenRaftDiskLossFull.cfg` (final file),
-`AspenRaftDiskLossPreVote.cfg`, `AspenRaftDiskLossFiveMajorityFloor.cfg`,
-`AspenRaftPreVoteRejoinFiveFull.cfg` and the remaining five-voter base
-configurations.
+| Larger configuration | Warpspec CPU verdict | Generated | Distinct | Depth |
+| --- | --- | ---: | ---: | ---: |
+| `AspenRaftDiskLossFull.cfg` | Pass | 382,248,796 | 48,907,344 | 92 |
+| `AspenRaftDiskLossFive.cfg` | Pass | 1,488,345,568 | 262,756,717 | 70 |
+| `AspenRaftDiskLossFourTerms.cfg` | Pass | 2,277,417,255 | 274,294,119 | 100 |
+| `AspenRaftPreVoteRejoinFiveFull.cfg` | Pass | 891,851,922 | 73,586,529 | 35 |
+
+These four results are from warpspec CPU, not TLC campaign passes.
 
 Non-claim: warpspec is a second, younger checker cross-validated on these
 configurations by exact agreement with TLC; its passing result on
