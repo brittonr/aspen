@@ -11,5 +11,6 @@
   "exit": {},
   "issues": [],
   "effects_ref": "blake3:17c8050f800ea6f5a2838c6d42dcbc4b013c689a0b0a3bebd4529dd9c9dcfb5e",
+  "selection_ref": "blake3:f66b55510ffb9af531012c41e32c44f359e1acc68185b08c06d76cb5cc55523e",
   "source_binding_ref": "blake3:e37d3568a0dd27fe1be8f7e48da9f5439fc6f30b4df1c21499d686eae04621b4"
 }

@@ -99,6 +99,8 @@ fn a_valid_run_of_a_kind_its_class_does_not_admit_is_refused() {
     assert_eq!(judged("placement-and-membership", &site, replay), Err(Issue::RunKind));
     let soak = transcript(super::contentfixtures::soak);
     assert_eq!(judged("operator-recovery", &site, soak), Err(Issue::RunKind));
+    let no_fault = super::contentfixtures::workload(Scenario::no_fault(), "run-a", &site);
+    assert_eq!(judged("separate-durable-namespaces", &site, no_fault), Err(Issue::RunKind));
 }
 
 // r[verify molten.fabric_consistency.production_evidence_content]
@@ -242,12 +244,17 @@ fn a_soak_is_rejudged_against_its_declared_bounds() {
     assert_eq!(judged("bounded-resources", &site, single), Err(Issue::Soak));
 }
 
-/// `tests/fixtures/production-evidence` holds exactly the generated runs, byte for byte. With
-/// `MOLTEN_BLESS_PRODUCTION_EVIDENCE=1` the test writes them instead.
+/// `tests/fixtures/production-evidence` holds exactly the generated runs and the cohort's
+/// declaration, byte for byte. With `MOLTEN_BLESS_PRODUCTION_EVIDENCE=1` the test writes them.
 #[test]
 fn committed_cli_fixtures_are_the_generated_runs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(super::contentfixtures::COMMITTED);
     let is_blessing = std::env::var_os("MOLTEN_BLESS_PRODUCTION_EVIDENCE").is_some();
+    let (name, declaration) = super::contentselections::committed_declaration();
+    if is_blessing {
+        write_run(&root, &Files::from([(name.to_owned(), declaration.clone())]));
+    }
+    assert_eq!(std::fs::read(root.join(name)).expect("committed declaration"), declaration);
     for (run_id, files) in super::contentfixtures::committed() {
         let run = root.join(run_id);
         if is_blessing {

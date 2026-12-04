@@ -17,6 +17,12 @@
 # The R7 amendment (`add-live-disk-loss-campaign`) moves the loss of one member's Raft state into
 # the model: that member rebuilds on its own (`recover-single-member-disk-loss`). Two or more
 # members losing their state at once stays out of model.
+#
+# The R7 key amendment (`verify-production-evidence-content`, 2026-12-02) records the deployed
+# cohort's public keys, the independent source evidence verification authenticates against: each
+# member's readiness probe key (onix-core `vars/per-machine/<guest>/molten-cohort-node/
+# probe.entry.json`) and the controller's client key (`vars/per-machine/britton-desktop/
+# molten-cohort-client/client.entry.json`).
 let Declaration = import "../declaration.ncl" in
 let Guest = {
   hypervisor = "cloud-hypervisor",
@@ -43,6 +49,7 @@ in
       physical_interface = "enp13s0",
       hardware = "guest on Ryzen 9 9950X3D workstation; virtio-blk image on ext4 NVMe",
       co_tenancy = ["operator-workstation", "underclass-gateway", "campaign-controller", "agent-swarm"],
+      probe_public_key = "70826b97c6458d92f81b99128ff7f2415b1368f12903843df25c65bd9ee1b510",
     }
     & Guest,
     {
@@ -55,6 +62,7 @@ in
       physical_interface = "enp191s0",
       hardware = "guest on Ryzen AI MAX+ 395; virtio-blk image on ext4 NVMe",
       co_tenancy = ["buildbot", "radicle-ci", "swarm-news", "agent-swarm"],
+      probe_public_key = "59a9de212c6026170b7ad87662a8159c40d1b7da7ffde89f761ba857b56f272d",
     }
     & Guest,
     {
@@ -67,6 +75,7 @@ in
       physical_interface = "eth0",
       hardware = "guest on Ryzen AI MAX+ 395 laptop; virtio-blk image on ZFS zroot, sync=standard; wired USB ethernet only",
       co_tenancy = ["interactive-agent", "laptop", "agent-swarm"],
+      probe_public_key = "83388bbd31f543ed220002cb2b32cc70105e6ee18b3f77f3bf2bf07ea79fa65f",
     }
     & Guest,
   ],
@@ -78,6 +87,7 @@ in
     membership = "static-voters",
     controller = "britton-desktop",
     controller_access = "operator account on the britton-desktop host holding RAM-only copies of the client key and the coordination operator key for the campaign; keeps public TCP to every guest during subnet partitions",
+    controller_client_public_key = "f6f8ac90497be0a4ad7e354f5560bd8c7838ff3f6c5ebc0d708b20e3245cf825",
     excluded_links = ["wan", "tailnet", "usb4", "aspen1-thunderbolt-10.10.10.0/24", "aspen3-wlan0", "vm-bridges-to-other-guests"],
   },
   rtt_bound = {

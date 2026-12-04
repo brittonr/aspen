@@ -360,16 +360,21 @@ Other scenarios retain transcripts that the driver admits only when every check 
 - `operator-recovery`: cold restart, grant renewal, rollback and roll-forward;
 - `resource-soak`: 1 Hz `systemctl show` samples judged against finite unit limits.
 
+Every run also retains its admitted selection as `selection.json`, whose digest its summary names as `selection_ref`.
+
 The `snapshot_catch_up` workload in [`campaign.ncl`](../config/live-reliability/campaign.ncl) carries more fault-phase
 writes than the 2048-entry snapshot threshold; the cohort's `snapshot_catch_up` selection pairs it with the catch-up
 restart, which is refused over any plan with fewer. `--dry-run` drives an in-memory guest cohort and contacts no host;
 its summary says `mode = "dry-run"` and classifies the run `dry-run-complete` or `dry-run-incomplete`, never a
 `bounded-live-*` class. `molten reliability evidence-bundle` assembles a
 `molten.production-evidence-bundle.v1`, whose `evidence.<class>` ref is the BLAKE3 of the canonical bundle. It refuses
-dry-run summaries, and it re-judges every run from its retained files: a workload run's `live-reliability/` tree and
-`import-inputs/` re-run intake and import to `bounded-valid`, a replay, membership-probe or runbook transcript re-runs
-its validator, and a soak's samples are re-evaluated against its declared bounds. A run must be of a kind its class
-admits (`campaign::classes`); a summary alone is refused. No campaign or bundle grants production admission.
+dry-run summaries, and it re-judges every run from its retained files against the environment declaration's keys:
+the run's scenario comes from the `selection.json` its summary binds by digest, a workload run's `live-reliability/`
+tree and `import-inputs/` re-run intake and import to `bounded-valid` with readiness verified under the declared probe
+keys, a replay's requests verify under the declared client key, a replay, membership-probe or runbook transcript
+re-runs its validator against its selection, and a soak's samples are re-evaluated against its selected bounds. A run
+must be of a kind its class admits (`campaign::classes`); a summary alone is refused. No campaign or bundle grants
+production admission.
 
 ## Non-claims
 

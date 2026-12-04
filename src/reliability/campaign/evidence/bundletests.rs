@@ -33,7 +33,8 @@ fn assemble(input: &super::bundle::Input, files: &Files) -> Result<super::bundle
 }
 
 fn verify(bundle: &super::bundle::Digested, files: &Files) -> Result<String, Issue> {
-    super::bundle::verify(bundle, &mut |path: &str| files.get(path).cloned().ok_or(Issue::Read))
+    let declaration = super::contentselections::declaration(&bundle.environment);
+    super::bundle::verify(bundle, &declaration, &mut |path: &str| files.get(path).cloned().ok_or(Issue::Read))
 }
 
 fn outcome(edit: impl FnOnce(&mut super::bundle::Input, &mut Files)) -> Result<super::bundle::Assembled, Issue> {
@@ -204,12 +205,21 @@ fn issue_names_are_stable_and_distinct() {
         Issue::Read,
         Issue::RunKind,
         Issue::NoSummary,
+        Issue::Declaration,
+        Issue::Selection,
+        Issue::Cohort,
+        Issue::ScenarioConflict,
+        Issue::Readiness,
+        Issue::RequestSignature,
+        Issue::JudgedBytes,
     ];
     let names: std::collections::BTreeSet<&str> = issues.iter().map(|issue| issue.as_str()).collect();
     assert_eq!(names.len(), issues.len());
     assert_eq!(Issue::SummaryAdmission.to_string(), "summary-admission");
     assert_eq!(Issue::RunKind.to_string(), "run-kind-inadmissible");
     assert_eq!(Issue::RunContent.to_string(), "run-content-missing");
+    assert_eq!(Issue::ScenarioConflict.to_string(), "run-scenario-conflict");
+    assert_eq!(Issue::RequestSignature.to_string(), "run-request-signature");
 }
 
 #[path = "bundlelimittests.rs"]

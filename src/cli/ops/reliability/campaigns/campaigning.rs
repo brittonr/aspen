@@ -21,6 +21,12 @@ pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
     let config: molten::live_reliability::campaign::config::Selection = super::read(&paths.config)?;
     let admitted = molten::live_reliability::campaign::config::admit(config)?;
     let out = prepare(&paths.out)?;
+    // The admitted selection, which the summary binds by digest: what an evidence bundle derives
+    // the run's scenario, cohort and plan from.
+    let selection = serde_json::to_vec_pretty(&admitted.config)
+        .map_err(|error| molten::error::Failure::invalid_harness(error.to_string()))?;
+    std::fs::write(out.join(molten::live_reliability::campaign::content::SELECTION_FILE), &selection)
+        .map_err(molten::error::Failure::from)?;
     let inputs = out.join("import-inputs");
     super::write(&inputs.join("checker.json"), &admitted.config.checker)?;
     super::write(&inputs.join("identities.json"), &admitted.config.identities)?;
@@ -49,7 +55,7 @@ pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
         scenario(&molten::live_reliability::campaign::effects::Session::new(&admitted, ports), &out, false)?
     };
     std::fs::write(out.join("effects.jsonl"), &effects).map_err(molten::error::Failure::from)?;
-    let summary = summary(&admitted.config, paths.dry_run, &finished, &effects);
+    let summary = summary(&admitted.config, paths.dry_run, &finished, (&effects, &selection));
     super::write(&out.join("summary.json"), &summary)?;
     println!(
         "{}",
@@ -69,7 +75,7 @@ fn summary(
     config: &molten::live_reliability::campaign::config::Selection,
     dry_run: bool,
     finished: &Finished,
-    effects: &[u8],
+    (effects, selection): (&[u8], &[u8]),
 ) -> serde_json::Value {
     let scenario = serde_json::to_value(&config.scenario)
         .ok()
@@ -84,6 +90,7 @@ fn summary(
         "production_admission":molten::live_reliability::campaign::DENIAL_MODE,"scenario":scenario,
         "classification":classification,"checker_verdict":finished.verdict,"exit":finished.exit,
         "issues":finished.issues,"effects_ref":molten::live_reliability::campaign::digest(effects),
+        "selection_ref":molten::live_reliability::campaign::digest(selection),
         "source_binding_ref":config.source_binding_ref})
 }
 

@@ -109,3 +109,69 @@ fn artifact_bytes_are_bounded_and_read_failures_propagate() {
     assert!(!super::super::bundle::artifact_len_admitted(super::super::bundle::MAX_ARTIFACT_BYTES + 1));
     assert_eq!(super::denied(|_, files| drop(files.remove("run-b/live-reliability/history.json"))), Issue::Read);
 }
+
+/// The bundle's reads as `files` serves them, in order, and the assembly's outcome.
+fn logged(
+    input: &Input,
+    files: &Files,
+    judged_bytes: u64,
+) -> (Vec<String>, Result<super::super::bundle::Assembled, Issue>) {
+    let declaration = super::super::contentselections::declaration(&input.environment);
+    let mut reads = Vec::new();
+    let outcome = super::super::bundle::assemble_within(
+        input,
+        &declaration,
+        &mut |path: &str| {
+            reads.push(path.to_owned());
+            files.get(path).cloned().ok_or(Issue::Read)
+        },
+        judged_bytes,
+    );
+    (reads, outcome)
+}
+
+// r[verify molten.fabric_consistency.production_evidence_content]
+#[test]
+fn runs_are_judged_one_at_a_time_from_only_their_judged_files_within_a_bound() {
+    let (input, files) = super::fixture();
+    let (reads, outcome) = logged(&input, &files, super::super::bundle::MAX_JUDGED_BYTES);
+    assert!(outcome.is_ok(), "{outcome:?}");
+    let listed: Vec<&str> = input.entries.iter().flat_map(|entry| &entry.artifacts).map(|a| a.path.as_str()).collect();
+    let (digested, judged) = reads.split_at(listed.len());
+    assert_eq!(
+        digested.iter().map(String::as_str).collect::<std::collections::BTreeSet<_>>(),
+        listed.iter().copied().collect(),
+        "every artifact is digested before any run is judged"
+    );
+    let mut runs: Vec<&str> = judged.iter().filter_map(|path| path.split('/').next()).collect();
+    let judged_order = runs.clone();
+    runs.dedup();
+    assert_eq!(runs, ["run-a", "run-b"], "one run at a time, each judged: {judged_order:?}");
+    let unjudged = judged.iter().find(|path| path.ends_with("effects.jsonl"));
+    assert_eq!(unjudged, None, "an unjudged file is never re-read");
+    // One run's judged files, in bytes: the bound admits exactly them and refuses one byte less.
+    let run = super::super::contentfixtures::workload(
+        crate::live_reliability::intake::fixture::Scenario::restart(),
+        "run-a",
+        &super::Site::fixture(),
+    );
+    let (single, files) =
+        super::super::contentfixtures::bundled("crash-and-restart", &super::Site::fixture(), vec![("run-a", run)]);
+    let (reads, _) = logged(&single, &files, super::super::bundle::MAX_JUDGED_BYTES);
+    let artifacts = single.entries[0].artifacts.len();
+    let judged_bytes: u64 = reads[artifacts..].iter().map(|path| files[path].len() as u64).sum();
+    assert!(logged(&single, &files, judged_bytes).1.is_ok());
+    assert_eq!(logged(&single, &files, judged_bytes - 1).1.err(), Some(Issue::JudgedBytes));
+}
+
+/// A bundle is judged only against the declaration of its own environment.
+// r[verify molten.fabric_consistency.production_evidence_keys]
+#[test]
+fn a_declaration_of_another_environment_is_refused() {
+    let (input, files) = super::fixture();
+    let declaration = super::super::contentselections::declaration("another-lan");
+    let outcome = super::super::bundle::assemble(&input, &declaration, &mut |path: &str| {
+        files.get(path).cloned().ok_or(Issue::Read)
+    });
+    assert_eq!(outcome.err(), Some(Issue::Declaration));
+}

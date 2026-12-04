@@ -18,6 +18,12 @@ pub(crate) fn node_id(index: usize) -> String {
     format!("node:synthetic-{index}")
 }
 
+/// The synthetic member `index`'s probe public key, or the controller's client key for `None`.
+pub(crate) fn public_key(index: Option<usize>) -> String {
+    let seed = index.map_or(40, |index| 41 + u8::try_from(index).expect("member index"));
+    iroh::SecretKey::from_bytes(&[seed; 32]).public().to_string()
+}
+
 pub(crate) fn declaration() -> serde_json::Value {
     let hosts = ADDRESSES
         .iter()
@@ -33,6 +39,7 @@ pub(crate) fn declaration() -> serde_json::Value {
                 "public_port": 7500,
                 "hardware": "synthetic",
                 "co_tenancy": [],
+                "probe_public_key": public_key(Some(index)),
             })
         })
         .collect::<Vec<_>>();
@@ -44,6 +51,7 @@ pub(crate) fn declaration() -> serde_json::Value {
         "implementation_id": "live-raft-static-v1",
         "voters": 3,
         "hosts": hosts,
+        "topology": {"controller_client_public_key": public_key(None)},
         "failure_model": {"crash-stop-and-restart": "synthetic"},
         "out_of_model": ["wan"],
     })

@@ -1,7 +1,7 @@
 //! A complete synthetic campaign in the retained OnixOS shapes (`0a1f01c7` rail plus runner).
 //! Tests mutate a scenario and rebuild, so every digest stays consistent unless a test breaks it.
 
-const NODES: [(&str, &str); 3] = [
+pub(crate) const NODES: [(&str, &str); 3] = [
     ("node-a", "192.168.1.1"),
     ("node-b", "192.168.1.2"),
     ("node-c", "192.168.1.3"),
@@ -13,6 +13,12 @@ pub(crate) fn reference(label: &str) -> String {
 
 pub(crate) fn endpoint(address: &str) -> String {
     format!("{address}:7500")
+}
+
+/// Member `node`'s readiness probe key: one key per member, as a deployed cohort holds them.
+pub(crate) fn probe_key(node: &str) -> iroh::SecretKey {
+    let index = NODES.iter().position(|(name, _)| *name == node).expect("fixture node");
+    iroh::SecretKey::from_bytes(&[101 + u8::try_from(index).expect("node index"); 32])
 }
 
 /// Mutable campaign inputs; [`Scenario::campaign`] renders the retained bytes.
@@ -190,13 +196,17 @@ impl Scenario {
     }
 }
 
-/// Every node's retained readiness observation, signed on `source_binding_ref`.
+/// Every node's retained readiness observation, signed by its own probe key on
+/// `source_binding_ref`, its node id its member name.
 fn readiness(source_binding_ref: &str) -> std::collections::BTreeMap<String, serde_json::Value> {
     NODES
         .iter()
         .map(|(node, address)| {
-            let (expected, verified) =
-                crate::live_reliability::evidenceproof::tests::fixture_bound(&endpoint(address), source_binding_ref);
+            let (expected, verified) = crate::live_reliability::evidenceproof::tests::fixture_signed_by(
+                (node, &probe_key(node)),
+                &endpoint(address),
+                source_binding_ref,
+            );
             let admission = serde_json::json!({"probe_public_key":expected.probe_public_key,"state":expected.state});
             let document = serde_json::json!({"schema":"molten.live-readiness-observation.v2","node":node,
                 "node_id":expected.challenge.node_id,"endpoint":endpoint(address),"setup_admission":admission,
@@ -206,7 +216,8 @@ fn readiness(source_binding_ref: &str) -> std::collections::BTreeMap<String, ser
         .collect()
 }
 
-fn register() -> crate::live_reliability::profile::Register {
+/// The cohort's signed workload every fixture campaign runs.
+pub(crate) fn register() -> crate::live_reliability::profile::Register {
     serde_json::from_value(
         serde_json::json!({"schema":"molten.live-register-profile.v1","group":"group","service":"registry",
         "keys":["key"],"initial_value":null,"values":[1,2,3],"generator_ref":reference("generator"),

@@ -62,8 +62,9 @@ impl RunKind {
 pub const CLASS_RUN_KINDS: [(&str, &[RunKind]); 15] = [
     // Each member's signed readiness names its own node id, probe key, startup and source refs.
     ("separate-process-identity", &[RunKind::NoFault]),
-    // Each member keeps and recovers its own durable state across a power cut.
-    ("separate-durable-namespaces", &[RunKind::NoFault, RunKind::VmPowerLoss]),
+    // Each member keeps and recovers its own durable state across a power cut. A no-fault run
+    // exercises no persistence, so it does not evidence this class.
+    ("separate-durable-namespaces", &[RunKind::VmPowerLoss]),
     // Peer transport is admitted per session; a partition drops it and the cohort heals.
     ("admitted-live-transport", &[RunKind::NoFault, RunKind::TemporaryPartition]),
     ("quorum-formation-and-loss", &[RunKind::MajorityStop]),

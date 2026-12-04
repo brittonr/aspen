@@ -6,7 +6,7 @@
 
 pub const SCHEMA: &str = "molten.live-cohort-campaign.v1";
 /// D2: the base live engine runs 3 or 5 static voters.
-pub const VOTER_COUNTS: [usize; 2] = [3, 5];
+const VOTER_COUNTS: [usize; 2] = [3, 5];
 const MAX_FAULT_DEADLINE_MS: u64 = 120_000;
 const MAX_REBOOT_RETURN_MS: u64 = 600_000;
 

@@ -51,23 +51,6 @@ fn every_class_evidence() -> serde_json::Map<String, serde_json::Value> {
         .collect()
 }
 
-fn admission_declaration() -> serde_json::Value {
-    let hosts = (0..3)
-        .map(|index| {
-            serde_json::json!({
-                "member": format!("member-{index}"), "node_id": format!("node:cli-{index}"),
-                "address": format!("192.0.2.{}", 10 + index), "peer_port": 7400, "client_port": 7600,
-                "public_port": 7500,
-            })
-        })
-        .collect::<Vec<_>>();
-    serde_json::json!({
-        "schema": "molten.consensus.environment-declaration.v1", "environment": "cli-harness-lan",
-        "algorithm_profile": "raft", "profile_version": "live-raft-static-v1",
-        "implementation_id": "live-raft-static-v1", "voters": 3, "hosts": hosts,
-    })
-}
-
 fn export_admission_policy(
     dir: &std::path::Path,
     name: &str,
@@ -120,7 +103,7 @@ fn production_policy_export_writes_the_canonical_policy_and_the_binding_it_admit
 #[test]
 fn verify_production_policy_admits_only_the_startup_source_binding_it_names() -> CliResult<()> {
     let dir = temp_dir("production-policy-verify")?;
-    let declaration = admission_declaration();
+    let declaration = admission_declaration()?;
     let declaration_ref = molten::fabric_consistency::raft::source::parse_declaration(&declaration)?.declaration_ref;
     std::fs::write(dir.join("environment.json"), serde_json::to_vec(&declaration)?)?;
     let evidenced = admission_ref("evidenced binding.json");
@@ -186,11 +169,21 @@ fn run_files(run: &std::path::Path) -> CliResult<std::collections::BTreeSet<Stri
 }
 
 /// Runs `evidence-bundle` for a `class` bundle on the fixture binding of every file of `runs`
-/// beneath `root`, writing the input and bundle into `dir`.
+/// beneath `root`, against the fixture declaration, writing the input and bundle into `dir`.
 fn assemble_bundle(
     dir: &std::path::Path,
     root: &std::path::Path,
     (class, runs): (&str, &[&str]),
+) -> CliResult<(std::process::Output, std::path::PathBuf)> {
+    assemble_bundle_against(dir, root, (class, runs), &fixture_declaration())
+}
+
+/// [`assemble_bundle`] against the environment declaration at `declaration`.
+fn assemble_bundle_against(
+    dir: &std::path::Path,
+    root: &std::path::Path,
+    (class, runs): (&str, &[&str]),
+    declaration: &std::path::Path,
 ) -> CliResult<(std::process::Output, std::path::PathBuf)> {
     let entries = runs
         .iter()
@@ -212,6 +205,8 @@ fn assemble_bundle(
     let assembled = molten_cmd()
         .args(["reliability", "evidence-bundle", "--input"])
         .arg(&input)
+        .arg("--environment-declaration")
+        .arg(declaration)
         .arg("--root")
         .arg(root)
         .arg("--out")
@@ -233,19 +228,23 @@ fn admission_bundle(
     Ok((bundle, evidence_ref))
 }
 
-/// Exports a policy on `policy_binding` that binds `evidence_ref` for `class`, then runs the
-/// evidence check over `bundle` with its artifacts beneath `root`.
+/// Exports a policy on `policy_binding` that binds `evidence_ref` for `class` and the fixture
+/// declaration as its failure model, then runs the evidence check over `bundle` with its artifacts
+/// beneath `root`.
 fn check_policy_evidence(
     (dir, root): (&std::path::Path, &std::path::Path),
     (class, policy_binding): (&str, &str),
     (bundle, evidence_ref): &(std::path::PathBuf, String),
 ) -> CliResult<(std::process::Output, serde_json::Value)> {
     let evidence = serde_json::Map::from_iter([(class.to_owned(), evidence_ref.as_str().into())]);
-    let registration = admission_registration(&admission_ref("failure-model"), policy_binding, evidence);
+    let failure_model = molten::fabric_consistency::raft::source::parse_declaration(&admission_declaration()?)?;
+    let registration = admission_registration(&failure_model.declaration_ref, policy_binding, evidence);
     assert_success(&export_admission_policy(dir, "evidence-policy", &registration)?, "production policy export");
     let outcome = molten_cmd()
         .args(["reliability", "verify-policy-evidence", "--policy"])
         .arg(dir.join("evidence-policy.preserves"))
+        .arg("--environment-declaration")
+        .arg(fixture_declaration())
         .arg("--bundle")
         .arg(bundle)
         .arg("--root")

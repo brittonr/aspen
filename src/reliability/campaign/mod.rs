@@ -66,8 +66,14 @@ mod bundletests;
 #[path = "admission/configtests.rs"]
 mod configtests;
 #[cfg(test)]
+#[path = "content/contentauthtests.rs"]
+mod contentauthtests;
+#[cfg(test)]
 #[path = "content/contentfixtures.rs"]
 pub(crate) mod contentfixtures;
+#[cfg(test)]
+#[path = "admission/selectionfixtures.rs"]
+pub(crate) mod contentselections;
 #[cfg(test)]
 #[path = "content/contenttests.rs"]
 mod contenttests;

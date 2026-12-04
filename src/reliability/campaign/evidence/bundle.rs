@@ -1,18 +1,23 @@
 //! Evidence bundle `molten.production-evidence-bundle.v1`: live cohort runs on one startup source
 //! binding, bound to one class by BLAKE3 over canonical Preserves, each run re-judged from its
-//! retained content ([`super::content`]). Evidence, never admission.
+//! retained content ([`super::content`]) and authenticated against the environment declaration's
+//! keys. Evidence, never admission.
 
 use molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_MODEL;
 use molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_PRODUCTION;
 use molten_coordination_core::registry::PRODUCTION_EVIDENCE_CLASSES;
 
-type Retained = super::content::Retained;
+/// The environment declaration whose member probe keys and controller client key a bundle's
+/// signed content is authenticated against; never a key the bundle carries.
+pub type Declaration = crate::fabric_consistency::raft::source::EnvironmentDeclaration;
 
 pub const SCHEMA: &str = "molten.production-evidence-bundle.v1";
 pub const INPUT_SCHEMA: &str = "molten.production-evidence-bundle-input.v1";
 pub const MAX_ENTRIES: usize = 64;
 pub const MAX_ARTIFACTS: usize = 64;
 pub const MAX_ARTIFACT_BYTES: u64 = 64 * 1024 * 1024;
+/// The most bytes of one run's judged files held at once; runs are judged one at a time.
+pub const MAX_JUDGED_BYTES: u64 = 128 * 1024 * 1024;
 pub const MAX_PATH_BYTES: usize = 256;
 pub const MAX_NAME_BYTES: usize = 128;
 
@@ -92,6 +97,9 @@ issues! {
     RunIdentity => "run-identity", RunEnvironment => "run-environment", RunBinding => "run-binding",
     Intake => "run-intake", Import => "run-import", NotBoundedValid => "run-not-bounded-valid",
     Transcript => "run-transcript", Soak => "run-soak", RunKind => "run-kind-inadmissible",
+    Declaration => "declaration", Selection => "run-selection", Cohort => "run-cohort",
+    ScenarioConflict => "run-scenario-conflict", Readiness => "run-readiness",
+    RequestSignature => "run-request-signature", JudgedBytes => "run-judged-bytes",
 }
 
 impl core::fmt::Display for Issue {
@@ -106,21 +114,31 @@ impl core::error::Error for Issue {}
 pub type Reader<'a> = dyn FnMut(&str) -> Result<Vec<u8>, Issue> + 'a;
 
 /// Digests every listed artifact, sorts entries by run and artifacts by (role, path), re-judges
-/// every run's content for the class, and binds the canonical evidence ref.
+/// every run's content for the class against `declaration`, and binds the canonical evidence ref.
 // r[impl molten.testing.live_reliability_campaign_non_claims]
 // r[impl molten.fabric_consistency.production_evidence_content]
-pub fn assemble(input: &Input, read: &mut Reader<'_>) -> Result<Assembled, Issue> {
-    let (bundle, retained) = digested(input, read)?;
-    judged(input, &bundle, retained)?;
+pub fn assemble(input: &Input, declaration: &Declaration, read: &mut Reader<'_>) -> Result<Assembled, Issue> {
+    assemble_within(input, declaration, read, MAX_JUDGED_BYTES)
+}
+
+/// [`assemble`] with `judged_bytes` as the bound on one run's judged files.
+pub(super) fn assemble_within(
+    input: &Input,
+    declaration: &Declaration,
+    read: &mut Reader<'_>,
+    judged_bytes: u64,
+) -> Result<Assembled, Issue> {
+    let bundle = digested(input, read)?;
+    judged(input, declaration, &bundle, (read, judged_bytes))?;
     let evidence_ref = canonical(&bundle)?;
     Ok(Assembled { bundle, evidence_ref })
 }
 
 /// Requires canonical order, then re-digests the listed paths, so any byte or field drift is
-/// refused, and re-judges every run's content exactly as assembly did.
+/// refused, and re-judges every run's content against `declaration` exactly as assembly did.
 // r[impl molten.testing.live_reliability_campaign_non_claims]
 // r[impl molten.fabric_consistency.production_evidence_content]
-pub fn verify(bundle: &Digested, read: &mut Reader<'_>) -> Result<String, Issue> {
+pub fn verify(bundle: &Digested, declaration: &Declaration, read: &mut Reader<'_>) -> Result<String, Issue> {
     if bundle.schema != SCHEMA {
         return Err(Issue::Schema);
     }
@@ -132,32 +150,41 @@ pub fn verify(bundle: &Digested, read: &mut Reader<'_>) -> Result<String, Issue>
         )?;
     }
     let request = requested(bundle);
-    let (rebuilt, retained) = digested(&request, read)?;
-    if rebuilt != *bundle {
+    if digested(&request, read)? != *bundle {
         return Err(Issue::Digest);
     }
-    judged(&request, bundle, retained)?;
+    judged(&request, declaration, bundle, (read, MAX_JUDGED_BYTES))?;
     canonical(bundle)
 }
 
-/// The validated, digested and canonically ordered bundle with each run's retained files.
-fn digested(input: &Input, read: &mut Reader<'_>) -> Result<(Digested, Vec<Retained>), Issue> {
+/// The validated, digested and canonically ordered bundle. No artifact's bytes outlive its digest.
+fn digested(input: &Input, read: &mut Reader<'_>) -> Result<Digested, Issue> {
     validate_header(input)?;
     bounded_count(input.entries.len(), MAX_ENTRIES, Issue::Entries)?;
     let mut entries = Vec::with_capacity(input.entries.len());
     for entry in &input.entries {
         entries.push(digest::entry(input, entry, read)?);
     }
-    entries.sort_by(|left, right| left.0.run_id.cmp(&right.0.run_id));
-    strictly_ordered(entries.iter().map(|(entry, _)| &entry.run_id), Issue::DuplicateRun)?;
-    let (runs, retained) = entries.into_iter().unzip();
-    Ok((input.with(SCHEMA, runs), retained))
+    entries.sort_by(|left, right| left.run_id.cmp(&right.run_id));
+    strictly_ordered(entries.iter().map(|entry| &entry.run_id), Issue::DuplicateRun)?;
+    Ok(input.with(SCHEMA, entries))
 }
 
-/// Every run re-judged from its own retained files, in bundle order.
-fn judged(input: &Input, bundle: &Digested, retained: Vec<Retained>) -> Result<(), Issue> {
-    for (entry, files) in bundle.entries.iter().zip(retained) {
-        super::content::check(input, &entry.run_id, files)?;
+/// Every run re-judged in bundle order, one at a time, from only the files its judge needs, each
+/// re-read and matched to its digest, at most `judged_bytes` of them at once.
+// r[impl molten.fabric_consistency.production_evidence_keys]
+fn judged(
+    input: &Input,
+    declaration: &Declaration,
+    bundle: &Digested,
+    (read, judged_bytes): (&mut Reader<'_>, u64),
+) -> Result<(), Issue> {
+    if declaration.environment != input.environment {
+        return Err(Issue::Declaration);
+    }
+    for entry in &bundle.entries {
+        let artifacts = artifacts::Listed::of(entry, read, judged_bytes);
+        super::content::check(input, declaration, artifacts)?;
     }
     Ok(())
 }
@@ -253,6 +280,9 @@ fn strictly_ordered<T: Ord>(keys: impl Iterator<Item = T>, duplicate: Issue) -> 
 fn canonical(bundle: &Digested) -> Result<String, Issue> {
     crate::live_reliability::profile::canonical_ref(bundle).map_err(|_| Issue::Encoding)
 }
+
+#[path = "../content/contentartifacts.rs"]
+pub(super) mod artifacts;
 
 #[path = "bundledigest.rs"]
 mod digest;
