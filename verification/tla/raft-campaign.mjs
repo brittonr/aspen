@@ -40,11 +40,14 @@ export const RUNS = Object.freeze([
   // LeaderCompleteness invariant checked above.
   { label: "read-index-window", model: "RaftReadIndexWindow.tla", config: "RaftReadIndexWindow.cfg", expected: null },
   // Empty starts and one disk loss with the rebuild (AspenRaftDiskLoss.tla extends
-  // AspenRaft.tla): the three-voter baseline starts every member empty and checks deadlock
-  // freedom too; the witness shows such a cohort elects; each mutant removes one rebuild guard.
-  // These runs set PreVote = FALSE (docs/raft-tla.md carries their results over to pre-vote);
-  // the last two run the rebuild with pre-vote on, at log length 1. The five-voter baseline and
-  // majority-floor mutant do not fit RUN_TIMEOUT_MS; their recorded runs are in docs/raft-tla.md.
+  // AspenRaft.tla): the three-voter baseline (three terms, log length 1) starts every member
+  // empty and checks deadlock freedom too; the witnesses show such a cohort elects and that a
+  // peer holding only a snapshot answers a rebuilding member without counting as empty; each
+  // mutant removes one rebuild guard. These runs set PreVote = FALSE (docs/raft-tla.md carries
+  // their results over to pre-vote); the two pre-vote runs check the rebuild with pre-vote on.
+  // The baseline at log length 2 (AspenRaftDiskLossFull.cfg) and at four terms, the five-voter
+  // baseline and the majority-floor mutant do not fit RUN_TIMEOUT_MS; their recorded TLC and
+  // warpspec runs, and what only they reach, are in docs/raft-tla.md.
   // r[verify molten.consensus.disk_loss_rebuild_model]
   { label: "disk-loss-rebuild", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLoss.cfg", expected: null },
   { label: "disk-loss-fresh-cohort-elects", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossFreshCohort.cfg", expected: "FreshCohortNeverElects", witness: true },
@@ -52,6 +55,8 @@ export const RUNS = Object.freeze([
   { label: "disk-loss-vote-before-catch-up", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossVoteBeforeCatchUp.cfg", expected: "LeaderCompleteness" },
   { label: "disk-loss-rebuild-pre-vote", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossPreVote.cfg", expected: null },
   { label: "disk-loss-pre-vote-fresh-cohort-elects", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossPreVoteFreshCohort.cfg", expected: "FreshCohortNeverElects", witness: true },
+  // r[verify molten.consensus.disk_loss_model_report_fidelity]
+  { label: "disk-loss-snapshot-only-report", model: "AspenRaftDiskLoss.tla", config: "AspenRaftDiskLossSnapshotOnlyReport.cfg", expected: "SnapshotOnlyReportNeverCounted", witness: true },
 ]);
 export const RUN_TIMEOUT_MS = 2_400_000;
 

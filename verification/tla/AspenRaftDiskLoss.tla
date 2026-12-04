@@ -14,9 +14,12 @@
 \*           queries peers until it holds a post-loss report from every other
 \*           voter, and takes the highest reported term as its floor. Every
 \*           member, rebuilding or not, answers a query with its term and
-\*           whether its log is empty.
-\*   Fresh:  when every report shows an empty log, nothing was ever committed
-\*           with its lost acknowledgements, so it is a voter at once: in its
+\*           whether it holds log entries and a snapshot. Each process start
+\*           of a rebuilding member (a loss or a restart) draws a fresh round
+\*           ref, which its queries carry and the reports echo; only a report
+\*           of the current round counts.
+\*   Fresh:  when no report shows a log entry or a snapshot, nothing was ever
+\*           committed with its lost acknowledgements, so it is a voter at once: in its
 \*           own term when the floor is 0 (no peer ever left term 0, so its
 \*           lost incarnation voted for no one), else at max(floor, term) + 1
 \*           with no vote.
@@ -38,10 +41,11 @@
 EXTENDS AspenRaft
 
 CONSTANTS
-    MaxDiskLosses,     \* members that may lose all durable state (model bound)
-    LossCandidates,    \* the members that may lose it (a symmetry reduction)
-    FreshStart,        \* whether the cohort starts empty (else: from settled voters)
-    RecoveryMutation   \* "none" or one seeded rebuild bug, see RecoveryMutations
+    MaxDiskLosses,       \* members that may lose all durable state (model bound)
+    LossCandidates,      \* the members that may lose it (a symmetry reduction)
+    FreshStart,          \* whether the cohort starts empty (else: from settled voters)
+    RecoveryMutation,    \* "none" or one seeded rebuild bug, see RecoveryMutations
+    WitnessSnapshotOnly  \* whether snapshotOnlyCounted is tracked (its witness configuration only)
 
 \* Each mutation removes exactly one guard of the rebuild protocol.
 RecoveryMutations == {
@@ -56,21 +60,26 @@ RecoveryMutations == {
     "majority-floor"
 }
 
+\* Staled rewrites codes in place, which keeps each row in order only with
+\* one slot; every disk-loss configuration has one message in flight.
 ASSUME /\ MaxDiskLosses \in Nat
        /\ LossCandidates \subseteq Server
        /\ FreshStart \in BOOLEAN
        /\ RecoveryMutation \in RecoveryMutations
+       /\ WitnessSnapshotOnly \in BOOLEAN
+       /\ MaxInFlight = 1
 
 VARIABLES
     phase,       \* durable rebuild marker with its volatile phase
     fence,       \* the fence term of a Fenced member, else 0
-    reporters,   \* peers whose report reached a Floor member in this phase
+    reporters,   \* peers whose current-round report reached a Floor member
     floorTerm,   \* the highest term among those reports
-    floorEmpty,  \* whether every one of those reports showed an empty log
+    floorEmpty,  \* whether none of those reports showed a log entry or a snapshot
     losses,      \* disk losses so far
-    outOfModel   \* ghost: a loss struck while another member was not a voter
+    outOfModel,  \* ghost: a loss struck while another member was not a voter
+    snapshotOnlyCounted  \* ghost: a Floor member counted a report from a peer holding only a snapshot
 
-rebuildVars == <<phase, fence, reporters, floorTerm, floorEmpty, losses, outOfModel>>
+rebuildVars == <<phase, fence, reporters, floorTerm, floorEmpty, losses, outOfModel, snapshotOnlyCounted>>
 varsDL == <<vars, rebuildVars>>
 
 Voter == "voter"
@@ -87,6 +96,23 @@ FloorReady(s) ==
     THEN Cardinality(reporters[s]) >= Cardinality(Server) - QuorumCount + 1
     ELSE reporters[s] = Server \ {s}
 
+\* Round refs. Each process start of a rebuilding member draws a ref that is
+\* unique to it; its queries carry it, reports echo the query's, and only a
+\* report carrying the member's current ref counts. A ref is only compared for
+\* equality, and a fresh one differs from every ref in flight, so a query or
+\* report needs only whether it carries its rebuilding member's current ref
+\* (mstale = FALSE) or an earlier one: a new process start marks every query
+\* from the member and every report to it that is in flight stale, and a stale
+\* one never becomes current again.
+StaleCode(c, t) ==
+    IF c # NoMessage /\ IsType(c, t) /\ Digit(c, TermRadix, 2) = 0 THEN c + NumTypes * TermRadix ELSE c
+Staled(net, s) ==
+    [count |-> net.count,
+     slot |-> [a \in Server |-> [b \in Server |-> [i \in Slots |->
+                  IF a = s THEN StaleCode(net.slot[a][b][i], "RQ")
+                  ELSE IF b = s THEN StaleCode(net.slot[a][b][i], "RR")
+                  ELSE net.slot[a][b][i]]]]]
+
 TypeOKDL ==
     /\ TypeOK
     /\ phase \in [Server -> {Voter, Floor, Fenced}]
@@ -96,6 +122,7 @@ TypeOKDL ==
     /\ floorEmpty \in [Server -> BOOLEAN]
     /\ losses \in 0..MaxDiskLosses
     /\ outOfModel \in BOOLEAN
+    /\ snapshotOnlyCounted \in BOOLEAN
 
 InitDL ==
     /\ Init
@@ -106,16 +133,17 @@ InitDL ==
     /\ floorEmpty = [s \in Server |-> TRUE]
     /\ losses = 0
     /\ outOfModel = FALSE
+    /\ snapshotOnlyCounted = FALSE
 
 ----
 \* Local events.
 
-\* Every durable byte of s is lost and s restarts empty, so in its rebuild.
-\* Messages already in the network, to or from its old incarnation, stay
-\* deliverable; ghosts keep everything the old incarnation committed or
-\* applied. A loss while another member is not yet a voter is outside the
-\* declared failure model for liveness (two members then lack settled state);
-\* every safety invariant still holds across it.
+\* Every durable byte of s is lost and s restarts empty, so in its rebuild, in
+\* a fresh round. Messages already in the network, to or from its old
+\* incarnation, stay deliverable; ghosts keep everything the old incarnation
+\* committed or applied. A loss while another member is not yet a voter is
+\* outside the declared failure model for liveness (two members then lack
+\* settled state); every safety invariant still holds across it.
 DiskLoss(s) ==
     /\ losses < MaxDiskLosses
     /\ s \in LossCandidates
@@ -138,18 +166,20 @@ DiskLoss(s) ==
     /\ reporters' = [reporters EXCEPT ![s] = {}]
     /\ floorTerm' = [floorTerm EXCEPT ![s] = 0]
     /\ floorEmpty' = [floorEmpty EXCEPT ![s] = TRUE]
-    /\ UNCHANGED <<messages, readSeq, ghostVars>>
+    /\ messages' = Staled(messages, s)
+    /\ UNCHANGED <<readSeq, ghostVars, snapshotOnlyCounted>>
 
 \* Process restart. The rebuild marker is durable; an unfinished rebuild
-\* starts over at Floor with its durable term and log.
+\* starts over at Floor with its durable term and log, in a fresh round.
 RestartDL(s) ==
-    /\ Restart(s)
+    /\ RestartLocal(s)
+    /\ messages' = IF phase[s] = Voter THEN messages ELSE Staled(messages, s)
     /\ phase' = [phase EXCEPT ![s] = IF @ = Voter THEN Voter ELSE Floor]
     /\ fence' = [fence EXCEPT ![s] = 0]
     /\ reporters' = [reporters EXCEPT ![s] = {}]
     /\ floorTerm' = [floorTerm EXCEPT ![s] = 0]
     /\ floorEmpty' = [floorEmpty EXCEPT ![s] = TRUE]
-    /\ UNCHANGED <<losses, outOfModel>>
+    /\ UNCHANGED <<losses, outOfModel, snapshotOnlyCounted>>
 
 \* diskloss::retry: query every peer that has not reported (Floor), or every
 \* peer at the fence term (Fenced, the barrier that ends older terms).
@@ -157,13 +187,14 @@ SendRecoveryQuery(s, p) ==
     /\ phase[s] # Voter
     /\ p # s
     /\ phase[s] = Fenced \/ p \notin reporters[s]
-    /\ Send([mtype |-> "RQ", mterm |-> currentTerm[s], msource |-> s, mdest |-> p])
+    /\ Send([mtype |-> "RQ", mterm |-> currentTerm[s], msource |-> s, mdest |-> p, mstale |-> FALSE])
     /\ UNCHANGED <<serverVars, logVars, readSeq, ghostVars, rebuildVars>>
 
-\* diskloss::fence::complete_floor: every required report is in. With every
-\* reported log empty the member is admitted at once (in its own term when the
-\* floor is 0, else one above it with no vote); otherwise it is fenced. Each new
-\* term is durable, with no vote, before any later acknowledgement.
+\* diskloss::fence::complete_floor: every required report is in. With no
+\* report showing a log entry or a snapshot the member is admitted at once (in
+\* its own term when the floor is 0, else one above it with no vote); otherwise
+\* it is fenced. Each new term is durable, with no vote, before any later
+\* acknowledgement.
 CompleteFloor(s) ==
     /\ phase[s] = Floor
     /\ FloorReady(s)
@@ -179,7 +210,7 @@ CompleteFloor(s) ==
     /\ floorTerm' = [floorTerm EXCEPT ![s] = 0]
     /\ floorEmpty' = [floorEmpty EXCEPT ![s] = TRUE]
     /\ UNCHANGED <<role, votesGranted, nextIndex, matchIndex, pendingRead, preVotes, contact, logVars,
-                   messages, readSeq, ghostVars, losses, outOfModel>>
+                   messages, readSeq, ghostVars, losses, outOfModel, snapshotOnlyCounted>>
 
 \* diskloss::admit: the commit index covers an entry of a term at or above the
 \* fence, so the log holds every entry committed before that term.
@@ -190,27 +221,45 @@ Admit(s) ==
     /\ phase' = [phase EXCEPT ![s] = Voter]
     /\ fence' = [fence EXCEPT ![s] = 0]
     /\ UNCHANGED <<serverVars, logVars, messages, readSeq, ghostVars, reporters, floorTerm,
-                   floorEmpty, losses, outOfModel>>
+                   floorEmpty, losses, outOfModel, snapshotOnlyCounted>>
 
 ----
 \* Message receipt by phase. observe_higher_term runs first in every case.
+\* Receipts walk the receiver's inbox as AspenRaft.tla's Next does; a handler
+\* gets the decoded message, or, when it reads only the term, the code itself.
+
+\* Code c from a to b consumed, or kept for a later duplicate delivery.
+Consume(c, a, b, keep) == IF keep THEN messages ELSE Without(messages, a, b, c)
+\* The term and endpoints of code c from a to b; every code's lowest digit is its term.
+TermView(c, a, b) == [mterm |-> Digit(c, 1, TermRadix), msource |-> a, mdest |-> b]
 
 \* rejoin::report, at a member in any phase: its current term (after
-\* observing the query's term) and whether its log is empty.
+\* observing the query's term), the query's round ref, and whether it holds a
+\* log entry (one past its snapshot boundary) and a snapshot.
 HandleRecoveryQuery(s, m, keep) ==
     /\ ObserveOnly(s, m)
     /\ messages' = Put(Base(m, keep), [mtype |-> "RR", mterm |-> Term1(s, m), msource |-> s,
-                                       mdest |-> m.msource, mempty |-> Len(log[s]) = 0])
+                                       mdest |-> m.msource, mstale |-> m.mstale,
+                                       mhasEntries |-> Len(log[s]) > snapIdx[s],
+                                       mhasSnapshot |-> snapIdx[s] > 0])
     /\ UNCHANGED <<logVars, readSeq, ghostVars, rebuildVars>>
 
-\* diskloss::fence::observe_report at a Floor member.
+\* diskloss::fence::observe_report at a Floor member: a report of an earlier
+\* round is observed only for its term. A report is empty only when it shows
+\* neither a log entry nor a snapshot.
+\* r[impl molten.consensus.disk_loss_model_report_fidelity]
 HandleRecoveryReport(s, m, keep) ==
     /\ ObserveOnly(s, m)
     /\ messages' = Base(m, keep)
-    /\ reporters' = [reporters EXCEPT ![s] = @ \cup {m.msource}]
-    /\ floorTerm' = [floorTerm EXCEPT ![s] = Max(@, m.mterm)]
-    /\ floorEmpty' = [floorEmpty EXCEPT ![s] = @ /\ m.mempty]
-    /\ UNCHANGED <<logVars, readSeq, ghostVars, phase, fence, losses, outOfModel>>
+    /\ IF m.mstale
+       THEN UNCHANGED rebuildVars
+       ELSE /\ reporters' = [reporters EXCEPT ![s] = @ \cup {m.msource}]
+            /\ floorTerm' = [floorTerm EXCEPT ![s] = Max(@, m.mterm)]
+            /\ floorEmpty' = [floorEmpty EXCEPT ![s] = @ /\ ~m.mhasEntries /\ ~m.mhasSnapshot]
+            /\ snapshotOnlyCounted' =
+                   (snapshotOnlyCounted \/ (WitnessSnapshotOnly /\ ~m.mhasEntries /\ m.mhasSnapshot))
+            /\ UNCHANGED <<phase, fence, losses, outOfModel>>
+    /\ UNCHANGED <<logVars, readSeq, ghostVars>>
 
 \* A rebuilding member refuses every vote.
 RefuseVote(s, m, keep) ==
@@ -227,34 +276,35 @@ RefusePreVote(s, m, keep) ==
                                        mdest |-> m.msource, mgranted |-> FALSE])
     /\ UNCHANGED <<serverVars, logVars, readSeq, ghostVars, rebuildVars>>
 
-\* A pre-vote response at a rebuilding member, which holds no round: ignored,
-\* with no term observed.
-IgnorePreVoteResponse(s, m, keep) ==
-    /\ messages' = Base(m, keep)
+\* A pre-vote response from a at a rebuilding member, which holds no round:
+\* ignored, with no term observed.
+IgnorePreVoteResponse(s, c, a, keep) ==
+    /\ messages' = Consume(c, a, s, keep)
     /\ UNCHANGED <<serverVars, logVars, readSeq, ghostVars, rebuildVars>>
 
 \* Everything else a member observes only for its term.
-Ignore(s, m, keep) ==
-    /\ ObserveOnly(s, m)
-    /\ messages' = Base(m, keep)
+Ignore(s, c, a, keep) ==
+    /\ ObserveOnly(s, TermView(c, a, s))
+    /\ messages' = Consume(c, a, s, keep)
     /\ UNCHANGED <<logVars, readSeq, ghostVars, rebuildVars>>
 
-ReceiveDL(m, keep) ==
-    LET s == m.mdest IN
-    IF m.mtype = "RQ" THEN HandleRecoveryQuery(s, m, keep)
-    ELSE IF phase[s] = Voter THEN
-           IF m.mtype = "RR" THEN Ignore(s, m, keep)
-           ELSE Receive(m, keep) /\ UNCHANGED rebuildVars
-    ELSE IF m.mtype = "PV" THEN RefusePreVote(s, m, keep)
-    ELSE IF m.mtype = "PVR" THEN IgnorePreVoteResponse(s, m, keep)
-    ELSE IF phase[s] = Floor THEN
-           IF m.mtype = "RR" THEN HandleRecoveryReport(s, m, keep)
-           ELSE IF m.mtype = "RV" THEN RefuseVote(s, m, keep)
-           ELSE Ignore(s, m, keep)
-    ELSE   \* Fenced
-           IF m.mtype \in {"AE", "IS", "RP"} THEN Receive(m, keep) /\ UNCHANGED rebuildVars
-           ELSE IF m.mtype = "RV" THEN RefuseVote(s, m, keep)
-           ELSE Ignore(s, m, keep)
+\* Receipt by b of the message from a with code c. A voter handles every base
+\* message, and a Fenced member appends, snapshots and read probes, through
+\* Receive; ordering the tests so Receive appears once keeps warpspec's
+\* generated code for five voters under its size limit. Pre-vote messages exist
+\* only with PreVote, so those arms are FALSE otherwise, as in Receive.
+ReceiveDL(c, a, b, keep) ==
+    IF IsType(c, "RQ") THEN HandleRecoveryQuery(b, DecodeRecoveryQuery(c, a, b), keep)
+    ELSE IF phase[b] = Voter /\ IsType(c, "RR") THEN Ignore(b, c, a, keep)
+    ELSE IF \/ phase[b] = Voter
+            \/ phase[b] = Fenced /\ (IsType(c, "AE") \/ IsType(c, "IS") \/ IsType(c, "RP"))
+         THEN Receive(c, a, b, keep) /\ UNCHANGED rebuildVars
+    ELSE IF IsType(c, "PV") THEN PreVote /\ RefusePreVote(b, DecodeVoteRequest("PV", c, a, b), keep)
+    ELSE IF IsType(c, "PVR") THEN PreVote /\ IgnorePreVoteResponse(b, c, a, keep)
+    ELSE IF phase[b] = Floor /\ IsType(c, "RR")
+         THEN HandleRecoveryReport(b, DecodeRecoveryReport(c, a, b), keep)
+    ELSE IF IsType(c, "RV") THEN RefuseVote(b, DecodeVoteRequest("RV", c, a, b), keep)
+    ELSE Ignore(b, c, a, keep)
 
 ----
 \* A rebuilding member never times out into an election or a pre-vote round:
@@ -269,9 +319,13 @@ NextDL ==
             \/ (SendPreVote(s, p) \/ SendRequestVote(s, p) \/ SendAppend(s, p) \/ SendReadProbe(s, p))
                /\ UNCHANGED rebuildVars
             \/ SendRecoveryQuery(s, p)
-    \/ \E m \in messages :
-        \/ DropMessage(m) /\ UNCHANGED rebuildVars
-        \/ \E keep \in (IF Duplicates THEN BOOLEAN ELSE {FALSE}) : ReceiveDL(m, keep)
+    \/ \E b \in Server : \E k \in 1..InboxLast(b) :
+        InboxFull(b, k) /\ DropMessage(InboxSource(k), b, InboxSlot(k)) /\ UNCHANGED rebuildVars
+    \/ \E b \in Server : \E e \in (1..InboxLast(b)) \X (0..Bit(Duplicates)) :
+        LET a == InboxSource(e[1])
+            i == InboxSlot(e[1])
+        IN /\ InboxFull(b, e[1])
+           /\ ReceiveDL(messages.slot[a][b][i], a, b, e[2] = 1)
 
 SpecDL == InitDL /\ [][NextDL]_varsDL
 
@@ -286,7 +340,7 @@ RebuildingNeverLeads ==
 \* Deadlock freedom of the rebuild within the declared failure model (one
 \* loss, struck while every other member was a voter). A Floor member always
 \* completes: every member answers its queries. A member is fenced only after
-\* a report showed a non-empty log, so after some leader was elected by a
+\* a report showed a log entry or a snapshot, so after some leader was elected by a
 \* quorum of voters; those stay voters, so a quorum of voters remains to
 \* elect the fence-term leader whose commit admits every fenced member.
 RebuildCanFinish ==
@@ -297,4 +351,10 @@ RebuildCanFinish ==
 \* that starts with every member empty elects a leader.
 FreshCohortNeverElects ==
     \A s \in Server : role[s] # Leader
+
+\* Reachability witness, checked as an invariant TLC must violate (with
+\* WitnessSnapshotOnly): a peer holding a snapshot and no log entry answers a
+\* Floor member's query of the current round, and the member counts the report
+\* as not empty (floorEmpty is FALSE in the violating state).
+SnapshotOnlyReportNeverCounted == ~snapshotOnlyCounted
 ====
