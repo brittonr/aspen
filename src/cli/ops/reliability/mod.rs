@@ -97,21 +97,27 @@ pub enum Command {
         #[arg(long)] out: std::path::PathBuf,
         #[arg(long)] dry_run: bool,
     },
-    /// Assemble a `molten.production-evidence-bundle.v1` and print `evidence.<class>`.
+    /// Assemble a `molten.production-evidence-bundle.v1`, authenticated against the exported
+    /// environment declaration's keys, and print `evidence.<class>`.
     EvidenceBundle {
         #[arg(long)] input: std::path::PathBuf,
+        #[arg(long)] environment_declaration: std::path::PathBuf,
         #[arg(long)] root: std::path::PathBuf,
         #[arg(long)] out: std::path::PathBuf,
     },
-    /// Re-verify a bundle against its artifacts and print `evidence.<class>`.
+    /// Re-verify a bundle against its artifacts and the environment declaration's keys and print
+    /// `evidence.<class>`.
     VerifyEvidenceBundle {
         #[arg(long)] bundle: std::path::PathBuf,
+        #[arg(long)] environment_declaration: std::path::PathBuf,
         #[arg(long)] root: std::path::PathBuf,
     },
-    /// Re-verify bundles and check they are exactly the evidence an exported policy binds, each
-    /// assembled for its environment and startup source binding.
+    /// Re-verify bundles against the policy's environment declaration and check they are exactly
+    /// the evidence an exported policy binds, each assembled for its environment and startup
+    /// source binding.
     VerifyPolicyEvidence {
         #[arg(long)] policy: std::path::PathBuf,
+        #[arg(long)] environment_declaration: std::path::PathBuf,
         #[arg(long = "bundle", required = true)] bundles: Vec<std::path::PathBuf>,
         #[arg(long)] root: std::path::PathBuf,
     },
@@ -180,9 +186,12 @@ pub fn run(command: Command) -> molten::error::Result<()> {
                 environment, policy, declaration: environment_declaration, source_binding_ref,
             }),
         Command::Campaign { config, out, dry_run } => campaigning::run(campaigning::Paths { config, out, dry_run }),
-        Command::EvidenceBundle { input, root, out } => bundling::assemble(input, root, out),
-        Command::VerifyEvidenceBundle { bundle, root } => bundling::verify(bundle, root),
-        Command::VerifyPolicyEvidence { policy, bundles, root } => bundling::verify_policy_evidence(policy, bundles, root),
+        Command::EvidenceBundle { input, environment_declaration, root, out } =>
+            bundling::assemble(input, environment_declaration, root, out),
+        Command::VerifyEvidenceBundle { bundle, environment_declaration, root } =>
+            bundling::verify(bundle, environment_declaration, root),
+        Command::VerifyPolicyEvidence { policy, environment_declaration, bundles, root } =>
+            bundling::verify_policy_evidence(policy, environment_declaration, bundles, root),
     }
 }
 

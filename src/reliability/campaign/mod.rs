@@ -15,13 +15,17 @@
 //! authority, release or production claim; [`bundle`] refuses dry-run summaries as evidence.
 
 // Source files are grouped by responsibility under `admission/`, `execution/`, `faulting/`,
-// `probes/`, `soaking/`, `evidence/` and `simulation/`; the module paths stay flat.
+// `probes/`, `soaking/`, `evidence/`, `content/` and `simulation/`; the module paths stay flat.
 #[path = "admission/actions.rs"]
 pub mod actions;
 #[path = "evidence/bundle.rs"]
 pub mod bundle;
+#[path = "evidence/classes.rs"]
+pub mod classes;
 #[path = "admission/config.rs"]
 pub mod config;
+#[path = "content/content.rs"]
+pub mod content;
 #[path = "evidence/coverage.rs"]
 pub mod coverage;
 #[path = "execution/driver.rs"]
@@ -61,6 +65,18 @@ mod bundletests;
 #[cfg(test)]
 #[path = "admission/configtests.rs"]
 mod configtests;
+#[cfg(test)]
+#[path = "content/contentauthtests.rs"]
+mod contentauthtests;
+#[cfg(test)]
+#[path = "content/contentfixtures.rs"]
+pub(crate) mod contentfixtures;
+#[cfg(test)]
+#[path = "admission/selectionfixtures.rs"]
+pub(crate) mod contentselections;
+#[cfg(test)]
+#[path = "content/contenttests.rs"]
+mod contenttests;
 #[cfg(test)]
 #[path = "evidence/coveragetests.rs"]
 mod coveragetests;

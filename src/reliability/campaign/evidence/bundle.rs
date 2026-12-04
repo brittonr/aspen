@@ -1,15 +1,23 @@
 //! Evidence bundle `molten.production-evidence-bundle.v1`: live cohort runs on one startup source
-//! binding, bound to one class by BLAKE3 over canonical Preserves. Evidence, never admission.
+//! binding, bound to one class by BLAKE3 over canonical Preserves, each run re-judged from its
+//! retained content ([`super::content`]) and authenticated against the environment declaration's
+//! keys. Evidence, never admission.
 
 use molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_MODEL;
 use molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_PRODUCTION;
 use molten_coordination_core::registry::PRODUCTION_EVIDENCE_CLASSES;
+
+/// The environment declaration whose member probe keys and controller client key a bundle's
+/// signed content is authenticated against; never a key the bundle carries.
+pub type Declaration = crate::fabric_consistency::raft::source::EnvironmentDeclaration;
 
 pub const SCHEMA: &str = "molten.production-evidence-bundle.v1";
 pub const INPUT_SCHEMA: &str = "molten.production-evidence-bundle-input.v1";
 pub const MAX_ENTRIES: usize = 64;
 pub const MAX_ARTIFACTS: usize = 64;
 pub const MAX_ARTIFACT_BYTES: u64 = 64 * 1024 * 1024;
+/// The most bytes of one run's judged files held at once; runs are judged one at a time.
+pub const MAX_JUDGED_BYTES: u64 = 128 * 1024 * 1024;
 pub const MAX_PATH_BYTES: usize = 256;
 pub const MAX_NAME_BYTES: usize = 128;
 
@@ -83,7 +91,15 @@ issues! {
     Order => "order", ArtifactBytes => "artifact-bytes", Read => "read", Digest => "digest",
     Summary => "summary", SummaryMode => "summary-mode", SummaryAdmission => "summary-admission",
     SummaryRev => "summary-rev", SummaryEnvironment => "summary-environment", SummaryRun => "summary-run",
-    SummaryBinding => "summary-binding", Encoding => "encoding",
+    SummaryBinding => "summary-binding", Encoding => "encoding", RunPath => "run-path",
+    NoSummary => "run-summary-missing", SummaryClassification => "summary-classification",
+    SummaryScenario => "summary-scenario", RunContent => "run-content-missing", RunMalformed => "run-content-malformed",
+    RunIdentity => "run-identity", RunEnvironment => "run-environment", RunBinding => "run-binding",
+    Intake => "run-intake", Import => "run-import", NotBoundedValid => "run-not-bounded-valid",
+    Transcript => "run-transcript", Soak => "run-soak", RunKind => "run-kind-inadmissible",
+    Declaration => "declaration", Selection => "run-selection", Cohort => "run-cohort",
+    ScenarioConflict => "run-scenario-conflict", Readiness => "run-readiness",
+    RequestSignature => "run-request-signature", JudgedBytes => "run-judged-bytes",
 }
 
 impl core::fmt::Display for Issue {
@@ -97,27 +113,32 @@ impl core::error::Error for Issue {}
 /// Reads artifact bytes by validated relative path; the shell owns the root and the byte bound.
 pub type Reader<'a> = dyn FnMut(&str) -> Result<Vec<u8>, Issue> + 'a;
 
-/// Digests every listed artifact, sorts entries by run and artifacts by (role, path), and binds the
-/// canonical evidence ref.
+/// Digests every listed artifact, sorts entries by run and artifacts by (role, path), re-judges
+/// every run's content for the class against `declaration`, and binds the canonical evidence ref.
 // r[impl molten.testing.live_reliability_campaign_non_claims]
-pub fn assemble(input: &Input, read: &mut Reader<'_>) -> Result<Assembled, Issue> {
-    validate_header(input)?;
-    bounded_count(input.entries.len(), MAX_ENTRIES, Issue::Entries)?;
-    let mut entries = Vec::with_capacity(input.entries.len());
-    for entry in &input.entries {
-        entries.push(digest_entry(input, entry, read)?);
-    }
-    entries.sort_by(|left, right| left.run_id.cmp(&right.run_id));
-    strictly_ordered(entries.iter().map(|entry| &entry.run_id), Issue::DuplicateRun)?;
-    let bundle = input.with(SCHEMA, entries);
+// r[impl molten.fabric_consistency.production_evidence_content]
+pub fn assemble(input: &Input, declaration: &Declaration, read: &mut Reader<'_>) -> Result<Assembled, Issue> {
+    assemble_within(input, declaration, read, MAX_JUDGED_BYTES)
+}
+
+/// [`assemble`] with `judged_bytes` as the bound on one run's judged files.
+pub(super) fn assemble_within(
+    input: &Input,
+    declaration: &Declaration,
+    read: &mut Reader<'_>,
+    judged_bytes: u64,
+) -> Result<Assembled, Issue> {
+    let bundle = digested(input, read)?;
+    judged(input, declaration, &bundle, (read, judged_bytes))?;
     let evidence_ref = canonical(&bundle)?;
     Ok(Assembled { bundle, evidence_ref })
 }
 
-/// Requires canonical order, then re-assembles from the listed paths: every validation re-runs and
-/// every digest is recomputed, so any byte or field drift is refused.
+/// Requires canonical order, then re-digests the listed paths, so any byte or field drift is
+/// refused, and re-judges every run's content against `declaration` exactly as assembly did.
 // r[impl molten.testing.live_reliability_campaign_non_claims]
-pub fn verify(bundle: &Digested, read: &mut Reader<'_>) -> Result<String, Issue> {
+// r[impl molten.fabric_consistency.production_evidence_content]
+pub fn verify(bundle: &Digested, declaration: &Declaration, read: &mut Reader<'_>) -> Result<String, Issue> {
     if bundle.schema != SCHEMA {
         return Err(Issue::Schema);
     }
@@ -128,11 +149,44 @@ pub fn verify(bundle: &Digested, read: &mut Reader<'_>) -> Result<String, Issue>
             Issue::DuplicateArtifact,
         )?;
     }
-    let assembled = assemble(&requested(bundle), read)?;
-    if assembled.bundle != *bundle {
+    let request = requested(bundle);
+    if digested(&request, read)? != *bundle {
         return Err(Issue::Digest);
     }
-    Ok(assembled.evidence_ref)
+    judged(&request, declaration, bundle, (read, MAX_JUDGED_BYTES))?;
+    canonical(bundle)
+}
+
+/// The validated, digested and canonically ordered bundle. No artifact's bytes outlive its digest.
+fn digested(input: &Input, read: &mut Reader<'_>) -> Result<Digested, Issue> {
+    validate_header(input)?;
+    bounded_count(input.entries.len(), MAX_ENTRIES, Issue::Entries)?;
+    let mut entries = Vec::with_capacity(input.entries.len());
+    for entry in &input.entries {
+        entries.push(digest::entry(input, entry, read)?);
+    }
+    entries.sort_by(|left, right| left.run_id.cmp(&right.run_id));
+    strictly_ordered(entries.iter().map(|entry| &entry.run_id), Issue::DuplicateRun)?;
+    Ok(input.with(SCHEMA, entries))
+}
+
+/// Every run re-judged in bundle order, one at a time, from only the files its judge needs, each
+/// re-read and matched to its digest, at most `judged_bytes` of them at once.
+// r[impl molten.fabric_consistency.production_evidence_keys]
+fn judged(
+    input: &Input,
+    declaration: &Declaration,
+    bundle: &Digested,
+    (read, judged_bytes): (&mut Reader<'_>, u64),
+) -> Result<(), Issue> {
+    if declaration.environment != input.environment {
+        return Err(Issue::Declaration);
+    }
+    for entry in &bundle.entries {
+        let artifacts = artifacts::Listed::of(entry, read, judged_bytes);
+        super::content::check(input, declaration, artifacts)?;
+    }
+    Ok(())
 }
 
 /// The input that lists exactly `bundle`'s header, runs and artifact locators.
@@ -187,7 +241,7 @@ fn validate_header(input: &Input) -> Result<(), Issue> {
     first_failed(checks)
 }
 
-fn first_failed<const N: usize>(checks: [(bool, Issue); N]) -> Result<(), Issue> {
+pub(super) fn first_failed<const N: usize>(checks: [(bool, Issue); N]) -> Result<(), Issue> {
     checks.into_iter().find(|(held, _)| !held).map_or(Ok(()), |(_, issue)| Err(issue))
 }
 
@@ -223,77 +277,12 @@ fn strictly_ordered<T: Ord>(keys: impl Iterator<Item = T>, duplicate: Issue) -> 
     Ok(())
 }
 
-fn digest_entry(input: &Input, entry: &Run<Locator>, read: &mut Reader<'_>) -> Result<Run<Artifact>, Issue> {
-    if !name_admitted(&entry.run_id) {
-        return Err(Issue::RunId);
-    }
-    bounded_count(entry.artifacts.len(), MAX_ARTIFACTS, Issue::Artifacts)?;
-    let mut artifacts = Vec::with_capacity(entry.artifacts.len());
-    for locator in &entry.artifacts {
-        artifacts.push(digest_artifact(input, &entry.run_id, locator, read)?);
-    }
-    artifacts.sort_by(|left, right| (&left.role, &left.path).cmp(&(&right.role, &right.path)));
-    strictly_ordered(artifacts.iter().map(|artifact| (&artifact.role, &artifact.path)), Issue::DuplicateArtifact)?;
-    Ok(Run {
-        run_id: entry.run_id.clone(),
-        artifacts,
-    })
-}
-
-fn digest_artifact(input: &Input, run_id: &str, locator: &Locator, read: &mut Reader<'_>) -> Result<Artifact, Issue> {
-    if !name_admitted(&locator.role) {
-        return Err(Issue::Role);
-    }
-    if !path_admitted(&locator.path) {
-        return Err(Issue::Path);
-    }
-    let bytes = read(&locator.path)?;
-    if !artifact_len_admitted(bytes.len() as u64) {
-        return Err(Issue::ArtifactBytes);
-    }
-    check_summary(input, run_id, &bytes)?;
-    let blake3 = format!("blake3:{}", blake3::hash(&bytes).to_hex());
-    Ok(Artifact {
-        role: locator.role.clone(),
-        path: locator.path.clone(),
-        blake3,
-    })
-}
-
-#[derive(serde::Deserialize)]
-struct Probe {
-    schema: Option<String>,
-}
-
-#[derive(serde::Deserialize)]
-struct Summary {
-    run_id: String,
-    environment: String,
-    aspen_rev: String,
-    mode: String,
-    production_admission: String,
-    source_binding_ref: String,
-}
-
-/// A retained campaign summary must be a live, denied run of this rev, environment, binding, entry.
-// r[impl molten.fabric_consistency.production_evidence_binding]
-fn check_summary(input: &Input, run_id: &str, bytes: &[u8]) -> Result<(), Issue> {
-    let is_summary = serde_json::from_slice::<Probe>(bytes)
-        .is_ok_and(|probe| probe.schema.as_deref() == Some(super::SUMMARY_SCHEMA));
-    if !is_summary {
-        return Ok(());
-    }
-    let summary: Summary = serde_json::from_slice(bytes).map_err(|_| Issue::Summary)?;
-    first_failed([
-        (summary.mode == "live", Issue::SummaryMode),
-        (summary.production_admission == super::DENIAL_MODE, Issue::SummaryAdmission),
-        (summary.aspen_rev == input.aspen_rev, Issue::SummaryRev),
-        (summary.environment == input.environment, Issue::SummaryEnvironment),
-        (summary.run_id == run_id, Issue::SummaryRun),
-        (summary.source_binding_ref == input.binding_ref, Issue::SummaryBinding),
-    ])
-}
-
 fn canonical(bundle: &Digested) -> Result<String, Issue> {
     crate::live_reliability::profile::canonical_ref(bundle).map_err(|_| Issue::Encoding)
 }
+
+#[path = "../content/contentartifacts.rs"]
+pub(super) mod artifacts;
+
+#[path = "bundledigest.rs"]
+mod digest;

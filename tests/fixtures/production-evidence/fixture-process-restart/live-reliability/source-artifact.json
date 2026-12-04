@@ -1,0 +1,13 @@
+{
+  "schema": "onixos.live-source-artifact.v1",
+  "run_id": "fixture-process-restart",
+  "build_ref": "/nix/store/molten-startup-source-binding",
+  "inventory_ref": "nixos-test-driver:molten",
+  "profile": "blake3:361c2eba66bb5713cf3a3e11bb12dfabad10a0960da131c21c2c47ae302f814a",
+  "product_profile": "blake3:35e4af8dc7dc5c2061adc34d4f7b78e9431ca00f0b4f360cc44005bcb8545653",
+  "product_executable": "blake3:77b3340f89688e7e74236e6448add9ab9ef39d57b1087d0492ca653e195ad9eb",
+  "plan": "blake3:a20504a00629cac4846a48c77f1825496ad84f8fd97ad955ab72f667c0cbc4d3",
+  "checkers": [
+    "blake3:ec3f96e370e58fa95ff319d73333377a82d0f10160ac75d642d1ed69ba0897b7"
+  ]
+}

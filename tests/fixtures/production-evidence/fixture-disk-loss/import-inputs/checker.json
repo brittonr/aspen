@@ -1,0 +1,7 @@
+{
+  "executable": "/nix/store/semantic-history-contract/bin/semantic-history-contract",
+  "executable_blake3": "blake3:ec3f96e370e58fa95ff319d73333377a82d0f10160ac75d642d1ed69ba0897b7",
+  "checker_ref": "blake3:9de06a23af5eafed453634fcf126e48e750ad4edb0980d87d2b00491d228c223",
+  "timeout_ms": 20000,
+  "max_bytes": 1048576
+}

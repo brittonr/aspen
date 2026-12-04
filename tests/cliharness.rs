@@ -35,3 +35,4 @@ include!("parts/cliharness/p029/body.rs");
 include!("parts/cliharness/p030/body.rs");
 include!("parts/cliharness/p031/body.rs");
 include!("parts/cliharness/p032/body.rs");
+include!("parts/cliharness/p033/body.rs");

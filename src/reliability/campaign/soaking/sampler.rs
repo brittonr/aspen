@@ -4,7 +4,8 @@
 
 pub const SCHEMA: &str = "molten.live-cohort-soak-run.v1";
 
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Soak {
     pub schema: String,
     pub run_id: String,

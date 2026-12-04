@@ -80,6 +80,11 @@ fn campaign_dry_run_of_a_disk_loss_wipes_one_namespace_and_observes_the_rebuild(
     let out = dir.join("out");
     let summary: serde_json::Value = serde_json::from_slice(&std::fs::read(out.join("summary.json"))?)?;
     assert_eq!(summary["mode"], "dry-run", "{summary}");
+    // The run retains its admitted selection, bound by digest in the summary.
+    let selection = std::fs::read(out.join("selection.json"))?;
+    assert_eq!(summary["selection_ref"], format!("blake3:{}", blake3::hash(&selection).to_hex()));
+    let retained: serde_json::Value = serde_json::from_slice(&selection)?;
+    assert_eq!((&retained["run_id"], &retained["scenario"]["kind"]), (&"cli-disk-loss".into(), &"workload".into()));
     let issues = summary["issues"].to_string();
     assert!(!issues.contains("fault-not-"), "the dry-run fault was applied, observed, healed and recovered: {issues}");
     let effect: serde_json::Value =

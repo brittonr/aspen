@@ -1,6 +1,8 @@
 //! The operator's environment declaration (`environment.json`, exported from
 //! `config/consensus-production-admission/environments/<environment>.ncl`). Its ref is the
 //! `blake3:` of its canonical JSON (sorted keys, no whitespace), the policy's `failure_model_ref`.
+//! It is also the independent key source production evidence is authenticated against: each
+//! member's readiness probe key and the campaign controller's client key.
 
 pub const DECLARATION_SCHEMA: &str = "molten.consensus.environment-declaration.v1";
 
@@ -14,6 +16,7 @@ pub struct EnvironmentDeclaration {
     pub implementation_id: String,
     pub voters: usize,
     pub hosts: Vec<DeclaredHost>,
+    pub topology: DeclaredTopology,
     #[serde(skip)]
     pub declaration_ref: String,
 }
@@ -26,6 +29,21 @@ pub struct DeclaredHost {
     pub peer_port: u16,
     pub client_port: u16,
     pub public_port: u16,
+    /// The member's readiness probe public key, which signs its readiness proofs.
+    pub probe_public_key: String,
+}
+
+impl DeclaredHost {
+    /// The member's public endpoint, `<address>:<public_port>`.
+    pub fn endpoint(&self) -> String {
+        std::net::SocketAddr::from((self.address, self.public_port)).to_string()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct DeclaredTopology {
+    /// The campaign controller's client public key, which signs every campaign request.
+    pub controller_client_public_key: String,
 }
 
 /// The cohort one node is about to serve in, from its signed service configuration.
@@ -59,7 +77,25 @@ pub fn parse_declaration(document: &serde_json::Value) -> crate::error::Result<E
     {
         return Err(denied("environment declaration is not a static live Raft cohort"));
     }
+    if !has_distinct_keys(&declaration) {
+        return Err(denied("environment declaration keys are malformed, shared, or the client's is a member's"));
+    }
     Ok(declaration)
+}
+
+/// Every declared key is a canonical Ed25519 public key; the members' probe keys are distinct, and
+/// none is the controller's client key.
+// r[impl molten.fabric_consistency.production_evidence_keys]
+fn has_distinct_keys(declaration: &EnvironmentDeclaration) -> bool {
+    let client = declaration.topology.controller_client_public_key.as_str();
+    let probes = declaration
+        .hosts
+        .iter()
+        .map(|host| host.probe_public_key.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    let is_key = |key: &str| key.parse::<iroh::PublicKey>().is_ok_and(|parsed| parsed.to_string() == key);
+    let has_member_keys = probes.len() == declaration.hosts.len() && probes.iter().all(|key| is_key(key));
+    is_key(client) && has_member_keys && !probes.contains(client)
 }
 
 /// One step of the canonical rebuild: visit a value, or assemble an array or object from the

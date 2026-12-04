@@ -1,0 +1,39 @@
+{
+  "schema": "onixos.live-reliability-profile.v2",
+  "profile_id": "molten-live",
+  "authority": {
+    "grant_ref": "disposable:grant",
+    "run_scope_id": "fixture-process-restart",
+    "expires_tick": 86400000,
+    "environment": "cli-harness-lan"
+  },
+  "checkers": [
+    {
+      "checker_id": "chaoscontrol-native",
+      "executable_blake3": "blake3:ec3f96e370e58fa95ff319d73333377a82d0f10160ac75d642d1ed69ba0897b7",
+      "executable_ref": "/nix/store/semantic-history-contract/bin/semantic-history-contract",
+      "lane": "chaos_control_native",
+      "model_ref": "register",
+      "outcome_semantics": "ok-fail-info-pending"
+    }
+  ],
+  "faults": [
+    {
+      "capability": "ssh_process",
+      "class": "process_restart",
+      "fault_id": "restart-leader",
+      "hold_ms": 500,
+      "target_node": "node-a"
+    }
+  ],
+  "non_claims": [
+    "no-deterministic-replay-proof",
+    "no-exhaustive-fault-coverage",
+    "no-physical-power-loss-proof",
+    "no-checker-soundness-proof",
+    "no-system-correctness-proof",
+    "no-production-availability-proof",
+    "no-release-eligibility",
+    "no-multi-host-or-production-cluster-proof"
+  ]
+}

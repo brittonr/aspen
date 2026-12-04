@@ -4,7 +4,7 @@
 
 impl super::fixture::Scenario {
     /// `node-a` and `node-b` stopped together for 500 ms and restarted under new PIDs.
-    pub(super) fn majority_stop() -> Self {
+    pub(crate) fn majority_stop() -> Self {
         let node = |name: &str, address: &str, (before_pid, restarted_pid): (u32, u32)| {
             serde_json::json!({"node":name,"peer_address":address,"rule":null,"dropped_packets":0,
             "dropped_bytes":0,"control_probe_ok":true,"before_pid":before_pid,"process_vanished":true,
@@ -37,7 +37,7 @@ impl super::fixture::Scenario {
 
     /// The guest VM serving `node-b` lost power (its `cloud-hypervisor-<vm>` unit killed and held
     /// stopped).
-    pub(super) fn vm_power_loss() -> Self {
+    pub(crate) fn vm_power_loss() -> Self {
         let mechanism = crate::live_reliability::fault::Mechanism::VmPowerLoss {
             endpoint: super::fixture::endpoint("192.168.1.2"),
             down_ms: 500,
@@ -47,7 +47,7 @@ impl super::fixture::Scenario {
 
     /// `node-b` stopped, exactly its Raft namespace deleted, restarted under a new PID, and its
     /// rebuild reported entered and finished.
-    pub(super) fn disk_loss() -> Self {
+    pub(crate) fn disk_loss() -> Self {
         let namespace = crate::live_reliability::campaign::faults::raft_namespace("/var/lib/molten");
         let nodes = vec![
             serde_json::json!({"node":"node-b","peer_address":"192.168.1.2","rule":null,

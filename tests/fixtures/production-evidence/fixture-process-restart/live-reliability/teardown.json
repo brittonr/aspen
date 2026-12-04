@@ -1,0 +1,11 @@
+{
+  "complete": true,
+  "plan": "destroy-vm",
+  "vms": {
+    "controller": {
+      "terminated": true,
+      "seconds": 1.0,
+      "within_bound": true
+    }
+  }
+}

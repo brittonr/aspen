@@ -6,6 +6,12 @@
 #
 # Members are Cloud Hypervisor guests, one per physical host, each on that host's own routed /24
 # VM subnet; the subnets reach each other over static host routes across one L2 LAN, without NAT.
+#
+# The declaration is also the independent key source evidence is authenticated against: each
+# member's readiness probe public key and the campaign controller's client public key, as the
+# deployed cohort's public vars record them (`<key>.entry.json` `hex`). Bundle verification checks
+# every signed readiness proof and every signed client request against these keys, never against a
+# key a bundle carries.
 let Prelude = import "../../docs/nickel-contract-prelude.ncl" in
 let Contracts = import "contracts.ncl" in
 let Exact = fun expected => Prelude.contract (Prelude.is_exact_string expected) in
@@ -14,6 +20,8 @@ let Ipv4 = Prelude.contract (fun value => std.is_string value && std.string.is_m
 let Subnet24 = Prelude.contract (fun value => std.is_string value && std.string.is_match "^([0-9]{1,3}\\.){3}0/24$" value) in
 let Port = Prelude.contract (fun value => Prelude.is_positive_integer value && value <= 65535) in
 let Text = Prelude.contracts.NonEmptyString in
+# An Ed25519 public key in lowercase hex, as iroh prints it.
+let PublicKey = Prelude.contract (fun value => std.is_string value && std.string.is_match "^[0-9a-f]{64}$" value) in
 # Every failure class the declaration must describe, and every item it must place out of model.
 # One member's lost Raft disk is in model (the member rebuilds); two or more at once are not.
 let FailureClasses = [
@@ -62,6 +70,8 @@ let Member = {
   public_port | Port,
   hardware | Text,
   co_tenancy | Prelude.contracts.UniqueStringArray,
+  # The member's readiness probe key (onix-core `molten-cohort-node/probe.entry.json`).
+  probe_public_key | PublicKey,
 }
 in
 # A guest address lies inside its own /24 VM subnet.
@@ -92,6 +102,8 @@ let DeclarationFields = {
       membership | Exact "static-voters",
       controller | Prelude.contracts.StableId,
       controller_access | Text,
+      # The controller's client key (onix-core `molten-cohort-client/client.entry.json`).
+      controller_client_public_key | PublicKey,
       excluded_links | Prelude.contracts.UniqueStringArray,
     },
   rtt_bound
@@ -127,6 +139,8 @@ let DeclarationContract =
       && Prelude.distinct_by (fun host => host.vm_subnet) declaration.hosts
       && Prelude.distinct_by (fun host => host.physical_host) declaration.hosts
       && Prelude.distinct_by (fun host => host.physical_address) declaration.hosts
+      && Prelude.distinct_by (fun host => host.probe_public_key) declaration.hosts
+      && !(std.array.any (fun host => host.probe_public_key == declaration.topology.controller_client_public_key) declaration.hosts)
       && std.array.all InOwnSubnet declaration.hosts
       && declaration.rtt_bound.p99_ms <= declaration.rtt_bound.max_ms
     )

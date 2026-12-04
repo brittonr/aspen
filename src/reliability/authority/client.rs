@@ -22,15 +22,29 @@ pub fn sign_request<T: serde::Serialize>(
     nonce: [u8; 32],
     fence_term: u64,
 ) -> crate::error::Result<SignedInvocation> {
-    if key.public().to_string() != grant.grant().client_public_key || nonce == [0; 32] {
+    if key.public().to_string() != grant.grant().client_public_key {
         return Err(super::denied("client request key or nonce not admitted"));
     }
-    let client_scope_ref = grant.grant().client_scope_ref.clone();
+    sign_invocation(key, &grant.grant().client_scope_ref, unsigned_request, nonce, fence_term)
+}
+
+/// Signs `unsigned_request` for `client_scope_ref` with `key`; [`sign_request`] first admits the
+/// key against the grant that names the scope.
+pub(crate) fn sign_invocation<T: serde::Serialize>(
+    key: &iroh::SecretKey,
+    client_scope_ref: &str,
+    unsigned_request: &T,
+    nonce: [u8; 32],
+    fence_term: u64,
+) -> crate::error::Result<SignedInvocation> {
+    if nonce == [0; 32] {
+        return Err(super::denied("client request key or nonce not admitted"));
+    }
     let request_digest = super::canonical::identity("unsigned-live-client-request", unsigned_request)?;
     let signature =
-        super::canonical::sign(INVOCATION_PURPOSE, &(&client_scope_ref, &request_digest, nonce, fence_term), key)?;
+        super::canonical::sign(INVOCATION_PURPOSE, &(client_scope_ref, &request_digest, nonce, fence_term), key)?;
     Ok(SignedInvocation {
-        client_scope_ref,
+        client_scope_ref: client_scope_ref.to_owned(),
         request_digest,
         nonce,
         fence_term,
@@ -43,8 +57,21 @@ pub fn verify_request<T: serde::Serialize>(
     unsigned_request: &T,
     authorization: &SignedInvocation,
 ) -> crate::error::Result<()> {
-    if authorization.client_scope_ref != grant.grant().client_scope_ref
-        || authorization.nonce == [0; 32]
+    if authorization.client_scope_ref != grant.grant().client_scope_ref {
+        return Err(super::denied("client invocation grant, nonce, or exact request mismatch"));
+    }
+    verify_invocation(&grant.grant().client_public_key, unsigned_request, authorization)
+}
+
+/// Verifies that `client_public_key` signed `authorization` over exactly `unsigned_request`, its
+/// nonce and its fence term. Proves who signed, not that a grant admits the scope it names: that
+/// is [`verify_request`].
+pub fn verify_invocation<T: serde::Serialize>(
+    client_public_key: &str,
+    unsigned_request: &T,
+    authorization: &SignedInvocation,
+) -> crate::error::Result<()> {
+    if authorization.nonce == [0; 32]
         || authorization.request_digest != super::canonical::identity("unsigned-live-client-request", unsigned_request)?
     {
         return Err(super::denied("client invocation grant, nonce, or exact request mismatch"));
@@ -57,7 +84,7 @@ pub fn verify_request<T: serde::Serialize>(
             authorization.nonce,
             authorization.fence_term,
         ),
-        &grant.grant().client_public_key,
+        client_public_key,
         &authorization.signature,
     )
 }

@@ -1,0 +1,25 @@
+{
+  "schema": "onixos.live-fault-effect.v1",
+  "run_id": "fixture-process-restart",
+  "fault_id": "restart-leader",
+  "class": "process_restart",
+  "mechanism": "process-restart",
+  "target_node": "node-a",
+  "hold_ms": 500,
+  "nodes": [
+    {
+      "node": "node-a",
+      "peer_address": "192.168.1.1",
+      "dropped_packets": 0,
+      "dropped_bytes": 0,
+      "control_probe_ok": true,
+      "before_pid": 923,
+      "process_vanished": true,
+      "restarted_pid": 1017,
+      "residual_removed": true
+    }
+  ],
+  "applied": true,
+  "observed": true,
+  "healed": true
+}

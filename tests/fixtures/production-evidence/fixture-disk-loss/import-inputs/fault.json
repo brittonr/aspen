@@ -1,0 +1,11 @@
+{
+  "fault": {
+    "kind": "disk-loss",
+    "endpoint": "192.168.1.2:7500",
+    "down_ms": 500
+  },
+  "heal_deadline_ms": 2000,
+  "recovery_deadline_ms": 2000,
+  "stable_membership_ms": 100,
+  "final_read_deadline_ms": 1000
+}

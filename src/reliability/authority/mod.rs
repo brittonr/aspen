@@ -17,7 +17,20 @@ pub use attestation::verify_probe;
 pub use client::SignedInvocation;
 pub use client::consume_nonce;
 pub use client::require_write_fence;
+/// Signs `unsigned_request` for `client_scope_ref` with `key`, without a grant, as test fixtures
+/// do.
+#[cfg(test)]
+pub(crate) fn sign_invocation<T: serde::Serialize>(
+    key: &iroh::SecretKey,
+    client_scope_ref: &str,
+    unsigned_request: &T,
+    nonce: [u8; 32],
+    fence_term: u64,
+) -> crate::error::Result<SignedInvocation> {
+    client::sign_invocation(key, client_scope_ref, unsigned_request, nonce, fence_term)
+}
 pub use client::sign_request;
+pub use client::verify_invocation;
 pub use client::verify_request;
 pub use issuance::Grant;
 pub use issuance::Policy;

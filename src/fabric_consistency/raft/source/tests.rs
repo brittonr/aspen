@@ -79,6 +79,27 @@ fn declaration_must_hash_to_the_policy_failure_model_and_scope_the_selection() {
     assert!(verify(policy).is_err());
 }
 
+// r[verify molten.fabric_consistency.production_evidence_keys]
+#[test]
+fn a_declaration_names_distinct_member_probe_keys_and_the_controller_client_key() {
+    let parsed = super::parse_declaration(&declaration()).expect("declaration");
+    assert_eq!(parsed.hosts[1].probe_public_key, public_key(Some(1)));
+    assert_eq!(parsed.hosts[1].endpoint(), "192.0.2.11:7500");
+    assert_eq!(parsed.topology.controller_client_public_key, public_key(None));
+    let cases: [fn(&mut serde_json::Value); 5] = [
+        |declaration| drop(declaration["hosts"][0].as_object_mut().map(|host| host.remove("probe_public_key"))),
+        |declaration| drop(declaration.as_object_mut().map(|fields| fields.remove("topology"))),
+        |declaration| declaration["hosts"][1]["probe_public_key"] = public_key(Some(0)).into(),
+        |declaration| declaration["topology"]["controller_client_public_key"] = public_key(Some(2)).into(),
+        |declaration| declaration["hosts"][2]["probe_public_key"] = public_key(Some(2)).to_uppercase().into(),
+    ];
+    for (index, edit) in cases.into_iter().enumerate() {
+        let mut edited = declaration();
+        edit(&mut edited);
+        assert!(super::parse_declaration(&edited).is_err(), "case {index}");
+    }
+}
+
 // r[verify molten.fabric_consistency.production_admission_consumers]
 #[test]
 fn pinned_receipt_reverifies_and_is_the_only_admission_consumers_accept() {

@@ -29,6 +29,21 @@ pub fn diagnostics(policy: &Policy, bundles: &[Verified<'_>]) -> Vec<String> {
     per_bundle.chain(per_class).collect()
 }
 
+/// The declaration every bundle was re-judged against must be the policy's: its ref the policy's
+/// `failure_model_ref`, for the policy's environment. Otherwise the keys that authenticated the
+/// evidence are not the ones the policy binds.
+// r[impl molten.fabric_consistency.production_evidence_keys]
+pub fn declaration_diagnostic(policy: &Policy, declaration: &super::bundle::Declaration) -> Option<String> {
+    let is_bound =
+        declaration.declaration_ref == policy.failure_model_ref && declaration.environment == policy.environment;
+    (!is_bound).then(|| {
+        format!(
+            "environment declaration {} for {} is not the policy's failure model {} for {}",
+            declaration.declaration_ref, declaration.environment, policy.failure_model_ref, policy.environment
+        )
+    })
+}
+
 fn bundle_diagnostics(policy: &Policy, verified: &Verified<'_>) -> [Option<String>; 3] {
     let bundle = verified.bundle;
     let class = &bundle.class;

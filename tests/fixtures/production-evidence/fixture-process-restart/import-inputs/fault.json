@@ -1,0 +1,11 @@
+{
+  "fault": {
+    "kind": "process-restart",
+    "endpoint": "192.168.1.1:7500",
+    "down_ms": 500
+  },
+  "heal_deadline_ms": 2000,
+  "recovery_deadline_ms": 2000,
+  "stable_membership_ms": 100,
+  "final_read_deadline_ms": 1000
+}
