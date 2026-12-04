@@ -311,13 +311,13 @@ r[impl molten.consensus.disk_loss_model_report_fidelity]
 | Config | Bounds | Expected | In the campaign |
 | --- | --- | --- | --- |
 | `AspenRaftDiskLoss.cfg` | 3 voters starting empty, 3 terms, log length 1, 1 in flight, restarts, one disk loss of any member | pass (exhaustive) | yes |
-| `AspenRaftDiskLossFull.cfg` | as above at log length 2 | pass (exhaustive) | no: TLC on the Spark and warpspec |
-| `AspenRaftDiskLossFourTerms.cfg` | as `AspenRaftDiskLossFull.cfg` with 4 terms | exhaustive pass not yet recorded (warpspec run pending) | no: warpspec only |
+| `AspenRaftDiskLossFull.cfg` | as above at log length 2 | pass (exhaustive) | no: final model checked with warpspec; TLC encoding comparison predates fidelity changes |
+| `AspenRaftDiskLossFourTerms.cfg` | as `AspenRaftDiskLossFull.cfg` with 4 terms | pass (exhaustive) | no: warpspec only |
 | `AspenRaftDiskLossFreshCohort.cfg` | 3 voters starting empty, 3 terms, log length 2, restarts, no disk loss | `FreshCohortNeverElects` violated (witness) | yes |
 | `AspenRaftDiskLossSnapshotOnlyReport.cfg` | 3 voters from settled voters, 2 terms, log length 1, no restarts, one disk loss of any member | `SnapshotOnlyReportNeverCounted` violated (witness) | yes |
 | `AspenRaftDiskLossNaiveRestart.cfg` | 3 voters from settled voters, 3 terms, log length 2, restarts; an empty member starts as a voter | `ElectionSafety` violated | yes |
 | `AspenRaftDiskLossVoteBeforeCatchUp.cfg` | as above; admitted at the fence | `LeaderCompleteness` violated | yes |
-| `AspenRaftDiskLossFive.cfg` | 5 voters from settled voters, 2 terms, log length 1, 1 in flight, no restarts, one disk loss of `s1`, symmetry over the other four | exhaustive pass not yet recorded (warpspec run pending) | no: warpspec only |
+| `AspenRaftDiskLossFive.cfg` | 5 voters from settled voters, 2 terms, log length 1, 1 in flight, no restarts, one disk loss of `s1`, symmetry over the other four | pass (exhaustive) | no: warpspec only |
 | `AspenRaftDiskLossFiveMajorityFloor.cfg` | as above; floor from `N - Q + 1 = 3` reports | `ElectionSafety` violated | no |
 | `AspenRaftDiskLossPreVote.cfg` | pre-vote on: 3 voters starting empty, 3 terms, log length 1, 1 in flight, restarts, one disk loss of any member | pass (exhaustive) | yes |
 | `AspenRaftDiskLossPreVoteFreshCohort.cfg` | as above, no disk loss | `FreshCohortNeverElects` violated (witness) | yes |
