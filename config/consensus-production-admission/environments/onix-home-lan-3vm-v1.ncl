@@ -14,6 +14,10 @@
 # with molten-vm-bd1 at 6.8-7.2 ms; max 60.3 ms (molten-vm-a3-1 to molten-vm-bd1) and 54.9 ms
 # (molten-vm-a1-1 to molten-vm-bd1). The method still requires a measurement under campaign load.
 #
+# The 2026-12-05 amendment records two measured environment facts the policy check cannot infer: each
+# guest's Cloud Hypervisor unit reserves its memory and never swaps (onix-core
+# `inventory/tags/molten-raft-cohort-host.nix`), and the four hosts share the one LAN in two halves, so
+# a bulk transfer can add queueing that the RTT bound, re-measured under load before each policy, absorbs.
 # The R7 amendment (`add-live-disk-loss-campaign`) moves the loss of one member's Raft state into
 # the model: that member rebuilds on its own (`recover-single-member-disk-loss`). Two or more
 # members losing their state at once stays out of model.
@@ -47,7 +51,7 @@ in
       physical_host = "britton-desktop",
       physical_address = "192.168.1.252",
       physical_interface = "enp13s0",
-      hardware = "guest on Ryzen 9 9950X3D workstation; virtio-blk image on ext4 NVMe",
+      hardware = "guest on Ryzen 9 9950X3D workstation; virtio-blk image on ext4 NVMe; VM unit MemorySwapMax=0, MemoryMin=infinity, CPUWeight=10000, so the guest never swaps",
       co_tenancy = ["operator-workstation", "underclass-gateway", "campaign-controller", "agent-swarm"],
       probe_public_key = "70826b97c6458d92f81b99128ff7f2415b1368f12903843df25c65bd9ee1b510",
     }
@@ -60,7 +64,7 @@ in
       physical_host = "aspen1",
       physical_address = "192.168.1.239",
       physical_interface = "enp191s0",
-      hardware = "guest on Ryzen AI MAX+ 395; virtio-blk image on ext4 NVMe",
+      hardware = "guest on Ryzen AI MAX+ 395; virtio-blk image on ext4 NVMe; VM unit MemorySwapMax=0, MemoryMin=infinity, CPUWeight=10000, so the guest never swaps",
       co_tenancy = ["buildbot", "radicle-ci", "swarm-news", "agent-swarm"],
       probe_public_key = "59a9de212c6026170b7ad87662a8159c40d1b7da7ffde89f761ba857b56f272d",
     }
@@ -73,7 +77,7 @@ in
       physical_host = "aspen3",
       physical_address = "192.168.1.132",
       physical_interface = "eth0",
-      hardware = "guest on Ryzen AI MAX+ 395 laptop; virtio-blk image on ZFS zroot, sync=standard; wired USB ethernet only",
+      hardware = "guest on Ryzen AI MAX+ 395 laptop; virtio-blk image on ZFS zroot, sync=standard; wired USB ethernet only; VM unit MemorySwapMax=0, MemoryMin=infinity, CPUWeight=10000, so the guest never swaps",
       co_tenancy = ["interactive-agent", "laptop", "agent-swarm"],
       probe_public_key = "83388bbd31f543ed220002cb2b32cc70105e6ee18b3f77f3bf2bf07ea79fa65f",
     }
@@ -82,7 +86,7 @@ in
   topology = {
     segment = "routed-l3-vm-subnets-over-one-l2-lan",
     lan_subnet = "192.168.1.0/24",
-    routing = "each physical host forwards for its own VM subnet; static routes on every host send each other VM subnet via its owner's LAN address",
+    routing = "each physical host forwards for its own VM subnet; static routes on every host send each other VM subnet via its owner's LAN address; the hosts share the one 192.168.1.0/24 LAN in two halves ({aspen1, aspen3} and {britton-desktop, router}), and a bulk transfer on either half can add queueing the re-measured RTT bound must absorb",
     nat = "none",
     membership = "static-voters",
     controller = "britton-desktop",
