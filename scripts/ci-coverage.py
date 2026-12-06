@@ -4,6 +4,7 @@
 Subcommands (each exits 1 with one diagnostic per line on stderr when it denies):
 
   nextest-scope          The `ci` and `deterministic` nextest filters select every workspace member.
+  release-overflow       Every workspace member explicitly enables release overflow checks.
   junit-members          A nextest JUnit report executed (ran, not skipped) at least one test of every
                          listed member.
   ignored-tests          Every `#[ignore]` test is listed in the reviewed inventory with a closed
@@ -99,6 +100,17 @@ def workspace_members(root: Path) -> list[str]:
             member_manifest = tomllib.loads((directory / "Cargo.toml").read_text())
             names.append(member_manifest["package"]["name"])
     return sorted(names)
+
+
+# r[impl molten.project.explicit_cargo_release_overflow]
+def release_overflow(root: Path) -> list[str]:
+    manifest = tomllib.loads((root / "Cargo.toml").read_text())
+    packages = manifest.get("profile", {}).get("release", {}).get("package", {})
+    return [
+        f"release-overflow-not-enabled:{member}"
+        for member in workspace_members(root)
+        if packages.get(member, {}).get("overflow-checks") is not True
+    ]
 
 
 # Nextest filterset subset the aggregate profiles may use. A member is selected when the expression can
@@ -208,12 +220,17 @@ def nextest_scope(root: Path) -> list[str]:
 
 
 def junit_members(junit: Path, members: list[str]) -> list[str]:
-    executed: dict[str, int] = {}
-    for suite in ElementTree.parse(junit).getroot().iter("testsuite"):
-        member = suite.get("name", "").split("::", 1)[0]
-        ran = sum(1 for case in suite.iter("testcase") if case.find("skipped") is None)
-        executed[member] = executed.get(member, 0) + ran
-    return [f"workspace-member-executed-no-tests:{member}" for member in members if not executed.get(member)]
+    executed: set[str] = set()
+    suites: list[str] = []
+    for event, element in ElementTree.iterparse(junit, events=("start", "end")):
+        if element.tag == "testsuite":
+            if event == "start":
+                suites.append(element.get("name", "").split("::", 1)[0])
+            else:
+                suites.pop()
+        elif event == "end" and element.tag == "testcase" and suites and element.find("skipped") is None:
+            executed.add(suites[-1])
+    return [f"workspace-member-executed-no-tests:{member}" for member in members if member not in executed]
 
 
 def rust_files(root: Path):
@@ -655,6 +672,7 @@ def parser() -> argparse.ArgumentParser:
     parser.add_argument("--root", type=Path, default=Path("."))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("nextest-scope")
+    commands.add_parser("release-overflow")
     members = commands.add_parser("junit-members")
     members.add_argument("--junit", type=Path, required=True)
     members.add_argument("--member", action="append", required=True)
@@ -685,6 +703,8 @@ def main(argv: list[str]) -> int:
     root = arguments.root
     if arguments.command == "nextest-scope":
         return fail(nextest_scope(root))
+    if arguments.command == "release-overflow":
+        return fail(release_overflow(root))
     if arguments.command == "junit-members":
         return fail(junit_members(arguments.junit, arguments.member))
     if arguments.command == "ignored-tests":

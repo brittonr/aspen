@@ -6245,6 +6245,7 @@
                   python3 scripts/ci-coverage.py ignored-tests
                   python3 scripts/ci-coverage.py hegel-coverage
                   python3 scripts/ci-coverage.py nextest-scope
+                  python3 scripts/ci-coverage.py release-overflow
                   touch "$out"
                 '';
 

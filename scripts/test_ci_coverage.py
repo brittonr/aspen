@@ -134,6 +134,26 @@ class NextestScopeTests(Fixture):
         )
 
 
+# r[verify molten.project.explicit_cargo_release_overflow]
+class ReleaseOverflowTests(Fixture):
+    def with_release_settings(self, settings: str) -> tuple[int, list[str]]:
+        manifest = self.root / "Cargo.toml"
+        manifest.write_text(manifest.read_text() + "\n[profile.release.package]\n" + settings)
+        return run("--root", str(self.root), "release-overflow")
+
+    def test_every_member_is_explicitly_enabled(self):
+        result = self.with_release_settings(
+            'molten = { overflow-checks = true }\nmolten-core = { overflow-checks = true }\n'
+        )
+        self.assertEqual(result, (0, []))
+
+    def test_wildcard_does_not_cover_disabled_or_missing_member(self):
+        result = self.with_release_settings(
+            '"*" = { overflow-checks = true }\nmolten-core = { overflow-checks = false }\n'
+        )
+        self.assertEqual(result, (1, ["release-overflow-not-enabled:molten", "release-overflow-not-enabled:molten-core"]))
+
+
 class JunitMemberTests(Fixture):
     def junit(self, suites: dict[str, str]) -> Path:
         cases = "".join(f'<testsuite name="{name}">{body}</testsuite>' for name, body in suites.items())
@@ -157,6 +177,11 @@ class JunitMemberTests(Fixture):
         skipped = '<testcase name="t"><skipped/></testcase>'
         junit = self.junit({"molten::nix-test/0/a": '<testcase name="t"/>', "molten-core::nix-test/0/b": skipped * 3})
         self.assertEqual(self.members(junit), (1, ["workspace-member-executed-no-tests:molten-core"]))
+
+    def test_nested_cases_do_not_credit_parent_member(self):
+        child = '<testsuite name="molten-core::child"><testcase name="ran"/></testsuite>'
+        junit = self.junit({"molten::wrapper": f"<testsuites>{child}</testsuites>"})
+        self.assertEqual(self.members(junit), (1, ["workspace-member-executed-no-tests:molten"]))
 
 
 class IgnoredTestAuditTests(Fixture):
