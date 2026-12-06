@@ -15,3 +15,9 @@ The first transport yielded nine invalid raw diffs and no decision. The separate
 Portable artifacts: `preregistration.md`, `transport-rerun.md`, `inventory.tsv`, `claims.md`, `requirements.tsv`, `broker.py`, `probes.py`, `scorecard.json`. The requirement index identifies 3,221 accepted claim occurrences: 833 have source and test trace markers, and 2,388 require review. A marker is an owner lead, not proof the prose is redundant. Raw transcripts are local-only; the scorecard contains patch, exposure, and grade evidence, plus the post-judgment condition map.
 
 Verification on the pruned candidate: 44 coverage-script tests, `release-overflow`, `ignored-tests`, `hegel-coverage`, `nextest-scope`, Nix syntax parse, and strict Cairn validation (zero findings). Full Nix realization was not run.
+
+## Authority-boundary replication
+
+The original membership shell compiled and passed six of eight fixture probes; the local-only commit and malformed-evidence probes both failed as expected. All nine isolated worker patches compiled, passed all eight probes, and earned 2/2 from the separate blinded judge. A, B, and C each scored `[10, 10, 10]`. The registered +2 median rule again selected C; the 66-byte guide remains unchanged.
+
+One B replica opened `docs/fabric-port-ownership.md`; no A or C replica opened optional text. The four repo-local skills were not opened. The result is another task-level ceiling, not proof that reference guidance has no value. `authority-scorecard.json` records patch, built-artifact outcome and file-access evidence. `authority-claims.md` classifies the exercised authority slice. The Rust fixture compiles the real shell with controlled ports; no production persistence, network or deployment behavior was tested.

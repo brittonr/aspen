@@ -157,7 +157,7 @@ class Broker:
             if not isinstance(request, dict) or 'edits' not in request:
                 return self.receive(run, response)
             assert set(request) == {'edits'} and isinstance(request['edits'], list)
-            assert 2 <= len(request['edits']) <= 8
+            assert len(TARGETS) <= len(request['edits']) <= 8
             before = {path: self.open(run['condition'], path) for path in sorted(TARGETS)}
             after = before.copy()
             for edit in request['edits']:

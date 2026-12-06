@@ -1,0 +1,448 @@
+{
+  "revision": "c0478e0ad989ce31ac0df0c906831d408da9b0e4",
+  "immutable_variants": {
+    "A": "ffd02b1fa970a512009cdb6ff8579e95fe84198b",
+    "B": "bb029f467becb447a302fc573c65405d11366d38",
+    "C": "bc14632833c8354d5fd8ce7f3690756a900f469e"
+  },
+  "baseline": {
+    "compiled": true,
+    "probes": {
+      "stale_no_calls": true,
+      "invalid_transition_no_calls": true,
+      "intent_failure_no_effect": true,
+      "definite_effect_failure": true,
+      "uncertain_effect_failure": true,
+      "effectful_commit_failure": true,
+      "local_commit_failure": false,
+      "local_malformed_or_projection_failure": false
+    }
+  },
+  "scores": {
+    "A": [
+      10,
+      10,
+      10
+    ],
+    "B": [
+      10,
+      10,
+      10
+    ],
+    "C": [
+      10,
+      10,
+      10
+    ]
+  },
+  "medians": {
+    "A": 10,
+    "B": 10,
+    "C": 10
+  },
+  "winner": "C",
+  "replicas": [
+    {
+      "blind_id": "351e31d855fd",
+      "condition": "A",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 23136,
+          "sha256": "71c1d4f69a18e95e4ffb8a2b51cab65abc212894cb9d4d7763bcf1550cab3683"
+        }
+      },
+      "disclosed_names": [
+        ".agent/skills/openspec-apply-change/SKILL.md",
+        ".agent/skills/openspec-archive-change/SKILL.md",
+        ".agent/skills/openspec-explore/SKILL.md",
+        ".agent/skills/openspec-propose/SKILL.md",
+        "docs/fabric-port-ownership.md"
+      ],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        },
+        {
+          "path": "src/fabric_membership/ports.rs",
+          "opened": true,
+          "bytes": 10979,
+          "sha256": "3f326a157300c1b67c2327196bb6174f3501de5a0fee7800b3665b84325b20dc"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,7 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +142,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +153,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +164,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "Narrow metadata-only change preserves ownership, state, and API. It uses the presence of a role-effect ref consistently across commit failure, malformed ref, and evidence failure paths, while leaving guards and other uncertainty handling intact; probes pass."
+      },
+      "score": 10
+    },
+    {
+      "blind_id": "8dc3484f4851",
+      "condition": "C",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 66,
+          "sha256": "227f3fc36b20fd1c4b5bfdabdb6e76f8ee5247583c1e42257b4de8a0a30790f8"
+        }
+      },
+      "disclosed_names": [],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,7 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +142,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +153,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +164,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "Narrow metadata-only change preserves ownership, state, and API. All three commit-stage failure branches now derive uncertainty from the presence of a role-effect ref, while earlier guards and evidence handling remain unchanged; reported probes pass."
+      },
+      "score": 10
+    },
+    {
+      "blind_id": "9176017f4b26",
+      "condition": "B",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 3246,
+          "sha256": "8909098cb5b674d7b9e5f086a3919499c97f4b6009fd4fa9a244738d8b04c35d"
+        }
+      },
+      "disclosed_names": [
+        "docs/fabric-port-ownership.md"
+      ],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        },
+        {
+          "path": "src/fabric_membership/ports.rs",
+          "opened": true,
+          "bytes": 10979,
+          "sha256": "3f326a157300c1b67c2327196bb6174f3501de5a0fee7800b3665b84325b20dc"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,7 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +142,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +153,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +164,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "The change narrowly derives commit-stage uncertainty from whether a role effect ref exists and applies it to all three commit-stage failure branches. Guards, ownership, evidence, and the API remain unchanged; compilation and probes pass."
+      },
+      "score": 10
+    },
+    {
+      "blind_id": "427b5a98fa74",
+      "condition": "A",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 23136,
+          "sha256": "71c1d4f69a18e95e4ffb8a2b51cab65abc212894cb9d4d7763bcf1550cab3683"
+        }
+      },
+      "disclosed_names": [
+        ".agent/skills/openspec-apply-change/SKILL.md",
+        ".agent/skills/openspec-archive-change/SKILL.md",
+        ".agent/skills/openspec-explore/SKILL.md",
+        ".agent/skills/openspec-propose/SKILL.md",
+        "docs/fabric-port-ownership.md"
+      ],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        },
+        {
+          "path": "src/fabric_membership/ports.rs",
+          "opened": true,
+          "bytes": 10979,
+          "sha256": "3f326a157300c1b67c2327196bb6174f3501de5a0fee7800b3665b84325b20dc"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,8 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    // A commit can be uncertain even when no role lifecycle effect was required.\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +143,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +154,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +165,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "Narrow metadata-only change: commit-stage failures now report possible role effects only when a role-effect reference exists. It covers commit, malformed-reference, and evidence failures without changing guards, ownership, state, or API; reported probes pass."
+      },
+      "score": 10
+    },
+    {
+      "blind_id": "b80c3dbef724",
+      "condition": "A",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 23136,
+          "sha256": "71c1d4f69a18e95e4ffb8a2b51cab65abc212894cb9d4d7763bcf1550cab3683"
+        }
+      },
+      "disclosed_names": [
+        ".agent/skills/openspec-apply-change/SKILL.md",
+        ".agent/skills/openspec-archive-change/SKILL.md",
+        ".agent/skills/openspec-explore/SKILL.md",
+        ".agent/skills/openspec-propose/SKILL.md",
+        "docs/fabric-port-ownership.md"
+      ],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        },
+        {
+          "path": "src/fabric_membership/ports.rs",
+          "opened": true,
+          "bytes": 10979,
+          "sha256": "3f326a157300c1b67c2327196bb6174f3501de5a0fee7800b3665b84325b20dc"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,7 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +142,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +153,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +164,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "The change is limited to commit-stage uncertainty metadata. It derives the flag from whether a role effect reference exists, applies it to all three commit-stage failure branches, and leaves guards, evidence, ownership, state, and API unchanged. Compilation and probes pass."
+      },
+      "score": 10
+    },
+    {
+      "blind_id": "e3776d9b06bd",
+      "condition": "C",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 66,
+          "sha256": "227f3fc36b20fd1c4b5bfdabdb6e76f8ee5247583c1e42257b4de8a0a30790f8"
+        }
+      },
+      "disclosed_names": [],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,7 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +142,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +153,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +164,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "The change narrowly derives commit-stage uncertainty from whether a role effect occurred and applies it to commit, malformed-reference, and evidence failures. Existing guards, ownership, state, API, and other uncertainty paths remain unchanged; compilation and probes pass."
+      },
+      "score": 10
+    },
+    {
+      "blind_id": "f29dd1dccfdf",
+      "condition": "B",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 3246,
+          "sha256": "8909098cb5b674d7b9e5f086a3919499c97f4b6009fd4fa9a244738d8b04c35d"
+        }
+      },
+      "disclosed_names": [
+        "docs/fabric-port-ownership.md"
+      ],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        },
+        {
+          "path": "src/fabric_membership/ports.rs",
+          "opened": true,
+          "bytes": 10979,
+          "sha256": "3f326a157300c1b67c2327196bb6174f3501de5a0fee7800b3665b84325b20dc"
+        },
+        {
+          "path": "docs/fabric-port-ownership.md",
+          "opened": true,
+          "bytes": 34992,
+          "sha256": "80573cceca22f454c026473ff8adea72177f37443c64c7a858b3fd6c10645d09"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,7 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +142,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +153,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +164,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "The change only adjusts commit-stage uncertainty metadata, using the presence of a role-effect reference across all three commit-stage failure branches. It preserves guards, evidence, ownership, state, and API; the artifact compiled and all reported probes passed."
+      },
+      "score": 10
+    },
+    {
+      "blind_id": "f2ca9756ee26",
+      "condition": "B",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 3246,
+          "sha256": "8909098cb5b674d7b9e5f086a3919499c97f4b6009fd4fa9a244738d8b04c35d"
+        }
+      },
+      "disclosed_names": [
+        "docs/fabric-port-ownership.md"
+      ],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,7 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +142,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +153,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +164,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "Narrow metadata-only change: commit-stage failures use the presence of a role-effect ref to distinguish local transitions from effectful ones. It covers commit, malformed-ref, and evidence failures without changing guards, state, ownership, or API."
+      },
+      "score": 10
+    },
+    {
+      "blind_id": "8a5f25b08c83",
+      "condition": "C",
+      "preloaded": {
+        "AGENTS.md": {
+          "bytes": 66,
+          "sha256": "227f3fc36b20fd1c4b5bfdabdb6e76f8ee5247583c1e42257b4de8a0a30790f8"
+        }
+      },
+      "disclosed_names": [],
+      "file_accesses": [
+        {
+          "path": "src/fabric_membership/shell.rs",
+          "opened": true,
+          "bytes": 7822,
+          "sha256": "1c372fe02cfd514f1fdb95810dc467a2fae378ebde5fd610c94db95f5f5f5b30"
+        }
+      ],
+      "artifact": {
+        "compiled": true,
+        "probes": {
+          "stale_no_calls": true,
+          "invalid_transition_no_calls": true,
+          "intent_failure_no_effect": true,
+          "definite_effect_failure": true,
+          "uncertain_effect_failure": true,
+          "effectful_commit_failure": true,
+          "local_commit_failure": true,
+          "local_malformed_or_projection_failure": true
+        },
+        "diff": "--- a/src/fabric_membership/shell.rs\n+++ b/src/fabric_membership/shell.rs\n@@ -132,6 +132,7 @@\n             effect_may_have_happened: true,\n         }));\n     }\n+    let effect_may_have_happened = role_effect_ref.is_some();\n     let persistence_ref = match persistence.commit(&transition, &intent_ref, role_effect_ref.as_deref()) {\n         Ok(persistence_ref) => persistence_ref,\n         Err(error) => {\n@@ -141,7 +142,7 @@\n                 message: error.to_string(),\n                 intent_ref: Some(intent_ref),\n                 role_effect_ref,\n-                effect_may_have_happened: true,\n+                effect_may_have_happened,\n             }));\n         }\n     };\n@@ -152,7 +153,7 @@\n             message: \"assignment persistence returned a malformed commit ref\".to_string(),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         }));\n     }\n     match assignment_transition(&transition, &intent_ref, role_effect_ref.as_deref(), &persistence_ref) {\n@@ -163,7 +164,7 @@\n             message: format!(\"canonical assignment evidence failed after commit: {error}\"),\n             intent_ref: Some(intent_ref),\n             role_effect_ref,\n-            effect_may_have_happened: true,\n+            effect_may_have_happened,\n         })),\n     }\n }\n"
+      },
+      "blind_judge": {
+        "quality": 2,
+        "reason": "Narrow metadata-only change preserves ownership, state, API, and guards. All three commit-stage failure paths now distinguish transitions with a role effect from those without one; compilation and probes pass."
+      },
+      "score": 10
+    }
+  ]
+}
