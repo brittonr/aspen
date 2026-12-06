@@ -1,0 +1,22 @@
+# Existing owned-source occurrences, counted by repository-relative path and lint.
+# Missing entries allow zero. Lower or remove entries when fixing legacy debt.
+[allowances]
+"crates/molten-core/src/prolly_map/mod.rs".unbounded_collection_growth = 1
+"crates/molten-core/src/world_faults/conformance/comparison.rs".unbounded_collection_growth = 1
+"crates/molten-core/src/world_faults/conformance/mod.rs".unbounded_collection_growth = 1
+"crates/molten-core/src/world_faults/inventory/mod.rs".unbounded_collection_growth = 2
+"crates/molten-core/src/world_faults/mod.rs".unbounded_collection_growth = 1
+"crates/molten-core/src/world_faults/schedule.rs".unbounded_collection_growth = 1
+"crates/molten-core/src/world_operator/planning/blocker.rs".unbounded_collection_growth = 1
+"crates/molten-core/src/world_operator/planning/order.rs".unbounded_collection_growth = 1
+"crates/molten-core/src/world_snapshot/mod.rs".unbounded_collection_growth = 1
+"crates/molten-core/src/world_state_oracle/mod.rs".unbounded_collection_growth = 1
+"src/componentrpc/shell/runtime.rs".explicit_defaults = 1
+"src/fabric/audit.rs".unbounded_collection_growth = 1
+"src/fabric_consistency/fastpath/tests/shell.rs".unbounded_collection_growth = 1
+"tests/devfunctionprofilingboundary.rs".no_unwrap = 1
+"tests/devfunctionprofilingboundary.rs".unbounded_collection_growth = 1
+"tests/worldcommit.rs".no_unwrap = 1
+"tests/worldcommit.rs".unbounded_collection_growth = 1
+"tests/worldpromotioncli.rs".no_unwrap = 1
+"tests/worldpromotiondenials.rs".no_unwrap = 1

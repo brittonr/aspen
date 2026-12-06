@@ -5,8 +5,8 @@ Agent instructions repeat workspace and CI facts but cannot prevent drift. Treat
 ## What Changes
 
 - Inventory documentation and guidance, with archived records distinguished from live instructions.
-- Add a fail-closed CI check and fixture tests for release overflow checks on every workspace package.
-- Run a preregistered blinded ablation of default agent context on a CI correctness task; retain only justified default instructions while preserving normative and historical documents.
+- Add fail-closed CI checks and fixtures for Cargo release overflow and new protected Rust lint suppressions.
+- Run preregistered, blinded ablations on CI correctness and membership effect uncertainty. Retain only justified default instructions while preserving normative and historical documents.
 
 ## Impact
 

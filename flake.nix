@@ -6230,12 +6230,17 @@
                 '';
 
             # r[impl molten.testing.feature_and_ignore_ci_accounting]
+            # r[impl molten.project.safety_suppression_ratchet]
             # Reviewed `#[ignore]` inventory and Hegel-property presence over the source, with the
             # audit script's own positive and negative tests.
             ci-coverage-audit =
               pkgs.runCommand "molten-ci-coverage-audit"
                 {
-                  nativeBuildInputs = [ pkgs.python3 ];
+                  nativeBuildInputs = [
+                    pkgs.python3
+                    pkgs.ast-grep
+                    pkgs.git
+                  ];
                   src = sourceForConfigChecks;
                 }
                 ''
@@ -6246,6 +6251,8 @@
                   python3 scripts/ci-coverage.py hegel-coverage
                   python3 scripts/ci-coverage.py nextest-scope
                   python3 scripts/ci-coverage.py release-overflow
+                  python3 scripts/test_safety_suppressions.py
+                  python3 scripts/safety-suppressions.py --source-snapshot
                   touch "$out"
                 '';
 
