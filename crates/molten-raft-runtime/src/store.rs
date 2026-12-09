@@ -16,6 +16,7 @@ use serde::Serialize;
 
 use crate::identity::content_ref_bytes;
 use crate::node::RuntimeError;
+use crate::wire::GenesisSeedPayload;
 
 const META_TABLE: TableDefinition<&str, &[u8]> = TableDefinition::new("molten_raft_meta_v1");
 const LOG_TABLE: TableDefinition<u64, &[u8]> = TableDefinition::new("molten_raft_log_v1");
@@ -24,6 +25,8 @@ const PAYLOAD_TABLE: TableDefinition<&str, &[u8]> = TableDefinition::new("molten
 const KEY_HARD_STATE: &str = "hard_state";
 const KEY_SNAPSHOT_META: &str = "snapshot_meta";
 const KEY_SNAPSHOT_BYTES: &str = "snapshot_bytes";
+const KEY_GENESIS_SEED_META: &str = "genesis_seed_meta";
+const KEY_GENESIS_SEED_BYTES: &str = "genesis_seed_bytes";
 
 /// Persisted Raft hard state and local durability boundaries.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +42,8 @@ pub struct PersistedHardState {
     pub seeded: bool,
     #[serde(default)]
     pub is_bootstrap_seed: bool,
+    #[serde(default)]
+    pub applied_commits: u64,
     #[serde(default)]
     pub term_start_index: Option<u64>,
     #[serde(default)]
@@ -150,6 +155,13 @@ impl From<StoredSnapshot> for ReplicaSnapshot {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct StoredGenesisSeedMeta {
+    snapshot_index: u64,
+    snapshot_term: u64,
+    application_state_ref: String,
+}
+
 /// Complete recovered state loaded from a `RedbRaftStore`.
 #[derive(Clone, Debug)]
 pub struct LoadedStoreState {
@@ -157,6 +169,7 @@ pub struct LoadedStoreState {
     pub log: Vec<ReplicatedEntry>,
     pub payloads: BTreeMap<String, Vec<u8>>,
     pub snapshot: Option<(ReplicaSnapshot, Vec<u8>)>,
+    pub genesis_seed: Option<GenesisSeedPayload>,
 }
 
 /// Durable Redb store for one Raft voter.
@@ -253,6 +266,33 @@ impl RedbRaftStore {
                 return Err(RuntimeError::Storage("inconsistent snapshot metadata/bytes in Redb".to_owned()));
             }
         };
+        let genesis_seed = match (
+            meta.get(KEY_GENESIS_SEED_META)
+                .map_err(|error| RuntimeError::Storage(format!("read genesis_seed_meta: {error}")))?,
+            meta.get(KEY_GENESIS_SEED_BYTES)
+                .map_err(|error| RuntimeError::Storage(format!("read genesis_seed_bytes: {error}")))?,
+        ) {
+            (Some(meta_guard), Some(bytes_guard)) => {
+                let stored: StoredGenesisSeedMeta = serde_json::from_slice(meta_guard.value())
+                    .map_err(|error| RuntimeError::Storage(format!("decode genesis_seed_meta: {error}")))?;
+                let bytes = bytes_guard.value().to_vec();
+                if content_ref_bytes(&bytes) != stored.application_state_ref {
+                    return Err(RuntimeError::Storage(
+                        "persisted genesis seed bytes do not match application_state_ref".to_owned(),
+                    ));
+                }
+                Some(GenesisSeedPayload {
+                    snapshot_index: stored.snapshot_index,
+                    snapshot_term: stored.snapshot_term,
+                    application_state_ref: stored.application_state_ref,
+                    bytes,
+                })
+            }
+            (None, None) => None,
+            _ => {
+                return Err(RuntimeError::Storage("inconsistent genesis seed metadata/bytes in Redb".to_owned()));
+            }
+        };
 
         let log_table = read
             .open_table(LOG_TABLE)
@@ -287,6 +327,7 @@ impl RedbRaftStore {
             log,
             payloads,
             snapshot,
+            genesis_seed,
         })
     }
 
@@ -307,6 +348,44 @@ impl RedbRaftStore {
                 .map_err(|error| RuntimeError::Storage(format!("write hard_state: {error}")))?;
         }
         write.commit().map_err(|error| RuntimeError::Storage(format!("commit hard_state: {error}")))
+    }
+
+    /// Atomically persist a verified genesis seed snapshot alongside updated hard state.
+    pub fn save_genesis_seed(
+        &self,
+        seed: &GenesisSeedPayload,
+        hard_state: &PersistedHardState,
+    ) -> Result<(), RuntimeError> {
+        if content_ref_bytes(&seed.bytes) != seed.application_state_ref {
+            return Err(RuntimeError::Storage("genesis seed bytes do not match application_state_ref".to_owned()));
+        }
+        let meta_encoded = serde_json::to_vec(&StoredGenesisSeedMeta {
+            snapshot_index: seed.snapshot_index,
+            snapshot_term: seed.snapshot_term,
+            application_state_ref: seed.application_state_ref.clone(),
+        })
+        .map_err(|error| RuntimeError::Storage(format!("encode genesis_seed_meta: {error}")))?;
+        let hard_encoded = serde_json::to_vec(hard_state)
+            .map_err(|error| RuntimeError::Storage(format!("encode hard_state: {error}")))?;
+        let write = self
+            .db
+            .begin_write()
+            .map_err(|error| RuntimeError::Storage(format!("begin genesis_seed txn: {error}")))?;
+        {
+            let mut meta = write
+                .open_table(META_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+            let _ = meta
+                .insert(KEY_GENESIS_SEED_META, meta_encoded.as_slice())
+                .map_err(|error| RuntimeError::Storage(format!("write genesis_seed_meta: {error}")))?;
+            let _ = meta
+                .insert(KEY_GENESIS_SEED_BYTES, seed.bytes.as_slice())
+                .map_err(|error| RuntimeError::Storage(format!("write genesis_seed_bytes: {error}")))?;
+            let _ = meta
+                .insert(KEY_HARD_STATE, hard_encoded.as_slice())
+                .map_err(|error| RuntimeError::Storage(format!("write hard_state: {error}")))?;
+        }
+        write.commit().map_err(|error| RuntimeError::Storage(format!("commit genesis_seed: {error}")))
     }
 
     /// Atomically truncate (optional) and append log entries along with their command payloads.

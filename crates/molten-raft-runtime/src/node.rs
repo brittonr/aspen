@@ -377,7 +377,9 @@ impl RaftNode {
 
         let payloads = loaded.payloads;
         let mut snapshot_bytes: Option<Vec<u8>> = None;
+        let genesis_seed: Option<GenesisSeedPayload> = loaded.genesis_seed;
         let mut highest_fencing_token: u64 = 0;
+        let mut applied_commits: u64 = 0;
         let mut term_fence: Option<TermFence> = None;
 
         let (initial_seeded, is_bootstrap_seed) = match config.bootstrap_mode {
@@ -394,6 +396,7 @@ impl RaftNode {
             replica.commit_index = hard.commit_index;
             replica.last_applied = hard.last_applied;
             highest_fencing_token = hard.highest_fencing_token;
+            applied_commits = hard.applied_commits;
             replica.log = loaded.log;
             if let Some((snap, bytes)) = loaded.snapshot {
                 replica.snapshot = Some(snap);
@@ -401,10 +404,12 @@ impl RaftNode {
             }
             seeded = match config.bootstrap_mode {
                 BootstrapMode::Immediate => true,
-                BootstrapMode::GenesisSeed { is_seed } => hard.seeded || is_seed || replica.snapshot.is_some(),
+                BootstrapMode::GenesisSeed { is_seed } => {
+                    hard.seeded || is_seed || replica.snapshot.is_some() || genesis_seed.is_some()
+                }
             };
             bootstrap_seed = hard.is_bootstrap_seed || is_bootstrap_seed;
-            needs_genesis_snapshot = bootstrap_seed && replica.snapshot.is_none();
+            needs_genesis_snapshot = bootstrap_seed && replica.snapshot.is_none() && genesis_seed.is_none();
             if let (Some(start_index), Some(entry_ref), Some(token)) =
                 (hard.term_start_index, hard.term_start_entry_ref, hard.term_fencing_token)
             {
@@ -415,6 +420,9 @@ impl RaftNode {
                     commit_receipt_ref: entry_ref,
                 });
             }
+            // Advance last_applied to commit_index before rebuilding completed_requests so
+            // any crash-window committed-but-unapplied entries are replayed synchronously below.
+            replica.last_applied = replica.last_applied.max(replica.commit_index);
             // Rebuild bounded idempotency window from recovered snapshot + applied log suffix.
             let window_floor =
                 replica.last_applied.saturating_sub(replica.profile.request_retention_entries).saturating_add(1);
@@ -466,7 +474,7 @@ impl RaftNode {
         }
         let mut replay_term_fence = term_fence.clone();
         for entry in &replica.log {
-            if entry.index <= restored_through || entry.index > replica.last_applied {
+            if entry.index <= restored_through || entry.index > replica.commit_index {
                 continue;
             }
             if entry.is_leader_noop() {
@@ -528,7 +536,7 @@ impl RaftNode {
             needs_genesis_snapshot,
             term_fence.as_ref(),
             highest_fencing_token,
-            0,
+            applied_commits,
             0,
             0,
             0,
@@ -555,13 +563,14 @@ impl RaftNode {
             state_machine,
             payloads,
             snapshot_bytes,
+            genesis_seed,
             seeded,
             is_bootstrap_seed: bootstrap_seed,
             needs_genesis_snapshot,
             peers_known_seeded: BTreeSet::new(),
             term_fence,
             highest_fencing_token,
-            applied_commits: 0,
+            applied_commits,
             snapshots_installed: 0,
             transfers_sent: 0,
             transfers_accepted: 0,
@@ -710,6 +719,7 @@ struct RuntimeDriver {
     state_machine: Arc<dyn RaftStateMachine>,
     payloads: BTreeMap<String, Vec<u8>>,
     snapshot_bytes: Option<Vec<u8>>,
+    genesis_seed: Option<GenesisSeedPayload>,
     seeded: bool,
     is_bootstrap_seed: bool,
     needs_genesis_snapshot: bool,
@@ -778,8 +788,13 @@ impl RuntimeDriver {
             }
             self.publish_telemetry();
         }
+        self.replica.lifecycle = ReplicaLifecycle::Stopped;
+        self.publish_telemetry();
         self.fail_all_pending(RuntimeError::ShuttingDown);
         self.transport.close().await;
+        // Release Redb's exclusive database lock before acknowledging shutdown so
+        // immediate restarts or store inspections never race `drop(self.store)`.
+        drop(self.store);
         if let Some(ack) = shutdown_ack {
             let _ = ack.send(());
         }
@@ -877,6 +892,7 @@ impl RuntimeDriver {
                         Ok(()) => {
                             self.seeded = true;
                             self.snapshots_installed = self.snapshots_installed.saturating_add(1);
+                            self.genesis_seed = Some(seed.clone());
                             if self.snapshot_bytes.is_none() {
                                 self.snapshot_bytes = Some(seed.bytes.clone());
                             }
@@ -885,7 +901,7 @@ impl RuntimeDriver {
                                 self.replica.voted_for.clone(),
                                 matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
                             );
-                            if let Err(err) = self.store.save_hard_state(&hard) {
+                            if let Err(err) = self.store.save_genesis_seed(seed, &hard) {
                                 self.last_error = Some(err.to_string());
                             }
                         }
@@ -1205,6 +1221,14 @@ impl RuntimeDriver {
             };
             let result = self.state_machine.apply(entry.index, entry.term, fence, &payload);
             self.applied_commits = self.applied_commits.saturating_add(1);
+            let hard = self.hard_state_snapshot(
+                self.replica.current_term,
+                self.replica.voted_for.clone(),
+                matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+            );
+            if let Err(err) = self.store.save_hard_state(&hard) {
+                self.last_error = Some(err.to_string());
+            }
             if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
                 let reply = match result {
                     Ok(response) => Ok(CommitOutcome {
@@ -1236,6 +1260,23 @@ impl RuntimeDriver {
         match self.state_machine.create_snapshot() {
             Ok(bytes) => {
                 let application_state_ref = content_ref_bytes(&bytes);
+                if genesis_due {
+                    let seed = GenesisSeedPayload {
+                        snapshot_index: self.replica.last_applied,
+                        snapshot_term: self.replica.current_term,
+                        application_state_ref: application_state_ref.clone(),
+                        bytes: bytes.clone(),
+                    };
+                    self.genesis_seed = Some(seed.clone());
+                    let hard = self.hard_state_snapshot(
+                        self.replica.current_term,
+                        self.replica.voted_for.clone(),
+                        matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                    );
+                    if let Err(err) = self.store.save_genesis_seed(&seed, &hard) {
+                        self.last_error = Some(err.to_string());
+                    }
+                }
                 self.snapshot_bytes = Some(bytes);
                 self.needs_genesis_snapshot = false;
                 self.step(ReplicaEvent::CreateSnapshot { application_state_ref });
@@ -1266,13 +1307,16 @@ impl RuntimeDriver {
             && self.seeded
             && matches!(envelope.message, Message::AppendEntries { .. })
             && !self.peers_known_seeded.contains(&envelope.to)
-            && let (Some(snap), Some(bytes)) = (&self.replica.snapshot, &self.snapshot_bytes)
         {
-            Some(GenesisSeedPayload {
-                snapshot_index: snap.last_included_index,
-                snapshot_term: snap.last_included_term,
-                application_state_ref: snap.application_state_ref.clone(),
-                bytes: bytes.clone(),
+            self.genesis_seed.clone().or_else(|| {
+                let snap = self.replica.snapshot.as_ref()?;
+                let bytes = self.snapshot_bytes.as_ref()?;
+                Some(GenesisSeedPayload {
+                    snapshot_index: snap.last_included_index,
+                    snapshot_term: snap.last_included_term,
+                    application_state_ref: snap.application_state_ref.clone(),
+                    bytes: bytes.clone(),
+                })
             })
         } else {
             None
@@ -1304,6 +1348,7 @@ impl RuntimeDriver {
             rebuild_cause,
             seeded: self.seeded,
             is_bootstrap_seed: self.is_bootstrap_seed,
+            applied_commits: self.applied_commits,
             term_start_index: active_fence.map(|f| f.term_start_index),
             term_start_entry_ref: active_fence.map(|f| f.commit_receipt_ref.clone()),
             term_fencing_token: active_fence.map(|f| f.token),
