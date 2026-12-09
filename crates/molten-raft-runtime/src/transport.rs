@@ -29,6 +29,7 @@ use crate::wire::encode_frame;
 pub const RAFT_RUNTIME_ALPN: &[u8] = b"molten/raft-runtime/v1";
 
 const FRAME_PREFIX_BYTES: usize = 8;
+const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
 const SNAPSHOT_IO_TIMEOUT: Duration = Duration::from_secs(30);
 const CONTROL_CHANNEL_CAPACITY: usize = 256;
@@ -236,6 +237,8 @@ fn spawn_control_sender(
             }
             if send_one_frame(&endpoint, &peer_addr, &mut cached_conn, &bytes, IO_TIMEOUT).await.is_err() {
                 cached_conn = None;
+                // Drain stale queued control frames so recovery immediately sends the freshest Raft state.
+                while rx.try_recv().is_ok() {}
             }
         }
     });
@@ -277,12 +280,12 @@ async fn send_one_frame(
         if existing.close_reason().is_none() {
             existing.clone()
         } else {
-            let fresh = connect_peer(endpoint, peer_addr, timeout).await?;
+            let fresh = connect_peer(endpoint, peer_addr, CONNECT_TIMEOUT).await?;
             *cached_conn = Some(fresh.clone());
             fresh
         }
     } else {
-        let fresh = connect_peer(endpoint, peer_addr, timeout).await?;
+        let fresh = connect_peer(endpoint, peer_addr, CONNECT_TIMEOUT).await?;
         *cached_conn = Some(fresh.clone());
         fresh
     };
