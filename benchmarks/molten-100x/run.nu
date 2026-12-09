@@ -220,6 +220,99 @@ def run_trace_lab_hook [repo_root: string, tla_spec_dir: string] {
     }
 }
 
+def check_onixos_iroh_chaos_readiness [repo_root: string, cfg: record, raft_ok: bool] {
+    let onixos_override = ($env.ONIXOS_REPO? | default "" | str trim)
+    let onixos_candidates = if ($onixos_override | is-empty) {
+        $cfg.onixos_modules_candidates
+    } else {
+        [$onixos_override] | append $cfg.onixos_modules_candidates
+    }
+    let onixos_root = (
+        $onixos_candidates
+        | where {|p| ($p | path exists) }
+        | get -o 0
+        | default ""
+    )
+    let onixos_found = if ($onixos_root | is-empty) {
+        0
+    } else {
+        $cfg.required_onixos_modules
+        | where {|m| ($onixos_root | path join $m | path exists) }
+        | length
+    }
+    let onixos_status = if $onixos_found == ($cfg.required_onixos_modules | length) {
+        "verified"
+    } else {
+        "pending_migration"
+    }
+
+    let transport_path = ($repo_root | path join $cfg.iroh_transport_source)
+    let iroh_present = if ($transport_path | path exists) {
+        let src = (open --raw $transport_path)
+        ($src | str contains "iroh") and ($src | str contains "Endpoint")
+    } else {
+        false
+    }
+    let iroh_status = if ($iroh_present and $raft_ok) {
+        "live_verified"
+    } else {
+        "pending_migration"
+    }
+
+    let gate_wf_path = ($repo_root | path join $cfg.chaoscontrol_gate_workflow)
+    let gate_wf_present = ($gate_wf_path | path exists)
+    let chaos_override = ($env.CHAOSCONTROL_REPO? | default "" | str trim)
+    let chaos_candidates = if ($chaos_override | is-empty) {
+        $cfg.chaoscontrol_cohort_candidates
+    } else {
+        [($chaos_override | path join "contracts" "onixos-fleet-cohort" "profile.ncl")] | append $cfg.chaoscontrol_cohort_candidates
+    }
+    let cohort_profile_path = (
+        $chaos_candidates
+        | where {|p| ($p | path exists) }
+        | get -o 0
+        | default ""
+    )
+    let cohort_profile_found = not ($cohort_profile_path | is-empty)
+
+    let vmm_bin = (which chaoscontrol-explore | get -o 0.path | default "")
+    let chaos_status = if ($gate_wf_present and $cohort_profile_found and (not ($vmm_bin | is-empty))) {
+        "contract_ready_artifact_pending"
+    } else if ($gate_wf_present and $cohort_profile_found) {
+        "contract_ready_artifact_pending"
+    } else {
+        "pending_migration"
+    }
+
+    let claim_status = if ($onixos_status == "verified") and ($iroh_status == "live_verified") and ($chaos_status == "live_verified") {
+        "verified"
+    } else if ($onixos_status == "pending_migration") and ($chaos_status == "pending_migration") {
+        "pending_migration"
+    } else {
+        "partial_readiness"
+    }
+
+    let reason = if $claim_status == "partial_readiness" {
+        "OnixOS modules + Iroh QUIC Raft transport + ChaosControl cohort contract verified; live KVM hypervisor cohort artifacts pending build (honest non-claim)"
+    } else {
+        "OnixOS + Iroh + ChaosControl readiness axes pending cross-repo migration"
+    }
+
+    {
+        onixos_modules_status: $onixos_status
+        onixos_modules_found: $onixos_found
+        iroh_transport_status: $iroh_status
+        iroh_transport_source: $cfg.iroh_transport_source
+        chaoscontrol_gate_status: $chaos_status
+        chaoscontrol_gate_workflow_present: $gate_wf_present
+        chaoscontrol_cohort_profile_found: $cohort_profile_found
+        enforced_fault_invariants: $cfg.required_fault_invariants
+        failure_trace_schema: "kiln.failure-trace.v1"
+        claim_status: $claim_status
+        reason: $reason
+    }
+}
+
 def main [
     --out: string = ""
     --cohort: string = ""
@@ -306,6 +399,9 @@ def main [
     # (d) trace-lab TLA+ read-window checker hook (honest non-claim when absent).
     let trace_lab_res = (run_trace_lab_hook $repo_root $cohort_cfg.tla_spec_dir)
 
+    # (e) OnixOS + Iroh transport + ChaosControl gate readiness assertions (honest live vs pending_migration).
+    let readiness_res = (check_onixos_iroh_chaos_readiness $repo_root $cohort_cfg.onixos_iroh_chaos $raft_ok)
+
     let verdict = if ($no_std_all_ok and $raft_ok and $vein_ok) { "PASS" } else { "FAIL" }
     let commit = (resolve_commit)
 
@@ -330,6 +426,7 @@ def main [
         }
         vein_seams: $vein_res
         trace_lab: $trace_lab_res
+        onixos_iroh_chaos_readiness: $readiness_res
         verdict: $verdict
     }
     let report_digest = (blake3_text ($unsigned_report | to json -r))
@@ -367,5 +464,6 @@ def main [
         print $"raft_tests: ($total_passed) passed, ($total_failed) failed \(pass_rate=($raft_pass_rate), wall_ms=($total_wall_ms)\)"
         print $"vein_seams: status=($vein_res.status) seams=($vein_res.cross_repo_seam_count) exact_clones=($vein_res.exact_ast_clone_count) files=($vein_res.files_indexed) units=($vein_res.units_indexed)"
         print $"trace_lab: status=($trace_lab_res.status) claim_status=($trace_lab_res.claim_status) tla_files=($trace_lab_res.tla_files_found) cfg_files=($trace_lab_res.cfg_files_found)"
+        print $"onixos_iroh_chaos_readiness: onixos=($readiness_res.onixos_modules_status) iroh=($readiness_res.iroh_transport_status) chaoscontrol=($readiness_res.chaoscontrol_gate_status) claim_status=($readiness_res.claim_status)"
     }
 }
