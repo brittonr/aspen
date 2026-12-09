@@ -35,6 +35,16 @@ pub struct PersistedHardState {
     pub highest_fencing_token: u64,
     pub recovery_required: bool,
     pub rebuild_cause: Option<PersistedRebuildCause>,
+    #[serde(default)]
+    pub seeded: bool,
+    #[serde(default)]
+    pub is_bootstrap_seed: bool,
+    #[serde(default)]
+    pub term_start_index: Option<u64>,
+    #[serde(default)]
+    pub term_start_entry_ref: Option<String>,
+    #[serde(default)]
+    pub term_fencing_token: Option<u64>,
 }
 
 /// Serializable mirror of `molten_raft_core::model::RebuildCause`.
@@ -166,6 +176,29 @@ impl RedbRaftStore {
         std::fs::create_dir_all(dir).map_err(|error| RuntimeError::Storage(format!("create state dir: {error}")))?;
         let db_path = dir.join("raft.redb");
         let db = Database::create(&db_path).map_err(|error| RuntimeError::Storage(format!("open redb: {error}")))?;
+        Self::init_tables(db)
+    }
+
+    /// Create an ephemeral in-memory Redb database (useful for tests without a state directory).
+    pub fn in_memory() -> Result<Self, RuntimeError> {
+        let db = Database::builder()
+            .create_with_backend(redb::backends::InMemoryBackend::new())
+            .map_err(|error| RuntimeError::Storage(format!("create in-memory redb: {error}")))?;
+        Self::init_tables(db)
+    }
+
+    /// Return `true` if `dir/raft.redb` exists and already contains persisted Raft hard state.
+    pub fn has_persisted_state(dir: &Path) -> Result<bool, RuntimeError> {
+        let db_path = dir.join("raft.redb");
+        if !db_path.exists() {
+            return Ok(false);
+        }
+        let store = Self::open(dir)?;
+        let loaded = store.load()?;
+        Ok(loaded.hard_state.is_some())
+    }
+
+    fn init_tables(db: Database) -> Result<Self, RuntimeError> {
         let write = db.begin_write().map_err(|error| RuntimeError::Storage(format!("init write txn: {error}")))?;
         {
             let _ = write

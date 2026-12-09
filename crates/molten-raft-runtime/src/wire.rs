@@ -17,10 +17,10 @@ use serde::Serialize;
 use crate::identity::content_ref_bytes;
 use crate::node::RuntimeError;
 
-/// Maximum authenticated frame size (80 MiB, leaving room for 64 MiB snapshots + framing).
+/// Maximum authenticated frame size (80 MiB, leaving room for 72 MiB snapshots + framing).
 pub const MAX_FRAME_BYTES: usize = 80 * 1024 * 1024;
-/// Maximum application snapshot payload size (64 MiB).
-pub const MAX_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
+/// Maximum application snapshot payload size (72 MiB).
+pub const MAX_SNAPSHOT_BYTES: usize = 72 * 1024 * 1024;
 /// Minimum shared secret length in bytes.
 pub const MIN_SECRET_BYTES: usize = 32;
 
@@ -80,6 +80,15 @@ impl ClusterKey {
     }
 }
 
+/// Optional genesis-seed snapshot piggybacked on a bootstrap leader's frame for unseeded followers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GenesisSeedPayload {
+    pub snapshot_index: u64,
+    pub snapshot_term: u64,
+    pub application_state_ref: String,
+    pub bytes: Vec<u8>,
+}
+
 /// Decoded, authenticated runtime frame delivered between Raft peers.
 #[derive(Clone, Debug)]
 pub struct RuntimeFrame {
@@ -88,6 +97,12 @@ pub struct RuntimeFrame {
     pub command_payloads: BTreeMap<String, Vec<u8>>,
     /// Content-addressed snapshot image bytes attached to `InstallSnapshot`.
     pub snapshot_bytes: Option<Vec<u8>>,
+    /// Whether the sender has completed genesis seeding (or runs in `Immediate` mode).
+    pub sender_seeded: bool,
+    /// Whether the sender is the designated genesis bootstrap seed node.
+    pub bootstrap_seed: bool,
+    /// Optional genesis-seed snapshot shipped to an unseeded follower.
+    pub genesis_seed: Option<GenesisSeedPayload>,
 }
 
 impl RuntimeFrame {
@@ -95,7 +110,7 @@ impl RuntimeFrame {
     /// lane).
     #[must_use]
     pub const fn is_snapshot(&self) -> bool {
-        matches!(self.envelope.message, Message::InstallSnapshot { .. })
+        matches!(self.envelope.message, Message::InstallSnapshot { .. }) || self.genesis_seed.is_some()
     }
 }
 
@@ -758,6 +773,14 @@ impl From<WireMessage> for Message {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+struct WireGenesisSeedMeta {
+    snapshot_index: u64,
+    snapshot_term: u64,
+    application_state_ref: String,
+    byte_len: usize,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct WireFrameBody {
     group_binding_ref: String,
     service_generation: u64,
@@ -765,11 +788,56 @@ struct WireFrameBody {
     to: String,
     message: WireMessage,
     command_payloads: BTreeMap<String, Vec<u8>>,
-    snapshot_bytes: Option<Vec<u8>>,
+    #[serde(default)]
+    snapshot_byte_len: Option<usize>,
+    #[serde(default = "default_true")]
+    sender_seeded: bool,
+    #[serde(default)]
+    bootstrap_seed: bool,
+    #[serde(default)]
+    genesis_seed: Option<WireGenesisSeedMeta>,
 }
 
-/// Encode and authenticate a [`RuntimeFrame`] as `[32-byte MAC][JSON body]`.
+const fn default_true() -> bool {
+    true
+}
+
+const META_LEN_BYTES: usize = 4;
+
+/// Encode and authenticate a [`RuntimeFrame`] as
+/// `[32-byte MAC][4-byte big-endian meta_len][JSON meta][raw binary snapshot trailer]`.
 pub fn encode_frame(key: &ClusterKey, frame: &RuntimeFrame) -> Result<Vec<u8>, RuntimeError> {
+    let mut trailer: Vec<u8> = Vec::new();
+    let snapshot_byte_len = if let Some(bytes) = &frame.snapshot_bytes {
+        if bytes.len() > MAX_SNAPSHOT_BYTES {
+            return Err(RuntimeError::Codec(format!(
+                "snapshot payload {} exceeds bound {MAX_SNAPSHOT_BYTES}",
+                bytes.len()
+            )));
+        }
+        trailer.extend_from_slice(bytes);
+        Some(bytes.len())
+    } else {
+        None
+    };
+    let genesis_seed = if let Some(seed) = &frame.genesis_seed {
+        if seed.bytes.len() > MAX_SNAPSHOT_BYTES {
+            return Err(RuntimeError::Codec(format!(
+                "genesis seed payload {} exceeds bound {MAX_SNAPSHOT_BYTES}",
+                seed.bytes.len()
+            )));
+        }
+        trailer.extend_from_slice(&seed.bytes);
+        Some(WireGenesisSeedMeta {
+            snapshot_index: seed.snapshot_index,
+            snapshot_term: seed.snapshot_term,
+            application_state_ref: seed.application_state_ref.clone(),
+            byte_len: seed.bytes.len(),
+        })
+    } else {
+        None
+    };
+
     let body = WireFrameBody {
         group_binding_ref: frame.envelope.group_binding_ref.clone(),
         service_generation: frame.envelope.service_generation,
@@ -777,43 +845,111 @@ pub fn encode_frame(key: &ClusterKey, frame: &RuntimeFrame) -> Result<Vec<u8>, R
         to: frame.envelope.to.clone(),
         message: WireMessage::from(&frame.envelope.message),
         command_payloads: frame.command_payloads.clone(),
-        snapshot_bytes: frame.snapshot_bytes.clone(),
+        snapshot_byte_len,
+        sender_seeded: frame.sender_seeded,
+        bootstrap_seed: frame.bootstrap_seed,
+        genesis_seed,
     };
-    let encoded_body =
+    let encoded_meta =
         serde_json::to_vec(&body).map_err(|error| RuntimeError::Codec(format!("encode frame: {error}")))?;
-    let total_len = blake3::OUT_LEN.saturating_add(encoded_body.len());
+    let meta_len = u32::try_from(encoded_meta.len())
+        .map_err(|_| RuntimeError::Codec("frame metadata length exceeds u32".to_owned()))?;
+
+    let payload_len = META_LEN_BYTES.saturating_add(encoded_meta.len()).saturating_add(trailer.len());
+    let total_len = blake3::OUT_LEN.saturating_add(payload_len);
     if total_len > MAX_FRAME_BYTES {
         return Err(RuntimeError::Codec(format!("encoded frame size {total_len} exceeds bound {MAX_FRAME_BYTES}")));
     }
-    let mac = key.mac(&encoded_body);
+
     let mut out = Vec::with_capacity(total_len);
-    out.extend_from_slice(&mac);
-    out.extend_from_slice(&encoded_body);
+    out.extend_from_slice(&[0_u8; blake3::OUT_LEN]);
+    out.extend_from_slice(&meta_len.to_be_bytes());
+    out.extend_from_slice(&encoded_meta);
+    out.extend_from_slice(&trailer);
+
+    let Some((mac_slot, auth_payload)) = out.split_at_mut_checked(blake3::OUT_LEN) else {
+        return Err(RuntimeError::Codec("frame buffer construction error".to_owned()));
+    };
+    let mac = key.mac(auth_payload);
+    mac_slot.copy_from_slice(&mac);
     Ok(out)
 }
 
-/// Authenticate and decode a [`RuntimeFrame`] from `[32-byte MAC][JSON body]`, verifying
-/// every attached command/snapshot payload against its BLAKE3 content reference.
+/// Authenticate and decode a [`RuntimeFrame`], verifying every attached command/snapshot
+/// payload against its BLAKE3 content reference.
 pub fn decode_frame(key: &ClusterKey, raw: &[u8]) -> Result<RuntimeFrame, RuntimeError> {
-    if raw.len() <= blake3::OUT_LEN || raw.len() > MAX_FRAME_BYTES {
+    if raw.len() <= blake3::OUT_LEN.saturating_add(META_LEN_BYTES) || raw.len() > MAX_FRAME_BYTES {
         return Err(RuntimeError::Unauthenticated("frame size outside admitted bounds".to_owned()));
     }
-    let Some((mac_slice, body_slice)) = raw.split_at_checked(blake3::OUT_LEN) else {
+    let Some((mac_slice, auth_payload)) = raw.split_at_checked(blake3::OUT_LEN) else {
         return Err(RuntimeError::Unauthenticated("truncated frame MAC".to_owned()));
     };
     let mac: [u8; blake3::OUT_LEN] = mac_slice
         .try_into()
         .map_err(|_| RuntimeError::Unauthenticated("invalid frame MAC length".to_owned()))?;
-    if !key.verify_mac(body_slice, &mac) {
+    if !key.verify_mac(auth_payload, &mac) {
         return Err(RuntimeError::Unauthenticated("frame MAC verification failed".to_owned()));
     }
-    let body: WireFrameBody = serde_json::from_slice(body_slice)
+    let Some((len_bytes, rest)) = auth_payload.split_at_checked(META_LEN_BYTES) else {
+        return Err(RuntimeError::Codec("truncated frame meta length".to_owned()));
+    };
+    let len_arr: [u8; META_LEN_BYTES] =
+        len_bytes.try_into().map_err(|_| RuntimeError::Codec("invalid meta length prefix".to_owned()))?;
+    let meta_len = usize::try_from(u32::from_be_bytes(len_arr))
+        .map_err(|_| RuntimeError::Codec("meta length conversion failed".to_owned()))?;
+    let Some((meta_slice, trailer)) = rest.split_at_checked(meta_len) else {
+        return Err(RuntimeError::Codec("truncated frame metadata".to_owned()));
+    };
+    let body: WireFrameBody = serde_json::from_slice(meta_slice)
         .map_err(|error| RuntimeError::Codec(format!("decode frame body: {error}")))?;
 
     for (command_ref, bytes) in &body.command_payloads {
         if content_ref_bytes(bytes) != *command_ref {
             return Err(RuntimeError::Codec(format!("command payload hash mismatch for {command_ref}")));
         }
+    }
+
+    let mut offset = 0_usize;
+    let snapshot_bytes = if let Some(len) = body.snapshot_byte_len {
+        if len > MAX_SNAPSHOT_BYTES {
+            return Err(RuntimeError::Codec("InstallSnapshot bytes exceed MAX_SNAPSHOT_BYTES".to_owned()));
+        }
+        let end = offset.checked_add(len).ok_or_else(|| RuntimeError::Codec("snapshot length overflow".to_owned()))?;
+        let slice = trailer
+            .get(offset..end)
+            .ok_or_else(|| RuntimeError::Codec("truncated snapshot trailer".to_owned()))?;
+        offset = end;
+        Some(slice.to_vec())
+    } else {
+        None
+    };
+
+    let genesis_seed = if let Some(meta) = body.genesis_seed {
+        if meta.byte_len > MAX_SNAPSHOT_BYTES {
+            return Err(RuntimeError::Codec("genesis seed bytes exceed MAX_SNAPSHOT_BYTES".to_owned()));
+        }
+        let end = offset
+            .checked_add(meta.byte_len)
+            .ok_or_else(|| RuntimeError::Codec("genesis seed length overflow".to_owned()))?;
+        let slice = trailer
+            .get(offset..end)
+            .ok_or_else(|| RuntimeError::Codec("truncated genesis seed trailer".to_owned()))?;
+        offset = end;
+        if content_ref_bytes(slice) != meta.application_state_ref {
+            return Err(RuntimeError::Codec("genesis seed bytes do not match application_state_ref".to_owned()));
+        }
+        Some(GenesisSeedPayload {
+            snapshot_index: meta.snapshot_index,
+            snapshot_term: meta.snapshot_term,
+            application_state_ref: meta.application_state_ref,
+            bytes: slice.to_vec(),
+        })
+    } else {
+        None
+    };
+
+    if offset != trailer.len() {
+        return Err(RuntimeError::Codec("frame trailer has trailing bytes".to_owned()));
     }
 
     let envelope = ReplicaMessageEnvelope {
@@ -825,12 +961,9 @@ pub fn decode_frame(key: &ClusterKey, raw: &[u8]) -> Result<RuntimeFrame, Runtim
     };
 
     if let Message::InstallSnapshot { snapshot, .. } = &envelope.message {
-        let Some(bytes) = &body.snapshot_bytes else {
+        let Some(bytes) = &snapshot_bytes else {
             return Err(RuntimeError::Codec("InstallSnapshot frame missing snapshot bytes".to_owned()));
         };
-        if bytes.len() > MAX_SNAPSHOT_BYTES {
-            return Err(RuntimeError::Codec("InstallSnapshot bytes exceed MAX_SNAPSHOT_BYTES".to_owned()));
-        }
         if content_ref_bytes(bytes) != snapshot.application_state_ref {
             return Err(RuntimeError::Codec("InstallSnapshot bytes do not match application_state_ref".to_owned()));
         }
@@ -839,6 +972,9 @@ pub fn decode_frame(key: &ClusterKey, raw: &[u8]) -> Result<RuntimeFrame, Runtim
     Ok(RuntimeFrame {
         envelope,
         command_payloads: body.command_payloads,
-        snapshot_bytes: body.snapshot_bytes,
+        snapshot_bytes,
+        sender_seeded: body.sender_seeded,
+        bootstrap_seed: body.bootstrap_seed,
+        genesis_seed,
     })
 }

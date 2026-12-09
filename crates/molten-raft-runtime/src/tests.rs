@@ -11,10 +11,12 @@ use std::time::Duration;
 
 use tempfile::TempDir;
 
+use crate::BootstrapMode;
 use crate::ClusterKey;
 use crate::RaftNode;
 use crate::RaftNodeConfig;
 use crate::RaftStateMachine;
+use crate::RuntimeError;
 use crate::labeled_ref;
 use crate::wire::RuntimeFrame;
 use crate::wire::decode_frame;
@@ -95,11 +97,12 @@ async fn three_node_iroh_redb_cluster_elects_replicates_and_transfers_leadership
             listen_addr: *addr,
             peers: peers.clone(),
             key: key.clone(),
-            state_dir: dir.path().to_path_buf(),
+            state_dir: Some(dir.path().to_path_buf()),
             tick: Duration::from_millis(30),
             commit_timeout: Duration::from_secs(5),
             snapshot_threshold: 64,
             preferred_leader: Some("voter-a".to_owned()),
+            bootstrap_mode: BootstrapMode::Immediate,
             rebuild_on_empty: false,
         };
         let sm_dyn: Arc<dyn RaftStateMachine> = Arc::clone(sm) as Arc<dyn RaftStateMachine>;
@@ -189,6 +192,9 @@ fn tampered_wire_frame_is_rejected_as_unauthenticated() -> Result<(), String> {
         },
         command_payloads: BTreeMap::new(),
         snapshot_bytes: None,
+        sender_seeded: true,
+        bootstrap_seed: false,
+        genesis_seed: None,
     };
     let encoded = encode_frame(&key, &frame).map_err(|e| e.to_string())?;
     let decoded = decode_frame(&key, &encoded).map_err(|e| e.to_string())?;
@@ -228,11 +234,12 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
             listen_addr: *addrs.get(i).ok_or("addr")?,
             peers: peers.clone(),
             key: key.clone(),
-            state_dir: dirs.get(i).ok_or("dir")?.path().to_path_buf(),
+            state_dir: Some(dirs.get(i).ok_or("dir")?.path().to_path_buf()),
             tick: Duration::from_millis(30),
             commit_timeout: Duration::from_secs(5),
             snapshot_threshold: 4,
             preferred_leader: None,
+            bootstrap_mode: BootstrapMode::Immediate,
             rebuild_on_empty: false,
         };
         let sm_dyn: Arc<dyn RaftStateMachine> = Arc::clone(sms.get(i).ok_or("sm")?) as Arc<dyn RaftStateMachine>;
@@ -274,11 +281,12 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
         listen_addr: *addrs.get(2).ok_or("addr c")?,
         peers: peers.clone(),
         key: key.clone(),
-        state_dir: dirs.get(2).ok_or("dir c")?.path().to_path_buf(),
+        state_dir: Some(dirs.get(2).ok_or("dir c")?.path().to_path_buf()),
         tick: Duration::from_millis(30),
         commit_timeout: Duration::from_secs(5),
         snapshot_threshold: 4,
         preferred_leader: None,
+        bootstrap_mode: BootstrapMode::Immediate,
         rebuild_on_empty: false,
     };
     let sm_c_dyn: Arc<dyn RaftStateMachine> = Arc::clone(sms.get(2).ok_or("sm c")?) as Arc<dyn RaftStateMachine>;
@@ -317,5 +325,101 @@ async fn lagging_follower_catches_up_via_iroh_snapshot_and_survives_redb_restart
     for node in &nodes {
         node.shutdown().await;
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() -> Result<(), String> {
+    let key = ClusterKey::from_secret(&[0x99_u8; 32]).map_err(|e| e.to_string())?;
+    let addrs = [free_udp_addr()?, free_udp_addr()?, free_udp_addr()?];
+    let names = ["seed-a", "follower-b", "follower-c"];
+
+    let mut peers = BTreeMap::new();
+    for (name, addr) in names.iter().zip(addrs.iter()) {
+        peers.insert((*name).to_owned(), *addr);
+    }
+
+    let sm_a = Arc::new(KvStateMachine::default());
+    sm_a.entries.lock().map_err(|_| "lock poisoned")?.insert("pre".to_owned(), "seeded".to_owned());
+    let sm_b = Arc::new(KvStateMachine::default());
+    let sm_c = Arc::new(KvStateMachine::default());
+
+    let mk_cfg = |idx: usize, is_seed: bool| -> Result<RaftNodeConfig, String> {
+        Ok(RaftNodeConfig {
+            group_name: "test-genesis-seed".to_owned(),
+            command_schema: "test.kv.v1".to_owned(),
+            node_id: names.get(idx).copied().ok_or("name")?.to_owned(),
+            listen_addr: *addrs.get(idx).ok_or("addr")?,
+            peers: peers.clone(),
+            key: key.clone(),
+            state_dir: None,
+            tick: Duration::from_millis(25),
+            commit_timeout: Duration::from_secs(5),
+            snapshot_threshold: 64,
+            preferred_leader: None,
+            bootstrap_mode: BootstrapMode::GenesisSeed { is_seed },
+            rebuild_on_empty: false,
+        })
+    };
+
+    // Start the two empty followers FIRST — they must NOT form a leader over empty state!
+    let node_b = RaftNode::start(mk_cfg(1, false)?, Arc::clone(&sm_b) as Arc<dyn RaftStateMachine>)
+        .await
+        .map_err(|e| e.to_string())?;
+    let node_c = RaftNode::start(mk_cfg(2, false)?, Arc::clone(&sm_c) as Arc<dyn RaftStateMachine>)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    tokio::time::sleep(Duration::from_millis(450)).await;
+    assert_eq!(node_b.telemetry().term, 0);
+    assert_eq!(node_c.telemetry().term, 0);
+    assert!(!node_b.telemetry().seeded);
+    assert!(!node_c.telemetry().seeded);
+
+    // Now start seed-a with pre-existing data!
+    let node_a = RaftNode::start(mk_cfg(0, true)?, Arc::clone(&sm_a) as Arc<dyn RaftStateMachine>)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let mut ready = false;
+    for _ in 0..160 {
+        let ta = node_a.telemetry();
+        if ta.leader_ready
+            && sm_b.get("pre").as_deref() == Some("seeded")
+            && sm_c.get("pre").as_deref() == Some("seeded")
+        {
+            ready = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    assert!(ready, "seed-a did not elect and seed followers b & c with pre=seeded");
+
+    let ta = node_a.telemetry();
+    let active_fence = ta.fencing_token.ok_or("missing active fencing token")?;
+    let stale_err = node_a
+        .propose_fenced(
+            ta.term,
+            active_fence.saturating_sub(1),
+            labeled_ref("req", "stale"),
+            b"bad".to_vec(),
+            Duration::from_secs(2),
+        )
+        .await
+        .err()
+        .ok_or("expected stale fence rejection")?;
+    assert!(matches!(stale_err, RuntimeError::StaleFence { .. }), "got {stale_err:?}");
+
+    let payload = serde_json::to_vec(&("post".to_owned(), "ok".to_owned())).map_err(|e| e.to_string())?;
+    let outcome = node_a
+        .propose_fenced(ta.term, active_fence, labeled_ref("req", "ok"), payload, Duration::from_secs(5))
+        .await
+        .map_err(|e| e.to_string())?;
+    assert_eq!(outcome.fencing_token, active_fence);
+    assert_eq!(outcome.response, b"ok");
+
+    node_a.shutdown().await;
+    node_b.shutdown().await;
+    node_c.shutdown().await;
     Ok(())
 }

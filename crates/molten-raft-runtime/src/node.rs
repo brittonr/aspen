@@ -50,6 +50,7 @@ use crate::store::RedbRaftStore;
 use crate::transport::IrohRaftTransport;
 use crate::transport::TransportCounters;
 use crate::wire::ClusterKey;
+use crate::wire::GenesisSeedPayload;
 use crate::wire::RuntimeFrame;
 
 const SERVICE_GENERATION: u64 = 1;
@@ -64,6 +65,27 @@ const TRANSFER_STABILIZE_TICKS: u64 = 10;
 const TRANSFER_COOLDOWN_TICKS: u64 = 40;
 const COMMAND_CHANNEL_CAPACITY: usize = 256;
 
+/// Cluster bootstrap policy for fresh voters at Raft genesis.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BootstrapMode {
+    /// Every fresh voter is immediately eligible to campaign and form quorum (default).
+    #[default]
+    Immediate,
+    /// Single-node-to-cluster cutover mode: only the designated seed (`is_seed == true`)
+    /// may campaign at genesis; empty followers (`is_seed == false`) wait until the seed
+    /// node replicates its genesis snapshot before initiating elections or applying commands.
+    GenesisSeed { is_seed: bool },
+}
+
+/// Active leader fencing token derived from the current term's committed leader no-op entry.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct TermFence {
+    pub term: u64,
+    pub term_start_index: u64,
+    pub token: u64,
+    pub commit_receipt_ref: String,
+}
+
 /// Errors produced by [`RaftNode`] and its storage/transport adapters.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuntimeError {
@@ -76,6 +98,24 @@ pub enum RuntimeError {
         node_id: String,
         term: u64,
         leader_hint: Option<String>,
+    },
+    LeaderNotReady {
+        term: u64,
+    },
+    QuorumUnavailable {
+        term: u64,
+    },
+    StaleFence {
+        presented: u64,
+        current: u64,
+    },
+    UnknownFence {
+        presented: u64,
+        current: u64,
+    },
+    LeadershipLost {
+        term: u64,
+        log_index: u64,
     },
     Timeout(String),
     ShuttingDown,
@@ -99,6 +139,19 @@ impl std::fmt::Display for RuntimeError {
                 "{node_id} is not the term-{term} leader (hint: {})",
                 leader_hint.as_deref().unwrap_or("none")
             ),
+            Self::LeaderNotReady { term } => {
+                write!(f, "term-{term} leader has not committed its term-start entry")
+            }
+            Self::QuorumUnavailable { term } => write!(f, "term-{term} leader lost quorum contact"),
+            Self::StaleFence { presented, current } => {
+                write!(f, "stale fencing token {presented} (current fence is {current})")
+            }
+            Self::UnknownFence { presented, current } => {
+                write!(f, "unknown fencing token {presented} (current fence is {current})")
+            }
+            Self::LeadershipLost { term, log_index } => {
+                write!(f, "leadership of term {term} lost before entry {log_index} applied")
+            }
             Self::Timeout(msg) => write!(f, "raft runtime timeout: {msg}"),
             Self::ShuttingDown => f.write_str("raft runtime is shutting down"),
             Self::Apply(msg) => write!(f, "raft runtime state machine error: {msg}"),
@@ -129,12 +182,16 @@ pub struct RaftNodeConfig {
     pub listen_addr: SocketAddr,
     pub peers: BTreeMap<String, SocketAddr>,
     pub key: ClusterKey,
-    pub state_dir: PathBuf,
+    /// Optional durable state directory (`dir/raft.redb`). When `None`, uses Redb's
+    /// `InMemoryBackend`.
+    pub state_dir: Option<PathBuf>,
     pub tick: Duration,
     pub commit_timeout: Duration,
     pub snapshot_threshold: usize,
     pub preferred_leader: Option<String>,
-    /// When `true`, an empty Redb store on a non-bootstrap node enters `RebuildCause::EmptyStart`
+    /// Bootstrap policy for fresh voters at Raft genesis.
+    pub bootstrap_mode: BootstrapMode,
+    /// When `true`, an empty Redb store enters `RebuildCause::EmptyStart`
     /// so a wiped disk rebuilds from peers before voting again.
     pub rebuild_on_empty: bool,
 }
@@ -146,6 +203,7 @@ pub struct CommitOutcome {
     pub term: u64,
     pub log_index: u64,
     pub fencing_token: u64,
+    pub commit_receipt_ref: String,
     pub command_ref: String,
     pub response: Vec<u8>,
 }
@@ -177,7 +235,10 @@ pub struct RaftTelemetry {
     pub last_log_index: u64,
     pub has_quorum: bool,
     pub leader_ready: bool,
+    pub seeded: bool,
     pub fencing_token: Option<u64>,
+    pub term_start_index: Option<u64>,
+    pub term_start_entry_ref: Option<String>,
     pub highest_fencing_token: u64,
     pub applied_commits: u64,
     pub snapshots_installed: u64,
@@ -205,6 +266,7 @@ pub fn compute_fencing_token(term: u64, index: u64) -> Result<u64, RuntimeError>
 
 enum DriverCommand {
     Propose {
+        expected_fence: Option<(u64, u64)>,
         request_ref: String,
         payload: Vec<u8>,
         reply: oneshot::Sender<Result<CommitOutcome, RuntimeError>>,
@@ -213,7 +275,9 @@ enum DriverCommand {
         target_id: String,
         reply: oneshot::Sender<Result<(), RuntimeError>>,
     },
-    Shutdown,
+    Shutdown {
+        ack: oneshot::Sender<()>,
+    },
 }
 
 struct SharedTelemetry {
@@ -301,7 +365,10 @@ impl RaftNode {
         )
         .map_err(|err| RuntimeError::Config(format!("invalid membership: {err:?}")))?;
 
-        let store = RedbRaftStore::open(&config.state_dir)?;
+        let store = match &config.state_dir {
+            Some(dir) => RedbRaftStore::open(dir)?,
+            None => RedbRaftStore::in_memory()?,
+        };
         let loaded = store.load()?;
         let identity = MoltenRaftIdentity;
 
@@ -311,6 +378,15 @@ impl RaftNode {
         let payloads = loaded.payloads;
         let mut snapshot_bytes: Option<Vec<u8>> = None;
         let mut highest_fencing_token: u64 = 0;
+        let mut term_fence: Option<TermFence> = None;
+
+        let (initial_seeded, is_bootstrap_seed) = match config.bootstrap_mode {
+            BootstrapMode::Immediate => (true, false),
+            BootstrapMode::GenesisSeed { is_seed } => (is_seed, is_seed),
+        };
+        let mut seeded = initial_seeded;
+        let mut bootstrap_seed = is_bootstrap_seed;
+        let mut needs_genesis_snapshot = is_bootstrap_seed;
 
         if let Some(hard) = loaded.hard_state {
             replica.current_term = hard.current_term;
@@ -322,6 +398,22 @@ impl RaftNode {
             if let Some((snap, bytes)) = loaded.snapshot {
                 replica.snapshot = Some(snap);
                 snapshot_bytes = Some(bytes);
+            }
+            seeded = match config.bootstrap_mode {
+                BootstrapMode::Immediate => true,
+                BootstrapMode::GenesisSeed { is_seed } => hard.seeded || is_seed || replica.snapshot.is_some(),
+            };
+            bootstrap_seed = hard.is_bootstrap_seed || is_bootstrap_seed;
+            needs_genesis_snapshot = bootstrap_seed && replica.snapshot.is_none();
+            if let (Some(start_index), Some(entry_ref), Some(token)) =
+                (hard.term_start_index, hard.term_start_entry_ref, hard.term_fencing_token)
+            {
+                term_fence = Some(TermFence {
+                    term: replica.current_term,
+                    term_start_index: start_index,
+                    token,
+                    commit_receipt_ref: entry_ref,
+                });
             }
             // Rebuild bounded idempotency window from recovered snapshot + applied log suffix.
             let window_floor =
@@ -372,14 +464,30 @@ impl RaftNode {
                 .map_err(RuntimeError::Apply)?;
             restored_through = snap.last_included_index;
         }
+        let mut replay_term_fence = term_fence.clone();
         for entry in &replica.log {
             if entry.index <= restored_through || entry.index > replica.last_applied {
                 continue;
             }
             if entry.is_leader_noop() {
+                if let Ok(token) = compute_fencing_token(entry.term, entry.index)
+                    && let Ok(entry_ref) = identity.entry_ref(entry)
+                {
+                    highest_fencing_token = highest_fencing_token.max(token);
+                    replay_term_fence = Some(TermFence {
+                        term: entry.term,
+                        term_start_index: entry.index,
+                        token,
+                        commit_receipt_ref: entry_ref,
+                    });
+                }
                 continue;
             }
-            let fence = compute_fencing_token(entry.term, entry.index)?;
+            let fence = replay_term_fence
+                .as_ref()
+                .filter(|f| f.term == entry.term)
+                .map(|f| f.token)
+                .map_or_else(|| compute_fencing_token(entry.term, entry.index), Ok)?;
             let Some(bytes) = payloads.get(&entry.command_ref) else {
                 return Err(RuntimeError::Storage(format!(
                     "missing recovered payload for entry {} ({})",
@@ -387,6 +495,9 @@ impl RaftNode {
                 )));
             };
             let _ = state_machine.apply(entry.index, entry.term, fence, bytes).map_err(RuntimeError::Apply)?;
+        }
+        if term_fence.is_none() {
+            term_fence = replay_term_fence;
         }
 
         let isolated = Arc::new(AtomicBool::new(false));
@@ -404,12 +515,18 @@ impl RaftNode {
         let local_addr = transport.local_addr();
         let counters = Arc::clone(transport.counters());
 
+        let deprioritized = config.preferred_leader.as_deref().is_some_and(|pref| pref != config.node_id);
+        let initial_election_ticks = deterministic_election_ticks(&voter_list, cmd_tx_seed(local_addr), deprioritized);
+
         let tick_ms = u64::try_from(config.tick.as_millis()).unwrap_or(u64::MAX);
         let initial_telemetry = build_telemetry(
             &replica,
             local_addr,
             config.preferred_leader.as_deref(),
             tick_ms,
+            seeded,
+            needs_genesis_snapshot,
+            term_fence.as_ref(),
             highest_fencing_token,
             0,
             0,
@@ -438,6 +555,11 @@ impl RaftNode {
             state_machine,
             payloads,
             snapshot_bytes,
+            seeded,
+            is_bootstrap_seed: bootstrap_seed,
+            needs_genesis_snapshot,
+            peers_known_seeded: BTreeSet::new(),
+            term_fence,
             highest_fencing_token,
             applied_commits: 0,
             snapshots_installed: 0,
@@ -445,7 +567,7 @@ impl RaftNode {
             transfers_accepted: 0,
             last_error: None,
             ticks_since_reset: 0,
-            election_timeout_ticks: deterministic_election_ticks(&voter_list, cmd_tx_seed(local_addr)),
+            election_timeout_ticks: initial_election_ticks,
             heartbeat_ticks_elapsed: 0,
             non_preferred_leader_ticks: 0,
             transfer_cooldown_ticks: 0,
@@ -489,9 +611,32 @@ impl RaftNode {
         payload: Vec<u8>,
         timeout: Duration,
     ) -> Result<CommitOutcome, RuntimeError> {
+        self.propose_inner(None, request_ref, payload, timeout).await
+    }
+
+    /// Propose a command payload gated atomically on `(expected_term, expected_fence)`.
+    pub async fn propose_fenced(
+        &self,
+        expected_term: u64,
+        expected_fence: u64,
+        request_ref: String,
+        payload: Vec<u8>,
+        timeout: Duration,
+    ) -> Result<CommitOutcome, RuntimeError> {
+        self.propose_inner(Some((expected_term, expected_fence)), request_ref, payload, timeout).await
+    }
+
+    async fn propose_inner(
+        &self,
+        expected_fence: Option<(u64, u64)>,
+        request_ref: String,
+        payload: Vec<u8>,
+        timeout: Duration,
+    ) -> Result<CommitOutcome, RuntimeError> {
         let (reply_tx, reply_rx) = oneshot::channel();
         self.cmd_tx
             .send(DriverCommand::Propose {
+                expected_fence,
                 request_ref,
                 payload,
                 reply: reply_tx,
@@ -522,10 +667,13 @@ impl RaftNode {
         self.isolated.store(isolated, Ordering::Release);
     }
 
-    /// Stop the voter gracefully.
+    /// Stop the voter gracefully and wait until its Iroh endpoint has closed and released its port.
     pub async fn shutdown(&self) {
         self.shutdown.store(true, Ordering::Release);
-        let _ = self.cmd_tx.send(DriverCommand::Shutdown).await;
+        let (ack_tx, ack_rx) = oneshot::channel();
+        if self.cmd_tx.send(DriverCommand::Shutdown { ack: ack_tx }).await.is_ok() {
+            let _ = tokio::time::timeout(Duration::from_secs(5), ack_rx).await;
+        }
     }
 }
 
@@ -536,13 +684,16 @@ fn cmd_tx_seed(addr: SocketAddr) -> u64 {
     u64::from_le_bytes(bytes)
 }
 
-fn deterministic_election_ticks(voters: &[String], salt: u64) -> u64 {
+fn deterministic_election_ticks(voters: &[String], salt: u64, deprioritized: bool) -> u64 {
     let span = ELECTION_MAX_TICKS.saturating_sub(ELECTION_MIN_TICKS).saturating_add(1).max(1);
     let mix = salt.wrapping_add(u64::try_from(voters.len()).unwrap_or(3));
-    ELECTION_MIN_TICKS.saturating_add(mix % span)
+    let base = ELECTION_MIN_TICKS.saturating_add(mix % span);
+    if deprioritized { base.saturating_mul(2) } else { base }
 }
 
 struct PendingProposal {
+    term: u64,
+    log_index: u64,
     reply: oneshot::Sender<Result<CommitOutcome, RuntimeError>>,
 }
 
@@ -559,6 +710,11 @@ struct RuntimeDriver {
     state_machine: Arc<dyn RaftStateMachine>,
     payloads: BTreeMap<String, Vec<u8>>,
     snapshot_bytes: Option<Vec<u8>>,
+    seeded: bool,
+    is_bootstrap_seed: bool,
+    needs_genesis_snapshot: bool,
+    peers_known_seeded: BTreeSet<String>,
+    term_fence: Option<TermFence>,
     highest_fencing_token: u64,
     applied_commits: u64,
     snapshots_installed: u64,
@@ -588,6 +744,7 @@ impl RuntimeDriver {
         }
         self.publish_telemetry();
 
+        let mut shutdown_ack: Option<oneshot::Sender<()>> = None;
         loop {
             if self.shutdown.load(Ordering::Acquire) {
                 break;
@@ -604,14 +761,18 @@ impl RuntimeDriver {
                 }
                 maybe_cmd = cmd_rx.recv() => {
                     match maybe_cmd {
-                        Some(DriverCommand::Propose { request_ref, payload, reply }) => {
-                            self.on_propose(request_ref, payload, reply);
+                        Some(DriverCommand::Propose { expected_fence, request_ref, payload, reply }) => {
+                            self.on_propose(expected_fence, request_ref, payload, reply);
                         }
                         Some(DriverCommand::TransferLeadership { target_id, reply }) => {
                             let res = self.on_transfer_request(target_id);
                             let _ = reply.send(res);
                         }
-                        Some(DriverCommand::Shutdown) | None => break,
+                        Some(DriverCommand::Shutdown { ack }) => {
+                            shutdown_ack = Some(ack);
+                            break;
+                        }
+                        None => break,
                     }
                 }
             }
@@ -619,6 +780,9 @@ impl RuntimeDriver {
         }
         self.fail_all_pending(RuntimeError::ShuttingDown);
         self.transport.close().await;
+        if let Some(ack) = shutdown_ack {
+            let _ = ack.send(());
+        }
     }
 
     fn on_tick(&mut self) {
@@ -631,7 +795,14 @@ impl RuntimeDriver {
             self.maybe_transfer_to_preferred();
         } else {
             self.non_preferred_leader_ticks = 0;
+            if !self.seeded {
+                // Unseeded genesis followers must NEVER start an election before the bootstrap seed arrives.
+                return;
+            }
             self.ticks_since_reset = self.ticks_since_reset.saturating_add(1);
+            if self.ticks_since_reset == ELECTION_MIN_TICKS && self.replica.is_leader_contact_fresh {
+                self.step(ReplicaEvent::LeaderContactLapsed);
+            }
             if self.ticks_since_reset >= self.election_timeout_ticks {
                 self.ticks_since_reset = 0;
                 self.reseed_election_timeout();
@@ -649,6 +820,12 @@ impl RuntimeDriver {
             return;
         };
         if preferred == self.replica.node_id || !self.leader_ready() {
+            self.non_preferred_leader_ticks = 0;
+            return;
+        }
+        if matches!(self.config.bootstrap_mode, BootstrapMode::GenesisSeed { .. })
+            && !self.peers_known_seeded.contains(&preferred)
+        {
             self.non_preferred_leader_ticks = 0;
             return;
         }
@@ -685,6 +862,57 @@ impl RuntimeDriver {
     }
 
     fn on_frame(&mut self, frame: RuntimeFrame) {
+        if frame.sender_seeded {
+            self.peers_known_seeded.insert(frame.envelope.from.clone());
+        }
+
+        if !self.seeded {
+            if let Some(seed) = &frame.genesis_seed {
+                let frame_term = match &frame.envelope.message {
+                    Message::AppendEntries { term, .. } | Message::InstallSnapshot { term, .. } => *term,
+                    _ => 0,
+                };
+                if frame_term >= self.replica.current_term {
+                    match self.state_machine.install_snapshot(seed.snapshot_index, seed.snapshot_term, &seed.bytes) {
+                        Ok(()) => {
+                            self.seeded = true;
+                            self.snapshots_installed = self.snapshots_installed.saturating_add(1);
+                            if self.snapshot_bytes.is_none() {
+                                self.snapshot_bytes = Some(seed.bytes.clone());
+                            }
+                            let hard = self.hard_state_snapshot(
+                                self.replica.current_term,
+                                self.replica.voted_for.clone(),
+                                matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                            );
+                            if let Err(err) = self.store.save_hard_state(&hard) {
+                                self.last_error = Some(err.to_string());
+                            }
+                        }
+                        Err(err) => {
+                            self.last_error = Some(format!("genesis seed install failed: {err}"));
+                            return;
+                        }
+                    }
+                }
+            }
+            if !self.seeded {
+                match &frame.envelope.message {
+                    Message::PreVote { .. } | Message::RequestVote { .. }
+                        if !frame.sender_seeded && !frame.bootstrap_seed =>
+                    {
+                        // Refuse voting for unseeded candidates before genesis bootstrap completes.
+                        return;
+                    }
+                    Message::AppendEntries { entries, .. } if entries.iter().any(|entry| !entry.is_leader_noop()) => {
+                        // Never accept or apply client commands onto an unseeded state machine.
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+        }
+
         for (command_ref, bytes) in frame.command_payloads {
             self.payloads.insert(command_ref, bytes);
         }
@@ -708,11 +936,12 @@ impl RuntimeDriver {
 
     fn on_propose(
         &mut self,
+        expected_fence: Option<(u64, u64)>,
         request_ref: String,
         payload: Vec<u8>,
         reply: oneshot::Sender<Result<CommitOutcome, RuntimeError>>,
     ) {
-        if !self.leader_ready() {
+        if self.replica.role != ReplicaRole::Leader {
             let _ = reply.send(Err(RuntimeError::NotLeader {
                 node_id: self.replica.node_id.clone(),
                 term: self.replica.current_term,
@@ -720,9 +949,58 @@ impl RuntimeDriver {
             }));
             return;
         }
+        if !self.seeded
+            || self.needs_genesis_snapshot
+            || self.replica.quorum_confirmed_term != Some(self.replica.current_term)
+        {
+            let _ = reply.send(Err(RuntimeError::LeaderNotReady {
+                term: self.replica.current_term,
+            }));
+            return;
+        }
+        let Some(active_fence) = self.term_fence.as_ref().filter(|f| f.term == self.replica.current_term) else {
+            let _ = reply.send(Err(RuntimeError::LeaderNotReady {
+                term: self.replica.current_term,
+            }));
+            return;
+        };
+        if is_cut_off_leader(&self.replica) {
+            let _ = reply.send(Err(RuntimeError::QuorumUnavailable {
+                term: self.replica.current_term,
+            }));
+            return;
+        }
+        if let Some((exp_term, exp_token)) = expected_fence {
+            if exp_token < active_fence.token || exp_term < active_fence.term {
+                let _ = reply.send(Err(RuntimeError::StaleFence {
+                    presented: exp_token,
+                    current: active_fence.token,
+                }));
+                return;
+            }
+            if exp_token > active_fence.token || exp_term > active_fence.term {
+                let _ = reply.send(Err(RuntimeError::UnknownFence {
+                    presented: exp_token,
+                    current: active_fence.token,
+                }));
+                return;
+            }
+        }
+        let next_index = self
+            .replica
+            .log
+            .last()
+            .map(|e| e.index)
+            .or_else(|| self.replica.snapshot.as_ref().map(|s| s.last_included_index))
+            .unwrap_or(0)
+            .saturating_add(1);
         let command_ref = content_ref_bytes(&payload);
         self.payloads.insert(command_ref.clone(), payload);
-        self.pending_proposals.insert(request_ref.clone(), PendingProposal { reply });
+        self.pending_proposals.insert(request_ref.clone(), PendingProposal {
+            term: self.replica.current_term,
+            log_index: next_index,
+            reply,
+        });
         self.step(ReplicaEvent::Propose {
             request_ref,
             command_ref,
@@ -735,15 +1013,17 @@ impl RuntimeDriver {
         match apply_replica_event(&self.replica, event, &self.identity) {
             Ok(transition) => {
                 self.replica = transition.next;
+                if let Some(fence) = &self.term_fence
+                    && fence.term < self.replica.current_term
+                {
+                    self.term_fence = None;
+                }
                 for effect in transition.effects {
                     self.execute_effect(effect);
                 }
                 if prev_role == ReplicaRole::Leader && self.replica.role != ReplicaRole::Leader {
-                    self.fail_all_pending(RuntimeError::NotLeader {
-                        node_id: self.replica.node_id.clone(),
-                        term: self.replica.current_term,
-                        leader_hint: self.replica.leader_id.clone(),
-                    });
+                    self.peers_known_seeded.clear();
+                    self.fail_pending_leadership_lost();
                 }
                 self.maybe_create_snapshot();
             }
@@ -824,7 +1104,16 @@ impl RuntimeDriver {
                         bytes,
                     ) {
                         Ok(()) => {
+                            self.seeded = true;
                             self.snapshots_installed = self.snapshots_installed.saturating_add(1);
+                            let hard = self.hard_state_snapshot(
+                                self.replica.current_term,
+                                self.replica.voted_for.clone(),
+                                matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                            );
+                            if let Err(err) = self.store.save_hard_state(&hard) {
+                                self.last_error = Some(err.to_string());
+                            }
                         }
                         Err(err) => {
                             self.last_error = Some(format!("install snapshot failed: {err}"));
@@ -862,26 +1151,46 @@ impl RuntimeDriver {
         for entry in entries {
             if entry.is_leader_noop() {
                 if let Ok(token) = compute_fencing_token(entry.term, entry.index)
-                    && token > self.highest_fencing_token
+                    && let Ok(entry_ref) = self.identity.entry_ref(entry)
                 {
-                    self.highest_fencing_token = token;
-                }
-                continue;
-            }
-            let fence = match compute_fencing_token(entry.term, entry.index) {
-                Ok(token) => {
                     if token > self.highest_fencing_token {
                         self.highest_fencing_token = token;
                     }
-                    token
-                }
-                Err(err) => {
-                    self.last_error = Some(err.to_string());
-                    if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                        let _ = pending.reply.send(Err(err));
+                    self.term_fence = Some(TermFence {
+                        term: entry.term,
+                        term_start_index: entry.index,
+                        token,
+                        commit_receipt_ref: entry_ref,
+                    });
+                    let hard = self.hard_state_snapshot(
+                        self.replica.current_term,
+                        self.replica.voted_for.clone(),
+                        matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                    );
+                    if let Err(err) = self.store.save_hard_state(&hard) {
+                        self.last_error = Some(err.to_string());
                     }
-                    continue;
                 }
+                continue;
+            }
+            let (fence, commit_receipt_ref) = match self.term_fence.as_ref().filter(|f| f.term == entry.term) {
+                Some(active) => (active.token, active.commit_receipt_ref.clone()),
+                None => match compute_fencing_token(entry.term, entry.index) {
+                    Ok(token) => {
+                        if token > self.highest_fencing_token {
+                            self.highest_fencing_token = token;
+                        }
+                        let entry_ref = self.identity.entry_ref(entry).unwrap_or_default();
+                        (token, entry_ref)
+                    }
+                    Err(err) => {
+                        self.last_error = Some(err.to_string());
+                        if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
+                            let _ = pending.reply.send(Err(err));
+                        }
+                        continue;
+                    }
+                },
             };
             let Some(payload) = self.payloads.get(&entry.command_ref).cloned() else {
                 let err = RuntimeError::Apply(format!(
@@ -903,6 +1212,7 @@ impl RuntimeDriver {
                         term: entry.term,
                         log_index: entry.index,
                         fencing_token: fence,
+                        commit_receipt_ref,
                         command_ref: entry.command_ref.clone(),
                         response,
                     }),
@@ -916,13 +1226,18 @@ impl RuntimeDriver {
     }
 
     fn maybe_create_snapshot(&mut self) {
-        if !is_snapshot_due(&self.replica) {
+        let genesis_due = self.needs_genesis_snapshot
+            && self.replica.role == ReplicaRole::Leader
+            && self.replica.quorum_confirmed_term == Some(self.replica.current_term)
+            && self.replica.last_applied >= 1;
+        if !genesis_due && !is_snapshot_due(&self.replica) {
             return;
         }
         match self.state_machine.create_snapshot() {
             Ok(bytes) => {
                 let application_state_ref = content_ref_bytes(&bytes);
                 self.snapshot_bytes = Some(bytes);
+                self.needs_genesis_snapshot = false;
                 self.step(ReplicaEvent::CreateSnapshot { application_state_ref });
             }
             Err(err) => {
@@ -947,10 +1262,28 @@ impl RuntimeDriver {
         } else {
             None
         };
+        let genesis_seed = if matches!(self.config.bootstrap_mode, BootstrapMode::GenesisSeed { .. })
+            && self.seeded
+            && matches!(envelope.message, Message::AppendEntries { .. })
+            && !self.peers_known_seeded.contains(&envelope.to)
+            && let (Some(snap), Some(bytes)) = (&self.replica.snapshot, &self.snapshot_bytes)
+        {
+            Some(GenesisSeedPayload {
+                snapshot_index: snap.last_included_index,
+                snapshot_term: snap.last_included_term,
+                application_state_ref: snap.application_state_ref.clone(),
+                bytes: bytes.clone(),
+            })
+        } else {
+            None
+        };
         let frame = RuntimeFrame {
             envelope,
             command_payloads,
             snapshot_bytes,
+            sender_seeded: self.seeded,
+            bootstrap_seed: self.is_bootstrap_seed,
+            genesis_seed,
         };
         self.transport.send(&frame);
     }
@@ -960,6 +1293,7 @@ impl RuntimeDriver {
             ReplicaRejoin::Rebuilding(rebuild) => Some(PersistedRebuildCause::from(rebuild.cause)),
             _ => None,
         };
+        let active_fence = self.term_fence.as_ref().filter(|f| f.term == term);
         PersistedHardState {
             current_term: term,
             voted_for,
@@ -968,13 +1302,21 @@ impl RuntimeDriver {
             highest_fencing_token: self.highest_fencing_token,
             recovery_required,
             rebuild_cause,
+            seeded: self.seeded,
+            is_bootstrap_seed: self.is_bootstrap_seed,
+            term_start_index: active_fence.map(|f| f.term_start_index),
+            term_start_entry_ref: active_fence.map(|f| f.commit_receipt_ref.clone()),
+            term_fencing_token: active_fence.map(|f| f.token),
         }
     }
 
     fn leader_ready(&self) -> bool {
         self.replica.role == ReplicaRole::Leader
+            && self.seeded
+            && !self.needs_genesis_snapshot
             && !is_cut_off_leader(&self.replica)
             && self.replica.quorum_confirmed_term == Some(self.replica.current_term)
+            && self.term_fence.as_ref().is_some_and(|f| f.term == self.replica.current_term)
     }
 
     fn reseed_election_timeout(&mut self) {
@@ -983,7 +1325,19 @@ impl RuntimeDriver {
             .election_timer_sequence
             .wrapping_mul(6_364_136_223_846_793_005)
             .wrapping_add(cmd_tx_seed(self.local_addr));
-        self.election_timeout_ticks = deterministic_election_ticks(&self.replica.membership.voters, salt);
+        let deprioritized = self.config.preferred_leader.as_deref().is_some_and(|pref| pref != self.replica.node_id);
+        self.election_timeout_ticks =
+            deterministic_election_ticks(&self.replica.membership.voters, salt, deprioritized);
+    }
+
+    fn fail_pending_leadership_lost(&mut self) {
+        let drained = std::mem::take(&mut self.pending_proposals);
+        for (_, pending) in drained {
+            let _ = pending.reply.send(Err(RuntimeError::LeadershipLost {
+                term: pending.term,
+                log_index: pending.log_index,
+            }));
+        }
     }
 
     fn fail_all_pending(&mut self, err: RuntimeError) {
@@ -999,6 +1353,9 @@ impl RuntimeDriver {
             self.local_addr,
             self.config.preferred_leader.as_deref(),
             self.tick_ms,
+            self.seeded,
+            self.needs_genesis_snapshot,
+            self.term_fence.as_ref(),
             self.highest_fencing_token,
             self.applied_commits,
             self.snapshots_installed,
@@ -1020,6 +1377,9 @@ fn build_telemetry(
     local_addr: SocketAddr,
     preferred_leader: Option<&str>,
     tick_ms: u64,
+    seeded: bool,
+    needs_genesis_snapshot: bool,
+    term_fence: Option<&TermFence>,
     highest_fencing_token: u64,
     applied_commits: u64,
     snapshots_installed: u64,
@@ -1050,12 +1410,13 @@ fn build_telemetry(
         ReplicaRole::Follower => replica.leader_id.is_some() && replica.is_leader_contact_fresh,
         ReplicaRole::Candidate => false,
     };
+    let active_fence = term_fence.filter(|f| f.term == replica.current_term);
     let leader_ready = replica.role == ReplicaRole::Leader
+        && seeded
+        && !needs_genesis_snapshot
         && has_quorum
-        && replica.quorum_confirmed_term == Some(replica.current_term);
-    let fencing_token = leader_ready
-        .then(|| compute_fencing_token(replica.current_term, replica.commit_index).ok())
-        .flatten();
+        && replica.quorum_confirmed_term == Some(replica.current_term)
+        && active_fence.is_some();
 
     RaftTelemetry {
         node_id: replica.node_id.clone(),
@@ -1073,7 +1434,10 @@ fn build_telemetry(
         last_log_index,
         has_quorum,
         leader_ready,
-        fencing_token,
+        seeded,
+        fencing_token: active_fence.map(|f| f.token),
+        term_start_index: active_fence.map(|f| f.term_start_index),
+        term_start_entry_ref: active_fence.map(|f| f.commit_receipt_ref.clone()),
         highest_fencing_token,
         applied_commits,
         snapshots_installed,
