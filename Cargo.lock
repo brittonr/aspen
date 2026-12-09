@@ -5117,6 +5117,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molten-raft-runtime"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "iroh",
+ "molten-coordination-core",
+ "molten-preserves-core",
+ "molten-raft-core",
+ "redb 4.1.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "molten-release-policy"
 version = "0.1.0"
 dependencies = [

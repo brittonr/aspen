@@ -26,6 +26,7 @@ default_scope = [
   "-p", "molten-fastpath-core",
   "-p", "molten-job-dag-core",
   "-p", "molten-raft-core",
+  "-p", "molten-raft-runtime",
   "-p", "molten-reliability-model-core",
   "-p", "molten-resources-core",
   "-p", "molten-retention-core",
@@ -271,6 +272,7 @@ molten-node-host = { overflow-checks = true }
 molten-preserves-core = { overflow-checks = true }
 molten-protocol-session-core = { overflow-checks = true }
 molten-raft-core = { overflow-checks = true }
+molten-raft-runtime = { overflow-checks = true }
 molten-release-policy = { overflow-checks = true }
 molten-reliability-model-core = { overflow-checks = true }
 molten-resources-core = { overflow-checks = true }

@@ -1,0 +1,411 @@
+//! Redb-backed atomic durable storage for Raft hard state, replicated log entries
+//! (with their content-addressed command payloads), and snapshots.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use molten_raft_core::model::RebuildCause;
+use molten_raft_core::model::ReplicaSnapshot;
+use molten_raft_core::model::ReplicatedEntry;
+use redb::Database;
+use redb::ReadableDatabase;
+use redb::ReadableTable;
+use redb::TableDefinition;
+use serde::Deserialize;
+use serde::Serialize;
+
+use crate::identity::content_ref_bytes;
+use crate::node::RuntimeError;
+
+const META_TABLE: TableDefinition<&str, &[u8]> = TableDefinition::new("molten_raft_meta_v1");
+const LOG_TABLE: TableDefinition<u64, &[u8]> = TableDefinition::new("molten_raft_log_v1");
+const PAYLOAD_TABLE: TableDefinition<&str, &[u8]> = TableDefinition::new("molten_raft_payloads_v1");
+
+const KEY_HARD_STATE: &str = "hard_state";
+const KEY_SNAPSHOT_META: &str = "snapshot_meta";
+const KEY_SNAPSHOT_BYTES: &str = "snapshot_bytes";
+
+/// Persisted Raft hard state and local durability boundaries.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersistedHardState {
+    pub current_term: u64,
+    pub voted_for: Option<String>,
+    pub commit_index: u64,
+    pub last_applied: u64,
+    pub highest_fencing_token: u64,
+    pub recovery_required: bool,
+    pub rebuild_cause: Option<PersistedRebuildCause>,
+}
+
+/// Serializable mirror of `molten_raft_core::model::RebuildCause`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PersistedRebuildCause {
+    EmptyStart,
+    Detected,
+}
+
+impl From<RebuildCause> for PersistedRebuildCause {
+    fn from(value: RebuildCause) -> Self {
+        match value {
+            RebuildCause::EmptyStart => Self::EmptyStart,
+            RebuildCause::Detected => Self::Detected,
+        }
+    }
+}
+
+impl From<PersistedRebuildCause> for RebuildCause {
+    fn from(value: PersistedRebuildCause) -> Self {
+        match value {
+            PersistedRebuildCause::EmptyStart => Self::EmptyStart,
+            PersistedRebuildCause::Detected => Self::Detected,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct StoredEntry {
+    index: u64,
+    term: u64,
+    request_ref: String,
+    command_ref: String,
+    command_schema_ref: String,
+}
+
+impl From<&ReplicatedEntry> for StoredEntry {
+    fn from(entry: &ReplicatedEntry) -> Self {
+        Self {
+            index: entry.index,
+            term: entry.term,
+            request_ref: entry.request_ref.clone(),
+            command_ref: entry.command_ref.clone(),
+            command_schema_ref: entry.command_schema_ref.clone(),
+        }
+    }
+}
+
+impl From<StoredEntry> for ReplicatedEntry {
+    fn from(entry: StoredEntry) -> Self {
+        Self {
+            index: entry.index,
+            term: entry.term,
+            request_ref: entry.request_ref,
+            command_ref: entry.command_ref,
+            command_schema_ref: entry.command_schema_ref,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct StoredSnapshot {
+    snapshot_ref: String,
+    group_binding_ref: String,
+    membership_ref: String,
+    config_epoch: u64,
+    fencing_epoch: u64,
+    last_included_index: u64,
+    last_included_term: u64,
+    application_state_ref: String,
+    completed_requests: BTreeMap<String, u64>,
+}
+
+impl From<&ReplicaSnapshot> for StoredSnapshot {
+    fn from(snap: &ReplicaSnapshot) -> Self {
+        Self {
+            snapshot_ref: snap.snapshot_ref.clone(),
+            group_binding_ref: snap.group_binding_ref.clone(),
+            membership_ref: snap.membership_ref.clone(),
+            config_epoch: snap.config_epoch,
+            fencing_epoch: snap.fencing_epoch,
+            last_included_index: snap.last_included_index,
+            last_included_term: snap.last_included_term,
+            application_state_ref: snap.application_state_ref.clone(),
+            completed_requests: snap.completed_requests.clone(),
+        }
+    }
+}
+
+impl From<StoredSnapshot> for ReplicaSnapshot {
+    fn from(snap: StoredSnapshot) -> Self {
+        Self {
+            snapshot_ref: snap.snapshot_ref,
+            group_binding_ref: snap.group_binding_ref,
+            membership_ref: snap.membership_ref,
+            config_epoch: snap.config_epoch,
+            fencing_epoch: snap.fencing_epoch,
+            last_included_index: snap.last_included_index,
+            last_included_term: snap.last_included_term,
+            application_state_ref: snap.application_state_ref,
+            completed_requests: snap.completed_requests,
+        }
+    }
+}
+
+/// Complete recovered state loaded from a `RedbRaftStore`.
+#[derive(Clone, Debug)]
+pub struct LoadedStoreState {
+    pub hard_state: Option<PersistedHardState>,
+    pub log: Vec<ReplicatedEntry>,
+    pub payloads: BTreeMap<String, Vec<u8>>,
+    pub snapshot: Option<(ReplicaSnapshot, Vec<u8>)>,
+}
+
+/// Durable Redb store for one Raft voter.
+pub struct RedbRaftStore {
+    db: Database,
+}
+
+impl std::fmt::Debug for RedbRaftStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RedbRaftStore")
+    }
+}
+
+impl RedbRaftStore {
+    /// Open or create the Redb database at `dir/raft.redb`.
+    pub fn open(dir: &Path) -> Result<Self, RuntimeError> {
+        std::fs::create_dir_all(dir).map_err(|error| RuntimeError::Storage(format!("create state dir: {error}")))?;
+        let db_path = dir.join("raft.redb");
+        let db = Database::create(&db_path).map_err(|error| RuntimeError::Storage(format!("open redb: {error}")))?;
+        let write = db.begin_write().map_err(|error| RuntimeError::Storage(format!("init write txn: {error}")))?;
+        {
+            let _ = write
+                .open_table(META_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("init meta table: {error}")))?;
+            let _ = write
+                .open_table(LOG_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("init log table: {error}")))?;
+            let _ = write
+                .open_table(PAYLOAD_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("init payload table: {error}")))?;
+        }
+        write.commit().map_err(|error| RuntimeError::Storage(format!("commit init txn: {error}")))?;
+        Ok(Self { db })
+    }
+
+    /// Load all persisted hard state, log entries, command payloads, and snapshot.
+    pub fn load(&self) -> Result<LoadedStoreState, RuntimeError> {
+        let read = self.db.begin_read().map_err(|error| RuntimeError::Storage(format!("begin read txn: {error}")))?;
+        let meta = read
+            .open_table(META_TABLE)
+            .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+        let hard_state = match meta
+            .get(KEY_HARD_STATE)
+            .map_err(|error| RuntimeError::Storage(format!("read hard_state: {error}")))?
+        {
+            Some(guard) => Some(
+                serde_json::from_slice::<PersistedHardState>(guard.value())
+                    .map_err(|error| RuntimeError::Storage(format!("decode hard_state: {error}")))?,
+            ),
+            None => None,
+        };
+        let snapshot = match (
+            meta.get(KEY_SNAPSHOT_META)
+                .map_err(|error| RuntimeError::Storage(format!("read snapshot_meta: {error}")))?,
+            meta.get(KEY_SNAPSHOT_BYTES)
+                .map_err(|error| RuntimeError::Storage(format!("read snapshot_bytes: {error}")))?,
+        ) {
+            (Some(meta_guard), Some(bytes_guard)) => {
+                let stored: StoredSnapshot = serde_json::from_slice(meta_guard.value())
+                    .map_err(|error| RuntimeError::Storage(format!("decode snapshot_meta: {error}")))?;
+                let bytes = bytes_guard.value().to_vec();
+                if content_ref_bytes(&bytes) != stored.application_state_ref {
+                    return Err(RuntimeError::Storage(
+                        "persisted snapshot bytes do not match application_state_ref".to_owned(),
+                    ));
+                }
+                Some((ReplicaSnapshot::from(stored), bytes))
+            }
+            (None, None) => None,
+            _ => {
+                return Err(RuntimeError::Storage("inconsistent snapshot metadata/bytes in Redb".to_owned()));
+            }
+        };
+
+        let log_table = read
+            .open_table(LOG_TABLE)
+            .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
+        let mut log = Vec::new();
+        for row in log_table.iter().map_err(|error| RuntimeError::Storage(format!("iter log table: {error}")))? {
+            let (_index, value) = row.map_err(|error| RuntimeError::Storage(format!("read log row: {error}")))?;
+            let stored: StoredEntry = serde_json::from_slice(value.value())
+                .map_err(|error| RuntimeError::Storage(format!("decode log entry: {error}")))?;
+            log.push(ReplicatedEntry::from(stored));
+        }
+
+        let payload_table = read
+            .open_table(PAYLOAD_TABLE)
+            .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
+        let mut payloads = BTreeMap::new();
+        for row in payload_table
+            .iter()
+            .map_err(|error| RuntimeError::Storage(format!("iter payload table: {error}")))?
+        {
+            let (key, value) = row.map_err(|error| RuntimeError::Storage(format!("read payload row: {error}")))?;
+            let command_ref = key.value().to_owned();
+            let bytes = value.value().to_vec();
+            if content_ref_bytes(&bytes) != command_ref {
+                return Err(RuntimeError::Storage(format!("corrupted command payload for {command_ref}")));
+            }
+            payloads.insert(command_ref, bytes);
+        }
+
+        Ok(LoadedStoreState {
+            hard_state,
+            log,
+            payloads,
+            snapshot,
+        })
+    }
+
+    /// Atomically persist hard state.
+    pub fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), RuntimeError> {
+        let encoded = serde_json::to_vec(hard_state)
+            .map_err(|error| RuntimeError::Storage(format!("encode hard_state: {error}")))?;
+        let write = self
+            .db
+            .begin_write()
+            .map_err(|error| RuntimeError::Storage(format!("begin hard_state txn: {error}")))?;
+        {
+            let mut meta = write
+                .open_table(META_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+            let _ = meta
+                .insert(KEY_HARD_STATE, encoded.as_slice())
+                .map_err(|error| RuntimeError::Storage(format!("write hard_state: {error}")))?;
+        }
+        write.commit().map_err(|error| RuntimeError::Storage(format!("commit hard_state: {error}")))
+    }
+
+    /// Atomically truncate (optional) and append log entries along with their command payloads.
+    pub fn persist_entries(
+        &self,
+        truncate_from: Option<u64>,
+        entries: &[ReplicatedEntry],
+        payloads: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<(), RuntimeError> {
+        let write = self
+            .db
+            .begin_write()
+            .map_err(|error| RuntimeError::Storage(format!("begin entries txn: {error}")))?;
+        {
+            let mut log_table = write
+                .open_table(LOG_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
+            if let Some(from) = truncate_from {
+                let to_remove: Vec<u64> = log_table
+                    .range(from..)
+                    .map_err(|error| RuntimeError::Storage(format!("range log table: {error}")))?
+                    .filter_map(|row| row.ok().map(|(k, _)| k.value()))
+                    .collect();
+                for idx in to_remove {
+                    let _ = log_table
+                        .remove(idx)
+                        .map_err(|error| RuntimeError::Storage(format!("truncate log {idx}: {error}")))?;
+                }
+            }
+            let mut payload_table = write
+                .open_table(PAYLOAD_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
+            for entry in entries {
+                let encoded = serde_json::to_vec(&StoredEntry::from(entry))
+                    .map_err(|error| RuntimeError::Storage(format!("encode entry: {error}")))?;
+                let _ = log_table
+                    .insert(entry.index, encoded.as_slice())
+                    .map_err(|error| RuntimeError::Storage(format!("write entry: {error}")))?;
+                if let Some(bytes) = payloads.get(&entry.command_ref) {
+                    let _ = payload_table
+                        .insert(entry.command_ref.as_str(), bytes.as_slice())
+                        .map_err(|error| RuntimeError::Storage(format!("write payload: {error}")))?;
+                }
+            }
+        }
+        write.commit().map_err(|error| RuntimeError::Storage(format!("commit entries: {error}")))
+    }
+
+    /// Atomically persist a verified snapshot and compact covered log entries and payloads.
+    pub fn persist_snapshot(
+        &self,
+        snapshot: &ReplicaSnapshot,
+        bytes: &[u8],
+        retain_suffix: bool,
+        hard_state: &PersistedHardState,
+    ) -> Result<(), RuntimeError> {
+        if content_ref_bytes(bytes) != snapshot.application_state_ref {
+            return Err(RuntimeError::Storage("snapshot bytes do not match application_state_ref".to_owned()));
+        }
+        let meta_encoded = serde_json::to_vec(&StoredSnapshot::from(snapshot))
+            .map_err(|error| RuntimeError::Storage(format!("encode snapshot: {error}")))?;
+        let hard_encoded = serde_json::to_vec(hard_state)
+            .map_err(|error| RuntimeError::Storage(format!("encode hard_state: {error}")))?;
+
+        let write = self
+            .db
+            .begin_write()
+            .map_err(|error| RuntimeError::Storage(format!("begin snapshot txn: {error}")))?;
+        {
+            let mut meta = write
+                .open_table(META_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+            let _ = meta
+                .insert(KEY_SNAPSHOT_META, meta_encoded.as_slice())
+                .map_err(|error| RuntimeError::Storage(format!("write snapshot_meta: {error}")))?;
+            let _ = meta
+                .insert(KEY_SNAPSHOT_BYTES, bytes)
+                .map_err(|error| RuntimeError::Storage(format!("write snapshot_bytes: {error}")))?;
+            let _ = meta
+                .insert(KEY_HARD_STATE, hard_encoded.as_slice())
+                .map_err(|error| RuntimeError::Storage(format!("write hard_state: {error}")))?;
+
+            let mut log_table = write
+                .open_table(LOG_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
+            let to_remove: Vec<u64> = if retain_suffix {
+                log_table
+                    .range(..=snapshot.last_included_index)
+                    .map_err(|error| RuntimeError::Storage(format!("range compact log: {error}")))?
+                    .filter_map(|row| row.ok().map(|(k, _)| k.value()))
+                    .collect()
+            } else {
+                log_table
+                    .iter()
+                    .map_err(|error| RuntimeError::Storage(format!("iter clear log: {error}")))?
+                    .filter_map(|row| row.ok().map(|(k, _)| k.value()))
+                    .collect()
+            };
+            for idx in to_remove {
+                let _ = log_table
+                    .remove(idx)
+                    .map_err(|error| RuntimeError::Storage(format!("compact log {idx}: {error}")))?;
+            }
+
+            // Retain only command payloads still referenced by remaining log entries.
+            let mut referenced = std::collections::BTreeSet::new();
+            for row in log_table.iter().map_err(|error| RuntimeError::Storage(format!("scan kept entries: {error}")))? {
+                if let Ok((_, value)) = row
+                    && let Ok(stored) = serde_json::from_slice::<StoredEntry>(value.value())
+                {
+                    referenced.insert(stored.command_ref);
+                }
+            }
+            let mut payload_table = write
+                .open_table(PAYLOAD_TABLE)
+                .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
+            let stale_payloads: Vec<String> = payload_table
+                .iter()
+                .map_err(|error| RuntimeError::Storage(format!("scan payloads: {error}")))?
+                .filter_map(|row| {
+                    row.ok().and_then(|(k, _)| {
+                        let key = k.value();
+                        (!referenced.contains(key)).then(|| key.to_owned())
+                    })
+                })
+                .collect();
+            for key in stale_payloads {
+                let _ = payload_table
+                    .remove(key.as_str())
+                    .map_err(|error| RuntimeError::Storage(format!("prune payload: {error}")))?;
+            }
+        }
+        write.commit().map_err(|error| RuntimeError::Storage(format!("commit snapshot: {error}")))
+    }
+}
