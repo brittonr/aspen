@@ -1,6 +1,9 @@
 //! Effect manifests, handler profiles and bindings, effect handles, their attenuation and cleanup,
 //! handler-profile admission, and effect-profile replay bindings.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod codec;
 mod findings;
 mod model;

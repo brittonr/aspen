@@ -1,6 +1,9 @@
 //! Field checks for job identifiers, refs, and the closed vocabularies of job records.
 
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const NESTED_INVALID_HARNESS_PREFIX: &str = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
 

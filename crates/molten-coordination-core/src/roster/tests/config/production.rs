@@ -3,6 +3,9 @@
 //! by a synthetic policy only inside this pure core.
 
 use super::warrants::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::roster::*;
 
 fn diagnostics(decision: &ConsensusEngineProductionAdmissionDecision) -> String {

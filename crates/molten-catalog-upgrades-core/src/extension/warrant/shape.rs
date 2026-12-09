@@ -2,6 +2,10 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PluginCapabilityGrantAttenuationInput<'a> {
     pub delegated_scope: &'a str,

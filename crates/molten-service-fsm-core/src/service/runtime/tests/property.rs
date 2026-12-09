@@ -1,6 +1,9 @@
 //! The demand replay property.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[hegel::test(test_cases = 16)]

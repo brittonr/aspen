@@ -5,6 +5,9 @@
 //! its receipt. Receipt validation itself enters through [`StepReceiptVerifier`], so the shell
 //! binds the lifecycle transition-receipt validator while this crate links no receipt codec.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod checks;
 
 use checks::*;

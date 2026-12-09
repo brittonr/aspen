@@ -1,6 +1,9 @@
 //! Listener phase transitions and their guards.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn transition_start(
     state: &CrossProcessListenerState,

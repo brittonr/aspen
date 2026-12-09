@@ -7,6 +7,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::inventory::fields::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct VisibilityInput {

@@ -29,10 +29,13 @@
 //! Limits: one shell instance tracks at most [`MAX_TRACKED_OPERATIONS`] session operations and then
 //! fails closed to the original path (no fast acceptance or attempt; the base engine alone).
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    reason = "fast-path wire and base-replica names stay explicit at the shell boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        reason = "fast-path wire and base-replica names stay explicit at the shell boundary"
+    )
 )]
 
 // Source files are grouped by responsibility: the frame codec and wire under `framing/`, evidence,

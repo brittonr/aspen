@@ -1,5 +1,8 @@
 //! Refs and texts the shell computed before extraction, by scenario label, in capture order.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) const GOLDENS: &[(&str, &str)] = &[
     ("test_ref(authority)", "blake3:482076a7c367f0503581e809ee56af1f2026a56b682a0260f5bd4e079f291d60"),
     (

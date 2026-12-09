@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn upgrade_task_value(task: &UpgradeTaskInput) -> Result<PackedValue> {

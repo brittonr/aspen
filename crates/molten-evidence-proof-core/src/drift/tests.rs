@@ -1,6 +1,9 @@
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const WORKFLOW: &str = "release-evidence-fixture";
 

@@ -1,5 +1,8 @@
 //! Record refs and record counts of every supervision run scenario, captured from the shell.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) const RECORDS: &[(&str, &str)] = &[
     ("fixture.owned_state", "blake3:08078351ebae049da86d5f98d428faff5350319e71b7b4aa3a31de7c1ba83d0e"),
     ("fixture.manifest", "blake3:7c35406a519b631be8e1b5d5151ec357b3454bd5a1f3c8735093b95e13591abd"),

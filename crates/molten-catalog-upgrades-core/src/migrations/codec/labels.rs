@@ -7,6 +7,9 @@ use molten_preserves_core::model::*;
 use super::*;
 use crate::failure::*;
 use crate::migrations::limits::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `<checks [<check name "pass"> ...]>`.
 pub(crate) fn passing_checks(names: &[&str]) -> PackedValue {

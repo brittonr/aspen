@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 use super::attestation::*;
 use super::sets::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const SNAPSHOT_AUTHORITY_PREDICATE: &str = "molten.trellis-runtime.snapshot-authority.v2";
 /// Snapshot-authority receipts before the readable-assertions check was relabelled. Their

@@ -7,6 +7,10 @@
 use molten_preserves_core::model::signed::*;
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 /// The fields of a record labelled by the symbol `label`, of any arity.
 pub(crate) fn symbol_record_any<'a>(value: &'a PackedValue, label: &str) -> Option<&'a [PackedValue]> {
     match value {

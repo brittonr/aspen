@@ -1,6 +1,9 @@
 //! Runtime limit profile, hard-cap, override, and admission DTOs.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RuntimeLimitHardCaps {

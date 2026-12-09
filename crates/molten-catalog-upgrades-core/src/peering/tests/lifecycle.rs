@@ -3,6 +3,9 @@
 
 use super::*;
 use crate::peering::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const CONNECT_TICK: u64 = 4;
 

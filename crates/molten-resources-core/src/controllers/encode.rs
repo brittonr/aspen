@@ -1,6 +1,9 @@
 //! The canonical encoding of a reconcile receipt.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub fn reconcile_receipt_to_value(receipt: &ReconcileReceipt) -> PackedValue {
     record("reconcile-receipt-v1", vec![

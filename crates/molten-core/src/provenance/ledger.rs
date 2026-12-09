@@ -1,6 +1,9 @@
 //! Canonical report material: sorted, deduplicated rows over the input and its diagnostics.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn canonical_report_material(
     input: &ReleaseDependencyInput,

@@ -4,6 +4,9 @@
 //! policy and profile to the full measured build closure that `provenance_ref` names. The shell
 //! authenticates both outputs and NAR-measures every build path before this decision runs.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const SCHEMA: &str = "molten-source-build-attestation-v1";
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]

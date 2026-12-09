@@ -1,5 +1,8 @@
 //! Clock-free admission for the explicitly selected direct-stream profile.
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub const DIRECT_LAN_STREAM_PROFILE: &str = "molten-iroh-direct-lan-stream-v1";
 pub const MAX_DIRECT_FRAME_BYTES: u64 = 1_048_576;

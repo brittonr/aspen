@@ -1,5 +1,8 @@
 //! Worker selection, capacity reconciliation, and operator readback over reservation state.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub(super) fn select_worker(
     state: &super::ReservationState_,
     requirements: super::ResourceRequirements,

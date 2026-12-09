@@ -5,6 +5,9 @@ use super::super::WorldMergeRequest;
 use super::super::WorldMergeRootInput;
 use super::super::WorldMergedRoot;
 use super::super::admission::is_runtime_sensitive;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // Absence is an admitted inventory result, not generated data. A profile that
 // declares a content-producing mode for the kind requires a present root.

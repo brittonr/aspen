@@ -1,6 +1,9 @@
 //! Identity, metadata, and status-condition validation for declarative resource records.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Validate the identity and metadata of a canonical resource record.
 pub fn validate_resource_record(resource: &ResourceRecord) -> Result<ResourceRecord> {

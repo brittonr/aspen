@@ -9,6 +9,9 @@ use super::*;
 use crate::datum::*;
 use crate::denial::*;
 use crate::predicates::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type TurnReceipt = (Vec<RuntimeEvent>, RuntimePredicateReceipt);
 

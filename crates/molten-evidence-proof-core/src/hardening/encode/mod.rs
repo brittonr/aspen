@@ -1,5 +1,8 @@
 //! Canonical hardening receipt values.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod items;
 
 use items::*;

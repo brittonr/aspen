@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::module_file_count,
-    reason = "execution separates canonical contracts, application ports, live mechanics, simulation, and tests"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::module_file_count,
+        reason = "execution separates canonical contracts, application ports, live mechanics, simulation, and tests"
+    )
 )]
 
 //! Canonical bounded-execution fabric port and adapters.

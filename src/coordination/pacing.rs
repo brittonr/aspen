@@ -106,9 +106,12 @@ impl LiveClock {
 }
 
 /// One reading of the node monotonic source, shared by every live coordination basis.
-#[allow(
-    tigerstyle::ambient_clock,
-    reason = "the live coordination clock is the documented node monotonic capability; this is its single read of the host monotonic source"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::ambient_clock,
+        reason = "the live coordination clock is the documented node monotonic capability; this is its single read of the host monotonic source"
+    )
 )]
 pub(super) fn read_node_monotonic_instant() -> std::time::Instant {
     std::time::Instant::now()

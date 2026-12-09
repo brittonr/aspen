@@ -1,6 +1,9 @@
 //! Admission of a peer envelope against the receiving replica's binding, membership and epochs.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(in crate::transition) fn validate_message_envelope(
     state: &ReplicaState,

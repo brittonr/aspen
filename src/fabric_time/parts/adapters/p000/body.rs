@@ -3,15 +3,15 @@ use std::io::Read;
 
 use super::CryptographicEntropySource;
 use super::TimerClockAdapter;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "time mechanisms implement the application-owned typed port contracts"
-)]
+))]
 use crate::fabric::FabricPortError;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "time mechanisms implement the application-owned typed port contracts"
-)]
+))]
 use crate::fabric::FabricPortResult;
 
 const NANOS_PER_SECOND: u64 = 1_000_000_000;
@@ -39,10 +39,10 @@ pub struct LiveClockAdapter {
 }
 
 impl LiveClockAdapter {
-    #[allow(
+    #[cfg_attr(molten_nightly, allow(
         tigerstyle::ambient_clock,
         reason = "LiveClockAdapter is the documented live monotonic clock capability; it anchors its origin at the host monotonic clock once, and every other reader goes through the TimerClockAdapter port"
-    )]
+    ))]
     pub fn new(profile: &super::AdmittedTimeProfile, wall_uncertainty_nanos: u64) -> crate::error::Result<Self> {
         if profile.kind != super::TimeProfileKind::Live {
             return Err(crate::error::Failure::invalid_harness(
@@ -65,10 +65,10 @@ impl LiveClockAdapter {
     }
 
     // r[impl molten.fabric_time.live_sim_parity]
-    #[allow(
+    #[cfg_attr(molten_nightly, allow(
         tigerstyle::ambient_clock,
         reason = "LiveClockAdapter is the documented live wall-clock capability; observe_wall is the single place that reads the host wall clock and returns it as a canonical uncertainty-bounded observation"
-    )]
+    ))]
     pub fn observe_wall(&mut self) -> crate::error::Result<super::WallClockObservation> {
         let duration = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|error| {
             crate::error::Failure::invalid_harness(format!("system clock predates Unix epoch: {error}"))

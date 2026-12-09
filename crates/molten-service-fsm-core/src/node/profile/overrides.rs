@@ -4,6 +4,9 @@
 use molten_preserves_core::bounded::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Diagnostics on the checked profile itself: runtime Nickel evaluation, a tampered profile ref and
 /// unsupported or missing adapters.

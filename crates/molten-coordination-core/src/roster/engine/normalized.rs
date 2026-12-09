@@ -1,5 +1,8 @@
 //! Engine-neutral receipts normalized from the registry's commit and read receipts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 struct ConsensusEngineReceiptValueInput<'a> {
     receipt_kind: &'a str,
     decision: &'a str,

@@ -10,6 +10,9 @@ use super::table::*;
 use crate::error::*;
 use crate::phases::values::*;
 use crate::phases::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const MAX_SERVICE_ASSERTIONS: usize = 32;
 const MAX_USER_DEFINED_BYTES: usize = 128;

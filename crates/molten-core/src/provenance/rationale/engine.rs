@@ -1,6 +1,9 @@
 //! One fresh, bounded evaluation: limit, row-bound, collection, and budget gates around derivation.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.project.reproducible_dependencies.explanation_outcomes]
 // r[impl molten.project.reproducible_dependencies.explanation_references]

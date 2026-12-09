@@ -1,4 +1,7 @@
 use super::MAX_WORLD_BRANCH_ID_BYTES;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 macro_rules! digest_reference {
     ($name:ident) => {

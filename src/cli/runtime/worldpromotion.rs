@@ -1,10 +1,16 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world promotion CLI composes explicit request documents and capability-backed readback"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the world promotion CLI composes explicit request documents and capability-backed readback"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "operator commands retain the public world promotion protocol spelling"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "operator commands retain the public world promotion protocol spelling"
+    )
 )]
 
 use std::path::Path;

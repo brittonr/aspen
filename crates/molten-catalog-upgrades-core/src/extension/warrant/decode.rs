@@ -9,6 +9,9 @@ use super::shape::*;
 use crate::extension::vocab::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The fields of `<label ...>` with exactly `N` fields.
 fn exact<'a, const N: usize>(value: &'a PackedValue, label: &str) -> Result<&'a [PackedValue; N]> {

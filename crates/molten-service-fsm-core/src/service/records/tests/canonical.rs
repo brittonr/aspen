@@ -7,6 +7,9 @@ use molten_preserves_core::writer::*;
 
 use super::super::*;
 use super::fixtures::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn decode(value: &PackedValue) -> PackedValue {
     decode_canonical(&encode_canonical(value), &DecodeLimits::IN_MEMORY).expect("decode canonical record")

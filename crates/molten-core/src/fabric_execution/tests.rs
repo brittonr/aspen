@@ -1,6 +1,9 @@
 // r[impl molten.fabric_execution.validation]
 use super::*;
 use crate::fabric::REQUIRED_FABRIC_NON_CLAIMS;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod recoverytests;
 

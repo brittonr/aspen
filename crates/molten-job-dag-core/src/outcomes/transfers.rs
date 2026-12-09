@@ -4,6 +4,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The canonical sync plan for `request` over the closure roots, the source dependency closure,
 /// and the closure refs the target lacks, each written in the given order.

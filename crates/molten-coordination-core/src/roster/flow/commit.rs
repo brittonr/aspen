@@ -1,6 +1,9 @@
 //! Committing an admitted command: the next log entry with its append, local-commit and advancement
 //! predicates, the state the command produces, and the receipts of a denial.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(crate) struct PassDraft {
     pub(crate) next_index: u64,
     pub(crate) append_predicate: super::types::RaftPredicateReceipt,

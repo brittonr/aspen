@@ -2,6 +2,9 @@
 //! root crate.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const LABEL: &str = "blake3:154cdd18eb31eb81d8dc50dbbb5ee81247073ced9fad856c1277dca3c5808097";
 const SECRET_NONE: &str = "blake3:19357c11553251b75e7f1aff8d28a3bd5920e31e7581687c491a0a0fd0f4b18d";

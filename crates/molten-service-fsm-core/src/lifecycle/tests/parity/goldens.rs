@@ -3,6 +3,9 @@
 //! Shared by the kernel parity tests and the `molten` shell's facade parity tests.
 
 /// `(fixture, blake3 ref)` for every canonical record the parity fixtures build.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(crate) const LIFECYCLE_REFS: &[(&str, &str)] = &[
     ("backoff.default", "blake3:f032ed061ece8aa96813379b48082c8808987f5c42e385e3738ec67294debf34"),
     ("cleanup.full.pass", "blake3:36a59fcf2ba1dba7bf802728620d937755f118bbb253c4dd8fc631ed929e9cce"),

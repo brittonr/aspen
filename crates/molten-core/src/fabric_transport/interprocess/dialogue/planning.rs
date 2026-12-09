@@ -1,6 +1,9 @@
 //! Session planning, command dispatch, and shared transition guards.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.fabric_transport.cross_process_session]
 pub fn plan_cross_process_session(

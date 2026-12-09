@@ -1,5 +1,8 @@
 //! The dataspace state machine: committed snapshots, staged turns, facets and recorded effects.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod effects;
 pub mod facets;
 #[doc(hidden)]

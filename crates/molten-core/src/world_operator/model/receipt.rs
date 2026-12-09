@@ -1,6 +1,9 @@
 use super::WorldComponentOwner;
 use super::WorldOperationKind;
 use super::WorldWorkflowBlocker;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum WorldReceiptRole {

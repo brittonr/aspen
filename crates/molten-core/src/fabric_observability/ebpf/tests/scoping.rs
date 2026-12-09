@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn reference(index: u8) -> String {
     format!("blake3:{index:064x}")

@@ -12,6 +12,9 @@
 //! is always safe, and the record changes no protocol message.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Heartbeats in one election timeout of the admitted profile: the election minimum rounded up to
 /// whole heartbeats. Start admission holds `0 < heartbeat_ticks < election_min_ticks`.

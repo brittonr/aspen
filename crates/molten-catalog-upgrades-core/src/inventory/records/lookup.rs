@@ -10,6 +10,9 @@ use crate::inventory::fields::*;
 use crate::inventory::records::frames::*;
 use crate::inventory::scope::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type RefError = molten_preserves_core::identity::RefError;
 

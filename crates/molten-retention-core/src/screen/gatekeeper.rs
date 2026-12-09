@@ -2,6 +2,9 @@
 //! admitted, and scoped, and whether it grants delete authority and remote GC clearance.
 
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::screen::sift::*;
 use crate::vocab::*;
 

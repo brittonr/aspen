@@ -10,6 +10,9 @@
 //! that hold a canonical value are generic over it (`PackedValue` here, `IOValue` in the shell).
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod console;
 mod fields;
 mod records;

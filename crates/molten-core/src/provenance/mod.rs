@@ -1,5 +1,8 @@
 //! Pure release-dependency validator behind the public `release_dependency` path.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod custody;
 mod ledger;
 mod model;

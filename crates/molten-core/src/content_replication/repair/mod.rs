@@ -11,6 +11,9 @@
 //! Repair recovers bytes matching already-established identities. It creates no
 //! new content identity, and it proves nothing about which head is current.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const MAX_REPAIR_OBJECTS: usize = 256;
 pub const MAX_REPAIR_INVENTORY: usize = 4_096;
 

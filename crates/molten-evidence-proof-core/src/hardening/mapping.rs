@@ -1,6 +1,9 @@
 //! Value conversion of the hardening receipts, so the shell can carry them as `IOValue`.
 
 use super::model::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 impl<V> BoundaryCoverageGate<V> {
     /// The same gate with its canonical value converted by `map`.

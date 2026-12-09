@@ -1,6 +1,9 @@
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_head::WorldHeadDecision;
 use crate::world_head::WorldHeadPlanRequest;
 use crate::world_head::classify_world_head_conflict;

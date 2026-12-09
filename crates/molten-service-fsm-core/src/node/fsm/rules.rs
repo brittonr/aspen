@@ -2,6 +2,9 @@
 //! event, and the shell intents it requests.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Every reason `event` cannot move `state`, unsorted and possibly repeated.
 pub(super) fn transition_diagnostics(state: &State, event: &Event) -> Vec<String> {

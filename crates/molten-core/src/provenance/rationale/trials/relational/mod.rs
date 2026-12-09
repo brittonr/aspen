@@ -8,6 +8,9 @@
 //! their supporting occurrences and values, which become the same
 //! [`Explanation`] shape the Rust path produces.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod datalog;
 mod strata;
 

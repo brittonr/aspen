@@ -1,6 +1,9 @@
 //! Placement fit against admitted capacity evidence, and taint/toleration matching.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Evaluate whether a placement request fits within capacity.
 pub fn evaluate_placement_fit(request: &PlacementRequest) -> Result<PlacementDecision> {

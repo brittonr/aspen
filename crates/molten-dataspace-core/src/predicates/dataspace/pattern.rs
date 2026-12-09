@@ -8,6 +8,9 @@ use super::shapes::*;
 use crate::datum::*;
 use crate::denial::*;
 use crate::packed::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const RUNTIME_PATTERN_EXACT_LABEL: &str = "runtime-pattern-exact-v1";
 const RUNTIME_PATTERN_WILDCARD_LABEL: &str = "runtime-pattern-wildcard-v1";

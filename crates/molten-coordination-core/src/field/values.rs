@@ -3,6 +3,10 @@
 
 use molten_preserves_core::bounded::PushLimited;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub fn strings_sequence(values: &[String]) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::sequence(values.iter().map(molten_preserves_core::build::string).collect())
 }

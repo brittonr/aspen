@@ -1,6 +1,9 @@
 //! Planning, profiling, and fusion previews over a parsed graph: deterministic local proposals
 //! with their canonical records and analysis receipts. Nothing here executes a stage.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod attest;
 mod merging;
 mod sizing;

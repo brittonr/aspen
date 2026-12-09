@@ -120,10 +120,10 @@ impl Clock {
 }
 
 /// The campaign controller's single read of the host monotonic source.
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::ambient_clock,
     reason = "the campaign controller clock's single read of the host monotonic source"
-)]
+))]
 fn monotonic() -> std::time::Instant {
     std::time::Instant::now()
 }

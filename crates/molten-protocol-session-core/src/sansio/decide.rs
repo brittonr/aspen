@@ -1,5 +1,8 @@
 //! Decides one sans-I/O transition and binds it into canonical receipt facts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type Value = molten_preserves_core::model::PackedValue;
 type ProtocolError = crate::denial::ProtocolError;
 type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;

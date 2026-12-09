@@ -1,10 +1,16 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world distribution CLI composes explicit capability stores and bounded read-only views"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the world distribution CLI composes explicit capability stores and bounded read-only views"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "operator commands retain the public world distribution protocol spelling"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "operator commands retain the public world distribution protocol spelling"
+    )
 )]
 
 use std::path::Path;

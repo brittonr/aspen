@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the adapter keeps content-to-manifest bindings in a deterministic ordered map"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the adapter keeps content-to-manifest bindings in a deterministic ordered map"
+    )
 )]
 
 use std::collections::BTreeMap;

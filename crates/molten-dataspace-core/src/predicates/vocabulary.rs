@@ -1,5 +1,8 @@
 //! Closed vocabularies the runtime predicates record in their receipts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PredicateDecision {
     Pass,

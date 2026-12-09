@@ -4,6 +4,9 @@ use alloc::collections::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub fn validate_impact_seeds(seed_refs: &[String]) -> Result<()> {
     codec::validate_refs(seed_refs, "impact seed ref")

@@ -1,6 +1,9 @@
 //! Runtime limit diagnostics: hard caps, unit coherence, and override widening.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const LIMIT_DIAGNOSTIC_LIMIT: u64 = 64;
 

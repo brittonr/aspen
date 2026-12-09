@@ -5,6 +5,9 @@ use super::WorldMergeRootInput;
 use super::WorldMergeSchemaRef;
 use super::WorldMergeValue;
 use super::WorldMigrationBinding;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::RootKind;
 use crate::world_commit::WorldRootRef;
 

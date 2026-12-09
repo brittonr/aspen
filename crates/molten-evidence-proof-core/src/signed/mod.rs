@@ -5,6 +5,9 @@
 //! canonical packed bytes followed by the NUL-separated signer, purpose, trust root and key. A
 //! signed receipt is evidence only; it grants no authority.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod check;
 mod custody;
 mod encode;

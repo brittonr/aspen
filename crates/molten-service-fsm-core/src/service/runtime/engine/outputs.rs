@@ -4,6 +4,9 @@ use molten_preserves_core::model::*;
 
 use super::super::codec::read::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The records one demand produced: always a lifecycle receipt, and for a started service its
 /// status, readiness assertion, replay identity and turn context.

@@ -4,6 +4,9 @@
 use molten_preserves_core::bounded::VecSink;
 
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vault::rules::*;
 use crate::vault::*;
 

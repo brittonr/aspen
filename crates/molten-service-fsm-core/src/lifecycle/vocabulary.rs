@@ -1,6 +1,9 @@
 //! The lifecycle vocabulary: entity kinds, states and actions, with their canonical names.
 
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EntityKind {

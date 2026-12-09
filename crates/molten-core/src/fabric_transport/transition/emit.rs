@@ -1,6 +1,9 @@
 //! Construction of the single event and decision that each applied command emits.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The session, stream, and generation that an emitted event reports.
 #[derive(Clone, Copy)]

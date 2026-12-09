@@ -4,6 +4,9 @@
 //! their own type, so the shell's failure class (I/O, storage) survives a chain operation.
 
 /// One stored artifact: its canonical content ref and its kind label (the record label).
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChainArtifactEntry {
     pub artifact_ref: String,

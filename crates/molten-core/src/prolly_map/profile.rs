@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "profile validation helpers append to one bounded diagnostics vector owned by the caller"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "profile validation helpers append to one bounded diagnostics vector owned by the caller"
+    )
 )]
 
 use content_identity_core::Domain;
@@ -8,6 +11,9 @@ use content_identity_core::IdentityError;
 use content_identity_core::IdentityHasher;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.prolly_map.profile]
 pub fn standard_prolly_profile() -> Result<ProllyProfile, Vec<ProllyIssue>> {

@@ -2,6 +2,9 @@
 //! pass and deny branch of the state machine, plus inputs the validators reject.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `(label, state, event)` for every pass and deny branch.
 pub(super) fn transitions() -> Vec<(&'static str, State, Event)> {

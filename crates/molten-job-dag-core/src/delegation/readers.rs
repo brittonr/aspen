@@ -3,6 +3,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const WORKER_RESULT_ARITY: u64 = 12;
 const WORKER_RECEIPT_ARITY: u64 = 13;

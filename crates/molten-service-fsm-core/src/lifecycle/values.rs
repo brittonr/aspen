@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 
 use super::records::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(crate) const MAX_REFS: usize = 1024;
 pub(crate) const MAX_DIAGNOSTICS: usize = 32;

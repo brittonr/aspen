@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod cases;
 mod contracts;
 
@@ -22,9 +25,12 @@ pub fn registered_world_mutation_names() -> Vec<String> {
 }
 
 // r[impl molten.world_faults.inventory]
-#[allow(
-    tigerstyle::unbounded_collection_growth,
-    reason = "the closed row and product-name sets are bounded by REQUIRED_WORLD_MUTATION_COUNT"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::unbounded_collection_growth,
+        reason = "the closed row and product-name sets are bounded by REQUIRED_WORLD_MUTATION_COUNT"
+    )
 )]
 pub fn validate_world_mutation_inventory(
     inventory: &WorldMutationInventory,
@@ -74,9 +80,12 @@ pub fn validate_world_mutation_inventory(
     issues
 }
 
-#[allow(
-    tigerstyle::unbounded_collection_growth,
-    reason = "phase and negative-case loops are bounded by closed enum inventories"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::unbounded_collection_growth,
+        reason = "phase and negative-case loops are bounded by closed enum inventories"
+    )
 )]
 fn validate_required_contract(row: &WorldMutationContract, issues: &mut Vec<WorldFaultIssue>) {
     for phase in FaultPhase::ALL {

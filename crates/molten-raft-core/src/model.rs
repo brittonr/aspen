@@ -1,5 +1,8 @@
 //! Replica vocabulary: static bounds, profile, log entries, snapshots, events, effects and state.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod barrier;
 mod diskloss;
 mod input;

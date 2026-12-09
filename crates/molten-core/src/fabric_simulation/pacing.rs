@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const SCHEDULER_EVENT_INCREMENT: u64 = 1;
 const SCHEDULER_CHOICE_INCREMENT: u64 = 1;

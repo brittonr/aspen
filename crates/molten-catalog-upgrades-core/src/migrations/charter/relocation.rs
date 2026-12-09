@@ -2,6 +2,9 @@
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Admits the move request before its impact set is computed.
 pub fn validate_name_move<G>(input: &NameMovePlanInput<G>) -> Result<()> {

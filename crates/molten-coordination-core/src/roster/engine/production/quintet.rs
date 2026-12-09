@@ -7,6 +7,9 @@
 /// The descriptor of `raft` / `live-raft-static-5-v1`. Its evidence refs name the five-process
 /// loopback runs only.
 // r[impl molten.consensus.live_raft_static_voter_counts]
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn live_raft_five_voter_engine_descriptor() -> crate::roster::denial::Result<super::types::ConsensusEngineDescriptor>
 {
     let mut caveats = crate::roster::tuning::default_consensus_caveats();

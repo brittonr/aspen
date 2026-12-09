@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[test]
 fn postponed_event_and_stale_timer_are_rejected_together() {

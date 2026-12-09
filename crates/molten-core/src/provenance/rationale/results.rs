@@ -1,6 +1,9 @@
 //! Explanation rows, report bindings, usage, outcomes, and evaluation requests.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// One explained diagnostic row with its occurrence-identified support.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

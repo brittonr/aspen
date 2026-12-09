@@ -4,6 +4,9 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use super::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const PREDICATE_ENGINE: &str = "trellis-bounded-local";
 

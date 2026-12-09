@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 use super::intake::*;
 use super::types::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::service_records::*;
 
 /// The fixture suite: one `svc:web` manifest, two monitors, one link, a two-attempt restart

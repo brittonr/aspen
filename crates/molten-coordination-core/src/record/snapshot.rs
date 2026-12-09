@@ -2,6 +2,10 @@
 
 use molten_preserves_core::bounded::PushLimited;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoordinationStateSnapshot {
     pub state_ref: String,

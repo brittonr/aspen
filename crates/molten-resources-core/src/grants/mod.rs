@@ -2,6 +2,9 @@
 //! mailbox overflow, assertion and adapter bounds, deterministic scheduling, job-stage placement,
 //! and the receipts every decision emits.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod compute;
 mod ledger;
 mod model;

@@ -5,6 +5,9 @@
 //! imperative-shell boundary. The core produces a no-op, action plan, retry plan, or denial from
 //! explicit input summaries.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod backlog;
 mod encode;
 mod model;

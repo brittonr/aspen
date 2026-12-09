@@ -1,5 +1,8 @@
 //! Snapshots and recovery: restore equivalence, tampered snapshots, group mismatches, log gaps.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const SNAPSHOT_RECORD_FIELD_COUNT: u64 = 10;
 const SNAPSHOT_CONTENT_REF_FIELD_INDEX: usize = 5;
 const SNAPSHOT_STATE_FIELD_INDEX: usize = 6;

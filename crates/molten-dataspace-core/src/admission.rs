@@ -6,6 +6,9 @@ pub use molten_runtime_admission_core::ingress::AdmissionDecision;
 
 use crate::datum::*;
 use crate::journal::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub type AdmissionPolicy = molten_runtime_admission_core::ingress::AdmissionPolicy<RuntimeValue>;
 pub type CapabilityContext = molten_runtime_admission_core::ingress::CapabilityContext<RuntimeValue>;

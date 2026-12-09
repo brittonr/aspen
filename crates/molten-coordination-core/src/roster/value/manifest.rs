@@ -1,5 +1,8 @@
 //! Raft group manifests: the group, its members and command schemas, and its consensus profile.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn raft_group_manifest_value(
     input: &super::types::RaftGroupManifestInput,
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {

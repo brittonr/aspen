@@ -9,6 +9,9 @@ use molten_preserves_core::model::*;
 
 use crate::codec::reader::*;
 use crate::codec::shapes::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::review::manifest::*;
 
 /// The candidate object and the optional filters its evidence is narrowed by.

@@ -3,6 +3,9 @@
 use crate::error::*;
 use crate::origin::model::*;
 use crate::origin::rules::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Parses a provenance record; the pre-build-record form without `<build-records ...>` is
 /// accepted with no build record refs.

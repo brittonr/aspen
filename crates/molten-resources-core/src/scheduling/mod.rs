@@ -4,6 +4,9 @@
 //! Borrows scheduling ideas from Kubernetes but expresses them in canonical Preserves/capability
 //! terms.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod constraints;
 mod model;
 mod sizing;

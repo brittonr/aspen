@@ -1,5 +1,8 @@
 //! Deterministic transition laws over durable namespace state.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod checkpointing;
 mod journal;
 mod keyspace;

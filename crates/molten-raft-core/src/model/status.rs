@@ -1,6 +1,9 @@
 //! The replica's complete deterministic state between steps.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingReplicaRead {

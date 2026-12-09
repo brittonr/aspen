@@ -2,6 +2,9 @@
 //! the assertions that hold the kernel to them.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 mod records;
 mod renderings;

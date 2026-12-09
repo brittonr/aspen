@@ -1,8 +1,11 @@
 //! Application-owned durable command capability.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the durable port exposes explicit domain commands and canonical transitions"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the durable port exposes explicit domain commands and canonical transitions"
+    )
 )]
 
 use super::*;

@@ -12,11 +12,17 @@
 //! the track's non-claims: no production admission, no replacement of
 //! deterministic simulation, and no performance characteristic.
 
-#![allow(
-    tigerstyle::concrete_construction_in_core,
-    reason = "the pure core constructs bounded scenario decisions and local collections, never infrastructure adapters"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::concrete_construction_in_core,
+        reason = "the pure core constructs bounded scenario decisions and local collections, never infrastructure adapters"
+    )
 )]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod model;
 mod observation;
 mod screening;

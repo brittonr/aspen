@@ -1,5 +1,8 @@
 //! Refusals of well-formed inputs that break a resource law.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Denial {
     /// A resource generation is zero; generations start at one.

@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// One membership provider's admitted view, reduced failure observations, and capacity
 /// reservations, as compared by `validate_provider_parity`.

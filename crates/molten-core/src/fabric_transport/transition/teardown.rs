@@ -1,6 +1,9 @@
 //! Half-close, close, cancellation, and failure of sessions and streams.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn half_close_stream(
     step: Step<'_>,

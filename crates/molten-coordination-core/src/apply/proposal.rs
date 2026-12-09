@@ -1,6 +1,9 @@
 //! The control-plane commit intent of a coordination mutation and its proposal to the control
 //! registry.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::registry::CommandScreen;
 
 const COORDINATION_COMMIT_INTENT_SCHEMA: &str = "molten.coordination.commit-intent.v1";

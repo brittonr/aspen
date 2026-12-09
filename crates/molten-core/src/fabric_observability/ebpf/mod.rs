@@ -1,5 +1,8 @@
 //! Linux eBPF observation windows: admission, aggregation and canonical projection.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod admission;
 mod decoding;
 mod model;

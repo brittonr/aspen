@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[test]
 fn scheduler_epoch_overflow_denies_failover_without_mutation() {

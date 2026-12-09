@@ -2,6 +2,9 @@
 //! every step links to the others under one scope.
 
 /// The four lifecycle artifacts; a missing one denies the lifecycle.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy)]
 pub struct GcLifecycleInput<'a> {
     pub plan: Option<&'a crate::sweep::draft::GcPlan>,

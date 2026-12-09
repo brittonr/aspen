@@ -1,13 +1,13 @@
 use super::*;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "the simulation shell implements the application-owned typed effect-port boundary"
-)]
+))]
 use crate::fabric::FabricPortError;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "the simulation shell implements the application-owned typed effect-port boundary"
-)]
+))]
 use crate::fabric::FabricPortResult;
 use crate::system_extension::FabricEffectPort;
 

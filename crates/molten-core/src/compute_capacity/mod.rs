@@ -1,6 +1,9 @@
 //! Deterministic compute offers and reservation decisions. Effects, clocks and storage belong to
 //! the caller.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod admission;
 mod booking;
 mod model;

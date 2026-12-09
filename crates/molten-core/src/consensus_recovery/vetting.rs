@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The facts a participant presents before it may rejoin.
 #[derive(Debug, Clone, PartialEq, Eq)]

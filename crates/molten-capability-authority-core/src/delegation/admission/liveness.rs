@@ -6,6 +6,9 @@ use molten_preserves_core::schema::*;
 
 use crate::delegation::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::wire::*;
 
 // r[impl molten.authority.independent_currentness_and_revocation_bounds]

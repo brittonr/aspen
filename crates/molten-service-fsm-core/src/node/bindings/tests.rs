@@ -3,6 +3,9 @@
 use molten_preserves_core::fault::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn local_ref(label: &str) -> String {
     content_ref_from_bytes(label.as_bytes())

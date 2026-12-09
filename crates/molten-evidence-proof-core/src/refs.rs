@@ -3,6 +3,9 @@
 use molten_preserves_core::identity::*;
 
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Accepts exactly a canonical `blake3:<64 lowercase hex>` content reference.
 pub fn validate_content_ref(value: &str) -> Result<()> {

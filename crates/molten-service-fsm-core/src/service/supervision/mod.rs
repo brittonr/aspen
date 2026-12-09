@@ -6,6 +6,9 @@
 //! demand when it passes, and owned-state cleanup with retention input when it does not. Records
 //! are canonical `PackedValue`s whose identities match the shell's before extraction.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod codec;
 mod episode;
 mod intake;

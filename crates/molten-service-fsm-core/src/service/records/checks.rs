@@ -4,6 +4,9 @@ use super::inputs::*;
 use super::kinds::*;
 use super::rules::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn validate_manifest_input(input: &ServiceManifestInput) -> Result<()> {
     validate_service_id(&input.service_id, "service manifest service id")?;

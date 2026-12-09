@@ -1,5 +1,8 @@
 //! Per-step contract checks: canonical refs, decision vocabulary, check-name order and bounds.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const MAX_CHECKS: usize = 32;
 const MAX_DIAGNOSTICS: usize = 32;
 

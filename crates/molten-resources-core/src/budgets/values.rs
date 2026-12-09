@@ -1,6 +1,9 @@
 //! Canonical runtime limit profile and admission records.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn runtime_limit_profile_value(profile: &RuntimeLimitProfile) -> PackedValue {
     record("runtime-limit-profile-v1", vec![

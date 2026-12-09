@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::SnapshotProfileRef;
 use crate::world_commit::WorldCommitRef;
 use crate::world_replay::WORLD_TRANSITION_TRACE_SCHEMA;

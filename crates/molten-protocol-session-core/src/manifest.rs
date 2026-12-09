@@ -1,5 +1,8 @@
 //! Protocol manifest inputs and the registries that number their roles, labels, and payloads.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type ProtocolError = crate::denial::ProtocolError;
 type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
 

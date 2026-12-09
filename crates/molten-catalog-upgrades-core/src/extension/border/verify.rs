@@ -7,6 +7,9 @@ use super::kinds::*;
 use super::*;
 use crate::extension::vocab::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// How a ref sequence is constrained beyond its items being content refs.
 #[derive(Clone, Copy)]

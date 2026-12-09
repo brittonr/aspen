@@ -1,5 +1,8 @@
 //! Proposals: set and remove commands, the command screen, and the pure transition core.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::roster::CommandScreen;
 use crate::roster::ConsensusEngineProposal;
 use crate::roster::ControlPlaneConsensusEngine;

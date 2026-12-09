@@ -7,6 +7,9 @@ use molten_preserves_core::model::*;
 
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::wire::*;
 
 // r[impl molten.claim_authority.subject_selectors]

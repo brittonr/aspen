@@ -8,6 +8,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The strict Octet source-gate validation ref the capture's gate fixture produced for the subject
 /// of session `parity-upgrade` over the parity old and new refs.

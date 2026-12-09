@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const DELIVERY_MANIFEST_SCHEMA: &str = "molten.coordination-delivery-manifest.v1";
 pub const DELIVERY_POLICY_SCHEMA: &str = "molten.coordination-delivery-policy.v1";
 pub const DELIVERY_STATE_SCHEMA: &str = "molten.coordination-delivery-state.v1";

@@ -7,6 +7,9 @@
 //! and remote, and keeps the clearance only when every check passes. The live workflow records
 //! the same exchange over a transport, whose receipts stay opaque references here.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod answer;
 pub mod ask;
 pub mod embed;

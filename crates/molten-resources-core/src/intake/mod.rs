@@ -4,6 +4,9 @@
 //! intents, the admission receipt, and status-subresource isolation. The shell owns persistence
 //! and side effects.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod encode;
 mod isolation;
 mod model;

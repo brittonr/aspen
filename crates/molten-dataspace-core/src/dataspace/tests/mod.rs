@@ -4,6 +4,9 @@
 use super::*;
 use crate::datum::*;
 use crate::predicates::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const RECORDED_EFFECT_TEST_SEED: u64 = 7;
 const RECORDED_CLOCK_VALUE: u64 = 42;

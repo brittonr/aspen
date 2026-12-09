@@ -8,6 +8,9 @@
 //! so a healthy member is never moved into a rebuild.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Leader side, for a failed append the leader has not superseded: a reported last index below
 /// the follower's match index drops that match index and sends [`Message::RebuildRequired`].

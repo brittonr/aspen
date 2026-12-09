@@ -5,6 +5,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A redacted input: its marker reason, then output and transform refs under the default
 /// profile and under `r("parity-redaction-profile")`.

@@ -1,4 +1,7 @@
 use super::ExecutionIdentity;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const MAX_COMPLETION_ISSUES: usize = 11;
 

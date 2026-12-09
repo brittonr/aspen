@@ -4,6 +4,9 @@
 use molten_preserves_core::model::*;
 
 use crate::extension::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn r(label: &str) -> String {
     molten_preserves_core::build::content_ref_from_bytes(label.as_bytes())

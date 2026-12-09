@@ -1,6 +1,9 @@
 //! Non-claim boundary receipts: which guarantees consensus evidence does not establish.
 
 /// Claims consensus evidence denies, with the diagnostic naming why.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const DENIED_CLAIMS: &[(&str, &str)] = &[
     ("byzantine-tolerance", "consensus evidence does not claim Byzantine tolerance"),
     ("general-purpose-database", "consensus evidence is not a general database guarantee"),

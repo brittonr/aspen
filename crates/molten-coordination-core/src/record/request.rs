@@ -1,6 +1,9 @@
 //! Coordination requests: one primitive operation on one key, bound to an operation id and a
 //! declared read-consistency mode.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoordinationRequestInput {
     pub service: String,

@@ -1,8 +1,11 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    tigerstyle::renamed_imports,
-    reason = "the narrow external adapter keeps protocol DTO names and a visible ChaosControl namespace at the translation boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        tigerstyle::renamed_imports,
+        reason = "the narrow external adapter keeps protocol DTO names and a visible ChaosControl namespace at the translation boundary"
+    )
 )]
 
 use chaoscontrol_snapshot_descriptor as chaos;

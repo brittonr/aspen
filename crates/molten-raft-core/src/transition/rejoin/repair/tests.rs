@@ -1,5 +1,8 @@
 //! Recovery reconciliation against peer snapshots: boundary repair, suffix retention, divergence.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod contradiction;
 mod copies;
 

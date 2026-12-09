@@ -4,9 +4,12 @@
 //! Preserves/BLAKE3 evidence plus capability-rooted Redb and deterministic
 //! adapter shells.
 
-#![allow(
-    tigerstyle::module_file_count,
-    reason = "durability separates core projection, ports, shells, mechanisms, and tests into owned modules"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::module_file_count,
+        reason = "durability separates core projection, ports, shells, mechanisms, and tests into owned modules"
+    )
 )]
 
 mod adapters;

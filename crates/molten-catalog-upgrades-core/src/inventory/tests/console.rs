@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 
 use crate::inventory::tests::fixtures::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A tool, its arguments, and the captured request, response and receipt digests.
 struct Case {

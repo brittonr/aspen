@@ -1,6 +1,9 @@
 //! The status of each artifact an execution gate links to, read and scope-checked for its audit.
 
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vocab::*;
 
 const AUDIT_DIAGNOSTICS: &str = "retention GC audit diagnostics";

@@ -2,6 +2,9 @@
 //! projected actions. Each operation decides before any shell effect and emits a canonical
 //! operation receipt; a passing one also emits the next session state.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod fixture;
 mod moves;
 mod records;

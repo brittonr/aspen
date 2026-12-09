@@ -4,6 +4,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A rollback decision and the pointer the shell republishes, if the task kind moved one.
 #[derive(Debug, Clone, PartialEq, Eq)]

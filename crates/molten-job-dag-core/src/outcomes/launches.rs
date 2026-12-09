@@ -4,6 +4,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The admission receipt checks a target-side execution requires before running any stage.
 const REQUIRED_ADMISSION_CHECKS: [&str; 8] = [

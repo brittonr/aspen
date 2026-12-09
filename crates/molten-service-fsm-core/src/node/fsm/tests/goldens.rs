@@ -5,6 +5,9 @@
 //! Data only: the kernel parity tests and the root facade tests both mount this file.
 
 /// `(label, prior state ref, next state ref, transition ref, decision)`.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) const TRANSITIONS: &[(&str, &str, &str, &str, &str)] = &[
     (
         "init",

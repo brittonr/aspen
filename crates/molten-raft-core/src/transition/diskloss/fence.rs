@@ -2,6 +2,9 @@
 //! once when no report shows a log, or a durable move above the highest reported term.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// No entry has this index, so a report answering it carries the reporter's term and log extent and
 /// no entries.

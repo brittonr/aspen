@@ -8,6 +8,9 @@ use super::rules::*;
 use super::scan::*;
 use super::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Parses a peer handshake, requiring its transport-identity and capability-offer checks to pass.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]

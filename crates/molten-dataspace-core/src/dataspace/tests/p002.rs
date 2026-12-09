@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[test]
 fn observer_notifications_coalesce_equal_assertions() {

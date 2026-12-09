@@ -3,6 +3,9 @@
 //! Each receipt carries its canonical value `V`: packed values in the kernel, the shell's
 //! `IOValue` after `try_map_value`.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoundaryObservationInput {
     pub class: String,

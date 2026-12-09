@@ -3,6 +3,9 @@
 
 use super::goldens::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn check_run(label: &str, suite_value: &PackedValue) {
     check_ref(&format!("{label}.suite"), suite_value);

@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn artifact(label: &str) -> String {
     synthetic_ref("artifact", label)

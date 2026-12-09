@@ -1,14 +1,20 @@
 use alloc::collections::BTreeSet;
 
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const MAX_REQUIRED_OBSERVATIONS_PER_OPERATION: usize = 7;
 
 type ObservationRequirement = (WorldExpectedObservationKind, String, WorldWorkflowBlockerCode);
 
-#[allow(
-    tigerstyle::unbounded_collection_growth,
-    reason = "the blocked-id set is bounded by the validated MAX_WORLD_OPERATOR_OPERATIONS request limit"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::unbounded_collection_growth,
+        reason = "the blocked-id set is bounded by the validated MAX_WORLD_OPERATOR_OPERATIONS request limit"
+    )
 )]
 pub(super) fn plan_operations(
     request: &WorldWorkflowRequest,
@@ -123,9 +129,12 @@ fn required_observations(
     required
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "this internal helper must append to the caller-owned bounded observation vector"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "this internal helper must append to the caller-owned bounded observation vector"
+    )
 )]
 fn append_operation_observations(operation: &WorldOperationRequest, required: &mut Vec<ObservationRequirement>) {
     match operation.kind {
@@ -166,9 +175,12 @@ fn append_operation_observations(operation: &WorldOperationRequest, required: &m
     }
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "this internal helper must append to the caller-owned bounded observation vector"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "this internal helper must append to the caller-owned bounded observation vector"
+    )
 )]
 fn append_profile_observation(
     operation: &WorldOperationRequest,

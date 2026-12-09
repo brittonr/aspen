@@ -1,4 +1,7 @@
 /// Durable publication progress, distinct from dedup acceptance.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PublicationPhase {
     Reserved,

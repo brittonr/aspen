@@ -1,12 +1,18 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the pure planner uses ordered maps and sets repeatedly to preserve canonical plans"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the pure planner uses ordered maps and sets repeatedly to preserve canonical plans"
+    )
 )]
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.dag_sync.traversal_core]
 pub fn plan_dag_sync(graph: &DagGraph, request: &DagSyncRequest) -> DagPlanResult {

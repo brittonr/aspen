@@ -10,6 +10,9 @@ use crate::content_replication::ReplicaRule;
 use crate::content_replication::ResourceLimits;
 use crate::content_replication::plan;
 use crate::content_replication::validate_manifest;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const WORLD_OBJECT_MANIFEST_CONTEXT: &str = "onixresearch.molten.world-distribution.object-manifest.v1";
 

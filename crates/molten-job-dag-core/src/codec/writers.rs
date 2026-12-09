@@ -3,6 +3,10 @@
 
 use molten_preserves_core::build::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 type PackedValue = molten_preserves_core::model::PackedValue;
 
 /// `<none>` or `<some "...">` for an optional string.

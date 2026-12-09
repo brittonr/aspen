@@ -5,6 +5,9 @@
 //! The receipt is startup evidence only; it grants no authority, source-gate acceptance or release
 //! eligibility.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod checks;
 mod overrides;
 mod receipt;

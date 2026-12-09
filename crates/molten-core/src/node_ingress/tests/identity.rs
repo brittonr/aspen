@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[test]
 fn lowercase_hex_references_and_bounded_operation_tokens_are_accepted() {

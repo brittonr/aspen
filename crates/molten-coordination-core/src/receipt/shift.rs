@@ -1,5 +1,8 @@
 //! The transition a coordination receipt binds: its kind and the before, after, or preserved state.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const TRANSITION_KIND_ADVANCE: &str = "advance";
 pub const TRANSITION_KIND_DENY_PRESERVE: &str = "deny-preserve";
 pub const TRANSITION_KIND_DUPLICATE_REPLAY: &str = "duplicate-replay";

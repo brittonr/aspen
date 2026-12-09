@@ -4,6 +4,9 @@
 //! recovery transition runs it on typed simulation ingress, so both paths admit the same messages.
 
 use crate::model::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[impl molten.fabric_consistency.live_raft]
 pub fn validate_envelope(

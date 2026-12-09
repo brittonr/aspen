@@ -1,6 +1,9 @@
 //! Every canonical lifecycle record keeps the ref, and every validator denial keeps the message,
 //! the shell produced before the extraction.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod denials;
 mod goldens;
 mod records;

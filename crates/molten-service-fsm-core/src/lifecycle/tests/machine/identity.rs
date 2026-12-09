@@ -3,6 +3,9 @@
 use molten_preserves_core::model::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn assert_drift_changes_lifecycle_evidence(
     label: &str,

@@ -7,6 +7,9 @@ use molten_preserves_core::view::*;
 use crate::extension::vocab::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The fields of `<label ...>` with exactly `arity` fields.
 pub(crate) fn record<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Result<&'a [PackedValue]> {

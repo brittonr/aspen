@@ -1,5 +1,8 @@
 //! Read-only integrity plan evaluation. Findings never grant mutation authority.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod grading;
 mod intake;
 

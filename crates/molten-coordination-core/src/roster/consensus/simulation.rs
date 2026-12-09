@@ -2,6 +2,10 @@
 
 use molten_preserves_core::bounded::Count;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 const SCENARIOS: &[&str] = &[
     super::SCENARIO_MAJORITY_PROGRESS,
     super::SCENARIO_MINORITY_DENIAL,

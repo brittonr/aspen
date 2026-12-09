@@ -1,5 +1,8 @@
 //! Exact-candidate admission. Authentication and byte measurement belong to the shell.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub mod attestation;
 mod lineage;
 // Facade for the internal `lineage` module.

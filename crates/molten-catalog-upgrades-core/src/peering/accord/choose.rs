@@ -8,6 +8,9 @@ use super::encode::*;
 use super::rules::*;
 use super::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Remote joins split by whether a local capability offer admits them.
 struct JoinSplit {

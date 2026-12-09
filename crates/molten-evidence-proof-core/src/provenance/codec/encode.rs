@@ -3,6 +3,9 @@
 use crate::error::*;
 use crate::origin::model::*;
 use crate::origin::rules::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The fields of a provenance receipt.
 pub(crate) struct ReceiptValueInput<'a> {

@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::module_file_count,
-    reason = "time separates capacity, core projection, ports, shells, mechanisms, fixtures, and tests"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::module_file_count,
+        reason = "time separates capacity, core projection, ports, shells, mechanisms, fixtures, and tests"
+    )
 )]
 
 pub mod capacity;

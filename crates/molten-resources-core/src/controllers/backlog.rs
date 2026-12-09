@@ -1,6 +1,9 @@
 //! The reconcile work queue: event coalescing and bounded retry scheduling.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Coalesce multiple events for the same resource generation into one queue item.
 pub fn coalesce_work_queue_item(resource_ref: &str, generation: u64, events: &[String]) -> Result<WorkQueueDecision> {

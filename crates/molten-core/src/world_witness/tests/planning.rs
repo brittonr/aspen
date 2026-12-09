@@ -1,4 +1,7 @@
 // r[verify molten.world_witness.finalization]
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[test]
 fn stage_precedes_request_and_exact_witnessed_finalization_is_admitted() {
     let input = super::support::finalization();

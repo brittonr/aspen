@@ -4,6 +4,9 @@ use molten_preserves_core::bounded::VecSink;
 
 use super::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn validate_bootstrap_input(input: &BootstrapInput) -> Result<()> {
     validate_non_empty(&input.kind, "bootstrap input kind")?;

@@ -4,6 +4,9 @@
 //! Borrows the list/watch/informer idea from Kubernetes but stays in canonical
 //! Preserves/capability/replay terms.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod cache;
 mod encode;
 mod model;

@@ -6,6 +6,9 @@
 //! with BLAKE3, so live replicas, durable stores, and peers agree on every ref.
 
 /// The facts an election timer ref covers: one arm of one replica's timer.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ElectionTimer<'a> {
     pub group_binding_ref: &'a str,

@@ -2,6 +2,10 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 /// A runtime value, compared and ordered by its canonical packed bytes.
 // r[impl molten.runtime_spine.canonical_content_refs.runtime_values]
 #[derive(Clone)]

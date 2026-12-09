@@ -1,6 +1,9 @@
 //! Closed normalized observation contract shared with the OnixOS producer.
 //! Capabilities and exact independently selected bindings remain mandatory.
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]

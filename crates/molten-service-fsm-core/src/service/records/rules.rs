@@ -1,6 +1,9 @@
 //! Field rules shared by every service record: service ids, vocabularies, references and bounds.
 
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub const MAX_SERVICE_IDS: usize = 512;
 pub const MAX_SERVICE_REFS: usize = 4096;

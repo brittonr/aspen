@@ -1,5 +1,8 @@
 //! The stored admissions and remote clearances behind a plan's gates, read once per plan.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vocab::*;
 
 /// The evidence admissions of each kind a plan cites.

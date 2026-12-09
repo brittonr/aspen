@@ -10,6 +10,9 @@
 
 /// Why a member is rebuilding; persisted with the durable rebuild marker.
 // r[impl molten.consensus.disk_loss_rebuild_entry]
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RebuildCause {
     /// The member started over a Raft namespace holding no durable state.

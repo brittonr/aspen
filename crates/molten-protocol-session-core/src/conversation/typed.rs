@@ -2,6 +2,9 @@
 //! install, sans-I/O facade transitions, and role-scoped payload access. A facade receipt is
 //! evidence, never authority.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod guard;
 mod transitions;
 

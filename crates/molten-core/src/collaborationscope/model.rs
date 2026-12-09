@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub const MAX_SCOPES: usize = 128;
 pub const MAX_MEMBERS: usize = 128;

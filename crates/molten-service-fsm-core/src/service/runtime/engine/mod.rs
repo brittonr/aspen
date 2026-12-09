@@ -1,6 +1,9 @@
 //! The demand runner: starts every admitted demand whose dependencies are ready, pass by pass,
 //! over one dataspace `RuntimeState`, and denies or parks the rest.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod outcomes;
 mod outputs;
 

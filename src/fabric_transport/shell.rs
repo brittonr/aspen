@@ -1,9 +1,12 @@
 //! Application shell for admitted transport effect routing.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    reason = "the shell visibly composes transport contracts with system-extension effect routing"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        reason = "the shell visibly composes transport contracts with system-extension effect routing"
+    )
 )]
 
 use std::collections::BTreeMap;

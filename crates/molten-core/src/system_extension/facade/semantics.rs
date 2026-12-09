@@ -1,5 +1,8 @@
 /// The phase a completed task reports. A task that completes successfully
 /// stops; it does not consume restart budget.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const TASK_COMPLETED_PHASE: &str = "stopped";
 
 /// The event a task facade presents to complete its work.

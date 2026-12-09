@@ -8,6 +8,9 @@ use molten_preserves_core::model::*;
 use super::attestation::*;
 use super::sets::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const ACTORMAP_TRANSACTION_PREDICATE: &str = "molten.trellis-runtime.actormap-transaction.v1";
 const ACTORMAP_CHECKS: &[&str] = &[

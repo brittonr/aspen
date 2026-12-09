@@ -1,4 +1,7 @@
 use super::ProfileRef;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub const PROLLY_LEAF_SCHEMA: &str = "molten.prolly-leaf-node.v1";
 pub const PROLLY_INTERNAL_SCHEMA: &str = "molten.prolly-internal-node.v1";

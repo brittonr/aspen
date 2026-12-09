@@ -1,6 +1,9 @@
 //! The service-state assertion projection over the single mapping table.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn assertions(values: Vec<ServiceStateAssertion>) -> ServiceAssertionSet {
     ServiceAssertionSet::from_values(values).expect("service assertions")

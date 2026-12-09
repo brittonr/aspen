@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.crypto_identity.adapter_contract]
 // r[verify molten.crypto_identity.fixture_profile_boundary]

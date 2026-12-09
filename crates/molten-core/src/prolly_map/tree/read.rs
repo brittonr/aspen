@@ -1,12 +1,18 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "snapshot validators append bounded diagnostics to the caller-owned vector"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "snapshot validators append bounded diagnostics to the caller-owned vector"
+    )
 )]
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 type OptionalKeyRange = Option<(Vec<u8>, Vec<u8>)>;
 type WalkResult = Result<OptionalKeyRange, Vec<ProllyIssue>>;

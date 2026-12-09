@@ -2,6 +2,9 @@
 
 use molten_preserves_core::bounded::PushLimited;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::registry::CommandScreen;
 use crate::time::CoordinationClockPort;
 

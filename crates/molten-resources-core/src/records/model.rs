@@ -2,6 +2,9 @@
 //! deletion gates.
 
 /// Canonical resource identity components used to compute the stable resource ref.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ResourceIdentity {
     pub resource_type: String,

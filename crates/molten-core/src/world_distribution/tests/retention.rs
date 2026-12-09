@@ -2,6 +2,9 @@ use artifact_binding_core::RetirementClassification;
 
 use super::super::*;
 use super::support::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.world_distribution.retention_roots]
 // r[verify molten.world_distribution.gc_boundary]

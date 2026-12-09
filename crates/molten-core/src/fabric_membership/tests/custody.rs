@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn observed_fence(epoch: u64, token: u64, enforcement: FencingEnforcement) -> FenceObservation {
     FenceObservation {

@@ -2,6 +2,10 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceManifest {
     pub manifest_ref: String,

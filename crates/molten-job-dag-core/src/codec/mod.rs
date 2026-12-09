@@ -4,6 +4,9 @@
 //! `expected string for field`, `unsupported job ... schema`, ...), which the shell reported before
 //! the extraction and which some receipts embed in their diagnostics.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(crate) mod guards;
 mod integers;
 mod readers;

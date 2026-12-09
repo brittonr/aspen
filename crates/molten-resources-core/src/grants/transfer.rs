@@ -1,5 +1,8 @@
 //! Resource kinds metered on data movement: blobs, storage, network, remote fetches, and traces.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const KIND_BLOB_BYTES: &str = "blob-bytes";
 pub const KIND_STORAGE_BYTES: &str = "storage-bytes";
 pub const KIND_NETWORK_MESSAGES: &str = "network-messages";

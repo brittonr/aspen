@@ -1,6 +1,9 @@
 //! Status-subresource isolation for status operations.
 
 /// Validate that a status operation only changes permitted fields.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatusOperationInput {
     pub current_generation: u64,

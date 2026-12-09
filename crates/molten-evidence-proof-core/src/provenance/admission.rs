@@ -4,6 +4,9 @@ use super::codec::encode::*;
 use super::rules::*;
 use super::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 struct BuildChecks {
     receipts: Vec<BuildVerificationReceipt>,

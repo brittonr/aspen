@@ -8,6 +8,9 @@ use super::graph::*;
 use super::records::*;
 use super::values::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The canonical `lifecycle-transition-v1` record of a validated transition input.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]

@@ -1,5 +1,8 @@
 //! GC applies: a stored plan recomputed, re-admitted, and evaluated before any mutation.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod rerun;
 
 use molten_preserves_core::model::*;

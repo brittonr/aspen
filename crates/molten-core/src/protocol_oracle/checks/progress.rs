@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The stabilization facts of one participant over one observation interval.
 #[derive(Debug, Clone, PartialEq, Eq)]

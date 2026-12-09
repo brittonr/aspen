@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn tenstorrent_view(id: &str, granularity: Granularity, backing_pools: &[&str]) -> View {
     View {

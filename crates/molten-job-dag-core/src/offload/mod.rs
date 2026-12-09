@@ -7,6 +7,9 @@
 //! arguments, and the canonical records themselves), `PackedValue` by default. The `molten` shell
 //! instantiates them with its own value type and converts with `map_values`.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod ask;
 mod entry;
 mod fetchset;

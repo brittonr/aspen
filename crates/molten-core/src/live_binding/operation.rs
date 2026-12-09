@@ -1,5 +1,9 @@
 use core::fmt::Write as _;
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
+
 fn semantic_error(error: impl core::fmt::Display) -> super::LiveBindingError {
     super::LiveBindingError::SemanticOperation(error.to_string())
 }

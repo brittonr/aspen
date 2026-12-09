@@ -2,6 +2,9 @@
 
 use super::super::checks::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn single<'a>(
     value: &'a molten_preserves_core::model::PackedValue,

@@ -1,5 +1,8 @@
 /// A validated command, staged without changing scheduler state or allocating a snapshot.
 /// Apply only to the state and command used for preview, without intervening mutation.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug)]
 pub struct SchedulerCommandDecision {
     pub action: super::SchedulerAction,

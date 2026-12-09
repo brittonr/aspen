@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const ARTIFACT_BINDING_REVISION: &str = "5f3962d7471d1547e044f57daeda72f56621fd52";
 pub const KAMACITE_SEMANTIC_REVISION: &str = "d76fe4abe543724d8fc0ac4b362187caf2e27622";
 pub const ARTIFACT_BINDING_SOURCE: &str = "https://github.com/OnixResearch/onix-artifact.git";

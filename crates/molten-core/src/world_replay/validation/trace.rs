@@ -2,6 +2,9 @@ use super::super::*;
 use super::bounded_sorted_issues;
 use super::valid_reference;
 use super::validate_world_replay_profile;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn validate_world_transition_trace(
     trace: &WorldTransitionTrace,

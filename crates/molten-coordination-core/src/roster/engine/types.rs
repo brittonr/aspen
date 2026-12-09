@@ -1,6 +1,9 @@
 //! Engine descriptors, the engine registry, and the inputs and receipts of admission, switchover,
 //! epoch fencing and conformance.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsensusEngineDescriptor {
     pub descriptor_ref: String,

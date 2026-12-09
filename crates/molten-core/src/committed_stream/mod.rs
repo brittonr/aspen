@@ -7,15 +7,24 @@
 //! Possessing an event, a cursor, or the stream authorizes nothing. Reading the
 //! content an event references requires the existing current capability checks.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "public stream-prefixed types remain unambiguous when consumers import them outside this module"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "public stream-prefixed types remain unambiguous when consumers import them outside this module"
+    )
 )]
-#![allow(
-    tigerstyle::concrete_construction_in_core,
-    reason = "the pure core constructs bounded stream decisions and local collections, never infrastructure adapters"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::concrete_construction_in_core,
+        reason = "the pure core constructs bounded stream decisions and local collections, never infrastructure adapters"
+    )
 )]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod identity;
 mod issue;
 mod model;

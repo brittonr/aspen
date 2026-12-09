@@ -3,6 +3,9 @@ use transactional_reconciliation_core::PersistenceDecision;
 
 use super::grant::WorldPromotionGrant;
 use super::reference::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

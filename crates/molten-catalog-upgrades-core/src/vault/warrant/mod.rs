@@ -1,5 +1,8 @@
 //! Access to secret material: reveal and decrypt receipts and the decision cores that bind them.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod unlock;
 mod unveil;
 mod verdicts;

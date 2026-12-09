@@ -2,6 +2,9 @@
 
 // r[impl molten.consensus.engine_switchover_receipts]
 // r[impl molten.testing.consensus_switchover_fixtures]
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn consensus_engine_switchover_receipt(
     input: &super::types::ConsensusEngineSwitchoverInput,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineSwitchoverReceipt> {

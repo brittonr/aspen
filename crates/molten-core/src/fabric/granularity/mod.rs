@@ -1,4 +1,7 @@
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub const FABRIC_EVIDENCE_PROFILE_SCHEMA: &str = "molten.fabric.evidence-profile.v1";
 

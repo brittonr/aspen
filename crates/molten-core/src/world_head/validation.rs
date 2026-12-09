@@ -8,6 +8,9 @@ use super::WorldHeadPurpose;
 use super::WorldHeadTransitionPlan;
 use super::admission::validate_request;
 use super::choregraph::build_choregraph_history;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn plan_world_head_transition(request: &WorldHeadPlanRequest) -> WorldHeadDecision {
     let mut issues = validate_request(request);

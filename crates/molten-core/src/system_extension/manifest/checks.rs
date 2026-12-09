@@ -1,4 +1,7 @@
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn validate_manifest_identity(
     input: &super::SystemExtensionManifestInput,

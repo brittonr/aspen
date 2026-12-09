@@ -8,6 +8,10 @@
 
 use molten_preserves_core::fault::Classified;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 /// A refusal of the evidence and proof kernels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EvidenceError {

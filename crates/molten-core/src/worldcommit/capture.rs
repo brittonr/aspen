@@ -13,6 +13,9 @@ use super::WorldRootRef;
 use super::validate_and_normalize_core;
 use super::validate_bounds;
 use super::validate_source_id;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod issue;
 

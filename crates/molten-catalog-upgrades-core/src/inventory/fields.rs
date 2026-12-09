@@ -9,6 +9,9 @@ use molten_preserves_core::model::*;
 use molten_preserves_core::view::*;
 
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const CHECK_STATUSES: [&str; 2] = ["pass", "fail"];
 

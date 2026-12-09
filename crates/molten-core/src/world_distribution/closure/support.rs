@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "local validation helpers append to one preallocated bounded typed issue sink"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "local validation helpers append to one preallocated bounded typed issue sink"
+    )
 )]
 
 use alloc::collections::BTreeMap;
@@ -10,6 +13,9 @@ use crate::dag_sync::DagNodeRef;
 use crate::dag_sync::DagObjectRef;
 use crate::dag_sync::DagRootRef;
 use crate::dag_sync::DagSchemaRef;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WORLD_COMMIT_SCHEMA;
 use crate::world_commit::WorldCommitRef;
 use crate::world_commit::WorldRootRef;

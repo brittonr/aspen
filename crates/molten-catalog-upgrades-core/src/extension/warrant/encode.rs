@@ -9,6 +9,9 @@ use crate::extension::vocab::*;
 use crate::extension::wire::emit::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const GRANT_CHECKS: [(&str, &str); 8] = [
     ("canonical-capability-grant", PLUGIN_DECISION_PASS),

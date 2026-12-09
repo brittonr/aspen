@@ -1,4 +1,7 @@
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const REQUIRED_MECHANISM_COUNT: usize = 11;
 const REQUIRED_NON_CLAIM_COUNT: usize = 9;

@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.crypto_identity.canonical_signature_binding]
 pub fn evaluate_verification(profile: &CryptoAdapterProfile, request: &VerificationRequest) -> VerificationDecision {

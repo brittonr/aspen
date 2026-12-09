@@ -5,6 +5,9 @@
 //! transition function derives its quorum from the admitted voter set alone.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Voters of the three-voter profile (`live-raft-static-v1`).
 pub const THREE_STATIC_VOTERS: usize = 3;

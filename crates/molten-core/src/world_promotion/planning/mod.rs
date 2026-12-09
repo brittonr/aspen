@@ -1,6 +1,9 @@
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_head::WorldBranchClass;
 use crate::world_head::WorldHeadState;
 
@@ -170,9 +173,12 @@ fn validate_request(request: &WorldPromotionRequest) -> Vec<WorldPromotionIssue>
     issues
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "the bounded validator appends typed issues to one preallocated local sink"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "the bounded validator appends typed issues to one preallocated local sink"
+    )
 )]
 fn validate_intents(intents: &[WorldEffectIntent], issues: &mut Vec<WorldPromotionIssue>) {
     let mut intent_refs = BTreeSet::new();

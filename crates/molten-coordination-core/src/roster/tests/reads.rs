@@ -1,5 +1,8 @@
 //! Reads: committed-state binding, local-stale classification, and rejection of v1 receipts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 fn registry_read<'a>(
     runtime: &'a crate::roster::ControlRegistryRuntime,
     mode: &str,

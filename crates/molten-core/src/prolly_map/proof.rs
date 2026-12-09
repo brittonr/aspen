@@ -1,5 +1,9 @@
 use alloc::collections::BTreeSet;
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
+
 pub const TRELLIS_PROOF_REFERENCE_REVISION: &str = "0bf65150d4c75da5887d5cc53392c3da6b94b9d2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

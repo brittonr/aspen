@@ -3,6 +3,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const NODE_ARITY: u64 = 11;
 const EDGE_ARITY: u64 = 7;

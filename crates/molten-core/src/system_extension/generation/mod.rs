@@ -28,6 +28,9 @@
 /// };
 /// let _ = plan_lifecycle_transition(&LifecycleState::absent(), &event, ResourceUsage::default(), 3);
 /// ```
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Generation(u64);
 

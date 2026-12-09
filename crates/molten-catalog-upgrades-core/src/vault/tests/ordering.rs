@@ -5,6 +5,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `#{<credential 1> <private 2>}`, whose first marker in value order is `credential`.
 fn two_marker_set() -> PackedValue {

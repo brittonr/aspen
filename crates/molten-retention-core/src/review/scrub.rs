@@ -13,6 +13,10 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 const MARKERS_LABEL: &str = "retention bundle profile markers";
 const SCAN_STACK_LABEL: &str = "retention bundle marker scan stack";
 const REDACTION_STACK_LABEL: &str = "retention bundle redaction stack";

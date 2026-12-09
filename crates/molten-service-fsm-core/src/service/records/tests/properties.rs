@@ -6,6 +6,9 @@ use molten_preserves_core::writer::*;
 
 use super::super::*;
 use super::fixtures::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type TestCase = hegel::TestCase;
 

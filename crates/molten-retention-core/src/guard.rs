@@ -1,6 +1,9 @@
 //! Field, reference, and count guards every artifact obeys.
 
 /// A non-empty text of at most [`crate::vocab::MAX_TEXT_LEN`] bytes.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn validate_name(value: &str, label: &str) -> crate::failure::Result<()> {
     if value.is_empty() {
         return Err(crate::failure::KernelError::invalid_harness(format!("{label} cannot be empty")));

@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::excessive_file_length,
-    reason = "operator methods keep lifecycle, ingress, effect, journal, and status ordering in one explicit shell"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::excessive_file_length,
+        reason = "operator methods keep lifecycle, ingress, effect, journal, and status ordering in one explicit shell"
+    )
 )]
 
 use super::super::*;

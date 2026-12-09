@@ -1,6 +1,9 @@
 //! Listener planning and command dispatch.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.fabric_transport.cross_process_listener]
 pub fn plan_cross_process_listener(

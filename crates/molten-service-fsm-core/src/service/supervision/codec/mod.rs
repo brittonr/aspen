@@ -8,6 +8,9 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The largest number of items any supervision collection may hold.
 pub(super) const MAX_SUPERVISION_ITEMS: usize = 4096;

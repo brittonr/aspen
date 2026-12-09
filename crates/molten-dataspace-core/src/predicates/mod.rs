@@ -3,6 +3,9 @@
 //! Every evaluator returns a canonical receipt whose identity is BLAKE3 over its canonical packed
 //! Preserves value, byte-identical to the receipts the `molten` shell produced before extraction.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[doc(hidden)]
 #[path = "receipt.rs"]
 pub mod attestation;

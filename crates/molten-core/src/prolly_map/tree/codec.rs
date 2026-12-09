@@ -1,9 +1,15 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "codec writers require the growable bounded byte vector that they extend"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "codec writers require the growable bounded byte vector that they extend"
+    )
 )]
 
 use super::super::ProllyIssue;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) const NODE_MAGIC: [u8; 4] = *b"MPL1";
 pub(super) const LEAF_KIND: u8 = 1;

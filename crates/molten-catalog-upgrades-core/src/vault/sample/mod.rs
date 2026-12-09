@@ -4,6 +4,9 @@
 //! [`secrets_fixture`] builds everything that needs no store; the shell evaluates retention for
 //! [`SecretsFixture::secret`] and hands the receipt and tombstone to [`complete_secrets_fixture`].
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod stages;
 
 use molten_preserves_core::model::*;

@@ -1,6 +1,9 @@
 //! Field validation for coordination manifests, requests, receipts, and transitions.
 
 /// The operations each service admits.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const SERVICE_OPERATIONS: &[(&str, &[&str])] = &[
     (crate::vocab::SERVICE_LOCK, &[
         crate::vocab::OP_ACQUIRE,

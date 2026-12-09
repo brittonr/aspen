@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 
 use super::aid::*;
 use crate::extension::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn pin(name: &str, value: &PackedValue, expected: &str) {
     assert_eq!(hash(value), format!("blake3:{expected}"), "{name}");

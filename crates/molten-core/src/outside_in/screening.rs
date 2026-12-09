@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Why a scenario declaration is rejected before any process starts.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

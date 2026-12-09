@@ -1,6 +1,9 @@
 //! The canonical encoding of a watch event.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub fn watch_event_to_value(event: &WatchEvent) -> PackedValue {
     record("watch-event-v1", vec![

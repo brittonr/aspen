@@ -1,6 +1,9 @@
 //! Endpoint descriptor validation, export planning, import admission, and readback.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Everything `plan_endpoint_export` checks before a listener publishes its descriptor.
 #[derive(Debug, Clone, Copy)]

@@ -2,6 +2,9 @@ use alloc::collections::BTreeMap;
 
 use super::super::*;
 use super::encoding::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod incremental;
 mod rebalance;

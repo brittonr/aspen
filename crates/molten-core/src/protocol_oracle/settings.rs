@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const MAX_RECORDS: u32 = 65_536;
 const MAX_STATE_BYTES: u32 = 1_048_576;

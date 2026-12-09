@@ -3,6 +3,9 @@
 use super::checks::*;
 use super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn manifest_value(
     decision: &str,

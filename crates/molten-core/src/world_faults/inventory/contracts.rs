@@ -1,9 +1,15 @@
 use super::super::*;
 use super::cases::expected_failure_cases;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
-#[allow(
-    tigerstyle::function_length,
-    reason = "one exhaustive match exposes every field of each closed mutation contract for review"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::function_length,
+        reason = "one exhaustive match exposes every field of each closed mutation contract for review"
+    )
 )]
 pub(super) fn expected_contract(mutation: WorldMutationKind) -> WorldMutationContract {
     let required_phases = FaultPhase::ALL.to_vec();
@@ -138,10 +144,13 @@ pub(super) fn expected_contract(mutation: WorldMutationKind) -> WorldMutationCon
     }
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    tigerstyle::too_many_parameters,
-    reason = "the constructor keeps every required mutation-contract field explicit and ordered"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        clippy::too_many_arguments,
+        tigerstyle::too_many_parameters,
+        reason = "the constructor keeps every required mutation-contract field explicit and ordered"
+    )
 )]
 fn contract(
     mutation: WorldMutationKind,

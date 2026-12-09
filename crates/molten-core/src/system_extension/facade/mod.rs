@@ -7,6 +7,9 @@
 //! intents, and timer intents`, and the shell lowers those into the canonical
 //! envelopes the extension interface already defines.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod charter;
 mod ingress;
 mod lowering;

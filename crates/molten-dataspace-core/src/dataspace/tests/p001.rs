@@ -1,6 +1,9 @@
 use molten_preserves_core::fault::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[test]
 fn snapshot_model_covers_handler_state_indexes() {

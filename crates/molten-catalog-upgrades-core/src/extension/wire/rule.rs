@@ -6,6 +6,9 @@ use molten_preserves_core::view::*;
 
 use crate::extension::vocab::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A parsed `<check name status>` list.
 pub(crate) type Checks = [(String, String)];

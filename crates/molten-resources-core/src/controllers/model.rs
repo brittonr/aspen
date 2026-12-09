@@ -1,6 +1,9 @@
 //! Reconcile input/plan, work queue, and reconcile receipt DTOs.
 
 /// Pure reconcile core input — no I/O, no ambient state.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReconcileInput {
     pub resource_ref: String,

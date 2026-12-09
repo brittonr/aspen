@@ -1,5 +1,5 @@
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 #[cfg(test)]
 extern crate alloc;

@@ -1,5 +1,8 @@
 //! Serializable spine records exchanged with the Nickel, Steel, Basalt and Valence adapters.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]

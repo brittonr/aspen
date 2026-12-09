@@ -1,10 +1,16 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "the canonical header writer appends to one profile-bounded byte vector"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "the canonical header writer appends to one profile-bounded byte vector"
+    )
 )]
 
 use super::super::*;
 use super::codec::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const EMPTY_BYTES: usize = 0;
 

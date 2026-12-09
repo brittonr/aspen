@@ -2,6 +2,9 @@
 // r[impl molten.audit_f03.recover_publication]
 // r[impl molten.audit_f03.uncertainty]
 // r[impl molten.audit_f03.preserve_state]
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub fn reconcile(input: &super::ReconcileInput<'_>) -> super::PublicationDecision {
     if !super::validation::has_valid_identity(input) || super::validation::has_conflicting_observation(input) {
         return super::PublicationDecision::Conflict;

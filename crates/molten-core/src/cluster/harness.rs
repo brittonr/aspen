@@ -1,5 +1,8 @@
 //! Pure receipt-first cluster run-directory assessment.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const RUN_DIRECTORY_PASS: &str = "pass";
 pub const RUN_DIRECTORY_DENY: &str = "deny";
 pub const ARTIFACT_FORMAT_PRESERVES: &str = "preserves";

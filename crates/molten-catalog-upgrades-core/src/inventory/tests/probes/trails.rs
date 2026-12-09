@@ -10,6 +10,9 @@ use molten_retention_core::holds::standing::*;
 
 use crate::inventory::tests::fixtures::*;
 use crate::inventory::tests::probes::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn field(label: &str, value: &str) -> PackedValue {
     record(label, vec![string(value)])

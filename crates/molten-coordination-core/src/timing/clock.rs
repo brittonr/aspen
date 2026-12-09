@@ -1,5 +1,8 @@
 //! Committed coordination clock basis transitions (clock epoch changes).
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::registry::CommandScreen;
 use crate::time::CoordinationClockPort;
 

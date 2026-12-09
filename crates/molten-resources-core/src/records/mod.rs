@@ -1,6 +1,9 @@
 //! Declarative resource records — canonical identity, metadata, status conditions, owner refs,
 //! finalizers, and deletion gates.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod encode;
 mod model;
 mod rules;

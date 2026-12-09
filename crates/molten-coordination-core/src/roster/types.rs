@@ -1,6 +1,9 @@
 //! The registry's inputs, parsed values and receipts. Each parsed value keeps its canonical
 //! `PackedValue` beside the fields read from it, and its ref is the BLAKE3 identity of that value.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RaftGroupManifestInput {
     pub group_id: String,

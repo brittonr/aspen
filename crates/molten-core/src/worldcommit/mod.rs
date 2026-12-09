@@ -1,16 +1,28 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the pure world-commit core composes a closed set of typed protocol DTOs and validators"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the pure world-commit core composes a closed set of typed protocol DTOs and validators"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "public world-commit names distinguish this protocol from other commit and root domains"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "public world-commit names distinguish this protocol from other commit and root domains"
+    )
 )]
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "bounded validators append typed diagnostics and restore steps, so Vec mutation is part of the contract"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "bounded validators append typed diagnostics and restore steps, so Vec mutation is part of the contract"
+    )
 )]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod capture;
 mod model;
 mod reference;

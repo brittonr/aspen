@@ -1,8 +1,11 @@
 //! Canonical evidence and thin adapters for membership and placement.
 
-#![allow(
-    tigerstyle::module_file_count,
-    reason = "membership separates core projection, ports, shells, mechanisms, and tests into owned modules"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::module_file_count,
+        reason = "membership separates core projection, ports, shells, mechanisms, and tests into owned modules"
+    )
 )]
 
 mod adapters;

@@ -4,6 +4,9 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use crate::datum::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `<{ref_label} "blake3:...">` naming a value by its canonical ref.
 pub(crate) fn value_ref_record(ref_label: &str, value: &RuntimeValue) -> PackedValue {

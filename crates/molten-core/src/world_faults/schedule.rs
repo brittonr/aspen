@@ -4,6 +4,9 @@ use alloc::collections::BTreeSet;
 use super::*;
 use crate::fabric_simulation::EligibleChoice;
 use crate::fabric_simulation::SchedulerChoiceKind;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.world_faults.concurrency]
 pub fn eligible_world_fault_choices(schedule: &ConcurrentSchedule, position: u32) -> Vec<EligibleChoice> {
@@ -30,10 +33,13 @@ pub fn eligible_world_fault_choices(schedule: &ConcurrentSchedule, position: u32
 }
 
 // r[impl molten.world_faults.concurrency]
-#[allow(
-    tigerstyle::function_length,
-    tigerstyle::unbounded_collection_growth,
-    reason = "validated schedules bound maps, sets, diagnostics, and observations by WORLD_FAULT_STEPS_PER_SCHEDULE"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::function_length,
+        tigerstyle::unbounded_collection_growth,
+        reason = "validated schedules bound maps, sets, diagnostics, and observations by WORLD_FAULT_STEPS_PER_SCHEDULE"
+    )
 )]
 pub fn evaluate_concurrent_schedule(
     schedule: &ConcurrentSchedule,

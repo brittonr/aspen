@@ -3,6 +3,9 @@
 
 use super::rehearsal::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `encrypted` with its ciphertext and commitment refs replaced, re-encoded and parsed.
 fn reencrypted_ref(encrypted: &EncryptedRef, ciphertext_ref: String, commitment_ref: String) -> EncryptedRef {

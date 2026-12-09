@@ -1,5 +1,8 @@
 //! Pure retention decisions for bounded dataspace-access caches.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 const KEY_CONTEXT: &str = "molten.dataspace-access-cache-key.v1";
 const MAX_CAPACITY: u32 = 1_048_576;
 const MAX_PROJECTION_ARGUMENTS: usize = 256;

@@ -11,6 +11,9 @@ use super::codec::*;
 use super::episode::*;
 use super::types::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::service_records::*;
 
 /// The restart decision for the suite's attempt, budget, backoff slot and evidence.

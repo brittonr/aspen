@@ -5,6 +5,9 @@
 //! Data only: the kernel parity tests and the root facade tests both mount this file.
 
 /// The captured `blake3:` refs, by parity name.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) const GOLDENS: [(&str, &str); 22] = [
     ("manifest", "blake3:012b57c7739878b35b9dc20378c7dab6d9321688ae5aeb0854956b8aae309a16"),
     ("demand", "blake3:9d85b5cd068cb3b626443b4a0c8b9a4fc7d249556b8bf6c27ae607bcf33125e7"),

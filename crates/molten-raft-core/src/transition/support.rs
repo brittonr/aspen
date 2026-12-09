@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The ref the replica's election timer carries at its current term and sequence.
 pub(super) fn election_timer_ref(

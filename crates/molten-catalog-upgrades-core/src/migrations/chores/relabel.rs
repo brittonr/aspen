@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The pointer a task publishes before its receipt exists: its receipt ref is the task's pending
 /// receipt ref.

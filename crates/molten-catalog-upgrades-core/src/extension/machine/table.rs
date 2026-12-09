@@ -3,6 +3,9 @@
 
 use super::*;
 use crate::extension::vocab::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Whether each receipt passed and binds the manifest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,4 +1,7 @@
 //! Pure decoding of the actual provider status export, not observation records.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, serde::Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct OnixBpfStatus {

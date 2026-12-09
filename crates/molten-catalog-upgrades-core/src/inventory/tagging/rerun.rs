@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 use crate::inventory::fields::*;
 use crate::inventory::tagging::tally::*;
 use crate::inventory::tagging::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const VERIFY_LABEL: &str = "deterministic-replay-verify-v1";
 

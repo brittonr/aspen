@@ -1,5 +1,8 @@
 //! Generic installed-consumer admission; no reference-product exception and no callbacks.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod rules;
 
 use rules::*;

@@ -1,6 +1,9 @@
 //! Installing a peer snapshot during recovery, repairing the local log at its boundary first.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The local log repaired for a peer snapshot whose boundary term it does not match.
 enum MismatchedLog {

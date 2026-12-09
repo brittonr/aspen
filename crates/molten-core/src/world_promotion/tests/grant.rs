@@ -9,6 +9,9 @@ use super::operator::promoted_live;
 use super::operator::transaction_facts;
 use super::promotion_request;
 use super::reference;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 // r[verify molten.world_commit.promotion_authority_action_and_canonical_binding]

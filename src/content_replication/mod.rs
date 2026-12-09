@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "replication boundary names stay explicit when imported by product adapters"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "replication boundary names stay explicit when imported by product adapters"
+    )
 )]
 
 mod conformance;

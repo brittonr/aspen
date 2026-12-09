@@ -1,6 +1,9 @@
 //! Endpoint export, import, and descriptor validation regressions.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.fabric_transport.cross_process_endpoint]
 // r[verify molten.fabric_transport.cross_process_validation]

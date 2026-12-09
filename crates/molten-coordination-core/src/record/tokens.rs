@@ -1,6 +1,9 @@
 //! Fencing tokens: the token record bound to a control-plane commit receipt, and installation of
 //! the committed lock or election entry carrying it.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FencingToken {
     pub token_ref: String,

@@ -9,6 +9,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `blake3:` followed by `hex`.
 pub fn blake(hex: &str) -> String {

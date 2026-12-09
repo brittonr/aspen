@@ -12,6 +12,9 @@ use molten_preserves_core::view::*;
 use crate::datum::*;
 use crate::denial::*;
 use crate::journal::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub const SERVICE_DEMAND_SCHEMA: &str = "runtime-service-demand-v1";
 const SERVICE_DEMAND_RECORD: &str = "runtime-service-demand-v1";

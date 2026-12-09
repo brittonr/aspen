@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const FIRST_CONTENDER_SUFFIX: &str = "left";
 const SECOND_CONTENDER_SUFFIX: &str = "right";
@@ -135,9 +138,12 @@ fn concurrent_schedule(mutation: WorldMutationKind) -> ConcurrentSchedule {
     }
 }
 
-#[allow(
-    tigerstyle::too_many_parameters,
-    reason = "the helper keeps both contenders bound to one mutation, pre-state, position, and interleaving point"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::too_many_parameters,
+        reason = "the helper keeps both contenders bound to one mutation, pre-state, position, and interleaving point"
+    )
 )]
 fn push_pair(
     steps: &mut Vec<ConcurrentScheduleStep>,
@@ -152,9 +158,12 @@ fn push_pair(
     steps.push(schedule_step(position, second_operation, mutation, pre_state_ref, interleaving, SECOND_NODE_ID));
 }
 
-#[allow(
-    tigerstyle::too_many_parameters,
-    reason = "the constructor makes every fenced schedule binding explicit at the call site"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::too_many_parameters,
+        reason = "the constructor makes every fenced schedule binding explicit at the call site"
+    )
 )]
 fn schedule_step(
     position: u32,

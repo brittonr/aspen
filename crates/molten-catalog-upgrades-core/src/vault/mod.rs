@@ -7,6 +7,9 @@
 //! rendered before the extraction. The shell (`src/secrets/`) keeps the `IOValue` facade, text
 //! syntax, the ledger artifact-kind lookup, and the confidentiality fixture's retention store.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod forms;
 mod grammar;
 mod lexicon;

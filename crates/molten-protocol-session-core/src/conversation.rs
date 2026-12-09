@@ -7,6 +7,9 @@
 //! [`typed`] binds the same transitions to the typed-facade receipts and payload access. Every
 //! receipt is a canonical `PackedValue` whose identity is BLAKE3 over its canonical bytes.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod admit;
 pub mod audit;
 pub mod kinds;

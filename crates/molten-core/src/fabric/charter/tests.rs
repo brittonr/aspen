@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.fabric_boundary.fabric_identity]
 // r[verify molten.fabric_boundary.mechanism_semantics_separation]

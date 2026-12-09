@@ -1,6 +1,9 @@
 //! The canonical drift comparison receipt.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A drift decision with its canonical receipt `V`: packed in the kernel, `IOValue` in the shell.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -10,6 +10,9 @@
 //! delivery a worker answers enters as a [`DeliveryBinding`] of the three strings these records
 //! bind.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod ask;
 mod readers;
 mod records;

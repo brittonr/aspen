@@ -2,6 +2,9 @@
 //! of a primitive transition.
 
 // Each step is named so its items do not repeat the module name; `intent` keeps its public path.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod finalize;
 mod observe;
 #[doc(hidden)]

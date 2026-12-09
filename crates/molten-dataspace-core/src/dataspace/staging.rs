@@ -5,6 +5,9 @@ use alloc::collections::*;
 use super::*;
 use crate::datum::*;
 use crate::predicates::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Whether an observe pattern value matches a candidate; an unreadable pattern matches nothing.
 pub(crate) fn observe_value_matches(pattern_value: &RuntimeValue, candidate: &RuntimeValue) -> bool {

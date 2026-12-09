@@ -1,5 +1,8 @@
 use super::*;
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn default_reference_system_matrices() -> Vec<ReferenceSystemMatrix> {
     vec![

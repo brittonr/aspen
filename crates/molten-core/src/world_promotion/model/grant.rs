@@ -1,4 +1,7 @@
 use super::reference::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 use crate::world_head::WorldBranchId;
 use crate::world_head::WorldHeadPolicyRef;

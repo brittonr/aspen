@@ -3,6 +3,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn cache_projection(kind: &str) -> &'static str {
     if kind == "materialize" {

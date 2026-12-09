@@ -1,10 +1,16 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the benchmark shell composes explicit ports around the pure core"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the benchmark shell composes explicit ports around the pure core"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world benchmark protocol names remain explicit at the product boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "world benchmark protocol names remain explicit at the product boundary"
+    )
 )]
 
 mod chaoscontrol;

@@ -1,5 +1,8 @@
 //! Field-level refusals: empty, oversized, or malformed text and non-canonical content refs.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type RefError = molten_preserves_core::identity::RefError;
 
 const NESTED_INVALID_HARNESS_PREFIX: &str = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;

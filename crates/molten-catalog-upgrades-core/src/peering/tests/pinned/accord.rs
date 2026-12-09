@@ -3,6 +3,9 @@
 
 use crate::peering::tests::*;
 use crate::peering::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const LOCAL_HANDSHAKE: &str = "blake3:e3e557f9707646b60e90d06fa9570609c338a662e736a930466a0a7262baa40f";
 const REMOTE_HANDSHAKE: &str = "blake3:a838c8068ebb8407673a1670bf80fe7febef084ea57a028d464b3aa260821ed2";

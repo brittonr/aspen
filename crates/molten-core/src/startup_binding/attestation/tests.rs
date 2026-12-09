@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the attestation decision tests build binding, closure and manifest fixtures from the sibling cores"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the attestation decision tests build binding, closure and manifest fixtures from the sibling cores"
+    )
 )]
 
 use super::super::Artifact;
@@ -9,6 +12,9 @@ use super::super::closure;
 use super::super::closure::Closure;
 use super::super::closure::MeasuredPath;
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn reference(byte: char) -> String {
     format!("blake3:{}", byte.to_string().repeat(64))

@@ -4,6 +4,9 @@
 
 /// Implements `try_map_value` for a record whose only `V`-typed field is `value`. Crate-private:
 /// `lib.rs` mounts this module with `#[macro_use]` before every module that calls it.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 macro_rules! value_carrier {
     ($record:ident { $($field:ident),+ $(,)? }) => {
         impl<V> $record<V> {

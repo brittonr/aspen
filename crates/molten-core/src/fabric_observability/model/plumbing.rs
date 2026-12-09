@@ -1,6 +1,9 @@
 //! Exporter adapter contracts, snapshots and the shared observability issue vocabulary.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ObservationAdapterClass {

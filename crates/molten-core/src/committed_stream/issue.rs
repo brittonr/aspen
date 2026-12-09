@@ -1,6 +1,9 @@
 //! The issues a committed-change stream operation can refuse.
 
 /// Why a committed-change stream operation was refused.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CommittedStreamIssue {
     /// The stream epoch is zero, so no cursor can identify a position in it.

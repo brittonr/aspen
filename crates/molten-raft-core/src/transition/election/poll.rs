@@ -31,6 +31,9 @@
 //! earlier round, or one arriving after the round closed, is ignored.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(in crate::transition) struct PreVoteRequestInput {
     pub from: String,

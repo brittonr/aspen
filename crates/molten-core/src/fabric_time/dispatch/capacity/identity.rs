@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 const PLAN_CONTEXT: &str = "molten.fabric-time.scheduler-capacity-plan.v2";
 const OBSERVATION_CONTEXT: &str = "molten.fabric-time.scheduler-capacity-observation.v1";
 

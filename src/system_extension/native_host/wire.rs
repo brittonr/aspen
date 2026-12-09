@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::excessive_file_length,
-    reason = "the v2 wire codec keeps every canonical value field and strict decoder in one auditable protocol surface"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::excessive_file_length,
+        reason = "the v2 wire codec keeps every canonical value field and strict decoder in one auditable protocol surface"
+    )
 )]
 
 use super::super::*;

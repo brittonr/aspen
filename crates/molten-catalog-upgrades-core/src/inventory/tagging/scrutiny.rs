@@ -8,6 +8,9 @@ use molten_retention_core::review::manifest::*;
 use molten_retention_core::review::survey::*;
 
 use crate::inventory::tagging::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Retention candidate explanations and bundles.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]

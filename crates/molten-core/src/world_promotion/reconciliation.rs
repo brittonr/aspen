@@ -8,6 +8,9 @@ use transactional_reconciliation_core::reconcile_read_back;
 
 use super::planning::identity;
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.world_promotion.reconciliation]
 pub fn classify_promotion_commit(

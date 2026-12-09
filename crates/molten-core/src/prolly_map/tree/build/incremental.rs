@@ -4,6 +4,9 @@ use alloc::collections::BTreeMap;
 
 use super::super::encoding::*;
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The bounds of the incremental leaf planner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

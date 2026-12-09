@@ -2,6 +2,10 @@
 
 use molten_preserves_core::bounded::VecSink;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 // r[impl molten.consensus.engine_admission_policy]
 // r[impl molten.testing.consensus_registry_negative_fixtures]
 pub fn admit_consensus_engine(

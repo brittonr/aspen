@@ -1,6 +1,9 @@
 //! Growable collections that validators and builders accept instead of naming `Vec`.
 
 /// A growable collection of `T` whose length can be checked before it grows.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub trait VecSink<T> {
     fn item_count(&self) -> usize;
     fn reserve_items(&mut self, additional: usize);

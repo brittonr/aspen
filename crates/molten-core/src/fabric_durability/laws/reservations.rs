@@ -1,6 +1,9 @@
 //! Effect transaction reservation and phase changes.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.fabric_durability.effect_transaction]
 // r[impl molten.fabric_durability.uncertain_outcomes]

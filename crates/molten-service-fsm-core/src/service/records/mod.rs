@@ -8,6 +8,9 @@
 //! renders the parsed summary once the shell has decided whether it is redacted.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod checks;
 mod codec;
 mod inputs;

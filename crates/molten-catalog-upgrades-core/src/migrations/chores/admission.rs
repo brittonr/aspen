@@ -4,6 +4,9 @@ use alloc::collections::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The fields every task form shares, borrowed for admission.
 struct TaskFields<'a> {

@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const WORLD_WORKFLOW_PLAN_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-workflow.plan.v1";
 const WORLD_WORKFLOW_RECEIPT_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-workflow.receipt.v1";

@@ -5,6 +5,9 @@
 //! Enumerations are encoded by stable labels, never by Rust layout or `Debug`.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const SNAPSHOT_IDENTITY_CONTEXT: &str = "onixresearch.molten.release-dependency.snapshot.identity.v1";
 const BINDING_IDENTITY_CONTEXT: &str = "onixresearch.molten.release-dependency.explanation-binding.identity.v1";

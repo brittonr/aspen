@@ -4,6 +4,9 @@ use molten_preserves_core::model::*;
 
 use super::aid::*;
 use crate::extension::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The registry artifact the base-checkout capture installed for `plugin:parity`.
 pub(super) const ARTIFACT_REF: &str = "blake3:0bc9d578a930301ad7e4b83ab565e480e07cf3eeb28da569a96f34033df4a125";

@@ -1,6 +1,9 @@
 //! Deletion gate: owner refs, finalizers, pins, retention holds, and deletion authority.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Blockers a deletion gate cleared and those it could not.
 struct Blockers {

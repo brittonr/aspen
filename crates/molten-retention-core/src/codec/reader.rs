@@ -2,6 +2,10 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 fn denial(message: impl Into<String>) -> crate::failure::KernelError {
     crate::failure::KernelError::invalid_harness(message)
 }

@@ -1,6 +1,9 @@
 //! Canonical resource grants and their deterministic consumption.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const GRANT_LABEL: &str = "resource-grant-v1";
 const CONSUMPTION_LABEL: &str = "resource-consumption-v1";

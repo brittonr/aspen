@@ -1,6 +1,9 @@
 use alloc::collections::BTreeSet;
 
 use super::promotion::WorldBranchPromotionReservationAdmission;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.world_branch_authority.derivation]
 // r[impl molten.world_branch_authority.evidence]

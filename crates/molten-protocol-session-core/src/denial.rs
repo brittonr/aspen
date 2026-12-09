@@ -7,6 +7,9 @@
 //! shell rendered its failure, through [`ProtocolError::rendered`], so the receipts that carry them
 //! keep their canonical bytes.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub type Result<T, E = ProtocolError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

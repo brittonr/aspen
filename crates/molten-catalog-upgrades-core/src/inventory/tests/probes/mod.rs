@@ -2,6 +2,9 @@
 //! canonical ref is checked against the capture, and its labels against the labels the capture's
 //! catalog listing carried after the shell's `ledger-artifact` and `ledger-kind` labels.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod octet;
 mod trails;
 

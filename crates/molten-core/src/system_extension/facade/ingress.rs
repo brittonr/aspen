@@ -1,4 +1,7 @@
 /// The decision the facade makes about one presented event.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FacadeEventAdmission {
     Accepted,

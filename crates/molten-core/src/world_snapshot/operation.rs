@@ -4,6 +4,9 @@ use super::model::ComponentOwner;
 use super::model::SnapshotClass;
 use super::model::SnapshotComponentKind;
 use super::model::SnapshotIssue;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

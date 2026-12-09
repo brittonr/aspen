@@ -3,6 +3,9 @@
 use super::model::*;
 use super::vocabulary::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type Requirements = alloc::collections::BTreeMap<String, crate::traceability::RequirementInput>;
 type Covered = alloc::collections::BTreeSet<String>;

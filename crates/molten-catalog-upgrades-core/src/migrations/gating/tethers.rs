@@ -7,6 +7,9 @@ use molten_preserves_core::bounded::VecSink;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The task's precondition and postcondition refs, sorted and distinct: the gate receipts to read.
 pub fn protocol_drain_evidence_refs(task: &UpgradeTask) -> Result<Vec<String>> {

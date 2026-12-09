@@ -1,5 +1,8 @@
 //! Node service FSM transitions, denials and receipt parity.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod cases;
 mod goldens;
 mod parity;

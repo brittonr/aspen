@@ -6,6 +6,9 @@ use super::MaterializedWorldMigration;
 use super::WorldMigrationEvidence;
 use super::WorldMigrationResult;
 use super::identity;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn validate_payload(
     conversion: &AdmittedWorldMigration,

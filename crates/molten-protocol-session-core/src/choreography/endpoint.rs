@@ -3,6 +3,9 @@
 //! A local state is a linear prefix of send and receive actions followed by a terminal: the end,
 //! an internal choice, or an offer. Branch bodies are linear; a nested choice or offer is refused.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type Local = super::Local;
 type LocalBranch = super::LocalBranch;
 type ProtocolRegistries = crate::manifest::ProtocolRegistries;

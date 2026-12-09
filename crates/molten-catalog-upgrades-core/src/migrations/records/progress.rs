@@ -1,5 +1,8 @@
 //! A session's receipt-backed task status.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpgradeTaskStatus {
     pub task_id: String,

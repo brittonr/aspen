@@ -10,6 +10,9 @@ use molten_preserves_core::model::*;
 
 use crate::codec::reader::*;
 use crate::codec::shapes::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::review::survey::*;
 
 /// The artifact groups a bundle carries under `artifacts/`, in export order.

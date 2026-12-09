@@ -4,6 +4,9 @@
 /// written with a fixed-width big-endian length prefix, so no field value can imitate
 /// a field or list boundary. Lists are prefixed by their element count, and optional
 /// fields by an explicit presence tag.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub(crate) struct FramedDigest {
     hasher: blake3::Hasher,
 }

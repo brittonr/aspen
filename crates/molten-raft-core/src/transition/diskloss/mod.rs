@@ -29,6 +29,9 @@
 //! deadlock freedom and its seeded mutants.
 // r[impl molten.consensus.disk_loss_rebuild]
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod fence;
 pub(super) mod notice;
 

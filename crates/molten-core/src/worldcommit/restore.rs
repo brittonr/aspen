@@ -12,6 +12,9 @@ use super::RootReplayClassification;
 use super::WorldCommitCore;
 use super::WorldCommitRef;
 use super::root_for_kind;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const TERMINAL_RESTORE_STEP_COUNT: usize = 2;
 

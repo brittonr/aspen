@@ -8,6 +8,9 @@ use molten_preserves_core::model::*;
 
 use crate::codec::reader::*;
 use crate::codec::shapes::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The disclosure profile of a candidate bundle export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

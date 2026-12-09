@@ -1,6 +1,9 @@
 //! The canonical admission receipt of an admission chain result.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub fn admission_chain_result_to_value(result: &AdmissionChainResult) -> PackedValue {
     let phase_values = result.phase_results.iter().map(phase_value).collect();

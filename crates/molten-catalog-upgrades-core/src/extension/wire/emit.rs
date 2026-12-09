@@ -4,6 +4,9 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use crate::extension::vocab::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `<label value>`.
 pub(crate) fn tagged(label: &str, value: PackedValue) -> PackedValue {

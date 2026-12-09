@@ -1,6 +1,9 @@
 //! Record-reader denials of the authority, token, and effect parsers, rendered as the shell did.
 
 /// Why an authority, capability-token, or effect record reader denied a value.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecordError {
     /// `expected <{label} ...>`.

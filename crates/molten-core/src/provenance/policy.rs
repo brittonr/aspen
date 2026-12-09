@@ -2,6 +2,9 @@
 //! checks.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn validate_resolved_package_identities(
     input: &ReleaseDependencyInput,

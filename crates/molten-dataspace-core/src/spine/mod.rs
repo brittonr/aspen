@@ -1,6 +1,9 @@
 //! Runtime spine records: contract selection, Basalt UCAN authority inputs, policy gates and
 //! integration evidence.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[doc(hidden)]
 #[path = "basalt.rs"]
 pub mod delegation;

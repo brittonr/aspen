@@ -1,6 +1,9 @@
 //! Byte parity with the `molten` shell before extraction, against the captures in
 //! `parity/goldens.rs`.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod goldens;
 
 use molten_preserves_core::build::*;

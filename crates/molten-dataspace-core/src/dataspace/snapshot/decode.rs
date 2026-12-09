@@ -10,6 +10,9 @@ use molten_preserves_core::view::*;
 use super::*;
 use crate::datum::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Strict canonical decode with the shell's failure classes, shared with the rail through
 /// [`StrictDecodeError`]: bytes no Preserves reader accepts are `Preserves` failures; parseable

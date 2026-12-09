@@ -6,6 +6,9 @@ use super::records::*;
 use crate::carrier::*;
 use crate::denial::*;
 use crate::fault::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The runtime spine policy gate: an envelope passes only when it carries the required capability.
 pub fn policy_gate_receipt(envelope: &Envelope, required_capability: &str) -> PolicyGateReceipt {

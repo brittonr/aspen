@@ -1,6 +1,9 @@
 //! The chain index: every parsed chain artifact of one ledger, keyed for traversal.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChainIndex {

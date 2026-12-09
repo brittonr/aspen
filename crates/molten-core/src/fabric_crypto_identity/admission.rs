@@ -1,5 +1,8 @@
 use super::*;
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.crypto_identity.adapter_contract]
 // r[impl molten.crypto_identity.fixture_profile_boundary]

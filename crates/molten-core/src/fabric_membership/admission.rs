@@ -1,5 +1,8 @@
 use super::*;
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.fabric_membership.membership_views]
 // r[impl molten.fabric_membership.locality]

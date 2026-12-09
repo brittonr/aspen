@@ -11,11 +11,17 @@
 //! non-claims. The extension owns its projection meaning through
 //! [`ProtocolSemantics`]; the core is workload-neutral and performs no I/O.
 
-#![allow(
-    tigerstyle::concrete_construction_in_core,
-    reason = "the pure core constructs bounded projections, cohorts, and results, never infrastructure adapters"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::concrete_construction_in_core,
+        reason = "the pure core constructs bounded projections, cohorts, and results, never infrastructure adapters"
+    )
 )]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod assembly;
 mod bundle;
 mod capture;

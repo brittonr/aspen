@@ -1,5 +1,8 @@
 //! Canonical authority identity, context, revocation, capability, and receipt records.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod read;
 
 use molten_preserves_core::build::*;

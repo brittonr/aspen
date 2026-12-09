@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // Regression tests for monotonic counters, recorded RNG ranges, honest rollback
 // receipts, actor-attributed facet turns, facet-stop retraction notices, and

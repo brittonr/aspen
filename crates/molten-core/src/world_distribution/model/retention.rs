@@ -4,6 +4,9 @@ use artifact_binding_core::RetirementDecision;
 use super::super::MAX_WORLD_RETENTION_CLASSES;
 use super::super::WorldObjectRef;
 use super::closure::WorldDagProjection;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum WorldRetentionClass {

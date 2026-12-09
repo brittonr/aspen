@@ -10,6 +10,9 @@ use super::super::kinds::*;
 use super::super::rules::*;
 use super::shape::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn parse_service_manifest(value: &PackedValue) -> Result<ServiceManifest> {

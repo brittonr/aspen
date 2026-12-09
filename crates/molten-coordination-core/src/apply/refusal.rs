@@ -2,6 +2,10 @@
 
 use molten_preserves_core::bounded::PushLimited;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub(crate) fn deny_result<C>(
     runtime: &mut crate::runtime::CoordinationRuntime<C>,
     request: crate::request::CoordinationRequest,

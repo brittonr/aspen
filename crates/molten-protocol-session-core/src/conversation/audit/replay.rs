@@ -1,5 +1,8 @@
 //! Replays passing operations from their prior states and walks each role to a terminal state.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type ProtocolError = crate::denial::ProtocolError;
 type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
 type GateEvidence = super::GateEvidence;

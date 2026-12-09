@@ -1,5 +1,8 @@
 //! Replay, gate and summary renderings, tampered reports and denial texts, captured from the shell.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) const RENDERINGS: &[(&str, &str)] = &[
     (
         "pass.replay",

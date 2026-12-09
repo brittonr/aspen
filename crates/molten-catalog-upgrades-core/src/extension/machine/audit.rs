@@ -8,6 +8,9 @@ use super::*;
 use crate::extension::vocab::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// One receipt's decision, whether it binds this manifest, and the denial for each failure.
 struct Evidence<'a> {

@@ -9,6 +9,9 @@ use super::super::WorldMergedRoot;
 use super::super::WorldMigrationEvidence;
 use super::super::migration::canonical_ref;
 use super::super::migration::payload_ref;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 #[derive(Serialize)]

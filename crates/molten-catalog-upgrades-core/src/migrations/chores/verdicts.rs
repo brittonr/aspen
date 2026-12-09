@@ -3,6 +3,9 @@
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A check name and its `pass`/`fail` status.
 pub type UpgradeCheckPair = (&'static str, &'static str);

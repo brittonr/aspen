@@ -1,6 +1,9 @@
 //! Operation receipts and the session states a passing operation advances to.
 
 use super::super::wire::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
 type ProtocolError = crate::denial::ProtocolError;

@@ -1,5 +1,8 @@
 //! Reviewed crates.io pins checked against root-manifest and Cargo.lock observations.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[cfg(test)]
 mod tests;
 

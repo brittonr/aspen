@@ -2,6 +2,10 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 /// `<object "blake3:..." "kind">`.
 pub fn object_value(object_ref: &str, object_kind: &str) -> PackedValue {
     molten_preserves_core::build::record("object", vec![

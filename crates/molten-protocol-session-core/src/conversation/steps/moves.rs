@@ -1,6 +1,9 @@
 //! The pure endpoint transition: whether one send, receive, choice, or offer follows the
 //! projected local state, and the local state it leaves.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type ProtocolError = crate::denial::ProtocolError;
 type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
 type Decision = super::super::kinds::ProtocolEndpointTransitionDecision;

@@ -1,5 +1,8 @@
 //! Node profile resolution: backed, overridden, denied and local-default configs.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod cases;
 mod goldens;
 mod parity;

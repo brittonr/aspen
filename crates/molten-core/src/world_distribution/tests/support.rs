@@ -7,6 +7,9 @@ use crate::dag_sync::DagPeerId;
 use crate::dag_sync::DagPolicyRef;
 use crate::dag_sync::DagSchemaRef;
 use crate::dag_sync::DagSyncStrategy;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::CompletenessClaim;
 use crate::world_commit::SnapshotProfile;
 use crate::world_commit::SnapshotProfileKind;

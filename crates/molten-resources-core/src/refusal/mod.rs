@@ -5,6 +5,9 @@
 //! shell converts a refusal with `Failure::from_kernel` without changing either. Every resource
 //! refusal is an invalid-harness refusal.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod counts;
 mod fields;
 mod laws;

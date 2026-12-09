@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn handle_proposal(
     state: &ReplicaState,

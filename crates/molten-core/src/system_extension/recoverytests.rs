@@ -1,6 +1,9 @@
 // r[verify molten.system_extension.recovery_groups]
 // r[verify molten.system_extension.restart_rate_budget]
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const TEST_ELAPSED_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 

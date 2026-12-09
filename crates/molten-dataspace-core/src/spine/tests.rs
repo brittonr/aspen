@@ -1,3 +1,6 @@
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) fn authority_input(resource: &str, ability: &str, policy_allows: bool) -> super::BasaltUcanAuthorityInput {
     super::BasaltUcanAuthorityInput {
         contract_id: "contract:send".to_string(),

@@ -7,6 +7,9 @@ use super::records::*;
 use super::*;
 use crate::datum::*;
 use crate::ingress::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeEvent {

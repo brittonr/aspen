@@ -16,6 +16,9 @@ use molten_preserves_core::view::*;
 use super::matcher::*;
 use crate::datum::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(crate) const RUNTIME_PATTERN_RECORD_LABEL: &str = "runtime-pattern-record-v1";
 pub(crate) const PATTERN_RECORD_ARITY: u64 = 2;

@@ -1,6 +1,9 @@
 //! Nextest profile matrices: every required semantic profile partitioned, reproducible, and
 //! producing canonical test-run evidence.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) mod catalog;
 
 use super::model::*;

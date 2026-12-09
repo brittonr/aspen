@@ -7,6 +7,10 @@
 use molten_preserves_core::model::signed::*;
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 /// Whether `value` is a record labelled by the symbol `label` with exactly `arity` fields.
 pub(crate) fn is_symbol_record(value: &PackedValue, label: &str, arity: u64) -> bool {
     value.symbol_record_fields(label, arity).is_some()

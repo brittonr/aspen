@@ -1,6 +1,9 @@
 //! Suite scenarios: starts, admission denials, dependency waits and cycles, and replay.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]

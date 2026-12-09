@@ -3,6 +3,9 @@
 use super::fields::*;
 use super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The subject, signer, purpose and trust root an envelope claims, before its signature is checked.
 #[derive(Debug, Clone, PartialEq, Eq)]

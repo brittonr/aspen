@@ -10,6 +10,9 @@
 //! imports artifacts.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod border;
 mod digest;
 mod docket;

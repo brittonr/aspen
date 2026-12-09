@@ -9,6 +9,9 @@
 //! [`projection`] lowers a protocol onto [`Global`] and projects it through the port;
 //! [`endpoint`] holds the endpoint-local states each projection lowers to.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod endpoint;
 pub mod projection;
 

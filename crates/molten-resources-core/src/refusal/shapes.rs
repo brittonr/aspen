@@ -1,5 +1,8 @@
 //! Shape refusals while reading canonical resource records.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecodeError {
     /// `expected <{label} ...>`: the value is not a `label` record of the expected arity.

@@ -1,6 +1,9 @@
 //! Ordered admission phases and the DTOs a resource admission chain reads and produces.
 
 /// The type of resource operation being admitted.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ResourceOperation {
     Create,

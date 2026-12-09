@@ -10,6 +10,9 @@ use molten_preserves_core::schema::*;
 
 use super::fixtures::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The protocol ref of the capture's request-response lifecycle fixture.
 const PROTOCOL_REF: &str = "blake3:5478dc89c346382139b3ae18ac517d56c306c2acc89143ff00c931aea2496eaf";

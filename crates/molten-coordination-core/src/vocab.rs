@@ -1,6 +1,9 @@
 //! Coordination vocabulary: primitive services, operations, read-consistency modes, manifest
 //! defaults, lease time bounds, and collection bounds.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const SERVICE_LOCK: &str = "lock";
 pub const SERVICE_QUEUE: &str = "queue";
 pub const SERVICE_SEMAPHORE: &str = "semaphore";

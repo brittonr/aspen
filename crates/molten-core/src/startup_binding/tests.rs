@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn reference(byte: char) -> alloc::string::String {
     format!("blake3:{}", byte.to_string().repeat(64))

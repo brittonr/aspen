@@ -1,5 +1,8 @@
 //! Role-scoped payload access and the ChoRus dependency boundary of the typed protocol facade.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type Result<T, E = crate::denial::ProtocolError> = crate::denial::Result<T, E>;
 
 const PROTOCOL_FACADE_FORBIDDEN_DEPENDENCY_MARKERS: &[&str] = &[

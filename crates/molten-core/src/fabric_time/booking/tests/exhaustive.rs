@@ -1,6 +1,9 @@
 //! Bounded exhaustive exploration of reserve/stale/release command sequences.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy)]
 enum ConservationCommand {

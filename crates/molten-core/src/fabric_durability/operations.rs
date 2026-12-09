@@ -1,6 +1,9 @@
 //! Requests, transition results, scan pages, and recovery decisions.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppendRequest {

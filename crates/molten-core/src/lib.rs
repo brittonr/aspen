@@ -5,10 +5,8 @@
 // The no_std build swaps the standard prelude for `core`'s plus the `alloc` items that the standard
 // prelude would otherwise provide, so every module keeps one source form under both profiles and the
 // standalone Octet consumers that mount these modules keep compiling against `std`.
-#![cfg_attr(not(any(feature = "std", test)), feature(prelude_import))]
-#![cfg_attr(not(any(feature = "std", test)), allow(internal_features))]
-#![feature(register_tool)]
-#![register_tool(tigerstyle)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 //! Pure Molten boundary cores.
 //!
@@ -27,7 +25,7 @@ extern crate alloc;
     unused_imports,
     reason = "rustc's unused-import analysis does not count type names resolved through the prelude"
 )]
-mod no_std_prelude {
+pub(crate) mod no_std_prelude {
     pub(crate) use alloc::borrow::ToOwned;
     pub(crate) use alloc::boxed::Box;
     pub(crate) use alloc::format;
@@ -39,7 +37,6 @@ mod no_std_prelude {
 }
 
 #[cfg(not(any(feature = "std", test)))]
-#[prelude_import]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 

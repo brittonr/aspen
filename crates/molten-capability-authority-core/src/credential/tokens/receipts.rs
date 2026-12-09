@@ -6,6 +6,9 @@ use molten_preserves_core::view::*;
 
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::wire::*;
 
 const MAX_UCAN_RECEIPT_REFS: u64 = 1024;

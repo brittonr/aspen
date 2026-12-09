@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 
 use crate::inventory::fields::*;
 use crate::inventory::tagging::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const OCTET_BOUND: &str = "catalog octet classifications";
 

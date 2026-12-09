@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const PREIMAGE_CLASS: &str = "distinct-canonical-preimages";
 const ISSUE_CLASS_PARITY: &str = "no-issues";

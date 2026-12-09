@@ -10,6 +10,9 @@ use super::super::rules::*;
 use super::decode::*;
 use super::shape::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::wire::*;
 
 pub fn parse_service_restart_policy(value: &PackedValue) -> Result<ServiceRestartPolicy> {

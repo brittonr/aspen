@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn snapshot_test_ref(label: &str) -> String {
     molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::string(label))

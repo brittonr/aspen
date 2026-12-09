@@ -1,6 +1,9 @@
 //! A protocol's global behavior as a canonical value: a linear script or one choice.
 
 use super::super::wire::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
 type ProtocolError = crate::denial::ProtocolError;

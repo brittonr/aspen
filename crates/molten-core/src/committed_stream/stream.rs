@@ -1,6 +1,9 @@
 //! The committed-change stream operations.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The bound on the events a stream retains.
 pub const MAX_RETAINED_STREAM_EVENTS: usize = 4_096;

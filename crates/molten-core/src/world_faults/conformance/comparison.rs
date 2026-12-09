@@ -1,10 +1,16 @@
 use alloc::collections::BTreeMap;
 
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
-#[allow(
-    tigerstyle::unbounded_collection_growth,
-    reason = "the caller validates observation count against max_observations before building this bounded map"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::unbounded_collection_growth,
+        reason = "the caller validates observation count against max_observations before building this bounded map"
+    )
 )]
 pub(super) fn observations_by_case(
     observations: &[WorldOperationObservation],

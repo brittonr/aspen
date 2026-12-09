@@ -2,6 +2,9 @@ use super::super::*;
 use super::sorted_issues;
 use super::valid_reference;
 use super::valid_revision;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn finalize_world_benchmark_receipt(
     plan: &WorldBenchmarkPlan,

@@ -10,6 +10,9 @@ use molten_retention_core::sweep::launch::*;
 use molten_retention_core::sweep::trail::*;
 
 use crate::inventory::tagging::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The stage-independent head of a GC chain record.
 struct Stage<'a> {

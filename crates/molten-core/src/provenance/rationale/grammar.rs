@@ -1,6 +1,9 @@
 //! Explanation rules, their shapes, and the five lock-drift field pairs.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Explanation rule. Each rule refines one validator diagnostic family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

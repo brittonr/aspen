@@ -4,6 +4,9 @@
 //! outer runtime shell. This module accepts explicit values and returns bounded
 //! deterministic transitions.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod admission;
 mod alarm;
 mod booking;

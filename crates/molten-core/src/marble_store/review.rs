@@ -1,4 +1,7 @@
 /// The non-claims every spike decision record carries.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const SPIKE_NON_CLAIMS: &[&str] = &[
     "the spike changes no dataspace, vat, networking, or replication semantics",
     "the spike does not change the default storage path",

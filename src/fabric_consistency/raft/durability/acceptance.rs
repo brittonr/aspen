@@ -6,9 +6,12 @@
 //! may acknowledge it, plus the view they belong to. Installing the next view clears the previous
 //! view's records, so the table never holds more than one view's bounded record set.
 
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the fast-acceptance table names stay explicit beside the base Raft durable log"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "the fast-acceptance table names stay explicit beside the base Raft durable log"
+    )
 )]
 
 use redb::ReadableDatabase;

@@ -2,6 +2,10 @@
 
 use molten_preserves_core::bounded::VecSink;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub fn snapshot_control_registry(
     input: &super::types::RaftSnapshotInput,
 ) -> super::denial::Result<super::types::RaftSnapshot> {

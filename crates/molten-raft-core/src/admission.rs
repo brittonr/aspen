@@ -4,6 +4,9 @@
 //! composes these checks into a [`ReplicaStartPlan`].
 
 use crate::model::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The fabric ports a replica binds: transport, durable log, snapshot store, timer, entropy,
 /// membership, and placement.

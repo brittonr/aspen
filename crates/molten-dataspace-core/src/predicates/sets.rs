@@ -2,6 +2,10 @@
 
 use alloc::collections::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub(crate) fn is_canonical_ref(reference: &str) -> bool {
     molten_preserves_core::identity::validate_ref(reference).is_ok()
 }

@@ -4,6 +4,9 @@
 
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The evidence a remote-proxy handle needs: peer, node, and revocation refs.
 const REMOTE_PROXY_EVIDENCE_REFS: usize = 3;

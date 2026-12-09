@@ -1,6 +1,9 @@
 //! Authority grant currentness, context admission, capability-scope admission, replay checks,
 //! gatekeeper live refs, and revocation cleanup.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod liveness;
 
 pub use liveness::cleanup_for_revocation;

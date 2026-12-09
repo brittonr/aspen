@@ -1,6 +1,9 @@
 //! Deterministic cases for internal-group rebalancing under `max_node_bytes`.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const SMALL_KEY_BYTES: usize = 6;
 const LARGE_KEY_BYTES: usize = 64;

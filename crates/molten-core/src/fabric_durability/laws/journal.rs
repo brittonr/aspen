@@ -1,6 +1,9 @@
 //! Durable log appends, flushes, truncation, reads, and scans.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.fabric_durability.durable_log]
 pub fn append_log(

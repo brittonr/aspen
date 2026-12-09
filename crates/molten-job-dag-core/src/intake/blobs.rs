@@ -3,6 +3,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const CONTENT_REF_ARITY: u64 = 4;
 const SUBMISSION_ARITY: u64 = 15;

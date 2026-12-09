@@ -4,6 +4,9 @@ use super::super::*;
 use super::metric_name;
 use super::sorted_issues;
 use super::valid_reference;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const ISSUES_PER_METRIC: usize = 3;
 const MAX_METRIC_ISSUES: usize = WORLD_BENCHMARK_METRIC_COUNT * ISSUES_PER_METRIC;

@@ -7,6 +7,9 @@
 //! r[impl molten.authority.nominal_references.compile_time]
 //! r[impl molten.authority.nominal_references.authority_tests]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 const MAX_ENTITY_REF_BYTES: usize = 256;
 const BLAKE3_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_BYTES: usize = 64;

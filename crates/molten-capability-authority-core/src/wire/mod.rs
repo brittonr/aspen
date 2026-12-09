@@ -4,6 +4,9 @@
 //! every record keeps its canonical bytes and `blake3:` identity. Readers deny with the shell
 //! messages through [`RecordError`] or the shared [`molten_preserves_core::view::ViewError`].
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod fault;
 mod numerals;
 

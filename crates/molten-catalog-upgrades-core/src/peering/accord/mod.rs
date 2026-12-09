@@ -1,5 +1,8 @@
 //! Peer bootstrap negotiation: bootstrap inputs, handshakes, agreements, and bootstrap receipts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod choose;
 mod decode;
 mod encode;

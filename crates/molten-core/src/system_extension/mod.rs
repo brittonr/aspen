@@ -6,6 +6,9 @@
 
 // Module files live in per-topic directories; each module name avoids the words of the items it
 // defines.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[path = "supervision/budget.rs"]
 mod budget;
 #[path = "manifest/checks.rs"]

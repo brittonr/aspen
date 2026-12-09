@@ -1,6 +1,9 @@
 //! Resource receipts and the admitted resource-kind table.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The canonical receipt of one resource decision.
 pub fn resource_receipt_value(input: &ReceiptValueInput<'_>) -> PackedValue {

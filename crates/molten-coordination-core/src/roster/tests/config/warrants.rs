@@ -1,5 +1,8 @@
 //! Test-only builders of environment policies and the decision helper.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::roster::*;
 
 pub(super) const ENVIRONMENT: &str = "synthetic-three-host-lan";

@@ -1,6 +1,9 @@
 //! Engine descriptors and the default engine registry: the in-process raft engine, the live
 //! replicated raft engine, the leaderless diagnostic engine, and a disabled fixture engine.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) struct ConsensusEngineDescriptorInput<'a> {
     pub(super) profile_id: &'a str,
     pub(super) profile_version: &'a str,

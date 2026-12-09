@@ -3,6 +3,9 @@
 
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The child scope keeps the parent's run and session and any actor or turn the parent names.
 pub fn validate_scope_narrows(parent: &EffectScope, child: &EffectScope) -> Result<()> {

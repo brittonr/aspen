@@ -1,6 +1,9 @@
 //! The consistency diagnostics of a lifecycle gate: install replay, state, message, and operation
 //! bindings, and the replay of every passing operation.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type Result<T, E = crate::denial::ProtocolError> = crate::denial::Result<T, E>;
 type GateEvidence = super::GateEvidence;
 type ProtocolMessage = super::ProtocolMessage;

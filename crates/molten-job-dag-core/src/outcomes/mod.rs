@@ -6,6 +6,9 @@
 //! request or receipt are generic over that record's value type, so the `molten` shell builds the
 //! same canonical bytes from the records it holds.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod launches;
 mod payloads;
 mod tally;

@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const ACTOR_KEY_SCHEMA: &str = "molten.addressable-actor.key.v1";
 pub const ACTOR_PROFILE_SCHEMA: &str = "molten.addressable-actor.profile.v1";
 pub const ACTOR_SURVIVAL_MATRIX_SCHEMA: &str = "molten.addressable-actor.survival-matrix.v1";

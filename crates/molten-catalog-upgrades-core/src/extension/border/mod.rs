@@ -3,6 +3,9 @@
 //! Every denial names the schema by the identity of its `preserves-boundary-schema-artifact-v1`
 //! value.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod kinds;
 mod verify;
 

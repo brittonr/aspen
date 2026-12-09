@@ -4,6 +4,9 @@
 //! reads packed values, and the shell keeps its `IOValue` form of the same types through
 //! [`Record::try_map_value`] and its siblings.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy)]
 pub struct RecordInput<'a> {
     pub artifact_ref: &'a str,

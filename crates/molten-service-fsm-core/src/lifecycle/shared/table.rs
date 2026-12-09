@@ -2,6 +2,9 @@
 //! lifecycle state machine, the system-extension phase vocabulary, and the production readiness
 //! report each contribute one row per local value.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const FLAG_STARTED: u8 = 1 << 0;
 const FLAG_READY: u8 = 1 << 1;
 const FLAG_FAILED: u8 = 1 << 2;

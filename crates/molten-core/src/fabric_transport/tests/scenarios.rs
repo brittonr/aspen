@@ -1,6 +1,9 @@
 //! Flow-control, failure, datagram, validation, and drain regressions.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.fabric_transport.session_streams]
 // r[verify molten.fabric_transport.flow_control]

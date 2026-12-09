@@ -5,6 +5,9 @@ use super::super::LifecyclePhase;
 use super::super::ResourceUsage;
 // r[impl molten.system_extension.native_host.validation]
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod value;
 

@@ -1,4 +1,7 @@
 /// One input substitution and the issue validation must report for it.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 type SubstitutionCase = (fn(&mut super::super::domain::CurrentnessInput), super::super::domain::WitnessIssue);
 
 // r[verify molten.world_witness.verification]

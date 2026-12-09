@@ -2,6 +2,9 @@
 
 use super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Wraps `input.receipt` in a signed-receipt envelope bound to its canonical ref.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]

@@ -16,6 +16,9 @@ use transactional_reconciliation_core::reserve_attempt;
 use super::super::*;
 use super::TRANSACTION_ATTEMPT_CONTEXT;
 use super::derived_reference;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const TRANSACTION_SYNTHETIC_CONTEXT: &str = "onixresearch.molten.world-promotion.synthetic-operation.v1";
 const HEX_PAIR_BYTES: usize = 2;

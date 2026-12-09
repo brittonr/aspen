@@ -3,6 +3,9 @@
 use super::records::*;
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Why a claim's admission must deny, unsorted; empty when every proof path is present.
 pub(super) fn admission_diagnostics<V>(input: &AdmissionInput<V>, selector_ref: &str) -> Result<Vec<String>> {

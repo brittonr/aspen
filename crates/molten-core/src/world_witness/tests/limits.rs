@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 fn witnesses(count: usize) -> std::collections::BTreeSet<String> {
     (0..count).map(|index| format!("fixture-witness-{index}")).collect()
 }

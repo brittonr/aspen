@@ -5,6 +5,9 @@ use super::WorldApplicationHandlerProfile;
 use super::WorldMergeBounds;
 use super::WorldMergeConflict;
 use super::WorldMergeIssue;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::RootKind;
 
 pub struct WorldApplicationMergeInput<'a> {

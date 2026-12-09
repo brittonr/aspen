@@ -9,6 +9,9 @@ use molten_preserves_core::model::*;
 
 use super::super::rules::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `<checks [<check name "pass"> ...]>`.
 pub(super) fn passing_checks(names: &[&str]) -> PackedValue {

@@ -5,6 +5,9 @@
 //! Every step reads earlier artifacts through [`crate::port::Store`] and returns what the shell
 //! persists; none of them writes.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod barrier;
 pub mod chain;
 pub mod commit;

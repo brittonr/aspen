@@ -8,6 +8,9 @@
 //! incomplete evaluation carries no report, and a completed report only mirrors
 //! [`validate_release_dependencies`] for the same snapshot.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod audit;
 mod engine;
 mod fingerprint;

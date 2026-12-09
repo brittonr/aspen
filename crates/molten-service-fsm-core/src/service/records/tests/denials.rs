@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 
 use super::super::*;
 use super::fixtures::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `value` (a record fixture) with field `index` replaced.
 fn with_field(value: &PackedValue, index: usize, field: PackedValue) -> PackedValue {

@@ -2,6 +2,9 @@
 //! idempotent re-append already reached.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The current head a new `link` advances: its previous link, or `None` for a genesis link.
 pub fn prior_head(index: &ChainIndex, link: &ChainLink) -> Result<Option<String>> {

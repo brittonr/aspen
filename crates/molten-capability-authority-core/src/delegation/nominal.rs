@@ -9,6 +9,10 @@
 
 pub use molten_core::nominal::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 // r[impl molten.authority.nominal_references.octet.validation]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorityWireDto {

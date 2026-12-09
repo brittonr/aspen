@@ -5,6 +5,9 @@ use alloc::collections::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Claims an upgrade session must never make.
 const FORBIDDEN_CLAIMS: &[&str] = &[

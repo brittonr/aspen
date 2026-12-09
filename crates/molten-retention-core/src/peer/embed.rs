@@ -8,6 +8,9 @@ use super::intake::*;
 use super::slip::*;
 use crate::codec::reader::*;
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The claimed reference and the embedded value of `<label "blake3:..." value>`.
 fn embedded_fields<'a>(

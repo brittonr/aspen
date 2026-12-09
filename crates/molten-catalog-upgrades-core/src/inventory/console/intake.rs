@@ -9,6 +9,9 @@ use crate::inventory::console::argv::*;
 use crate::inventory::console::*;
 use crate::inventory::fields::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A parsed agent request: its tool, arguments, and the visibility its arguments name.
 #[derive(Debug, Clone, PartialEq, Eq)]

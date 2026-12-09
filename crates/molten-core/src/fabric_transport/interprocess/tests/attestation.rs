@@ -1,6 +1,9 @@
 //! Distinct-process evidence regressions.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.fabric_transport.distinct_process_evidence]
 // r[verify molten.fabric_transport.cross_process_validation]

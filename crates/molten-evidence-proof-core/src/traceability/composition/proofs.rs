@@ -1,5 +1,8 @@
 //! Aggregate and layered proof manifests, deny-path matrices and proof readbacks.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProofObligationInput {
     pub id: String,

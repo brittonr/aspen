@@ -9,6 +9,10 @@
 use molten_core::nominal::*;
 use molten_preserves_core::identity::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub type Result<T, E = AuthorityError> = core::result::Result<T, E>;
 
 /// A closed vocabulary whose unsupported member renders as `unsupported {vocabulary} {value}`.

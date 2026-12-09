@@ -6,6 +6,9 @@
 // independent oracle, so the oracle never inspects the transition's own state.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The protocol name every reference projection carries.
 pub const REFERENCE_PROTOCOL: &str = "molten.reference-services";

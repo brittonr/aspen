@@ -9,6 +9,9 @@ use crate::carrier::*;
 use crate::datum::*;
 use crate::denial::*;
 use crate::predicates::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalDelivery {

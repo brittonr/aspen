@@ -4,6 +4,9 @@
 use super::model::*;
 use super::rules::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The most diagnostics one build verification receipt contributes to an unbound candidate.
 const MAX_RECEIPT_DIAGNOSTICS: usize = 3;

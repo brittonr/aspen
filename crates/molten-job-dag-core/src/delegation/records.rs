@@ -4,6 +4,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const RESULT_REFS_LABEL: &str = "job worker result refs";
 const RECEIPT_REFS_LABEL: &str = "job worker receipt refs";

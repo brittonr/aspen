@@ -1,6 +1,9 @@
 //! Appending links and publishing anchors and checkpoints through a [`ChainArtifactStore`].
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Appends a link to its chain, or re-confirms an already stored link that is still the head.
 ///

@@ -1,4 +1,7 @@
 // r[impl molten.artifacts.live_binding.core_adoption]
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub fn validate_source_pins(observation: &super::SourcePinObservation) -> super::SourcePinReport {
     let is_artifact_binding_exact = observation.artifact_binding_source == super::ARTIFACT_BINDING_SOURCE
         && observation.artifact_binding_revision == super::ARTIFACT_BINDING_REVISION;

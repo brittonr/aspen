@@ -6,6 +6,9 @@
 //! The shell's `summary` stays in `molten`: [`runtime_summary`] covers reports and suites, and the
 //! shell falls back to its rendered service-record summary for every other value.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod codec;
 mod engine;
 mod fixture;

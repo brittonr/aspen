@@ -2,6 +2,9 @@ use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.world_bench.extraction_decision]
 pub fn classify_world_benchmark_extraction(

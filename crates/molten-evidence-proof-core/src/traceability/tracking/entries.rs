@@ -3,6 +3,9 @@
 use super::super::checks::*;
 use super::super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const ENTRY_DIAGNOSTICS: &str = "traceability entry diagnostics";
 

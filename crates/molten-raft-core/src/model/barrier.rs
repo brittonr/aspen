@@ -8,6 +8,9 @@
 //! proposal outcome.
 
 /// `blake3("molten.raft.leader-noop-command-schema.v1")`.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const LEADER_NOOP_COMMAND_SCHEMA_REF: &str =
     "blake3:4983c136012f16952e826178267dfdfc9b7398c83fb7625151322210c920af12";
 /// `blake3("molten.raft.leader-noop-request.v1")`.

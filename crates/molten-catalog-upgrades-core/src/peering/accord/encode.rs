@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 use super::rules::*;
 use super::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The agreement fields [`super::negotiate_peers`] settled on.
 pub(super) struct AgreementValueInput<'a> {

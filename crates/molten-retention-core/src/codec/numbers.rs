@@ -1,5 +1,8 @@
 //! Decimal rendering of packed integers of any width, as the shell's `BigInt` rendered them.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const DECIMAL_BASE: u32 = 10;
 const BYTE_BASE: u32 = 256;
 /// Every byte of magnitude adds fewer than three decimal digits (`256 < 10^3`).

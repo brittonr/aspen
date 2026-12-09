@@ -1,6 +1,9 @@
 //! Consensus profiles: cluster configuration selection, manifest profiles, production denial of
 //! model and experimental profiles, and non-claim boundaries.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const EXPECTED_READ_CONSISTENCY_MODE_COUNT: usize = 2;
 
 fn manifest_input() -> crate::roster::RaftGroupManifestInput {

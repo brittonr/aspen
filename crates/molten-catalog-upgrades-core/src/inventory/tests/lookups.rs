@@ -5,6 +5,9 @@ use molten_preserves_core::build::*;
 
 use crate::inventory::tests::fixtures::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn resolve(prefix: &str, min_length: usize, candidates: Vec<String>) -> ShortIdResolution {
     let input = ShortIdInput {

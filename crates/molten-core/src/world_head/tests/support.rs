@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 pub(super) const CURRENT_GENERATION: u64 = 1;

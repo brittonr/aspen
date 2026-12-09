@@ -4,6 +4,9 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const TRANSITION_ARITY: u64 = 11;
 const RECEIPT_ARITY: u64 = 5;

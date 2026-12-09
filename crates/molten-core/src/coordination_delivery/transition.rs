@@ -1,8 +1,14 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the transition table names the exact accepted fabric-time primitives at its boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the transition table names the exact accepted fabric-time primitives at its boundary"
+    )
 )]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod completion;
 mod queue;
 mod retention;

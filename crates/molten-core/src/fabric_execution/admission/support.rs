@@ -3,6 +3,9 @@ use alloc::collections::BTreeSet;
 use super::ExecutionAdmissionIssue;
 use crate::fabric::valid_blake3_ref;
 use crate::fabric::valid_fabric_token;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn validate_bound(
     field: &'static str,

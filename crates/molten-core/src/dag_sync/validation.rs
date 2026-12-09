@@ -1,12 +1,18 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "bounded graph validation uses ordered maps and sets repeatedly to keep decisions canonical"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "bounded graph validation uses ordered maps and sets repeatedly to keep decisions canonical"
+    )
 )]
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.dag_sync.traversal_core]
 pub(super) fn validate_shape(graph: &DagGraph, request: &DagSyncRequest) -> Vec<DagSyncIssue> {

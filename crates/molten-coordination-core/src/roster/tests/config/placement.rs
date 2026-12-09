@@ -1,5 +1,8 @@
 //! Placement reports and fault-scenario simulations, positive and negative.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const MINORITY_CONNECTED_REPLICAS: usize = 1;
 const EXPERIMENTAL_CONNECTED_REPLICAS: usize = 3;
 

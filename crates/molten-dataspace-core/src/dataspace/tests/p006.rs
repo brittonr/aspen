@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // Bounded Hegel properties for recorded clock and random responses and for force-run demand
 // precedence. They reuse the fixtures of the determinism regressions in `p005`.

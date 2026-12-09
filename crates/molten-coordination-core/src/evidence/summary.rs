@@ -1,5 +1,8 @@
 //! One-line summaries of coordination artifacts, recognised by parsing each kind in turn.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn coordination_summary(value: &molten_preserves_core::model::PackedValue) -> crate::error::Result<String> {
     if let Ok(report) = crate::report::parse_coordination_apply_report(value) {
         return Ok(format!(

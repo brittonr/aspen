@@ -3,6 +3,9 @@
 use molten_preserves_core::model::*;
 
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub type UcanCheckEvaluator = fn(&UcanVerificationChecks) -> bool;
 pub type UcanCheckSpec = (&'static str, UcanCheckEvaluator);

@@ -10,6 +10,9 @@ use super::aid::*;
 use super::journey::*;
 use crate::extension::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn pin(name: &str, value: &PackedValue, expected: &str) {
     assert_eq!(hash(value), expected, "{name}");

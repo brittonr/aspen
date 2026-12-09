@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const INVENTORY_IDENTITY_DOMAIN: &str = "molten.world-mutation-inventory.identity.v1";
 const PROFILE_IDENTITY_DOMAIN: &str = "molten.world-fault-profile.identity.v2";

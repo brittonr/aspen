@@ -1,6 +1,9 @@
 //! Independent check that displayed explanations use facts from the named snapshot.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const TRUE_VALUE: &str = "true";
 

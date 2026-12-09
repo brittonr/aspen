@@ -1,5 +1,8 @@
 //! Encoders of the registry's log entries and commit, registry and predicate receipts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(crate) struct PredicateReceiptInput<'a> {
     pub(crate) predicate: &'a str,
     pub(crate) decision: &'a str,

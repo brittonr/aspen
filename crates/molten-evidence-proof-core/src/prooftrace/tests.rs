@@ -1,6 +1,9 @@
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Receipt evidence that already names what it binds; `None` models a receipt the verifier rejects.
 type FakeReceipt = Option<ReceiptBinding>;

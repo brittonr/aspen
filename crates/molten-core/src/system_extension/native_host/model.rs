@@ -1,6 +1,9 @@
 use super::super::Generation;
 use super::super::LifecycleState;
 use super::super::ResourceUsage;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.system_extension.native_host.callback_protocol]
 // r[impl molten.system_extension.native_host.execution]

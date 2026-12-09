@@ -1,5 +1,8 @@
 //! Profiles, contexts and non-claims shared by every observability record.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod plumbing;
 mod signals;
 mod sweep;

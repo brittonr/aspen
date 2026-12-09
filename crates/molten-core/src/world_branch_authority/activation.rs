@@ -2,6 +2,9 @@ use alloc::collections::BTreeSet;
 
 use super::model::*;
 use super::promotion::validate_world_branch_promotion_admission;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const ACTIVATION_IDENTITY_DOMAIN: &str = "onixresearch.molten.world-branch-authority.activation.v1";
 

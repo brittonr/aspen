@@ -4,6 +4,10 @@
 use molten_preserves_core::bounded::PushLimited;
 use molten_preserves_core::bounded::VecSink;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 const COORDINATION_NAMESPACE_PREFIX: &str = "coordination";
 
 /// The current status of one key of one primitive.

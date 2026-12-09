@@ -14,14 +14,20 @@
 //!   `rig` and `mesh`;
 //! - the time port's horizon and the telemetry shell's resource caps: `caps`.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    reason = "tests name the synthetic replicas and the fast-path concepts they exercise explicitly"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        reason = "tests name the synthetic replicas and the fast-path concepts they exercise explicitly"
+    )
 )]
-#![allow(
-    tigerstyle::unbounded_collection_growth,
-    reason = "synthetic scenario logs grow only over bounded routing rounds and fixed workloads"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::unbounded_collection_growth,
+        reason = "synthetic scenario logs grow only over bounded routing rounds and fixed workloads"
+    )
 )]
 
 // The per-risk test files live under `shell/risks/` and the supervised-service tests and their

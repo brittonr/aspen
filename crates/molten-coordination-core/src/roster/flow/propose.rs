@@ -2,6 +2,9 @@
 //! transition the in-process registry commits.
 
 /// Classifies a command that is not a control-registry command.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub trait CommandScreen {
     /// True when the command carries a non-control-plane payload (actor/protocol/gossip/...
     /// traffic).

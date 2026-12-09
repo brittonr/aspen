@@ -2,6 +2,9 @@
 //! contiguity, and the pass/fail/retained decisions each diagnostic kind drives.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Diagnostic kinds that fail the no-gap predicate and check.
 pub const GAP_KINDS: &[&str] = &["gap", "genesis-invalid", "append-invalid", "cycle"];

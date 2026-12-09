@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 fn step(state: &super::LifecycleState, kind: super::LifecycleEventKind, expectation: &str) -> super::LifecycleState {
     super::plan_lifecycle_transition(
         state,

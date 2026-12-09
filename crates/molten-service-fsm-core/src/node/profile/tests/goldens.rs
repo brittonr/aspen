@@ -6,6 +6,9 @@
 
 /// `(label, decision, node config ref, resolution ref, profile ref)`; the profile metadata refs
 /// are the profile ref followed by the resolution ref.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) const RESOLUTIONS: &[(&str, &str, &str, &str, &str)] = &[
     (
         "backed",

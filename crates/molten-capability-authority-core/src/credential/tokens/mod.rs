@@ -1,5 +1,8 @@
 //! Capability tokens, proofsets, capability admission, and UCAN verification receipts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod admission;
 mod proofs;
 mod receipts;

@@ -1,6 +1,9 @@
 //! The reconcile planner and reconcile-completion validation.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Evaluate a reconcile loop for a resource.
 ///

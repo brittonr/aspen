@@ -11,6 +11,10 @@ use artifact_binding_core::RootClassCompleteness;
 use artifact_binding_core::SnapshotId;
 use artifact_binding_core::classify_retirement;
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
+
 mod support;
 
 use self::support::*;
@@ -18,9 +22,12 @@ use super::*;
 
 // r[impl molten.world_distribution.retention_roots]
 // r[impl molten.world_distribution.gc_boundary]
-#[allow(
-    tigerstyle::function_length,
-    reason = "the pure retention projection keeps completeness, remote uncertainty, reachability, and non-authority fields visible"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::function_length,
+        reason = "the pure retention projection keeps completeness, remote uncertainty, reachability, and non-authority fields visible"
+    )
 )]
 pub fn project_world_retention(
     request: &WorldRetentionProjectionRequest,

@@ -1,5 +1,8 @@
 //! Canonical encoding and reading of the service records.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod decode;
 mod encode;
 mod receipts;

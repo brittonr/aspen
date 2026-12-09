@@ -4,6 +4,9 @@
 //! planned no effects. [`ReplicaError::class`] names the failure class the `molten` shell keeps
 //! when it converts the error at its boundary.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod refs;
 
 pub type Result<T, E = ReplicaError> = core::result::Result<T, E>;

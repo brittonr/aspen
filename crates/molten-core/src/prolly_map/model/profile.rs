@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const PROLLY_PROFILE_SCHEMA: &str = "molten.prolly-map-profile.v1";
 pub const PROLLY_MAP_FORMAT: &str = "prolly-semantic-map-v1";
 pub const PROLLY_KEY_CODEC: &str = "canonical-bytes-v1";

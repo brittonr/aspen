@@ -10,6 +10,9 @@ use molten_preserves_core::model::*;
 
 use crate::error::*;
 use crate::phases::values::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Kind of lifecycle probe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

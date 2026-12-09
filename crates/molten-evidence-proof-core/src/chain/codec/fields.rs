@@ -1,6 +1,9 @@
 //! Field readers for chain artifacts, with the chain diagnostics.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The fields of `<label ...>`, or `missing` as the refusal.
 pub(crate) fn record<'a>(

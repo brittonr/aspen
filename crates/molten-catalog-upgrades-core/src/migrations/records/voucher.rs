@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A parsed upgrade receipt; `value` is the receipt as the caller holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]

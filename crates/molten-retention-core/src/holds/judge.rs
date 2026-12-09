@@ -2,6 +2,9 @@
 //! passing destructive action, its tombstone.
 
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vocab::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

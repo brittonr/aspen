@@ -1,6 +1,9 @@
 //! Runtime limit admission: a profile with its overrides, checked against compiled hard caps and
 //! unit coherence, with a receipt that binds the selected limits and the profile identity.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod defaults;
 mod guards;
 mod model;

@@ -1,6 +1,9 @@
 //! Lowers a protocol global onto the registry-numbered choreography and projects it onto every
 //! role through the [`super::Projector`] port.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type Global = super::Global;
 type ProtocolError = crate::denial::ProtocolError;
 type ProtocolGlobal = crate::manifest::ProtocolGlobal;

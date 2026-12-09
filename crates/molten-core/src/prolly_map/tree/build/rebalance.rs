@@ -1,6 +1,9 @@
 //! Underfull last-group rebalancing for internal Prolly levels.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[cfg(test)]
 mod tests;
@@ -14,9 +17,12 @@ mod tests;
 /// with its sibling. The last group then stays below `min_fanout`: every group
 /// still satisfies both upper bounds, and readers do not require a minimum
 /// fanout, so the build never produces a node it cannot encode.
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "deterministic rebalancing must pop and merge the bounded group vector"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "deterministic rebalancing must pop and merge the bounded group vector"
+    )
 )]
 pub(super) fn rebalance_last_group(
     profile: &ProllyProfile,

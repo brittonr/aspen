@@ -1,5 +1,8 @@
 //! Bounded queues, semaphores, and the lifetime acquisition quota (`rate-limit`).
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const VECTOR_OVERFLOW: &str = "coordination vector length overflow";
 const SET_OVERFLOW: &str = "coordination set length overflow";
 

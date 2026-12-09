@@ -8,6 +8,9 @@
 use molten_preserves_core::bounded::Count;
 
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub const MAX_JOB_NODES: u64 = 256;
 pub const MAX_JOB_EDGES: u64 = 4_096;

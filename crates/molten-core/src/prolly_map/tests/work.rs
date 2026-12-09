@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const SMALL_MIN_NODE_BYTES: u32 = 256;
 const SMALL_TARGET_NODE_BYTES: u32 = 384;

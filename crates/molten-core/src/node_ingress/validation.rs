@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 const BLAKE3_REF_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_CHAR_COUNT: usize = 64;
 const MAX_OPERATION_CHARS: usize = 256;

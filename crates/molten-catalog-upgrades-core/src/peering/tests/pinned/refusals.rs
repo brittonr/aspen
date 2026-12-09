@@ -8,6 +8,9 @@ use super::accord::*;
 use crate::failure::*;
 use crate::peering::tests::*;
 use crate::peering::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const PREFIX: &str = "invalid harness artifact: ";
 

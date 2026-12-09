@@ -1,6 +1,9 @@
 //! Canonical Preserves encodings of resource identities, records, metadata, and conditions.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const IDENTITY_LABEL: &str = "resource-identity-v1";
 

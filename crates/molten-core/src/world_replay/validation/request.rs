@@ -4,6 +4,9 @@ use super::valid_reference;
 use super::validate_capsule_closure;
 use super::validate_commit_closure;
 use super::validate_world_replay_bounds;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn validate_world_replay_plan_request(request: &WorldReplayPlanRequest) -> Vec<WorldReplayIssue> {
     let mut issues = Vec::with_capacity(request.bounds.max_diagnostics);

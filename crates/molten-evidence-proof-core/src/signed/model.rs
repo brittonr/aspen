@@ -3,6 +3,9 @@
 
 /// The receipt to sign and the signer's identity. `V` is the receipt's value type: the kernel signs
 /// packed values; the shell keeps its `IOValue` form of this input.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub struct SignReceiptInput<'a, V = molten_preserves_core::model::PackedValue> {
     pub receipt: &'a V,
     pub signer: &'a str,

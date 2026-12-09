@@ -3,6 +3,9 @@
 //! object, class, and action.
 
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vocab::*;
 
 /// The requester, object, class, and action every admitted artifact must be scoped to.

@@ -1,12 +1,18 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "canonical identity uses ordered graph collections at each explicit framing boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "canonical identity uses ordered graph collections at each explicit framing boundary"
+    )
 )]
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const PLAN_IDENTITY_CONTEXT: &str = "onixresearch.molten.dag-sync.plan.identity.v1";
 

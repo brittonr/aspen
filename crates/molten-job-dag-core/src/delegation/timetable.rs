@@ -4,6 +4,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const SCHEDULE_REFS_LABEL: &str = "job worker schedule refs";
 const OPTIONAL_REF_COUNT: usize = 8;

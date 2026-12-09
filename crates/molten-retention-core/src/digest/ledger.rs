@@ -3,6 +3,10 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub(super) fn explain_text(value: &PackedValue) -> Option<String> {
     if let Ok(explain) = crate::review::survey::parse_candidate_explain(value) {
         return Some(format!(

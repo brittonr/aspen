@@ -1,6 +1,9 @@
 //! Idempotent reservation of eligible claims.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.compute_capacity.reservation_authority]
 pub fn reserve(state: &CapacityState, input: &ReservationInput) -> TransitionOutcome {

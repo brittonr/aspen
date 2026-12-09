@@ -1,6 +1,9 @@
 //! Row bounds and reviewed Git source rows checked against manifest, lock, and Nix observations.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn validate_bounds(
     input: &ReleaseDependencyInput,

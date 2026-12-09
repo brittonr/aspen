@@ -1,5 +1,8 @@
 //! Shared valid release-dependency fixture and the validator's positive and negative cases.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod verdicts;
 
 use super::*;

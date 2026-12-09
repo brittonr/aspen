@@ -10,6 +10,9 @@ use crate::extension::vocab::*;
 use crate::extension::wire::emit::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const CONTRACT_CHECKS: [(&str, &str); 5] = [
     ("canonical-contract", PLUGIN_DECISION_PASS),

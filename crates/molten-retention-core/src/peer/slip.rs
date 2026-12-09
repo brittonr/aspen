@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 use crate::codec::reader::*;
 use crate::codec::shapes::*;
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vocab::*;
 
 /// The fields of a remote GC clearance before encoding.

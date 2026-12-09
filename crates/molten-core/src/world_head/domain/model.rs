@@ -11,6 +11,9 @@ use super::WorldHeadPolicyRef;
 use super::WorldHeadPurpose;
 use super::WorldHeadSignerRole;
 use super::WorldHeadStatementRef;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 pub const WORLD_HEAD_CLAIM_SCHEMA: &str = "molten.world-head-claim.v1";

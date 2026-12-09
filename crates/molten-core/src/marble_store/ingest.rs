@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// One block a caller asks the store to stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

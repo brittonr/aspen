@@ -7,6 +7,9 @@ use molten_preserves_core::model::*;
 use crate::error::*;
 use crate::phases::values::*;
 use crate::phases::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const FIELD_VALUE_INDEX: usize = 0;
 const FIELD_RECORD_ARITY: u64 = 1;

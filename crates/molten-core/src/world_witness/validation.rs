@@ -1,4 +1,7 @@
 // r[impl molten.world_witness.currentness]
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub fn validate_currentness(
     input: &super::domain::CurrentnessInput,
 ) -> Result<super::domain::CurrentnessAdmission, super::domain::WitnessIssue> {

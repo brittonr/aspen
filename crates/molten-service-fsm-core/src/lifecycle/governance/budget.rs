@@ -3,6 +3,9 @@
 use super::health::*;
 use crate::error::*;
 use crate::phases::values::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const MAX_BACKOFF_PROFILES: usize = 32;
 const MAX_RESTART_ATTEMPTS: u64 = 1_000;

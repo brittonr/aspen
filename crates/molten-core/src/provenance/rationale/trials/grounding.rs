@@ -2,6 +2,9 @@
 
 use super::fixtures::*;
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.project.reproducible_dependencies.explanation_outcomes]
 // r[verify molten.project.reproducible_dependencies.explanation_references]

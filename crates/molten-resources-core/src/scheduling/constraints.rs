@@ -1,6 +1,9 @@
 //! Full placement evaluation: constraints and hard taints against explicit target properties.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Full placement evaluation including fit, constraints, and taint checks.
 pub fn evaluate_placement(

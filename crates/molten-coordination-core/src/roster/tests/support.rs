@@ -1,5 +1,8 @@
 //! Shared fixtures: deterministic refs, envelopes, command screens, and runtime marks.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::roster::CommandScreen;
 
 pub(super) const RAFT_DECISION_PASS: &str = "pass";

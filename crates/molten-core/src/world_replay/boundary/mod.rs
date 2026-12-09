@@ -12,6 +12,9 @@
 //! identity are decided here, purely, before any transition executes. The
 //! shell supplies bytes and runtime observations and cannot waive a blocker.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod claims;
 mod completeness;
 mod inventory;

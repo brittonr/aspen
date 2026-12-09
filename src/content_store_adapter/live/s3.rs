@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the S3 client names its HTTP, signing, and hash imports at the protocol boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the S3 client names its HTTP, signing, and hash imports at the protocol boundary"
+    )
 )]
 
 use std::time::Duration;

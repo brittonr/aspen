@@ -10,6 +10,9 @@ use molten_preserves_core::schema::*;
 use crate::error::*;
 use crate::phases::records::*;
 use crate::phases::values::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The receipt of a failed turn: `pass` when rollback restored the before state, with the staged
 /// actions it discarded and the one-shot effects it could not undo.

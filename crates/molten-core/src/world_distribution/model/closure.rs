@@ -15,6 +15,9 @@ use crate::dag_sync::DagSyncPlan;
 use crate::dag_sync::DagSyncProgress;
 use crate::dag_sync::DagSyncRequest;
 use crate::dag_sync::DagSyncStrategy;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitBounds;
 use crate::world_commit::WorldCommitCore;
 use crate::world_commit::WorldCommitRef;

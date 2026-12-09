@@ -3,14 +3,20 @@
 //! r[impl molten.modularity.fabric_boundary.adapters]
 
 use super::*;
-#[allow(
-    tigerstyle::non_trait_imports,
-    reason = "membership mechanisms implement the application-owned typed port contract"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "membership mechanisms implement the application-owned typed port contract"
+    )
 )]
 use crate::fabric::FabricPortError;
-#[allow(
-    tigerstyle::non_trait_imports,
-    reason = "membership mechanisms implement the application-owned typed port contract"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "membership mechanisms implement the application-owned typed port contract"
+    )
 )]
 use crate::fabric::FabricPortResult;
 

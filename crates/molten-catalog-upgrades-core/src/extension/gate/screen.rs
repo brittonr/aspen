@@ -11,6 +11,9 @@ use crate::extension::pact::terms::*;
 use crate::extension::vocab::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Operation families a plugin never reaches without a declaration.
 const AMBIENT_PREFIXES: [&str; 6] = ["network", "filesystem", "env", "clock", "process", "node-control"];

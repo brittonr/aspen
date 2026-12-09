@@ -6,6 +6,10 @@
 
 use molten_preserves_core::fault::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 /// The `Display` of the shell's `Failure::Preserves`.
 pub const NESTED_PRESERVES_PREFIX: &str = "preserves error: ";
 

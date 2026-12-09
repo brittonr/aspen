@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const MAX_FEDERATION_ENTRIES: usize = 4096;
 pub const MAX_FEDERATION_PEERS: usize = 256;
 

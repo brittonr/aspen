@@ -4,6 +4,9 @@ use super::WorldHeadBound;
 use super::WorldHeadIssue;
 use super::WorldHeadPlanRequest;
 use super::WorldHeadPurpose;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const VALIDATION_STAGE_COUNT: usize = 6;
 const FIXED_ISSUE_CAPACITY: usize = 8;

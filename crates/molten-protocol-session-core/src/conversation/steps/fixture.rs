@@ -1,6 +1,9 @@
 //! The canonical request-response protocol and its complete four-operation lifecycle.
 
 use super::super::wire::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
 type Result<T, E = crate::denial::ProtocolError> = crate::denial::Result<T, E>;

@@ -1,6 +1,9 @@
 //! Snapshot projection and the three rule strata: superseded, effective, and diagnostic heads.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn project(snapshot: &ReleaseDependencyInput, collections: CollectionDeclaration) -> Database {
     let mut database = Database::new();

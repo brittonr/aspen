@@ -5,6 +5,9 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `<label "value">`.
 pub(super) fn field(label: &str, value: &str) -> PackedValue {

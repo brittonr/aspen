@@ -1,6 +1,9 @@
 //! The shell's bounded cleanup and monitor-order property.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[hegel::test(test_cases = 16)]
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]

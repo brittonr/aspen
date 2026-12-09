@@ -8,6 +8,9 @@ use crate::committed_stream::commit_transition;
 use crate::committed_stream::deduplicate_events;
 use crate::committed_stream::new_stream;
 use crate::committed_stream::subscribe;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Model subscriber restart in process, retaining the stream and only the acknowledged cursor.
 /// This does not exercise process crashes, storage durability, or physical power loss.

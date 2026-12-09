@@ -3,6 +3,9 @@ use alloc::collections::BTreeSet;
 
 use super::super::*;
 use super::bounded_sorted_issues;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn required_world_replay_closure(
     trace: &WorldTransitionTrace,

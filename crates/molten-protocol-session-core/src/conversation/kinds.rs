@@ -1,5 +1,8 @@
 //! The protocol artifacts and operation inputs, each carrying its canonical packed value.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type Value = molten_preserves_core::model::PackedValue;
 type ProtocolLocalState = crate::choreography::endpoint::ProtocolLocalState;
 

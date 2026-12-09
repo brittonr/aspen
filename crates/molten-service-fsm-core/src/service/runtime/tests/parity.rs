@@ -4,6 +4,9 @@
 
 use super::goldens::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `(label, ref or text)` rows, in capture order.
 struct Capture {

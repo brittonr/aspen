@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 use super::read::*;
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const HANDLER_PROFILE_ADMISSION_RECEIPT_SCHEMA: &str = "molten.effects.handler-profile-admission-receipt.v1";
 const HANDLER_PROFILE_ADMISSION_RECEIPT_FIELD_COUNT: u64 = 12;

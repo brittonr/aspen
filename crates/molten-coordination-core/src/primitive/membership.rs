@@ -1,5 +1,8 @@
 //! Leader election and resignation, barriers, and the service registry.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) fn prepare_election(
     committed: super::Committed<'_>,
     request: &crate::request::CoordinationRequest,

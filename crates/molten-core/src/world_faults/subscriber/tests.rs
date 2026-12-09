@@ -1,5 +1,8 @@
 use super::*;
 use crate::committed_stream::StreamCursor;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn case() -> CommittedSubscriberCase {
     standard_world_fault_profile("subscriber-regression").expect("profile").subscriber

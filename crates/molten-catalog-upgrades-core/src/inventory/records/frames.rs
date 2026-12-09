@@ -8,6 +8,9 @@ use crate::failure::*;
 use crate::inventory::fields::*;
 use crate::inventory::scope::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const CATALOG: &str = "catalog";
 

@@ -6,6 +6,9 @@
 //! passing build verification bound to that record. Provenance receipts are evidence only: they
 //! never stand in for authority, policy, resource, transport, retention or execution gates.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod admission;
 mod codec;
 mod linkage;

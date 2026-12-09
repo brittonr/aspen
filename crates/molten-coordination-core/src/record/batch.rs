@@ -1,6 +1,9 @@
 //! Batched coordination requests: one envelope of requests with per-operation ids and an optional
 //! compare-state precondition, applied in order or denied as a whole before any side effect.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::registry::CommandScreen;
 use crate::time::CoordinationClockPort;
 

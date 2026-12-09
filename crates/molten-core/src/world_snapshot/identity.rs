@@ -1,4 +1,7 @@
 use super::MAX_SNAPSHOT_CANONICAL_BYTES;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const SNAPSHOT_FRAME_VERSION: &[u8] = b"molten-world-snapshot-frame-v1";
 const FRAME_SEPARATOR: &[u8] = &[0];

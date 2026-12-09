@@ -2,6 +2,9 @@
 //! the retention evaluation that only a clean pair earns.
 
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vocab::*;
 
 const APPLY_DIAGNOSTICS: &str = "retention GC apply diagnostics";

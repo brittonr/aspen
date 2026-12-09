@@ -1,6 +1,9 @@
 //! Cross-process session lifecycle: identity, phases, commands, and shell actions.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod planning;
 mod steps;

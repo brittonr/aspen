@@ -3,6 +3,10 @@
 
 use molten_preserves_core::model::signed::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 /// ASCII decimal digits, indexed by digit value.
 const DIGITS: &[u8; 10] = b"0123456789";
 

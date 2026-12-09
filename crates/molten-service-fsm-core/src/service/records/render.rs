@@ -9,6 +9,9 @@ use molten_preserves_core::model::*;
 use super::codec::*;
 use super::kinds::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Parses `value` as any service record and renders its summary, marked redacted when the shell
 /// found a sensitive marker in it.

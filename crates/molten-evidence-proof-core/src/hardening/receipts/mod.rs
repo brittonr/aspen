@@ -1,6 +1,9 @@
 //! Tamper matrices, Hegel counterexample fixtures and promotions and CLI receipt-first gates, with
 //! CI test-run receipts and replay smoke gates in their own modules.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) mod junit;
 pub(super) mod rerun;
 

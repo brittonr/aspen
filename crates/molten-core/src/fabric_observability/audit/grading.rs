@@ -1,6 +1,9 @@
 //! Bounded finding classification and the integrity decision over the resulting findings.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Findings and issues accumulated while classifying one plan's scan, capped at the plan's bound.
 pub(super) struct FindingLedger<'a> {

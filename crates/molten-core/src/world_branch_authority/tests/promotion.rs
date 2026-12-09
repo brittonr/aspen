@@ -3,6 +3,9 @@ use super::content_ref;
 use super::current;
 use super::observation;
 use super::plan;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn admission(plan: &WorldBranchAuthorityPlan) -> WorldBranchPromotionReservationAdmission {
     plan_world_branch_promotion_admission(plan, &WorldBranchPromotionReservationFacts {

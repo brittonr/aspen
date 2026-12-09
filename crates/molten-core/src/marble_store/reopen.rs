@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The index and catalog rebuilt from the objects a reopened heap holds.
 #[derive(Debug, Clone, PartialEq, Eq)]

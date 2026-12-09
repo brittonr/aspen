@@ -1,4 +1,7 @@
 /// Reject unbounded collections before inspecting any of their members.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub(super) fn validate(input: &super::domain::CurrentnessInput) -> Result<(), super::domain::WitnessIssue> {
     count(input.policy.allowed_witnesses.len())?;
     count(input.policy.minimum_quorum)?;

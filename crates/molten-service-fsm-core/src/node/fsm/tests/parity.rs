@@ -5,6 +5,9 @@ use molten_preserves_core::fault::*;
 use super::cases::*;
 use super::goldens::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[verify molten.node_runtime.service_fsm_receipts]
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]

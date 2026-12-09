@@ -1,6 +1,9 @@
 //! Value helpers shared by the upgrade records: text and reference validation, bounded growth, the
 //! `<none>`/`<some x>` encodings, and record readers that keep the upgrade module's denial texts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod labels;
 pub(crate) mod numerals;
 mod readers;

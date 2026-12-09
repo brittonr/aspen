@@ -1,6 +1,9 @@
 //! Checked string wrappers that admit only validated actor ids, capabilities and evidence refs.
 
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Deserializes a wrapper only through its checked `parse`, so serde input never bypasses
 /// validation. The denial text is the shell `Failure` rendering the wrappers always produced.

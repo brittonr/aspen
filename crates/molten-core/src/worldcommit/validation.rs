@@ -16,6 +16,9 @@ use super::WorldCommitBounds;
 use super::WorldCommitCore;
 use super::WorldCommitRef;
 use super::WorldRootRef;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.world_commit.core]
 // r[impl molten.world_commit.typed_roots]

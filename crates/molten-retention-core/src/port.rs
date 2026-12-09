@@ -6,6 +6,9 @@
 //! it decided on; the `molten` shell owns the on-disk layout, every write, and the write order.
 
 /// One directory of the artifact store; the kernel owns the directory names.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Directory {
     Pins,

@@ -2,8 +2,6 @@
 #![cfg_attr(not(test), no_std)]
 // The no_std build swaps the standard prelude for `core`'s plus the `alloc` items the standard
 // prelude would otherwise provide, so every module keeps one source form under both profiles.
-#![cfg_attr(not(test), feature(prelude_import))]
-#![cfg_attr(not(test), allow(internal_features))]
 
 //! Pure runtime dataspace kernel for Aspen.
 //!
@@ -31,7 +29,7 @@ extern crate alloc;
     unused_imports,
     reason = "rustc's unused-import analysis does not count type names resolved through the prelude"
 )]
-mod no_std_prelude {
+pub(crate) mod prelude {
     pub use alloc::borrow::ToOwned;
     pub use alloc::boxed::Box;
     pub use alloc::format;
@@ -39,13 +37,11 @@ mod no_std_prelude {
     pub use alloc::string::ToString;
     pub use alloc::vec;
     pub use alloc::vec::Vec;
-    pub use core::prelude::rust_2024::*;
 }
 
 #[cfg(not(test))]
-#[prelude_import]
 #[allow(unused_imports)]
-use crate::no_std_prelude::*;
+use crate::prelude::*;
 
 /// Publishes `$target`, a module mounted under a name its items do not repeat, at the path callers
 /// use, as the root crate's `compat_module!` facade does.

@@ -1,6 +1,9 @@
 //! Job requests: output requests, transport-neutral sync requests, target-side admission and
 //! execution requests, and blob-ref job submissions over content refs.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod blobs;
 mod carriage;
 mod gate;

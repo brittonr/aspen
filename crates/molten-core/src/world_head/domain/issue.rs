@@ -1,5 +1,8 @@
 use super::WorldHeadConflictSet;
 use super::WorldHeadTransitionPlan;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The closed set of world-head bounds an `InvalidBounds` issue can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

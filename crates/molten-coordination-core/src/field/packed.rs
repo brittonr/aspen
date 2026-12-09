@@ -5,6 +5,9 @@
 //! both outcomes, so shell messages that embedded that text stay identical.
 
 /// An integer outside the requested range, kept as its decimal text.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IntegerOutOfRange {
     pub decimal: String,

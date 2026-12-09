@@ -4,6 +4,9 @@ use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::model::*;
 
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vault::lexicon::*;
 
 /// The evidence a reveal or decrypt request carries.

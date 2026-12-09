@@ -1,5 +1,8 @@
 use super::*;
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const BLAKE3_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_BYTES: usize = 64;

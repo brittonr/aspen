@@ -1,6 +1,9 @@
 //! GC plan gates: one pass-or-deny verdict per admission a retention action needs, built from the
 //! admissions [`muster`] reads and assembled in the fixed order [`ladder`] owns.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod ladder;
 pub mod muster;
 

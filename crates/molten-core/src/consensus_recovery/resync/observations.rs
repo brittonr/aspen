@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn is_compacted(peer: &PeerRecovery, index: u64) -> bool {
     peer.snapshot.as_ref().is_some_and(|snapshot| index <= snapshot.last_included_index)

@@ -1,6 +1,9 @@
 // r[impl molten.modularity.fabric_boundary.core]
 // r[impl molten.modularity.fabric_boundary.core.plan]
 // The transition is pure: callers provide the observed time and queue capacity.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub fn poll_timer(
     state: &super::TimerState,
     active_generation: u64,

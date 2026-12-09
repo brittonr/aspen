@@ -7,6 +7,9 @@
 
 use super::super::*;
 use super::fixture::digest;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(crate) const CLOCK: &str = "clock:virtual-time";
 pub(crate) const ENTROPY: &str = "entropy:seeded-stream";

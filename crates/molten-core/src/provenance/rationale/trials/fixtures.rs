@@ -6,6 +6,9 @@
 //! `[octet-cutover, valence-integrity]`.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) const BASALT: &str = "basalt";
 pub(super) const VALENCE: &str = "valence";

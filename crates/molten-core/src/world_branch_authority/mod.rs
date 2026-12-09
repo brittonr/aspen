@@ -1,11 +1,17 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    reason = "the pure adoption boundary keeps product and Basalt authority DTO names explicit for audit"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        reason = "the pure adoption boundary keeps product and Basalt authority DTO names explicit for audit"
+    )
 )]
 
 //! Pure world-branch authority planning and activation admission.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod activation;
 mod mapping;
 mod model;

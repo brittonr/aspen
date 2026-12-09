@@ -1,5 +1,8 @@
 //! Upgrade tasks: their values, shape admission, per-kind outcomes, and rollback decisions.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod admission;
 mod relabel;
 mod rewind;

@@ -4,6 +4,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const REQUEST_ARITY: u64 = REMOTE_EXECUTION_REQUEST_FIELDS + 1;
 

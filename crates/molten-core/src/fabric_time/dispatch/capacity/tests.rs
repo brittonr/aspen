@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const BLAKE3_HEX_LEN: usize = 64;
 const GENERATION: u64 = 7;

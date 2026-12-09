@@ -1,4 +1,7 @@
 // r[impl molten.content_replication.resources_failures]
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Issue {
     InvalidManifest,

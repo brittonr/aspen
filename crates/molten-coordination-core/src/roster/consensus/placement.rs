@@ -1,6 +1,9 @@
 //! Replica placement reports: admitted members, fault-domain spread, and majority reachability.
 
 // r[impl molten.consensus.replica_placement_evidence]
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn consensus_placement_report(
     input: &super::ConsensusPlacementInput,
 ) -> crate::roster::denial::Result<super::ConsensusPlacementReport> {

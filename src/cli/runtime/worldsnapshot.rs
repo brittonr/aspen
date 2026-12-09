@@ -1,10 +1,16 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world-snapshot CLI visibly composes closed operator DTOs and canonical artifacts"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the world-snapshot CLI visibly composes closed operator DTOs and canonical artifacts"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "the public world-snapshot spelling remains searchable at the command boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "the public world-snapshot spelling remains searchable at the command boundary"
+    )
 )]
 
 use std::path::Path;

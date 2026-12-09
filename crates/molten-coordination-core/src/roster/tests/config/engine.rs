@@ -1,6 +1,9 @@
 //! The engine registry: admission, runtime selection, conformance, normalized receipts,
 //! switchover, and engine-epoch fencing.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::roster::*;
 
 fn admission(algorithm_profile: &str, profile_version: &str, environment: &str) -> ConsensusEngineAdmissionInput {

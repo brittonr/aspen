@@ -2,6 +2,9 @@
 //! index, local retention, remote GC, remote clearance, and the evidence-only boundary.
 
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::sweep::barrier::*;
 use crate::vocab::*;
 

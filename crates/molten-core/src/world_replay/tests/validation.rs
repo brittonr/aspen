@@ -1,5 +1,8 @@
 use super::super::*;
 use super::fixture::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[test]
 fn complete_logical_trace_plans_stable_ordered_replay() {

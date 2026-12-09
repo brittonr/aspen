@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const PROJECTION_IDENTITY_DOMAIN: &str = "onixresearch.molten.semantic-state-oracle-projection.v1";
 

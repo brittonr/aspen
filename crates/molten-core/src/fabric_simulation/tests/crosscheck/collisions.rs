@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The pre-repair `workload_ref` material: raw NUL-delimited fields without length framing.
 fn legacy_unframed_workload_material(steps: &[LiveWorkloadStep]) -> Vec<u8> {

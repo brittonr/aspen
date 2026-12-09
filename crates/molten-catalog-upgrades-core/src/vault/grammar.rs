@@ -4,6 +4,9 @@
 use molten_preserves_core::model::*;
 
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vault::lexicon::*;
 use crate::vault::rules::*;
 

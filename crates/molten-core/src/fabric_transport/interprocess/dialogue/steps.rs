@@ -1,6 +1,9 @@
 //! Session phase transitions.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The participant role a begin command requires and the shell action it triggers.
 pub(super) struct Initiation {

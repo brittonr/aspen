@@ -1,6 +1,9 @@
 //! Core regressions for the command-pattern reservation contract.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod exhaustive;
 mod staleness;

@@ -1,5 +1,8 @@
 //! Worker runtime tests: the suite scenarios, the replay property and byte parity with the shell.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod cases;
 mod goldens;
 mod parity;

@@ -8,6 +8,9 @@ use molten_preserves_core::model::*;
 use super::*;
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// What a drain reads from one protocol session gate receipt.
 #[derive(Debug, Clone, PartialEq, Eq)]

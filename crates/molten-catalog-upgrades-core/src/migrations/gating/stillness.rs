@@ -5,6 +5,9 @@ use molten_preserves_core::bounded::VecSink;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy)]
 pub struct UpgradeMutationBoundaryInput<'a> {

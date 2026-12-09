@@ -5,6 +5,9 @@
 use super::aid::*;
 use super::journey::*;
 use crate::extension::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type Kind = PluginLifecycleEvaluationKind;
 

@@ -1,5 +1,8 @@
 //! Pure scheduler-capacity planning, fencing, and accounting.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod identity;
 mod usage;
 

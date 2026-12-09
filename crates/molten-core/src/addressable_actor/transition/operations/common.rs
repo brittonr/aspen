@@ -1,4 +1,7 @@
 use crate::addressable_actor::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn wake_effect(reason: &WakeReason, wake_ref: &str) -> super::super::EffectDraft {
     let kind = match reason {

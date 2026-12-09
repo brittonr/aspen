@@ -1,6 +1,9 @@
 //! Protocol manifests: their canonical values, parsing, validation, and installation into one
 //! projected endpoint per role.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod endpoints;
 mod globals;
 mod receipts;

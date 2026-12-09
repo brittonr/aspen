@@ -3,6 +3,9 @@
 
 use crate::peering::tests::*;
 use crate::peering::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Receipt ref, decision, and diagnostics of an evidence receipt.
 type ReceiptPins<'a> = (&'a str, &'a str, &'a [&'a str]);

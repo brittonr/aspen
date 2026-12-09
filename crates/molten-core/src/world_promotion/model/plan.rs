@@ -7,6 +7,9 @@ use super::super::MAX_WORLD_PROMOTION_INTENTS;
 use super::dispatch::WorldReleaseState;
 use super::identity::WorldPromotionIdentity;
 use super::reference::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 use crate::world_head::WorldBranchClass;
 use crate::world_head::WorldBranchId;

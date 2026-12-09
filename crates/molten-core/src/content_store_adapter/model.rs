@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const CONTENT_ADAPTER_PROFILE_SCHEMA: &str = "molten.content-store-adapter.profile.v1";
 pub const CONTENT_COMMAND_SCHEMA: &str = "molten.content-store-adapter.command.v1";
 pub const CONTENT_EVENT_SCHEMA: &str = "molten.content-store-adapter.event.v1";

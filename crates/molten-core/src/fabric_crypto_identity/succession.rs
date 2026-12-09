@@ -1,5 +1,8 @@
 use super::*;
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Rotation overlap is verification-only: an overlapping old key can verify signatures it made
 /// before the rotation boundary but can never sign again.

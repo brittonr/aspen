@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::peering::wire::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const PEER_PROMOTION_RECEIPT_SCHEMA: &str = "molten.peer-promotion-receipt.v1";
 const PEER_DEMOTION_RECEIPT_SCHEMA: &str = "molten.peer-demotion-receipt.v1";

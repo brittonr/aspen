@@ -1,5 +1,8 @@
 //! Secret-policy bounds, default redaction identities, and the diagnostics the decision cores emit.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) const MAX_SECRET_REFS: u64 = 32;
 pub(super) const MAX_SECRET_USES: u64 = 16;
 pub(super) const MAX_SECRET_DIAGNOSTICS: u64 = 16;

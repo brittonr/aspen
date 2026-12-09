@@ -1,6 +1,9 @@
 //! Shape checks on states and events: known names, canonical refs and bounded ref lists.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const STATE_NAMES: &[&str] = &[
     STATE_UNINITIALIZED,

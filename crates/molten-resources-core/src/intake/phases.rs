@@ -2,6 +2,9 @@
 //! claims success.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Evaluate an ordered admission chain for a resource operation.
 ///

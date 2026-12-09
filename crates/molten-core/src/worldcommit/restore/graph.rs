@@ -4,6 +4,9 @@ use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::super::WorldCommitRef;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const WALK_EVENT_FACTOR: usize = 2;
 

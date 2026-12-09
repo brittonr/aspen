@@ -1,6 +1,9 @@
 //! Committing a passing primitive transition: propose the intent, bind the fencing token to the
 //! commit receipt, and reflect the status assertion only after the commit.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::registry::CommandScreen;
 
 pub(super) fn commit_prepared_mutation<C>(

@@ -1,6 +1,9 @@
 //! GC audits: the record that links an execution gate back to its apply, plan, receipt, and
 //! tombstone, and denies when any link is missing, failed, or out of scope.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod links;
 
 use molten_preserves_core::model::*;

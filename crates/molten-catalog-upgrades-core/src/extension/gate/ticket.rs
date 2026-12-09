@@ -14,6 +14,9 @@ use crate::extension::wire::emit::*;
 use crate::extension::wire::*;
 use crate::extension::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HostcallReceiptInput<'a> {

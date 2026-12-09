@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 use crate::failure::*;
 use crate::inventory::fields::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The fields of one artifact's catalog summary.
 #[derive(Debug, Clone, Copy)]

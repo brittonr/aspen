@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn ref_from_bytes(bytes: &[u8]) -> String {
     molten_preserves_core::build::content_ref_from_bytes(bytes)

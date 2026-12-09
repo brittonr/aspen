@@ -2,6 +2,9 @@ use alloc::collections::BTreeSet;
 
 use super::super::*;
 use super::PHYSICAL_FAILURE_PROFILE_CASE;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn validate_world_fault_receipt(
     receipt: &WorldFaultConformanceReceipt,

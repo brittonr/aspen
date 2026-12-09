@@ -1,6 +1,9 @@
 //! The records of the confidentiality fixture, each built and parsed back.
 
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vault::rules::*;
 use crate::vault::*;
 

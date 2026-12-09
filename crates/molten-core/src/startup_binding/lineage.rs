@@ -4,6 +4,9 @@
 //! all six build, compiler and runtime cohorts, including the distinct Octet compiler.
 
 /// Measured union of all six graphs; real candidate plus vendored gate closures exceed 16k roots.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const MAX_PATHS: usize = 65_536;
 /// Raw graph file bound (one store root per line).
 pub const MAX_GRAPH_BYTES: u64 = 67_108_864;

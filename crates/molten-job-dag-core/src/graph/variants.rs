@@ -6,6 +6,9 @@
 //! [`SequenceAdmission`] to admit the stages, ports, connections, and port metadata.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The version a selected-sequence graph carries.
 pub const SEQUENCE_VERSION: &str = "selected-sequence-v2";

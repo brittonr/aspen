@@ -1,6 +1,9 @@
 //! The coordination service manifest: declared primitives, capacities, and the control-registry
 //! group.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoordinationServiceManifestInput {
     pub service_id: String,

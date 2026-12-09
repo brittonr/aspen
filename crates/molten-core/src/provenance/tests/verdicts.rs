@@ -1,6 +1,9 @@
 //! Validator admission and fail-closed cases over the shared valid fixture.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.project.reproducible_dependencies.fixtures.positive]
 // r[verify molten.project.agpl_distribution_profile.contract]

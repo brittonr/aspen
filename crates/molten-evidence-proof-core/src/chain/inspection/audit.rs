@@ -2,6 +2,9 @@
 
 use super::traversal::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Indexes every chain artifact in `store`. Every other listed artifact is probed rather than read:
 /// a failure still refuses the index, but the artifact's value is never built.

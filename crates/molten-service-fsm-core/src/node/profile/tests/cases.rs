@@ -1,6 +1,9 @@
 //! The resolution scenarios whose refs were captured from the shell before extraction.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `(label, resolution)` for every captured backed and local-default scenario.
 pub(super) fn resolutions() -> Vec<(&'static str, Result<Resolved>)> {

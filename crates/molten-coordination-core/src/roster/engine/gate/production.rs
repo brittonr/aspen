@@ -5,6 +5,10 @@
 
 use molten_preserves_core::bounded::VecSink;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 type Descriptor = super::types::ConsensusEngineDescriptor;
 type Policy = super::types::ConsensusEngineProductionPolicy;
 type Input<'a> = super::types::ConsensusEngineProductionAdmissionInput<'a>;

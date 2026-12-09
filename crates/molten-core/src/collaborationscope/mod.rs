@@ -1,4 +1,7 @@
 //! Pure collaboration membership and resource ownership, separate from node membership.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod admission;
 mod identity;
 mod model;

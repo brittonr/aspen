@@ -5,6 +5,9 @@ use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const REPLAY_DIAGNOSTICS_LABEL: &str = "job worker replay diagnostics";
 

@@ -3,6 +3,9 @@
 //! This module owns no filesystem, Redb, clock, process, or network effects.
 //! Adapter shells persist only transitions admitted by these functions.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub mod cache;
 pub mod ownership;
 

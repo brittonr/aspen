@@ -3,6 +3,10 @@
 
 use molten_preserves_core::fault::Classified;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 fn message(result: Result<impl core::fmt::Debug, crate::roster::RegistryError>) -> String {
     let error = result.expect_err("denied");
     assert_eq!(error.failure_kind(), molten_preserves_core::fault::FailureKind::InvalidHarness);

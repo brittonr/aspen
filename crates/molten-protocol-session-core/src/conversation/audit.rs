@@ -1,6 +1,9 @@
 //! The protocol session lifecycle gate: replays the install and every passing operation from the
 //! supplied evidence and emits a canonical gate receipt that grants no authority.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod checks;
 mod replay;
 

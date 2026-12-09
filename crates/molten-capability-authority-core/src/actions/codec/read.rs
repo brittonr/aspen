@@ -5,6 +5,9 @@ use molten_preserves_core::view::*;
 
 use super::super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::wire::*;
 
 const DECLARED_EFFECT_LEGACY_FIELD_COUNT: u64 = 4;

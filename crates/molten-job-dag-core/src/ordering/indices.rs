@@ -1,6 +1,9 @@
 //! Index mapping, oracle ordering, and dependency indices.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Sorted node ids, their index map, and the sorted index pairs of every edge.
 pub(super) struct GraphIndex {

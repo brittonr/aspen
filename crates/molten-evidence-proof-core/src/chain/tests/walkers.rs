@@ -3,6 +3,9 @@
 //! operation.
 
 use super::super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A store failure as a shell adapter would report it: its own type and class.
 #[derive(Debug, Clone, PartialEq, Eq)]

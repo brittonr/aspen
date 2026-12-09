@@ -2,6 +2,9 @@
 
 use super::fields::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn parse_chain_link(value: &molten_preserves_core::model::PackedValue) -> Result<ChainLink> {

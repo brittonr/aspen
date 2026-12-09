@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) const GENERATED_TRACE_SEED_OFFSET: u64 = 10_000;
 pub(super) const GENERATED_TRACE_MIN_LEN: usize = 2;

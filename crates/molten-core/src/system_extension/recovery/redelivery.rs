@@ -7,6 +7,9 @@
 //! instance.
 
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The class of the work being presented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

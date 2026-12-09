@@ -4,15 +4,15 @@ use redb::ReadableDatabase;
 use redb::ReadableTable;
 
 use super::*;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "durability mechanisms implement the application-owned typed port contract"
-)]
+))]
 use crate::fabric::FabricPortError;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "durability mechanisms implement the application-owned typed port contract"
-)]
+))]
 use crate::fabric::FabricPortResult;
 
 const STORE_FILE: &str = "fabric-durability.redb";

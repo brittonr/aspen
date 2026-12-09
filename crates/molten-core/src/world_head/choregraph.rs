@@ -17,6 +17,9 @@ use super::WorldHeadBound;
 use super::WorldHeadBounds;
 use super::WorldHeadIssue;
 use super::WorldHeadPolicyRef;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 const WORLD_HISTORY_SCHEMA_DOMAIN: &[u8] = b"molten.world-head.choregraph-schema.v1";

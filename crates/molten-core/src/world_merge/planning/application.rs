@@ -6,6 +6,9 @@ use super::super::WorldMergeOutput;
 use super::super::WorldMergeRequest;
 use super::super::WorldMergeRootInput;
 use super::super::WorldMergedRoot;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Admits the declared handler profile for a root before any handler input is formed.
 ///

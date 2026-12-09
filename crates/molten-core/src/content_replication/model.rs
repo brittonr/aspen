@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const MAX_CONTENTS: usize = 1_024;
 pub const MAX_PEERS: usize = 64;
 pub const MAX_ACTIONS: usize = 4_096;

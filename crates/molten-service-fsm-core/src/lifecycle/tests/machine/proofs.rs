@@ -1,6 +1,9 @@
 //! Reachability, terminal cleanup and denial-diagnostic proofs over the lifecycle relation.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[test]
 fn lifecycle_reachability_from_declared_covers_expected_paths() {

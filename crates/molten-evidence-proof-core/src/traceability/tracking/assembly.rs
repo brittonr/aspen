@@ -4,6 +4,9 @@ use super::super::checks::*;
 use super::super::encode::*;
 use super::super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The `r[...]` requirement markers of each source, first source winning per id.
 pub fn requirements_from_sources(sources: &[SpecSource]) -> Result<Vec<RequirementInput>> {

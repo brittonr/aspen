@@ -1,5 +1,8 @@
 //! Resource kinds metered inside a node: turns, fuel, memory, mailboxes, assertions, and slots.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const KIND_TURNS: &str = "turns";
 pub const KIND_CPU_FUEL: &str = "cpu-fuel";
 pub const KIND_MEMORY_BYTES: &str = "memory-bytes";

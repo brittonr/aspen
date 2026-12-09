@@ -7,6 +7,9 @@ use super::super::admission::validate_request;
 use super::AdmittedWorldMigration;
 use super::WorldMergeInputSide;
 use super::identity;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const MIGRATION_PROFILE_MAX_BYTES: u16 = 256;
 const SIDES: [WorldMergeInputSide; 3] = [

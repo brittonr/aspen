@@ -1,4 +1,7 @@
 use crate::fabric::FabricNonClaim;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.fabric_execution.simulation]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -2,6 +2,9 @@
 //! and deterministic fault-scenario simulations.
 
 // Each module is mounted under a name its items do not repeat.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[path = "claim.rs"]
 mod limits;
 #[path = "simulation.rs"]

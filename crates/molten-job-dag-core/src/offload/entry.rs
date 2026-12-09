@@ -7,6 +7,9 @@ use molten_preserves_core::bounded::VecSink;
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const RECEIPT_ARITY: u64 = REMOTE_EXECUTION_ADMISSION_RECEIPT_FIELDS + 1;
 const DIAGNOSTICS_LABEL: &str = "remote execution admission diagnostics";

@@ -1,5 +1,8 @@
 //! The host ABI id, record bounds and arities, decision words, and lifecycle diagnostics.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const PLUGIN_HOST_ABI_VERSION: &str = "molten.plugin.host-abi.v1";
 
 pub(crate) const MAX_PLUGIN_CALLBACKS: usize = 16;

@@ -11,6 +11,9 @@ use crate::extension::vocab::*;
 use crate::extension::wire::*;
 use crate::extension::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const DESCRIPTORS_LABEL: &str = "plugin extension hostcall descriptors";
 

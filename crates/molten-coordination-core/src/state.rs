@@ -1,6 +1,9 @@
 //! Committed coordination state: one ordered map per primitive, the fencing-token counter, and the
 //! committed coordination time.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CoordinationState {
     pub locks: alloc::collections::BTreeMap<String, LockState>,

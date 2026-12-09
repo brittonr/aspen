@@ -5,6 +5,9 @@
 /// The registry descriptor of `raft` / `live-raft-static-v1`. Its evidence refs name the archived
 /// loopback distinct-process runs; no engine conformance receipt exists for it yet.
 // r[impl molten.fabric_consistency.production_admission_decision]
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn live_raft_engine_descriptor() -> crate::roster::denial::Result<super::types::ConsensusEngineDescriptor> {
     let mut caveats = crate::roster::tuning::default_consensus_caveats();
     caveats.extend(

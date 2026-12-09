@@ -1,6 +1,9 @@
 //! Client-sequence idempotency: replays, conflicting and stale duplicates, malformed commands, and
 //! generated logs that two runtimes commit identically.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::roster::ConsensusEngineRead;
 
 const STALE_RAFT_SEQUENCE_BEFORE_INITIAL: u64 = 0;

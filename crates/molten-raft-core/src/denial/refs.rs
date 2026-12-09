@@ -1,5 +1,8 @@
 //! Shape checks for canonical content refs (`blake3:<64 lowercase hex>`) and peer identifiers.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const BLAKE3_REF_PREFIX: &str = "blake3:";
 pub const BLAKE3_HEX_LENGTH: usize = 64;
 /// Node ids, voter ids, and port implementation profiles are at most this many bytes.

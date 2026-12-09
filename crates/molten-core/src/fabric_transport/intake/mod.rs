@@ -4,6 +4,9 @@
 //! Passing this gate is not membership, trust, or capability admission.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Observed IPv4 address or IPv6 /64, never a claimed peer identity or port.
 /// IPv4-mapped IPv6 addresses share the corresponding IPv4 bucket.

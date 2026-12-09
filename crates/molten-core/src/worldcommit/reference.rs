@@ -1,5 +1,9 @@
 use core::fmt;
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
+
 pub const WORLD_COMMIT_SCHEMA: &str = "molten.world-commit.v1";
 pub const WORLD_COMMIT_CAPTURE_RECEIPT_SCHEMA: &str = "molten.world-commit.capture-receipt.v1";
 pub const WORLD_COMMIT_CLOSURE_REPORT_SCHEMA: &str = "molten.world-commit.closure-report.v1";

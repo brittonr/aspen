@@ -4,6 +4,9 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
 use super::super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn test_ref(label: &str) -> String {
     content_ref_from_bytes(label.as_bytes())

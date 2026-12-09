@@ -1,5 +1,8 @@
 //! Validation of profiles, descriptors, contexts, samples, events and adapter profiles.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod fields;
 mod views;
 

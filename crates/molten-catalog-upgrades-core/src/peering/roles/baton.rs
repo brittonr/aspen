@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::peering::wire::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const PEER_HANDOFF_BUNDLE_SCHEMA: &str = "molten.peer-handoff-bundle.v1";
 const PEER_HANDOFF_VERIFY_SCHEMA: &str = "molten.peer-handoff-verify-receipt.v1";

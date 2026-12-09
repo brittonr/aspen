@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const MAX_RECOVERY_GROUP_MEMBERS: usize = 64;
 pub const MAX_RECOVERY_HISTORY: usize = 256;
 pub const MAX_RECOVERY_WINDOW_TICKS: u64 = 1_000_000_000;

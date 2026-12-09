@@ -1,6 +1,9 @@
 //! What reaches a replica: peer protocol messages in their envelope, and local events.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplicaMessageEnvelope {

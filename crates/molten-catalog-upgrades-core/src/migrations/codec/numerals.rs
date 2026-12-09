@@ -3,6 +3,10 @@
 
 use molten_preserves_core::model::signed::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub(crate) fn decimal(integer: &PackedInteger) -> String {
     if let Some(value) = integer.to_i128() {
         return value.to_string();

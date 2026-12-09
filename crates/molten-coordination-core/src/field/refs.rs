@@ -1,6 +1,9 @@
 //! Field checks shared by coordination values: non-empty fields, canonical content refs, and
 //! bounded reference lists.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn validate_non_empty(value: &str, label: &str) -> crate::error::Result<()> {
     if value.is_empty() {
         return Err(crate::error::CoordinationError::EmptyField {

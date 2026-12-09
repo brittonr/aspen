@@ -1,5 +1,8 @@
 //! Coordination status assertions: dataspace observations bound to a control-plane receipt.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoordinationStatusAssertion {
     pub assertion_ref: String,

@@ -1,6 +1,9 @@
 //! Reconciling a follower log with one `AppendEntries` batch.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The follower log after reconciling one `AppendEntries` batch.
 pub(super) struct MergedEntries {

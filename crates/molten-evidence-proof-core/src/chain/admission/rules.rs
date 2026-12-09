@@ -1,6 +1,9 @@
 //! Shape and transition validation of parsed chain artifacts.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::refs::*;
 
 /// A genesis link: sequence 0, no previous link, a passing genesis predicate and checks.

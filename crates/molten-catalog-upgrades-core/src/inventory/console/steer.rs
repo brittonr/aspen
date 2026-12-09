@@ -6,6 +6,9 @@ use crate::failure::*;
 use crate::inventory::console::argv::*;
 use crate::inventory::console::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The `(argument, label prefix)` text filters of `search_retention_gc`.
 const RETENTION_ARGS: [(&str, &str); 7] = [

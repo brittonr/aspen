@@ -2,6 +2,9 @@
 //! `molten` root crate at commit `493563368`, before the extraction
 //! (`src/parity_capture/secrets.rs` in the pre-extraction checkout).
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod decisions;
 mod denials;
 mod kinds;

@@ -2,10 +2,16 @@ use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
-#[allow(
-    tigerstyle::unbounded_collection_growth,
-    reason = "request validation bounds every ordered map and set by MAX_WORLD_OPERATOR_OPERATIONS; BTreeMap has no reservation API"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::unbounded_collection_growth,
+        reason = "request validation bounds every ordered map and set by MAX_WORLD_OPERATOR_OPERATIONS; BTreeMap has no reservation API"
+    )
 )]
 pub(super) fn order_operations(
     request: &WorldWorkflowRequest,

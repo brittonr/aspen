@@ -1,9 +1,12 @@
 //! Application-owned failure vocabulary for external fabric capabilities.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    reason = "the port vocabulary keeps explicit domain-qualified infrastructure failure names"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        reason = "the port vocabulary keeps explicit domain-qualified infrastructure failure names"
+    )
 )]
 
 use crate::error::Failure;

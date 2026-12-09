@@ -14,6 +14,9 @@
 // Command, proposal, commit and read transitions live under `flow/`; value encoders, decoders and
 // receipts under `value/`. Each module is mounted under a name its items do not repeat; the
 // public items are re-exported below.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[path = "consensus/mod.rs"]
 mod agreement;
 #[path = "engine/mod.rs"]

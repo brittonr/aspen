@@ -1,9 +1,9 @@
 
 pub use molten_core::fabric::*;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "fabric application modules share one typed external capability error vocabulary"
-)]
+))]
 pub use port::*;
 
 pub const FABRIC_BOUNDARY_SCHEMA: &str = "molten.fabric.boundary.v1";

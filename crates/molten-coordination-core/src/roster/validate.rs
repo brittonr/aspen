@@ -1,6 +1,9 @@
 //! Field, vocabulary and bound checks shared by every registry value and consensus input.
 
 /// Every control-registry operation, which is also the command schema that admits it.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const CONTROL_REGISTRY_OPERATIONS: &[&str] = &[
     "install-protocol",
     "set-artifact-name",

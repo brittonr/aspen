@@ -9,6 +9,9 @@ use molten_preserves_core::model::*;
 use molten_preserves_core::schema::*;
 
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The adapters a node runtime starts, in their canonical order.
 pub const REQUIRED_RUNTIME_ADAPTERS: &[&str] = &[

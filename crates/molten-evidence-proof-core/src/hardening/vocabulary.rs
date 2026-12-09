@@ -1,6 +1,9 @@
 //! The reviewed hardening vocabularies and the shared field validators.
 
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub const DECISION_PASS: &str = "pass";
 pub const DECISION_DENY: &str = "deny";

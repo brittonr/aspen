@@ -1,5 +1,8 @@
 //! Field readers for canonical job records.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type PackedValue = molten_preserves_core::model::PackedValue;
 use super::guards::*;
 use crate::denial::*;

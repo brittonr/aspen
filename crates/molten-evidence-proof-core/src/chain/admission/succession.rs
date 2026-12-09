@@ -2,6 +2,9 @@
 //! head freshness and descent from the prior checkpoint head.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Binds a checkpoint input to the index: prior checkpoint, anchor and head links, and freshness.
 pub fn validate_checkpoint_against_index(index: &ChainIndex, input: &ChainCheckpointInput) -> Result<()> {

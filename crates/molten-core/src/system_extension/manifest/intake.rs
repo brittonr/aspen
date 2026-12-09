@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 const REQUIRED_LIFECYCLE_CALLBACK_COUNT: usize = 4;
 
 pub const REQUIRED_LIFECYCLE_CALLBACKS: [super::CallbackKind; REQUIRED_LIFECYCLE_CALLBACK_COUNT] = [

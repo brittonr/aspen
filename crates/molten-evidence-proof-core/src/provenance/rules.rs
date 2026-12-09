@@ -2,6 +2,9 @@
 
 use super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
 pub(super) fn validate_ref(value: &str, context: &str) -> Result<()> {

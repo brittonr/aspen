@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 
 use crate::extension::vocab::*;
 use crate::extension::wire::emit::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `preserves_schema::PRESERVES_SCHEMA_SPEC_VERSION` of the schema crate the shell pins.
 const SCHEMA_SPEC_VERSION: &str = "0.4.2";

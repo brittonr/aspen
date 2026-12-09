@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::wire::*;
 
 // r[impl molten.authority.no_std_capability_authority_kernel]

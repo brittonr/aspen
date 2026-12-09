@@ -5,6 +5,9 @@
 //! Spec and JUnit scanning stays in the `molten` CLI shell; this kernel derives coverage and
 //! decisions from the parsed inputs and emits canonical receipts and diagnostics.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod checks;
 mod composition;
 mod encode;

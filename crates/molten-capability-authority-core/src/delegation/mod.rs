@@ -1,6 +1,9 @@
 //! Authority identity, contexts, grant currentness, admission, gatekeeper live refs, and
 //! revocation cleanup.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod admission;
 mod inputs;
 pub mod nominal;

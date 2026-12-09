@@ -1,6 +1,9 @@
 //! The sans-I/O protocol core: a protocol state, one incoming event, and explicit authority,
 //! policy, replay, and resource facts decide the next transition without performing effects.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod decide;
 pub mod effects;
 pub mod model;

@@ -7,6 +7,9 @@ use molten_preserves_core::model::*;
 use super::read::*;
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const EFFECT_PROFILE_REPLAY_BINDING_SCHEMA: &str = "molten.effects.profile-replay-binding.v1";
 const EFFECT_PROFILE_REPLAY_BINDING_FIELD_COUNT: u64 = 11;

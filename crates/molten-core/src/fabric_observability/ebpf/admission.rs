@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub const EBPF_WINDOW_SCHEMA: &str = "onixos.bpf-observation.window.v1";
 

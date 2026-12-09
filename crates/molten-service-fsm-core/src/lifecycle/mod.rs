@@ -6,6 +6,9 @@
 //! Every record is built on canonical packed Preserves, so its bytes and `blake3:` identity are
 //! the ones the `molten` shell produced before the extraction. Text rendering stays in the shell.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod governance;
 mod graph;
 mod outcomes;

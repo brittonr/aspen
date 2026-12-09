@@ -2,6 +2,10 @@
 
 use molten_preserves_core::bounded::PushLimited;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 /// The status assertion binding `fact` to `state_ref` and the control-plane receipt it was observed
 /// under.
 pub(crate) fn status_assertion_for(

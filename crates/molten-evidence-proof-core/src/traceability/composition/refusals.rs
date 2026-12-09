@@ -5,6 +5,9 @@ use super::super::checks::*;
 use super::super::encode::*;
 use super::proofs::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const DENY_DIAGNOSTICS: &str = "deny path diagnostics";
 

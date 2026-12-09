@@ -1,15 +1,15 @@
 // r[impl molten.modularity.fabric_boundary.adapters]
 
 use super::*;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "transport mechanisms implement the application-owned typed port contract"
-)]
+))]
 use crate::fabric::FabricPortError;
-#[allow(
+#[cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     reason = "transport mechanisms implement the application-owned typed port contract"
-)]
+))]
 use crate::fabric::FabricPortResult;
 
 const LIVE_LOOPBACK_TIMEOUT_SECONDS: u64 = 10;

@@ -5,6 +5,9 @@ use molten_retention_core::holds::verdict::*;
 use molten_retention_core::vocab::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The reference index the root retention store held for the fixture secret.
 const INDEX_REF: &str = "blake3:cb34951c3814544ae87df7e3b76013b16db7e4355b73aa0c624f98bd4d3ed431";

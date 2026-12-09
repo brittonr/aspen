@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn request(state: &State, mutation: Mutation, name: &str) -> MutationRequest {
     MutationRequest {

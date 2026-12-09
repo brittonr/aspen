@@ -1,6 +1,9 @@
 //! GC execution gates: the check a subsystem runs against a stored apply, its receipt, and its
 //! tombstone immediately before mutating the object.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub mod probe;
 
 use molten_preserves_core::model::*;

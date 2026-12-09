@@ -6,6 +6,9 @@ use molten_preserves_core::schema::*;
 
 use crate::inventory::fields::*;
 use crate::inventory::tagging::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Where one arity of a rollup or index keeps its variable fields.
 struct Layout {

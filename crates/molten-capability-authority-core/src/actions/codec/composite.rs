@@ -8,6 +8,9 @@ use molten_preserves_core::schema::*;
 use super::read::*;
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const EMPTY_COMPOUND: &str = "compound handler profile must expose at least one child handle";
 

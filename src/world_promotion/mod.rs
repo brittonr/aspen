@@ -1,10 +1,16 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "world promotion shell adapters keep transaction and dispatch effects explicit"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "world promotion shell adapters keep transaction and dispatch effects explicit"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world promotion protocol names remain explicit at the product boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "world promotion protocol names remain explicit at the product boundary"
+    )
 )]
 
 mod current;

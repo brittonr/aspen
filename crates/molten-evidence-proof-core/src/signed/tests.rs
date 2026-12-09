@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn receipt_value() -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("gate-receipt-placeholder", vec![molten_preserves_core::build::string("ok")])

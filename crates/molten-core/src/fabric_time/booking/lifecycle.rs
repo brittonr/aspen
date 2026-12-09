@@ -1,5 +1,8 @@
 //! Bounded batch admission, expiry-aware release, and operator status.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatchRequest {
     pub items: Vec<super::ReservationRequest>,

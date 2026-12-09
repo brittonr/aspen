@@ -1,6 +1,9 @@
 //! Watch event ordering, cursor freshness, and selector authority.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Validate an ordered sequence of watch events, returning their event body refs.
 pub fn validate_watch_events(events: &[WatchEvent]) -> Result<Vec<String>> {

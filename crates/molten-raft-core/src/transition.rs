@@ -4,6 +4,9 @@
 //! its effect bound. Identical inputs and identity port always yield identical next states and
 //! effect plans; a refused step plans nothing.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod client;
 mod diskloss;
 mod election;

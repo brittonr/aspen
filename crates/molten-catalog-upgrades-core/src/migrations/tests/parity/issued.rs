@@ -8,6 +8,9 @@ use molten_preserves_core::build::*;
 
 use crate::migrations::tests::fixtures::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A pass binds no snapshot.
 const NO_SNAPSHOT: &str = "";

@@ -1,4 +1,7 @@
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn operation(value: &[u8]) -> kamacite_core::Identity {
     kamacite_core::compute_identity(kamacite_core::IdentityDomain::EffectOperation, value)

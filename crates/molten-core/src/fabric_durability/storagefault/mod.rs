@@ -9,6 +9,9 @@
 //! quarantine. No storage error value reaches this core.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[cfg(test)]
 mod tests;

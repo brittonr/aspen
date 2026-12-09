@@ -1,5 +1,8 @@
 //! Values, atoms, and rules of the pilot, with naive nested-loop rule evaluation.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Value {
     Occurrence(usize),

@@ -1,12 +1,18 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "validation uses ordered sets to bound and stabilize diagnostics"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "validation uses ordered sets to bound and stabilize diagnostics"
+    )
 )]
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const BLAKE3_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_LENGTH: usize = 64;

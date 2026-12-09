@@ -1,6 +1,9 @@
 //! Runtime-sensitive, unavailable, undeclared and schema-mismatched merge inputs fail closed.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[test]
 fn runtime_sensitive_ambiguous_duplicate_and_bounded_inputs_fail_closed() {

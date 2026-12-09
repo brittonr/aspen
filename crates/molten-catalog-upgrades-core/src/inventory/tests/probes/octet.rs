@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 
 use crate::inventory::tests::fixtures::*;
 use crate::inventory::tests::probes::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn baseline() -> PackedValue {
     record("octet-warning-baseline-v1", vec![

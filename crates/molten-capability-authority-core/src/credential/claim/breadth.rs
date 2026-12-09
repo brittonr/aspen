@@ -1,6 +1,9 @@
 //! Selector breadth and the checks a selector record carries.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub fn is_broad_selector(selector: &SubjectSelector) -> bool {
     BROAD_SELECTOR_KINDS.contains(&selector.selector_kind.as_str())

@@ -1,6 +1,9 @@
 //! Summary normalization: one field per path, declared variances only for compared fields.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct NormalizedInput {

@@ -1,6 +1,9 @@
 //! Structural scans that keep mobile code, ambient authority, and inline payloads out of job
 //! records.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type PackedValue = molten_preserves_core::model::PackedValue;
 use crate::denial::*;
 

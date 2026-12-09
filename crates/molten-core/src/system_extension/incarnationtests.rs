@@ -8,6 +8,9 @@
 // r[verify molten.system_extension.incarnation_fencing]
 // r[verify molten.system_extension.durable_readmission]
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod replays;
 

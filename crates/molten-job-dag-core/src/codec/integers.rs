@@ -1,5 +1,8 @@
 //! Unsigned integer fields, refused with the shell's `u64` text.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type PackedValue = molten_preserves_core::model::PackedValue;
 use crate::denial::*;
 

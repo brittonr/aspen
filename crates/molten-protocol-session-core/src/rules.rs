@@ -2,6 +2,9 @@
 //!
 //! Each rule refuses with the exact diagnostic the shell reported before the kernel existed.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type ProtocolError = crate::denial::ProtocolError;
 type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;
 

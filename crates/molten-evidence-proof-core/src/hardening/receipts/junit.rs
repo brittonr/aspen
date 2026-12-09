@@ -3,6 +3,9 @@
 use crate::error::*;
 use crate::hardening::model::*;
 use crate::hardening::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const MINIMUM_CI_TOTAL_FOR_PASS: u64 = 1;
 

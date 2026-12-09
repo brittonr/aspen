@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const MAX_WITNESSES: usize = 16;
 pub const MAX_WITNESS_LABEL_BYTES: usize = 128;
 pub const MAX_WITNESS_CONTRACT_BYTES: usize = 512;

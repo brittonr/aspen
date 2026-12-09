@@ -1,6 +1,9 @@
 //! The inputs the `*_value` builders validate and encode.
 
 /// A service declaration: its target, dependencies, provided assertions and boundaries.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceManifestInput {
     pub service_id: String,

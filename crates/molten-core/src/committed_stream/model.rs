@@ -12,6 +12,9 @@
 //! committed change.
 
 /// The identity of the service whose committed transitions the stream records.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub type StreamServiceId = String;
 
 /// The stable identity of a committed change event.

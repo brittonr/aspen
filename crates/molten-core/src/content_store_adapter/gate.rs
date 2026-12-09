@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.content_store_adapter.port_contract]
 // r[impl molten.content_store_adapter.streaming_bounds]

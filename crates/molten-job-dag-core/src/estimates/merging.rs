@@ -4,6 +4,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn fusion_edge_sort_key<'a>(
     positions: &alloc::collections::BTreeMap<&str, usize>,

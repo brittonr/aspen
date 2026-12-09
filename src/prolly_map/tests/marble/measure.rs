@@ -5,9 +5,12 @@
 //  prolly_map::tests::marble::measure -- --ignored --nocapture`
 // Timings are diagnostic observations of one host, never correctness.
 
-#![allow(
-    tigerstyle::ambient_clock,
-    reason = "the measurement harness records wall-clock latency of one diagnostic run; no decision reads the clock"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::ambient_clock,
+        reason = "the measurement harness records wall-clock latency of one diagnostic run; no decision reads the clock"
+    )
 )]
 
 use molten_core::prolly_map::*;

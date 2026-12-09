@@ -2,6 +2,9 @@
 //!
 //! Text rendering of the subject and body (the serde DTO) stays in the `molten` shell.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod checked;
 
 pub use checked::ActorId;

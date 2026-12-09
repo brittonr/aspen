@@ -5,6 +5,9 @@ use super::WorldHeadConflictMember;
 use super::WorldHeadConflictSet;
 use super::WorldHeadIssue;
 use super::WorldHeadTransitionPlan;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const WORLD_HEAD_CONFLICT_IDENTITY_DOMAIN: &str = "molten.world-head-conflict.identity.v1";
 

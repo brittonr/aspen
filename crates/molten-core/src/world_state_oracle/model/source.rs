@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const ORACLE_SOURCE_SCHEMA: &str = "molten.semantic-state-oracle-source.v1";
 pub const DOLTLITE_REPOSITORY: &str = "https://github.com/dolthub/doltlite";
 pub const DOLTLITE_REVISION: &str = "10170ed82c1b12414db8d1b29d2fe9ea2a72fd88";

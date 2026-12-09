@@ -1,6 +1,9 @@
 //! Binding a checkpoint to the passing verify receipt and range predicate that cover its range.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const NOT_A_VERIFY_RECEIPT: &str = "expected chain verify receipt for checkpoint";
 

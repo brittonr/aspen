@@ -1,6 +1,9 @@
 //! The committed registry state: entries keyed by namespace and name, and the client sessions
 //! whose sequences make proposals idempotent, both in canonical order.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct ClientSequenceKey {
     client_session: String,

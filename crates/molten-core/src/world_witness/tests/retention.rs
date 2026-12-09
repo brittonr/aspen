@@ -1,4 +1,7 @@
 // r[verify molten.world_witness.currentness]
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[test]
 fn admitted_quorum_can_grow_but_retained_witness_strength_cannot_shrink() {
     let mut input = super::support::input();

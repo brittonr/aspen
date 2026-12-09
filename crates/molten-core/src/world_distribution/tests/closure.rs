@@ -5,6 +5,9 @@ use crate::content_replication::Peer;
 use crate::content_replication::Replica;
 use crate::dag_sync::DagSyncProgress;
 use crate::dag_sync::DagSyncStrategy;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const SOURCE_CAPACITY: u64 = MAX_WORLD_DISTRIBUTION_BYTES;
 

@@ -1,6 +1,9 @@
 //! Retention vocabulary: classes, pin sources, actions, admission kinds, decisions, and the
 //! bounds every retention artifact obeys.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const CLASS_EPHEMERAL_CACHE: &str = "ephemeral-cache";
 pub const CLASS_DEBUG_TRACE: &str = "debug-trace";
 pub const CLASS_REPLAY_SNAPSHOT: &str = "replay-snapshot";

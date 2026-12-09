@@ -4,6 +4,9 @@ use alloc::collections::*;
 
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const EXECUTOR_KINDS: &[&str] = &["native", "steel", "wasm", "adapter", "remote-proxy", "job", "protocol"];
 const HANDLER_PROFILES: &[&str] = &[

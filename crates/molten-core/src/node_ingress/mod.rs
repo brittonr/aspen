@@ -3,6 +3,9 @@
 //! Every observation belongs to one exact delivery operation and control request.
 //! Decisions neither reconstruct historical receipts nor authorize dispatch.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod model;
 mod transition;
 mod validation;

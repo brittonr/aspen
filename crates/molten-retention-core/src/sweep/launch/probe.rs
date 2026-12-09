@@ -1,6 +1,9 @@
 //! The apply, receipt, and tombstone checks behind an execution gate.
 
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vocab::*;
 
 const EXECUTION_DIAGNOSTICS: &str = "retention GC execution diagnostics";

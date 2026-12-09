@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::excessive_file_length,
-    reason = "the one-shot callback transaction keeps intent, materialization, execution, publication, observation, and reconciliation ordering visible"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::excessive_file_length,
+        reason = "the one-shot callback transaction keeps intent, materialization, execution, publication, observation, and reconciliation ordering visible"
+    )
 )]
 
 use super::super::*;

@@ -4,6 +4,9 @@ use molten_preserves_core::model::*;
 
 use crate::delegation::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::wire::*;
 
 /// The fields of `<{label} ...>` with exactly `arity` fields, denied with the fixed `denial`.

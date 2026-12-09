@@ -2,6 +2,9 @@
 //! receipt determinism and validation, supervision, probes and restarts, the service-state
 //! projection, service demand admission, and the shell parity refs.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod backoff;
 mod dataspace;
 mod machine;

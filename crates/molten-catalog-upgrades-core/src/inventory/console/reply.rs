@@ -10,6 +10,9 @@ use crate::inventory::console::*;
 use crate::inventory::fields::*;
 use crate::inventory::records::frames::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const ANSWERED_CHECKS: [(&str, &str); 6] = [
     ("read-only-tool", "pass"),

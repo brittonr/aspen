@@ -9,6 +9,9 @@ use super::super::WorldMergeIssue;
 use super::super::WorldMergeRequest;
 use super::super::WorldMergeValue;
 use super::AdmittedWorldMigration;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(in crate::world_merge) fn bytes_ref(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())

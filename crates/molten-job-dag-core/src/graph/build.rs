@@ -3,6 +3,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub fn job_node_value(input: NodeValueInput<'_>, order: &impl AmbientTokenOrder) -> Result<PackedValue> {
     validate_node_id(input.id)?;

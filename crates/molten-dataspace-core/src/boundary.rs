@@ -1,6 +1,9 @@
 //! Structured errors raised at runtime adapter boundaries (Iroh, Wasmtime, Steel, Basalt).
 
 /// The class of a runtime boundary failure.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuntimeErrorCategory {
     InvalidInput,

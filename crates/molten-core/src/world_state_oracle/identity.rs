@@ -1,6 +1,9 @@
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const OBSERVATION_IDENTITY_DOMAIN: &str = "onixresearch.molten.semantic-state-oracle-observation.v1";
 const COMPARISON_IDENTITY_DOMAIN: &str = "onixresearch.molten.semantic-state-oracle-comparison.v1";

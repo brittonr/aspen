@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod comparison;
 mod receipt;
 
@@ -45,10 +48,13 @@ pub fn classify_transactional_recovery(decision: PersistenceDecision) -> Recover
 }
 
 // r[impl molten.world_faults.receipt]
-#[allow(
-    tigerstyle::function_length,
-    tigerstyle::unbounded_collection_growth,
-    reason = "validated profile limits bound every map, set, result, schedule, and unsupported row in this assembly"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::function_length,
+        tigerstyle::unbounded_collection_growth,
+        reason = "validated profile limits bound every map, set, result, schedule, and unsupported row in this assembly"
+    )
 )]
 pub fn build_world_fault_conformance_receipt(
     inventory: &WorldMutationInventory,

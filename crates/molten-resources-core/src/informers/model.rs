@@ -1,6 +1,9 @@
 //! Watch event, selector, and informer snapshot DTOs.
 
 /// Kind of resource watch event.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum WatchEventKind {
     Added,

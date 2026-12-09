@@ -1,5 +1,9 @@
 //! Request payload readers: tokens, items, participants, endpoints, candidacies, and lease lengths.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub(crate) fn payload_token(request: &crate::request::CoordinationRequest) -> crate::error::Result<u64> {
     let payload = request
         .payload

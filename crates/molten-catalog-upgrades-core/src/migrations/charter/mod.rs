@@ -1,6 +1,9 @@
 //! Upgrade plans: inputs, the canonical `<upgrade-plan-v1 ...>` value, its parser, admission, the
 //! strict Octet source-gate binding, and name-move planning.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod admission;
 mod decode;
 mod encode;

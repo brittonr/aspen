@@ -1,6 +1,9 @@
 //! Log order, duplicate-request windows, and role identity.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// One `AppendEntries` batch as the follower log it merges into sees it.
 pub(in crate::transition) struct IncomingBatch<'a> {

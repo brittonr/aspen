@@ -3,6 +3,9 @@
 //! The effect traits the adapters implement, and the async executor that drives them, stay in
 //! the `molten` shell: their results carry the shell's classified I/O failures.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplicaRuntimePortIdentity {
     pub service_id: String,

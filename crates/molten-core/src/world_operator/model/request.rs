@@ -2,6 +2,9 @@ use super::super::MAX_WORLD_OPERATOR_CANONICAL_BYTES;
 use super::super::MAX_WORLD_OPERATOR_DEPENDENCIES;
 use super::super::MAX_WORLD_OPERATOR_OPERATIONS;
 use super::super::MAX_WORLD_OPERATOR_RECEIPT_LINKS;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 use crate::world_head::WorldBranchId;
 use crate::world_head::WorldHeadPolicyRef;

@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const REQUIRED_SCOPE: [&str; 8] = [
     "flake-input:full-pinned-source-checkout",

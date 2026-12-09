@@ -3,6 +3,9 @@
 
 // r[impl molten.consensus.engine_switchover_fencing]
 // r[impl molten.coordination.no_std_coordination_and_registry_kernel]
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn consensus_engine_epoch_gate(
     input: &super::types::ConsensusEngineEpochGateInput,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineEpochGateReceipt> {

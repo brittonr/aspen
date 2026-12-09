@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The version byte of the catalog encoding.
 pub const CATALOG_VERSION: u8 = 1;

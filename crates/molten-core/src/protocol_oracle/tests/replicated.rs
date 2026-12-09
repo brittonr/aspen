@@ -1,5 +1,8 @@
 use super::*;
 use crate::fabric_simulation::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn log_state(entries: &[u64], next_offset: u64, retained_from: u64, replicated: Option<u64>) -> ReferenceServiceState {
     ReferenceServiceState::ReplicatedLog(ReplicatedLogState {

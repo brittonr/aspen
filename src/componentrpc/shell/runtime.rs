@@ -49,9 +49,12 @@ pub fn engine() -> super::Result<wasmtime_rpc::Engine> {
     wasmtime_rpc::Engine::new(&config).map_err(super::failure)
 }
 fn store<T: Send>(engine: &wasmtime_rpc::Engine, transport: T) -> super::Result<wasmtime_rpc::Store<Context<T>>> {
-    #[allow(
-        tigerstyle::explicit_defaults,
-        reason = "wrpc_runtime_wasmtime::SharedResourceTable has a private field; Default is its only constructor"
+    #[cfg_attr(
+        molten_nightly,
+        allow(
+            tigerstyle::explicit_defaults,
+            reason = "wrpc_runtime_wasmtime::SharedResourceTable has a private field; Default is its only constructor"
+        )
     )]
     let shared = wrpc_runtime_wasmtime::SharedResourceTable::default();
     let context = Context {

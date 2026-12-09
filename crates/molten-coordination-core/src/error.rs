@@ -6,6 +6,10 @@
 
 use molten_preserves_core::fault::Classified;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub type Result<T, E = CoordinationError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

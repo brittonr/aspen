@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[test]
 fn service_dependencies_predicate_enforces_readiness_restart_and_shutdown_order() {

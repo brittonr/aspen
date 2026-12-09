@@ -1,5 +1,8 @@
 //! Field checks shared by every resource kernel module.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::refusal::*;
 
 /// Require `reference` to be a canonical `blake3:` content ref, naming `field` on refusal.

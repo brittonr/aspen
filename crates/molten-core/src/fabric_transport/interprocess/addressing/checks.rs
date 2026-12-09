@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn validate_endpoint_identity(value: &str, issues: &mut impl VecSink<CrossProcessTransportIssue>) {
     let Some(identity) = value.strip_prefix(IROH_ENDPOINT_PREFIX) else {

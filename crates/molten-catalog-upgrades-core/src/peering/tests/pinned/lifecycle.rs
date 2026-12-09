@@ -3,6 +3,9 @@
 
 use crate::peering::tests::*;
 use crate::peering::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const BOOTSTRAP: &str = "blake3:43b286c75abfd3ee0aad7e7aeb85a5caa03c78e7340ce6cdf4325e046fd49f4a";
 const AUTHORITY: &str = "blake3:2ace05368f878531a55a3ed468a3c609b5fcd68a91197df5bc02e914e2656e09";

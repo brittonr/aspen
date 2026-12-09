@@ -1,8 +1,11 @@
 //! Application-owned time and entropy capability contracts.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "time ports name explicit domain observations and typed port results"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "time ports name explicit domain observations and typed port results"
+    )
 )]
 
 use super::TimeDomain;

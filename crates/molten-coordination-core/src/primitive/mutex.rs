@@ -3,6 +3,9 @@
 // r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
 /// Claims the lock with a lease bounded on the coordination clock. The lock entry is inserted at
 /// commit, carrying the fencing token bound to the commit receipt.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(super) fn prepare_lock_acquire(
     committed: super::Committed<'_>,
     request: &crate::request::CoordinationRequest,

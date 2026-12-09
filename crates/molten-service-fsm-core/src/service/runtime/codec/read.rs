@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 
 use super::super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The bound on every suite and report collection.
 pub(crate) const MAX_RUNTIME_ITEMS: usize = 4096;

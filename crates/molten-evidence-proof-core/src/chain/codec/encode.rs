@@ -1,6 +1,9 @@
 //! Canonical chain link, anchor, checkpoint, receipt and fork-evidence values.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub fn chain_link_value(input: &ChainLinkInput) -> molten_preserves_core::model::PackedValue {
     let context_refs = input

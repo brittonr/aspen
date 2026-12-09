@@ -2,6 +2,9 @@
 //! clock sample, producing the after-state, an optional fencing-token claim, and the status fact it
 //! reflects.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(crate) mod body;
 mod counters;
 mod membership;

@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 use super::attestation::*;
 use super::sets::*;
 use crate::dataspace::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const SERVICE_DEPENDENCIES_PREDICATE: &str = "molten.trellis-runtime.service-dependencies.v1";
 const SERVICE_CHECKS: &[&str] = &[

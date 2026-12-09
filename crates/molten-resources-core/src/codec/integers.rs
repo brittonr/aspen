@@ -1,5 +1,8 @@
 //! Decimal text of an arbitrary-width integer, for out-of-range refusals.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type PackedInteger = molten_preserves_core::model::signed::PackedInteger;
 
 const DECIMAL_RADIX: u16 = 10;

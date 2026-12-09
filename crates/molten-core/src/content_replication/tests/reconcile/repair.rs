@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const SOURCE_PEER: &str = "peer-a";
 const TARGET_PEER: &str = "peer-b";

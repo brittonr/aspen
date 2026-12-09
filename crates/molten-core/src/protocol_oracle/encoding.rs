@@ -8,6 +8,9 @@
 // rule beyond construction order applies; callers sort where order matters.
 
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// One canonical value.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

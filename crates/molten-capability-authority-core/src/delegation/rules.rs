@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const IDENTITY_TYPES: &[&str] = &[
     "principal",

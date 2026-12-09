@@ -4,6 +4,9 @@
 //! A denied event keeps the prior state and requests no shell intent; a passed event moves to the
 //! next state and names the shell intents (lock, heartbeat, ingress, drain) the shell performs.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod receipt;
 mod rules;
 mod shape;

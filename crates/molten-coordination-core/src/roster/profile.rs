@@ -1,6 +1,9 @@
 //! Consensus algorithm profiles: the built-in raft and leaderless-experimental profiles, the
 //! cluster configuration that selects one, and the checks every profile must pass.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsensusAlgorithmProfileInput {
     pub algorithm_profile: String,

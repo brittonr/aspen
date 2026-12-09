@@ -1,12 +1,18 @@
 //! World replay shell, canonical records, adapters, and explicit effect ports.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the replay shell composes explicit application-owned ports"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the replay shell composes explicit application-owned ports"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world replay protocol names remain explicit at the product boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "world replay protocol names remain explicit at the product boundary"
+    )
 )]
 
 mod adapters;

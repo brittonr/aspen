@@ -4,6 +4,9 @@
 use molten_preserves_core::bounded::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn validate_checked(profile: &Checked) -> Result<()> {
     validate_ref(&profile.profile_ref, "checked node profile ref")?;

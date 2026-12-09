@@ -3,6 +3,9 @@
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Whether a plan task has a passing, matching completion receipt.
 pub trait TaskCompletion {

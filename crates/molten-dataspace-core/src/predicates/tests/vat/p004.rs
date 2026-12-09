@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[test]
 fn actormap_transaction_predicate_commits_rolls_back_and_invalidates_removed_objects() {

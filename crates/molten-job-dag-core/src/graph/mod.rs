@@ -4,6 +4,9 @@
 //! canonical record itself), `PackedValue` by default. The `molten` shell instantiates them with
 //! its own value type and converts with `map_values`.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod build;
 mod decode;
 mod variants;

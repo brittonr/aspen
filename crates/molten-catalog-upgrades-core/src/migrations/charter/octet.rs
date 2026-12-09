@@ -6,6 +6,9 @@ use molten_preserves_core::build::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// One gate receipt's validation: its canonical validation ref and whether it passed.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -5,6 +5,9 @@ use super::super::encode::*;
 use super::super::model::*;
 use super::fields::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The canonical receipt of one verification run; its decision and run diagnostics are derived
 /// from the run's own facts.

@@ -1,6 +1,9 @@
 //! The coordination runtime: committed state, its in-process control registry, applied operations,
 //! and the clock port that samples coordination time.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::time::CoordinationClockPort;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

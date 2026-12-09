@@ -1,5 +1,8 @@
 //! Suite and report records: building, parsing and replaying them.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(crate) mod read;
 pub(crate) mod values;
 

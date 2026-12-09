@@ -1,6 +1,9 @@
 //! Environment-scoped production policies, parsed from canonical values. A committed policy alone
 //! admits, for its environment and its startup source binding; the crate only parses it.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 const POLICY_LABEL: &str = "consensus-engine-production-policy-v2";
 const EVIDENCE_CLASS_LABEL: &str = "evidence-class";
 const EVIDENCE_CLASS_ARITY: u64 = 2;

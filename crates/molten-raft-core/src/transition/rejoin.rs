@@ -1,3 +1,6 @@
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod pages;
 mod repair;
 

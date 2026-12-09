@@ -2,6 +2,10 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 mod ledger;
 
 /// The renderers [`summary`] tries, in the order the shell tried its parsers.

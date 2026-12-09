@@ -1,6 +1,9 @@
 //! Predicate receipts and fork evidence a chain operation stores beside the links it judges.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The facts of a verified segment its predicate receipts judge.
 pub(crate) struct SegmentPredicates<'a> {

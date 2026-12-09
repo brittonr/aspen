@@ -3,6 +3,9 @@ use alloc::collections::BTreeSet;
 
 use super::super::*;
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The admitted observation boundary of one replay.
 #[derive(Debug, Clone, PartialEq, Eq)]

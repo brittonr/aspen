@@ -5,6 +5,9 @@ use molten_preserves_core::bounded::*;
 use super::*;
 use crate::failure::*;
 use crate::peering::wire::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The parts of a transition input the guards read.
 #[derive(Clone, Copy)]

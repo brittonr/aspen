@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// One admitted peer's observed availability of the required item.
 #[derive(Debug, Clone, PartialEq, Eq)]

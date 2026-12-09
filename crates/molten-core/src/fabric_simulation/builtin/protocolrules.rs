@@ -6,6 +6,9 @@
 // from the normal admission errors of `ReferenceServiceIssue`.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::protocol_oracle::ProtocolSemantics;
 
 const TRANSACTION_VERSION_MONOTONIC: &str = "transaction-version-monotonic";

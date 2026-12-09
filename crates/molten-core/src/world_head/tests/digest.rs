@@ -1,6 +1,9 @@
 use super::super::choregraph::digest_from_reference;
 use super::super::*;
 use super::support::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 #[test]

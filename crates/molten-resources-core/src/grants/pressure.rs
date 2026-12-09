@@ -2,6 +2,9 @@
 //! scheduling, and job-stage placement. Nothing is dropped silently; every refusal is receipted.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Enqueue `message_ref` unless the mailbox already holds `max_slots` messages; an overflow is
 /// reported, never dropped.

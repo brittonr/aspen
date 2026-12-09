@@ -1,6 +1,9 @@
 //! The backward walk of a chain segment from its head to the anchor or genesis.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The chain being verified and the requested segment endpoints.
 #[derive(Clone, Copy)]

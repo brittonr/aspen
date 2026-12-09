@@ -1,6 +1,9 @@
 //! Optional unreliable datagrams and their explicit terminal outcomes.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn send_datagram(
     step: Step<'_>,

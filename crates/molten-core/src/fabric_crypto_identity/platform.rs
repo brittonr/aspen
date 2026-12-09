@@ -1,5 +1,8 @@
 //! Public TPM policy data only; no device, process, key bytes or TPM library.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tpm2IdentityFailure {
     InvalidPolicy,

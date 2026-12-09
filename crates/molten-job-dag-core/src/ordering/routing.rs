@@ -1,6 +1,9 @@
 //! Output routing between stages: inputs gathered along edges, sink nodes, and dependency ids.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The node with id `node_id`.
 pub fn find_job_node<'a, V>(nodes: &'a [JobNode<V>], node_id: &str) -> Result<&'a JobNode<V>> {

@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 struct ActionProgress<'a> {
     verified_targets: alloc::collections::BTreeMap<&'a str, alloc::collections::BTreeSet<&'a str>>,

@@ -1,6 +1,9 @@
 //! What a step plans: typed effects for the shell to execute, in order, and the next state.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProposalDisposition {

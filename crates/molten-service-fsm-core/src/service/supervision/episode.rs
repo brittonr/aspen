@@ -10,6 +10,9 @@ use super::recovery::*;
 use super::review::*;
 use super::types::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::service_records::*;
 
 /// Parses a suite value and runs it.

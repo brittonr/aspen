@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// A half-open range `[start, end)` of marble object identifiers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

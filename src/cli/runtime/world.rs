@@ -1,10 +1,16 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the world CLI converts explicit request documents into the pure workflow core"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the world CLI converts explicit request documents into the pure workflow core"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world operator protocol names remain explicit at the product boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "world operator protocol names remain explicit at the product boundary"
+    )
 )]
 
 use std::path::PathBuf;

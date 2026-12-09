@@ -4,6 +4,9 @@
 use molten_preserves_core::build::*;
 
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `blake3_<hex>.preserves` for a canonical ref.
 pub fn filename_for_ref(value_ref: &str) -> Result<String> {

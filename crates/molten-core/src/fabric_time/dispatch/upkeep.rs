@@ -1,5 +1,8 @@
 //! Generation cleanup and bounded terminal-history reclamation.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub fn cleanup_scheduler_generation(
     state: &super::SchedulerState,
     generation: u64,

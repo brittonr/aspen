@@ -1,6 +1,9 @@
 //! Parsed chain artifacts other than links, and the borrowed inputs of their canonical values.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChainPredicateReceipt {

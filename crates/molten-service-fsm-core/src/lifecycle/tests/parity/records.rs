@@ -3,6 +3,9 @@
 
 use super::transitions::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn push_cleanup(refs: &mut Refs, name: &str, input: &ScopeCleanupInput<'_>) {
     let receipt = scope_cleanup_receipt(input).expect("cleanup receipt");

@@ -1,4 +1,7 @@
 /// The admitted event presented to a facade turn.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FacadeEvent {
     pub kind: String,

@@ -7,6 +7,9 @@
 //! The crate mounts this directory as the internal `loom` module and republishes it as
 //! `molten_core::fabric`.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod charter;
 mod exemplar;
 mod granularity;

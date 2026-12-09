@@ -1,6 +1,9 @@
 //! Resource-local count and limit refusals. Collection bounds rendered `exceeds maximum` use the
 //! shared `BoundError` instead.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CountError {
     /// `{label} count {count} exceeds bound {maximum}`: the grant and backpressure bounds.

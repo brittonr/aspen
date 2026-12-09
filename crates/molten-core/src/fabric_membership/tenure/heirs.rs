@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// Validate a successor against the exact committed predecessor for one ownership slot.
 /// The reference is supplied by the canonical shell; this function performs no hashing or I/O.

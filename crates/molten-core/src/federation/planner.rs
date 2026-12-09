@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.federated_pull_runtime.receiver_pull]
 // r[impl molten.federated_pull_runtime.bounds_freshness]

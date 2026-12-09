@@ -1,6 +1,9 @@
 //! Field readers for signed receipts and keys, with the signed-receipt diagnostics.
 
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The string in `<label "...">`.
 pub(super) fn required_record_string(

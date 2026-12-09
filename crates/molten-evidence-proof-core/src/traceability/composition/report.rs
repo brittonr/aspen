@@ -4,6 +4,9 @@ use super::super::checks::*;
 use super::super::model::*;
 use super::proofs::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The per-requirement receipts, artifacts, diagnostics and caveats of a manifest.
 pub fn build_proof_readback<V>(manifest: &TraceabilityManifest<V>) -> Result<ProofReadback> {

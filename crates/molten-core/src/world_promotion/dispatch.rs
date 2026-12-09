@@ -9,6 +9,9 @@ use super::planning::expected_attempt_ref;
 use super::planning::identity;
 use super::planning::transaction_current_facts;
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.world_promotion.dispatch]
 pub fn plan_world_dispatch(

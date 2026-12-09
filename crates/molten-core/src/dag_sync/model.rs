@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub const MAX_DAG_NODES: usize = 4_096;
 pub const MAX_DAG_EDGES: usize = 16_384;

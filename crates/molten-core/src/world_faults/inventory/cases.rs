@@ -1,8 +1,14 @@
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
-#[allow(
-    tigerstyle::function_length,
-    reason = "one exhaustive match keeps every required negative case attached to its mutation owner"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::function_length,
+        reason = "one exhaustive match keeps every required negative case attached to its mutation owner"
+    )
 )]
 pub(super) fn expected_failure_cases(mutation: WorldMutationKind) -> Vec<RequiredFailureCase> {
     match mutation {

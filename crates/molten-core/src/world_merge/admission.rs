@@ -13,6 +13,9 @@ use super::planning::PlanIdentityInput;
 use super::planning::add_application_handler;
 use super::planning::admitted_handler_profile;
 use super::planning::identify_plan;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::RootKind;
 
 const MINIMUM_SOURCE_HEADS: usize = 2;

@@ -3,6 +3,9 @@
 //! The shell owns durable-store reads and writes. This module only compares
 //! supplied lease snapshots and returns a deterministic decision.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 const CAS_LEASE_CONTRACT_IDENTITY: &str = "aspen.cas.contract.v1";
 const CAS_LEASE_IMPLEMENTATION_IDENTITY: &str = "molten-core.cas-coordinator.v1";
 const CAS_LEASE_DECISION_CONTEXT: &str = "molten.cas-lease-decision.v1";

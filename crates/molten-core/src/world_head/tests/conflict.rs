@@ -1,5 +1,8 @@
 use super::super::*;
 use super::support::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[test]
 fn competing_claims_are_preserved_without_order_based_selection() {

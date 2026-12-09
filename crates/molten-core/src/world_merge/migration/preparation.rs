@@ -7,6 +7,9 @@ use super::MaterializedWorldMigration;
 use super::WorldMigrationEvidence;
 use super::admit_world_migrations;
 use super::identity;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldRootRef;
 
 // Validate all results against the original request before replacing any value.

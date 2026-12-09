@@ -7,6 +7,9 @@ use super::attestation::*;
 use super::*;
 use crate::dataspace::*;
 use crate::journal::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const TURN_COMMIT_ROLLBACK_PREDICATE: &str = "molten.trellis-runtime.turn-commit-rollback.v1";
 const TURN_TRANSITION_CHECKS: &[&str] = &[

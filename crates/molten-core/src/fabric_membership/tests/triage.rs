@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn four_zone_admitted() -> AdmittedMembershipView {
     let profile = profile(MembershipProviderKind::Static);

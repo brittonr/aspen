@@ -1,5 +1,8 @@
 //! Reads of the committed registry state and their v2 read receipts.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 struct ReadReceiptValueInput<'a> {
     decision: &'a str,
     group_ref: &'a str,

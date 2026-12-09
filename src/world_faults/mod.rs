@@ -1,12 +1,18 @@
 //! Imperative crash, restart, durable-read-back, schedule, and receipt shell.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the shell composes explicit core DTO, node-state, Preserves, and error boundaries"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the shell composes explicit core DTO, node-state, Preserves, and error boundaries"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "public world-fault names preserve their protocol domain for embedding consumers"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "public world-fault names preserve their protocol domain for embedding consumers"
+    )
 )]
 
 mod ports;

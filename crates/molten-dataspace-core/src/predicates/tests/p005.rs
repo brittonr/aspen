@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[hegel::test(test_cases = 16)]
 fn hegel_service_dependency_and_reference_predicates_fail_closed(tc: TestCase) {

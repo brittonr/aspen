@@ -5,6 +5,9 @@ use molten_dataspace_core::turn::*;
 use molten_preserves_core::model::*;
 
 use super::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransitionInput {

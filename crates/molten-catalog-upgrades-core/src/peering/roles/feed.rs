@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::peering::wire::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const SUBSCRIPTION_GRANT_SCHEMA: &str = "molten.peer-subscription-grant.v1";
 const SUBSCRIPTION_PROJECTION_SCHEMA: &str = "molten.peer-subscription-projection-receipt.v1";

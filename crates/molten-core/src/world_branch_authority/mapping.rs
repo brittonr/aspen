@@ -1,6 +1,9 @@
 use basalt::world_branch_authority;
 
 use super::model::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod conversion;
 

@@ -1,6 +1,9 @@
 //! Task kinds and count bounds every upgrade record and decision shares.
 
 /// Every upgrade task kind a plan may carry.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const SUPPORTED_TASK_KINDS: &[&str] = &[
     "install-artifact",
     "replace-artifact",

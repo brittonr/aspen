@@ -3,6 +3,9 @@
 //! This module owns no sockets, executors, clocks, randomness, or simulator
 //! runtime. Adapter shells submit explicit commands and observed adapter facts.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod intake;
 mod interprocess;
 mod lan;

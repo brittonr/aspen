@@ -8,6 +8,9 @@ use super::slip::*;
 use crate::codec::reader::*;
 use crate::codec::shapes::*;
 use crate::guard::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::vocab::*;
 
 const NOTES_LABEL: &str = "retention remote clearance response diagnostics";

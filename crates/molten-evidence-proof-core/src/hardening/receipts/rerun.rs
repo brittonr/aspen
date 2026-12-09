@@ -4,6 +4,9 @@
 use crate::error::*;
 use crate::hardening::model::*;
 use crate::hardening::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const REPLAY_ROLES: [&str; 3] = ["fresh", "replay", "fresh-rerun"];
 

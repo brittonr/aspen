@@ -1,6 +1,10 @@
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
+
 mod support;
 
 use self::support::*;
@@ -15,9 +19,12 @@ use crate::dag_sync::DagSyncRequest;
 use crate::dag_sync::plan_dag_sync;
 
 // r[impl molten.world_distribution.closure]
-#[allow(
-    tigerstyle::function_length,
-    reason = "the pure projection keeps validation, typed edge construction, and byte accounting in visible order"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::function_length,
+        reason = "the pure projection keeps validation, typed edge construction, and byte accounting in visible order"
+    )
 )]
 pub fn project_world_dag(input: &WorldDagProjectionInput) -> Result<WorldDagProjection, Vec<WorldDistributionIssue>> {
     let issue_capacity = input.commits.len().saturating_add(input.roots.len()).saturating_add(1);

@@ -6,6 +6,10 @@
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 const CAUSE_LABEL: &str = "runtime-turn-cause-v1";
 
 /// The largest external cause description, in bytes.

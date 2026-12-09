@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 use crate::failure::*;
 use crate::inventory::fields::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The records the summary names by ref alone: label, arity, and summary prefix. The summary
 /// arity 11 is the shell's: real summaries have 12 fields and fall through to the denial.

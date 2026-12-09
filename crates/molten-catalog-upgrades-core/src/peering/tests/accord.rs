@@ -3,6 +3,9 @@
 
 use super::*;
 use crate::peering::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[test]
 fn compatible_loopback_handshake_admits_join_with_capability() {

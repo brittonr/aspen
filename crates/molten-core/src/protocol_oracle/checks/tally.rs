@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// One observation of a named work counter.
 #[derive(Debug, Clone, PartialEq, Eq)]

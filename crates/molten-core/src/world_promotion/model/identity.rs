@@ -4,6 +4,9 @@ use super::WorldPromotionOperationRef;
 use super::WorldPromotionRequest;
 use super::WorldPromotionRequestRef;
 use super::WorldReleaseAttemptRef;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const PROMOTION_REQUEST_CONTEXT: &str = "onixresearch.molten.world-promotion.request.v1";
 const PROMOTION_ATTEMPT_CONTEXT: &str = "onixresearch.molten.world-promotion.attempt.v1";

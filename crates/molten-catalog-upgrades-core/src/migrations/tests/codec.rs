@@ -8,6 +8,9 @@ use molten_preserves_core::model::*;
 
 use super::fixtures::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[test]
 fn optional_refs_admit_none_some_and_a_bare_string() {

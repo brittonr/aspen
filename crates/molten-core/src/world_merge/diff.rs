@@ -5,6 +5,9 @@ use super::WorldMergeIssue;
 use super::WorldMergeRequest;
 use super::WorldRootDiff;
 use super::WorldRootDiffClass;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn diff_world_roots(request: &WorldMergeRequest) -> Result<WorldDiffReport, Vec<WorldMergeIssue>> {
     let maximum =

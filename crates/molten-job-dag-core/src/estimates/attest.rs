@@ -3,6 +3,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// One analysis receipt: which artifact an operation produced for a graph and request.
 #[derive(Debug, Clone, Copy)]

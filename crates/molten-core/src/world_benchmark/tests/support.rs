@@ -1,4 +1,7 @@
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) const SOURCE_REVISION: &str = "58185205ffc69ab3f7dc6cc04388885e7d43f562";
 pub(super) const OTHER_REVISION: &str = "68185205ffc69ab3f7dc6cc04388885e7d43f562";

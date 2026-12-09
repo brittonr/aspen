@@ -1,5 +1,8 @@
 //! Control-registry commands and the raft command envelopes that carry them.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn control_registry_command_value(
     input: &super::types::ControlRegistryCommandInput,
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {

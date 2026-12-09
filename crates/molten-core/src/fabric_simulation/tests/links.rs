@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn transmission(id: &str, destination: &str, eligible_at_tick: u64) -> SimulatedTransmission {
     SimulatedTransmission {

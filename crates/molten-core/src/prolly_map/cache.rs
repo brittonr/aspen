@@ -22,6 +22,9 @@
 use alloc::collections::BTreeMap;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The bound on the entries one cache segment may hold.
 pub const MAX_DECODED_NODE_CACHE_SEGMENT: usize = 65_536;

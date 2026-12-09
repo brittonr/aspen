@@ -3,6 +3,9 @@
 //! The readers keep the resource module's own refusal text (`expected <label ...>`,
 //! `expected u64 for field`, ...), which differs from the shared `view` readers.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod integers;
 
 use crate::checks::*;

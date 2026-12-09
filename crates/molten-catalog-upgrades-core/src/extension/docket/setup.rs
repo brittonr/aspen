@@ -11,6 +11,9 @@ use crate::extension::vocab::*;
 use crate::extension::wire::emit::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The install evidence the shell observed: the manifest and whether its artifact is in the
 /// registry.

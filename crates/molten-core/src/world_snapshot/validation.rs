@@ -3,6 +3,9 @@ use alloc::collections::BTreeSet;
 
 use super::model::*;
 use super::operation::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub fn validate_snapshot(descriptor: &SnapshotDescriptor, destination: &SnapshotCohort) -> CompatibilityReport {
     let mut issues = Vec::new();

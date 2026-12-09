@@ -6,6 +6,9 @@ use std::collections::*;
 use super::fixtures::*;
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn refused(input: &UpgradePlanInput) -> String {
     let mut gates = FixedGate::passing(PARITY_VALIDATION_REF);

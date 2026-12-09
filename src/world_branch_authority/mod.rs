@@ -1,7 +1,10 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    reason = "the branch-authority shell keeps application port and protocol ownership visible at the effect boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        reason = "the branch-authority shell keeps application port and protocol ownership visible at the effect boundary"
+    )
 )]
 
 mod ports;

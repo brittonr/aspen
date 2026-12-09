@@ -1,10 +1,17 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the pure planner uses ordered maps and sets to keep placement and evidence deterministic"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the pure planner uses ordered maps and sets to keep placement and evidence deterministic"
+    )
 )]
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
+
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 mod action;
 

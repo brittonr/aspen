@@ -7,6 +7,9 @@ use crate::failure::*;
 use crate::inventory::console::*;
 use crate::inventory::fields::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Builds the filter an argument value names.
 type FilterOf = fn(String) -> Filter;

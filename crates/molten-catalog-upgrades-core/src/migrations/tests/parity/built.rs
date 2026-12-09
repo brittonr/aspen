@@ -6,6 +6,9 @@ use molten_preserves_core::build::*;
 
 use crate::migrations::tests::fixtures::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const SURFACES_PLAN_REF: &str = "blake3:f55a4371c874a1ef7f2dc2d920d0c449a805d3881f1e308f62b84571e4f907fd";
 

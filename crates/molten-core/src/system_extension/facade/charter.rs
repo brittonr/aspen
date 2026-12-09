@@ -1,4 +1,7 @@
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub const FACADE_MANIFEST_SCHEMA: &str = "molten.system-extension.facade-manifest.v1";
 pub const MAX_FACADE_PHASES: usize = 32;

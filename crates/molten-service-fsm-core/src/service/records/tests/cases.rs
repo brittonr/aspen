@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 
 use super::super::*;
 use super::fixtures::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) const STATES: [&str; 7] = [
     "demanded", "waiting", "starting", "ready", "degraded", "failed", "stopped",

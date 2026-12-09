@@ -1,6 +1,9 @@
 //! Compiled hard caps and the local default runtime limit profile.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const MAX_CONTROL_TICK_MS: u64 = 60_000;
 const MAX_LIVE_SEND_ATTEMPTS: u64 = 16;

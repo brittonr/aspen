@@ -1,4 +1,7 @@
 /// The most processes one scenario may own at once.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const MAX_SCENARIO_PROCESSES: u32 = 8;
 /// The longest wall-clock budget one scenario may declare. Every signed `run` and `serve` start
 /// authenticates the full producer output and re-measures its retained build closures, which can

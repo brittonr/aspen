@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 use super::records::*;
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::wire::*;
 
 /// Field index of `<scope "claim-kind">` in an `authority-claim-admission-v1` record.

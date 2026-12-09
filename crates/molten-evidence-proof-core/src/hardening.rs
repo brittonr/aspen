@@ -2,6 +2,9 @@
 //! matrices, Hegel counterexamples, replay smoke, nextest profile partitions and CLI
 //! receipt-first gates. Every receipt is evidence only; rendered output is a diagnostic view.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod encode;
 mod gates;
 mod mapping;

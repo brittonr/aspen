@@ -3,6 +3,9 @@
 use super::facets::*;
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn snapshot_error(message: &str) -> DataspaceError {
     DataspaceError::Snapshot(message.to_string())

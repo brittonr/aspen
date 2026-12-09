@@ -1,5 +1,8 @@
 use super::MAX_WORLD_FAULT_SCHEDULES;
 use super::REQUIRED_WORLD_MUTATION_COUNT;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WorldMutationKind {

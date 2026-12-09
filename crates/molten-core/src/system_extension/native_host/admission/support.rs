@@ -5,6 +5,9 @@ use super::super::super::valid_token;
 use super::super::NativeExecutableEvidence;
 use super::super::NativeIngressEnvelope;
 use super::NativeHostIssue;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub(super) fn executable_refs(evidence: &NativeExecutableEvidence) -> [(&'static str, &str); 14] {
     [

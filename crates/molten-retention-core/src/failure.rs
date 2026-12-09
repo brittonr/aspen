@@ -7,6 +7,9 @@
 //! code renders those with [`KernelError::failure_text`], which reproduces it byte for byte.
 
 /// A retention artifact, input, or bound the kernel rejected.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KernelError {
     /// A shared record-reader denial.

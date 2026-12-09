@@ -2,6 +2,9 @@
 
 use molten_preserves_core::model::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::review::survey::*;
 
 type Listed<E> = crate::failure::Result<Vec<String>, crate::failure::PortError<E>>;

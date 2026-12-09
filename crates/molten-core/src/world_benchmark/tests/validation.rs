@@ -1,5 +1,8 @@
 use super::super::*;
 use super::support::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.world_bench.profile]
 // r[verify molten.world_bench.metrics]

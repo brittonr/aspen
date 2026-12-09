@@ -7,6 +7,9 @@ use molten_preserves_core::schema::*;
 use super::read::*;
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[impl molten.authority.no_std_capability_authority_kernel]
 pub fn handler_binding_value(input: &HandlerBindingInput) -> Result<PackedValue> {

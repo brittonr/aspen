@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub const ORACLE_OBSERVATION_SCHEMA: &str = "molten.semantic-state-oracle-observation.v1";
 pub const ORACLE_COMPARISON_SCHEMA: &str = "molten.semantic-state-oracle-comparison.v1";
 pub const ORACLE_PROJECTION_SCHEMA: &str = "molten.semantic-state-oracle-projection.v1";

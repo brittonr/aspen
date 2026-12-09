@@ -7,6 +7,9 @@ use molten_preserves_core::model::*;
 use molten_preserves_core::schema::*;
 
 use super::super::model::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::service_records::*;
 
 /// `<checks [<check name "pass"> ...]>`.

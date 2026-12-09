@@ -1,6 +1,9 @@
 //! Placement request, constraint, taint/toleration, and decision DTOs.
 
 /// Placement request for a workload resource.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlacementRequest {
     pub workload_ref: String,

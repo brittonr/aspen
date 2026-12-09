@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The first way an observed history departs from the contract.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

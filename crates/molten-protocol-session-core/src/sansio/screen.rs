@@ -1,5 +1,8 @@
 //! The pure decision rules of a sans-I/O transition: input shape, and the diagnostics that deny it.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type Input = super::model::Input;
 type ProtocolError = crate::denial::ProtocolError;
 type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;

@@ -1,6 +1,9 @@
 //! Offer validation, observation and reservation eligibility.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[impl molten.compute_capacity.offers]
 pub fn validate_offer(offer: &Offer) -> Result<(), CapacityIssue> {

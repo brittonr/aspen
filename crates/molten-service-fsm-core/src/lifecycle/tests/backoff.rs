@@ -1,6 +1,9 @@
 //! Restart decisions with named, bounded backoff profiles.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn profile(max_attempts: u64) -> BackoffProfile {
     BackoffProfile {

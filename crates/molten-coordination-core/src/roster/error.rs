@@ -5,6 +5,10 @@
 
 use molten_preserves_core::fault::Classified;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 type TryFromIntError = core::num::TryFromIntError;
 type BoundError = molten_preserves_core::bounded::BoundError;
 type FailureKind = molten_preserves_core::fault::FailureKind;

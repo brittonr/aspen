@@ -1,5 +1,8 @@
 use super::super::*;
 use super::support::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[test]
 fn explicit_creation_and_linear_advance_are_stable_and_generation_fenced() {

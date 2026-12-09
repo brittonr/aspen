@@ -6,6 +6,9 @@ use super::super::encode::*;
 use super::super::model::*;
 use super::proofs::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const AGGREGATE_DIAGNOSTICS: &str = "aggregate proof diagnostics";
 

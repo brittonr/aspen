@@ -1,6 +1,9 @@
 //! The plugin lifecycle state machine: receipt evidence becomes guard facts, the reviewed
 //! transition table admits or denies one event, and the decision record binds its guards.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod audit;
 mod table;
 mod verdict;

@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::inventory::fields::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Store-wide chunk counts over the visible manifests.
 #[derive(Debug, Clone, Copy)]

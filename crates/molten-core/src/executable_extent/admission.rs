@@ -3,6 +3,9 @@
 // r[impl molten.world_extents.admission]
 // r[impl molten.world_extents.wx]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 const SUPPORTED_FORMAT: &str = "mantle-flat-page-v1";
 
 /// Admits an ordinary or executable-extent code profile.

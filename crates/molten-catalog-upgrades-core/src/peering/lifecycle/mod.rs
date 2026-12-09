@@ -1,5 +1,8 @@
 //! Peer session profiles, records, and the reviewed session state machine.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod gate;
 mod receipt;
 

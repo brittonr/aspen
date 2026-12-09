@@ -8,6 +8,9 @@
 //! The walkers read and append through [`store::ChainArtifactStore`]; a store failure keeps its own
 //! type in [`store::ChainError::Store`].
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod admission;
 pub(crate) mod codec;
 mod inspection;

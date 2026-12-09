@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::RootKind;
 use crate::world_commit::WorldCommitRef;
 use crate::world_commit::WorldRootRef;

@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const OPERATION_CONTEXT: &str = "onixresearch.molten.content-replication.operation.v1";
 const ACTION_CONTEXT: &str = "onixresearch.molten.content-replication.action.v1";

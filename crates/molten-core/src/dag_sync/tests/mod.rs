@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const DIGEST_HEX_LENGTH: usize = 64;
 const NODE_BYTES: u64 = 10;

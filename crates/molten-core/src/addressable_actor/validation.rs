@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const REQUIRED_SELECTED_CONCEPT_COUNT: usize = 5;
 const MAX_RESTORE_ISSUES_PER_CLASS: usize = 2;

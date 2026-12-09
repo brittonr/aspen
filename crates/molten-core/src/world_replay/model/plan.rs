@@ -4,6 +4,9 @@ use super::capsule::WorldReplayCommitClosure;
 use super::trace::WorldReplayBounds;
 use super::trace::WorldReplayProfile;
 use super::trace::WorldTransitionTrace;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_replay::WorldReplayObservationBoundary;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

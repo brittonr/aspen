@@ -2,6 +2,9 @@
 //! receipted decision.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Admit a runtime limit profile with its overrides against compiled hard caps. The decision
 /// denies, with every diagnostic, when a selected limit breaks a hard cap, a unit coherence rule,

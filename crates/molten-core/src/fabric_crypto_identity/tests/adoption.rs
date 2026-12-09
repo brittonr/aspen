@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.artifact_auth_adoption.authority]
 // r[verify molten.artifact_auth_adoption.cutover]

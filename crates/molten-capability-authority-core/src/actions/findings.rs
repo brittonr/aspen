@@ -1,6 +1,9 @@
 //! Denial diagnostics for effect requests, handler-profile admission, and profile replay bindings.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The facts handler-profile admission compares against the parsed profile and manifest.
 #[derive(Debug, Clone, Copy)]

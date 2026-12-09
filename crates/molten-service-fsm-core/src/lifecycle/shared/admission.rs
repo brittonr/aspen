@@ -8,6 +8,9 @@ use super::union::*;
 use crate::error::*;
 use crate::phases::values::*;
 use crate::phases::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const DEPENDENCY_DIAGNOSTIC_PREFIX: &str = "service dependency readiness missing";
 

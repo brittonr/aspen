@@ -2,6 +2,9 @@
 
 use crate::hardening::model::*;
 use crate::hardening::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const NEXTEST_COMMAND_PREFIX: &str = "cargo nextest run --profile ";
 

@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.content_store_adapter.verify_before_available]
 // r[verify molten.content_store_adapter.partial_state]

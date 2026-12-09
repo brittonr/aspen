@@ -1,6 +1,9 @@
 //! Supervisor decisions, monitors, probes and restart governance.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn policy(strategy: RestartStrategy, restart_window: Option<RestartWindow>) -> SupervisorPolicy {
     SupervisorPolicy {

@@ -1,14 +1,23 @@
 //! Pure world promotion, release reservation, dispatch, and reconciliation policy.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "world promotion composes closed protocol and transactional reconciliation DTOs"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "world promotion composes closed protocol and transactional reconciliation DTOs"
+    )
 )]
-#![allow(
-    tigerstyle::path_segment_repetition,
-    reason = "world promotion names remain explicit at the authority boundary"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::path_segment_repetition,
+        reason = "world promotion names remain explicit at the authority boundary"
+    )
 )]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod dispatch;
 mod model;
 mod observation;

@@ -1,9 +1,12 @@
 //! Application shell for system-extension time, scheduling, and entropy admission.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    tigerstyle::path_segment_repetition,
-    reason = "the shell composes explicit application-owned time and extension domain types"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        tigerstyle::path_segment_repetition,
+        reason = "the shell composes explicit application-owned time and extension domain types"
+    )
 )]
 
 use super::*;

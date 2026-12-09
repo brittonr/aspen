@@ -2,6 +2,9 @@ use super::*;
 use crate::committed_stream::CommittedChangeEvent;
 use crate::committed_stream::StreamCursor;
 use crate::fabric_simulation::EligibleChoice;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SubmissionObservation {

@@ -2,6 +2,9 @@
 //! denied for production, and never admitted by the three-voter engine's policy.
 
 use super::warrants::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::roster::*;
 
 fn five_voter_descriptor() -> ConsensusEngineDescriptor {

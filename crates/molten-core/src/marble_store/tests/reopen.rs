@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn frame(label: &str, payload: &[u8]) -> Vec<u8> {
     encode_block_frame(&digest(label), payload, MAX_OBJECT).expect("frame")

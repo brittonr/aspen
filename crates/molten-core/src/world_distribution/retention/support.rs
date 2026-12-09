@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "local validators append to one preallocated bounded typed issue sink"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "local validators append to one preallocated bounded typed issue sink"
+    )
 )]
 
 use alloc::collections::BTreeSet;
@@ -14,6 +17,9 @@ use artifact_binding_core::RootClassId;
 use artifact_binding_core::RootId;
 
 use super::super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 
 const WORLD_RETENTION_ROOT_CONTEXT: &str = "onixresearch.molten.world-distribution.retention-root.v1";

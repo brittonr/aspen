@@ -3,6 +3,9 @@
 //! The builders produce exactly the values the shell's `IOValue` builders produced, so canonical
 //! bytes and `blake3:` identities are unchanged; the readers refuse with the shell's diagnostics.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 type Value = molten_preserves_core::model::PackedValue;
 type ProtocolError = crate::denial::ProtocolError;
 type Result<T, E = ProtocolError> = crate::denial::Result<T, E>;

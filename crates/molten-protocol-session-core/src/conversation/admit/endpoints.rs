@@ -1,6 +1,9 @@
 //! Projected endpoints and their endpoint-local states as canonical values.
 
 use super::super::wire::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 type Value = molten_preserves_core::model::PackedValue;
 type ProtocolError = crate::denial::ProtocolError;

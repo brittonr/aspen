@@ -7,6 +7,9 @@
 //! it as the shell rendered its failure, through [`JobDagError::rendered`], so their canonical
 //! bytes do not change.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub type Result<T, E = JobDagError> = core::result::Result<T, E>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

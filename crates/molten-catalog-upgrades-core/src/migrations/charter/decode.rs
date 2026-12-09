@@ -6,6 +6,9 @@ use molten_preserves_core::schema::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The checks a plan must carry to be admitted.
 const REQUIRED_PLAN_CHECKS: &[&str] = &[

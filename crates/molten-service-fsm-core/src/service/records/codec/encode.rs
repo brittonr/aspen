@@ -8,6 +8,9 @@ use super::super::checks::*;
 use super::super::inputs::*;
 use super::shape::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// `<label "text">`.
 fn text_field(label: &str, text: &str) -> PackedValue {

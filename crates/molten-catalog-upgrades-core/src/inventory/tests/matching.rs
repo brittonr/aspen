@@ -4,6 +4,9 @@
 
 use crate::inventory::tests::fixtures::*;
 use crate::inventory::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn summary() -> Summary<()> {
     Summary {

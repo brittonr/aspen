@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 /// The generation and schema diagnostics a recovery evaluation raises before its walks.
 const NAMESPACE_DIAGNOSTICS: usize = 2;

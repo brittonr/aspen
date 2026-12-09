@@ -4,6 +4,9 @@ use super::commit;
 use super::dispatch_facts;
 use super::promotion_request;
 use super::reference;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::SnapshotProfileRef;
 
 const EXPECTED_OBSERVATION_STEPS: usize = 1;

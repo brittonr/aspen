@@ -4,6 +4,10 @@ use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 use molten_preserves_core::schema::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 mod readers;
 
 use readers::*;

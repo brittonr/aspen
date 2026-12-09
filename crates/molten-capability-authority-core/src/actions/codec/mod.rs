@@ -2,6 +2,9 @@
 //! responses, binding receipts, handler bindings, handles, compound profiles, dynamic operations,
 //! cleanup receipts, handler-profile admission receipts, and profile replay bindings.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod composite;
 mod handles;
 mod intake;

@@ -1,6 +1,9 @@
 //! Coordination apply reports: the decision, final state, receipts, assertions, and evidence index
 //! of a batch or a run.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoordinationApplyReport {
     pub report_ref: String,

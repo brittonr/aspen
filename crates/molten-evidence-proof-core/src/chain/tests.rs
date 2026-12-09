@@ -4,6 +4,9 @@ use super::admission::append::*;
 use super::admission::succession::*;
 use super::inspection::diagnose::*;
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 mod walkers;
 

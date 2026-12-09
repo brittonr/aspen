@@ -1,5 +1,8 @@
 use super::planning::expected_attempt_ref;
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::WorldCommitRef;
 use crate::world_head::WorldBranchClass;
 use crate::world_head::WorldBranchId;

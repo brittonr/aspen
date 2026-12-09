@@ -1,6 +1,9 @@
 //! Chain vocabulary: scopes, payload bindings, producers, checks and the parsed artifacts.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChainForkPolicy {

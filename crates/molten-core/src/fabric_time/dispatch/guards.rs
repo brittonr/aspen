@@ -2,6 +2,9 @@
 
 // r[impl molten.audit_f10.shared_admission]
 // r[impl molten.audit_f09.queue]
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub(super) fn ready_overload_action(
     profile: &super::super::AdmittedTimeProfile,
     policy: super::SchedulerPolicy,

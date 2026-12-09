@@ -5,6 +5,9 @@
 use molten_preserves_core::build::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const PLAN_ARITY: u64 = REMOTE_EXECUTION_CLOSURE_PLAN_FIELDS + 1;
 

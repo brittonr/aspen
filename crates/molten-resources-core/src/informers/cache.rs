@@ -1,6 +1,9 @@
 //! Informer snapshot consistency: a snapshot must replay exactly the declared watch events.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Validate informer snapshot consistency.
 pub fn validate_informer_snapshot(input: &InformerValidationInput) -> InformerValidationResult {

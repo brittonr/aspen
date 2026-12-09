@@ -9,6 +9,10 @@
 
 use molten_preserves_core::fault::*;
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
+
 pub type Result<T, E = KernelError> = core::result::Result<T, E>;
 
 /// A catalog, upgrade, plugin, secret, or peer artifact, input, or bound the kernel rejected.

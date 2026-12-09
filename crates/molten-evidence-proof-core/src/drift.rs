@@ -1,6 +1,9 @@
 //! Deterministic drift comparison: two evidence summaries of one workflow must agree on every field
 //! that is not a declared, explicitly volatile variance. The first unexplained difference denies.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod intake;
 mod receipt;
 

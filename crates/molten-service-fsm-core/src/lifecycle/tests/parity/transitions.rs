@@ -4,6 +4,9 @@
 //! types and `cref`, so the kernel and the shell run these fixtures unchanged.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The named fixture refs, appended to by every fixture group.
 pub(crate) type Refs = Vec<(String, String)>;

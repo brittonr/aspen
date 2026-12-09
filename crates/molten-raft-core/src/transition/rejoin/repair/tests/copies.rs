@@ -2,6 +2,9 @@
 //! committed tail.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const COMMITTED_TAIL_INDEX: u64 = 3;
 const FAULTY_HIGHER_TERM: u64 = 3;

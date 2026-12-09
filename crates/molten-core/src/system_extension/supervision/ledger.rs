@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 pub fn reserve_effect_requests(
     envelope: &super::ResourceEnvelope,
     usage: super::ResourceUsage,

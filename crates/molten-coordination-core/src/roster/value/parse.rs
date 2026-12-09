@@ -1,6 +1,9 @@
 //! Decoders of the registry's log entries and commit, registry and predicate receipts. Each
 //! accepts only the current record version.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(crate) fn parse_raft_log_entry(
     value: &molten_preserves_core::model::PackedValue,
 ) -> super::denial::Result<super::types::RaftLogEntry> {

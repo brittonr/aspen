@@ -1,6 +1,9 @@
 //! Stale-reservation release, duplicate release, and enforcement-digest regressions.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 // r[verify molten.fabric_time.reservation_stale_release_and_worker_conservation]
 #[test]

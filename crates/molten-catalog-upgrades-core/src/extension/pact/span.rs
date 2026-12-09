@@ -9,6 +9,9 @@ use super::terms::*;
 use crate::extension::vocab::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(crate) const DIAGNOSTICS_LABEL: &str = "plugin extension compatibility diagnostics";
 

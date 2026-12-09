@@ -1,5 +1,8 @@
 //! Engine capability traits and the in-process raft control-plane engine that implements them.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::roster::submission::CommandScreen;
 
 pub trait ConsensusEngineReadback {

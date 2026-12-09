@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 pub const STORAGE_FAULT_RECEIPT_SCHEMA: &str = "molten.consensus.storage-fault-receipt.v1";
 pub const STORAGE_FAULT_RECEIPT_IDENTITY_DOMAIN: &str = "onixresearch.molten.consensus.storage-fault-receipt.v1";

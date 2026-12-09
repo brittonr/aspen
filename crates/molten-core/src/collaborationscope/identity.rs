@@ -1,5 +1,8 @@
 //! Constructors establish syntax and category, never authority.
 // r[impl molten.collaboration_scope.nominal_model]
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 macro_rules! domains {
     ($(($marker:ident, $alias:ident, $name:literal)),+ $(,)?) => {
         $(

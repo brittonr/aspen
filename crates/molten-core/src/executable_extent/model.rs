@@ -3,6 +3,9 @@
 // r[impl molten.world_extents.identity_domains]
 // r[impl molten.world_extents.profile]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 macro_rules! identity_type {
     ($name:ident, $description:literal) => {
         #[doc = $description]

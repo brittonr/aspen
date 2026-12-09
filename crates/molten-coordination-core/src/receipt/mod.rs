@@ -1,6 +1,9 @@
 //! Coordination receipts: the decision, read mode, control-plane evidence, transition, and
 //! dataspace assertions of one applied request.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod shift;
 
 pub use shift::ReceiptTransitionInput;

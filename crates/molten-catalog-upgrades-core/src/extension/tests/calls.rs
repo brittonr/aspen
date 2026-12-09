@@ -8,6 +8,9 @@ use molten_preserves_core::model::*;
 
 use super::aid::*;
 use crate::extension::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn denial<T: core::fmt::Debug>(result: crate::failure::Result<T>) -> String {
     let error = result.expect_err("denied");

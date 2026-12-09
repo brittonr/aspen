@@ -2,6 +2,9 @@ use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const BLAKE3_REFERENCE_PREFIX: &str = "blake3:";
 const BLAKE3_HEX_DIGITS: usize = 64;
@@ -94,9 +97,12 @@ fn validate_links(plan: &WorldWorkflowPlan, links: &[WorldReceiptLink]) -> Vec<W
     issues
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "the bounded validator appends typed issues to one preallocated local sink"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "the bounded validator appends typed issues to one preallocated local sink"
+    )
 )]
 fn validate_link(
     link: &WorldReceiptLink,
@@ -165,9 +171,12 @@ fn blocker_position(plan: &WorldWorkflowPlan, blocker: &WorldWorkflowBlocker) ->
         .unwrap_or(plan.operations.len())
 }
 
-#[allow(
-    tigerstyle::borrowed_argument_types,
-    reason = "the bounded validator appends typed issues to one preallocated local sink"
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::borrowed_argument_types,
+        reason = "the bounded validator appends typed issues to one preallocated local sink"
+    )
 )]
 fn validate_blocker_boundary(
     plan: &WorldWorkflowPlan,

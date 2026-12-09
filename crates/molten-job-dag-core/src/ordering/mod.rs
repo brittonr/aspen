@@ -6,6 +6,9 @@
 //! the kernel re-checks every order the oracle returns with the oracle's own
 //! `is_topological_order` before trusting it.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 mod indices;
 mod routing;
 

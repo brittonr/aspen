@@ -6,6 +6,9 @@ use molten_preserves_core::model::*;
 
 use super::records::*;
 use crate::fault::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const BASALT_UCAN_AUTHORITY_RECEIPT_SCHEMA: &str = "molten.runtime.basalt-ucan-authority-receipt.v1";
 const DECISION_PASS: &str = "pass";

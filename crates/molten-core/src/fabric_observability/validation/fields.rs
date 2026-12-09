@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const SECRET_PREFIX: &str = "secret:";
 const TOKEN_PREFIX: &str = "token:";

@@ -4,6 +4,9 @@ use super::check::*;
 use super::fields::*;
 use super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// Verifies a signed receipt with the one current, unrevoked keyring key its envelope selects.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]

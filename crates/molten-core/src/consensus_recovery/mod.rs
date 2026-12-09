@@ -9,11 +9,17 @@
 //! is node-specific and is never copied from a peer. Networking, persistence,
 //! and time stay in the shell, which executes the typed plans.
 
-#![allow(
-    tigerstyle::concrete_construction_in_core,
-    reason = "the pure core constructs bounded recovery decisions and local collections, never infrastructure adapters"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::concrete_construction_in_core,
+        reason = "the pure core constructs bounded recovery decisions and local collections, never infrastructure adapters"
+    )
 )]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod campaign;
 mod liveness;
 mod resync;

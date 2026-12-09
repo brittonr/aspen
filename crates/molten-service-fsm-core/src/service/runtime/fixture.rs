@@ -7,6 +7,9 @@ use molten_preserves_core::model::*;
 use super::codec::*;
 use super::model::*;
 use crate::error::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::service_records::*;
 
 /// The synthetic `blake3:` ref of a fixture label.

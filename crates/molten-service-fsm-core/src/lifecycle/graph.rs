@@ -1,6 +1,9 @@
 //! The finite lifecycle transition relation and action-target matrix, and the checks over them.
 
 use super::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StateTransition {

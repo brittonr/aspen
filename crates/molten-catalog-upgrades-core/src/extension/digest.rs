@@ -8,6 +8,9 @@ use crate::extension::wire::emit::*;
 use crate::extension::wire::*;
 use crate::extension::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// The receipt refs of one complete fixture trace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

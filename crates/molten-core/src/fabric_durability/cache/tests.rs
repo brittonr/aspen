@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const CAPACITY: u32 = 3;
 const HIGH_WATERMARK: u32 = 3;

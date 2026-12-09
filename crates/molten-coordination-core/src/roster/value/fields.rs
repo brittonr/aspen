@@ -3,6 +3,9 @@
 //! A record field is `<label value>`; sequences, refs, optional refs and checks nest inside one.
 
 /// The fields of `<label ...>` with exactly `arity` fields.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub(crate) fn record_fields<'a>(
     value: &'a molten_preserves_core::model::PackedValue,
     label: &'static str,

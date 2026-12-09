@@ -5,6 +5,9 @@
 // The fail-closed gates (admission, engine-epoch fencing, switchover, production admission) live
 // under `gate/`; the live engine's registration and the production policy parser
 // live under `production/`. Each module is mounted under a name its items do not repeat.
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 #[path = "descriptor.rs"]
 mod catalog;
 #[path = "conformance.rs"]

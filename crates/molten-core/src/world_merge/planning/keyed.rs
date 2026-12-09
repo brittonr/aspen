@@ -7,6 +7,9 @@ use super::super::WorldMergeRootInput;
 use super::super::WorldMergeSchemaRef;
 use super::super::WorldMergedRoot;
 use super::super::merge_keyed_values;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 use crate::world_commit::RootKind;
 
 pub(in crate::world_merge) fn add_keyed(

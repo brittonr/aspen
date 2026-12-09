@@ -2,6 +2,9 @@
 //! `V`: packed values from the kernel, the shell's `IOValue` after [`ChainAppend::try_map_value`].
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChainAppend<V = molten_preserves_core::model::PackedValue> {

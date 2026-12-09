@@ -24,11 +24,11 @@
 //! Non-claims: loopback distinct-process evidence is not cross-host, not production, and not a
 //! performance or benefit claim. No child admits production.
 
-#![allow(
+#![cfg_attr(molten_nightly, allow(
     tigerstyle::non_trait_imports,
     tigerstyle::path_segment_repetition,
     reason = "the harness names the base replica, the fast-path shell, and their wire explicitly"
-)]
+))]
 
 use super::*;
 

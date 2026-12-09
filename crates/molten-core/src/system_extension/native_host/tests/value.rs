@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const MAX_EFFECT_OUTPUT_BYTES: usize = 4_096;
 const OVERBOUND_EFFECT_OUTPUT_BYTES: usize = MAX_EFFECT_OUTPUT_BYTES + 1;

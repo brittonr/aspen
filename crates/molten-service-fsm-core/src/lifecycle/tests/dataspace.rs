@@ -5,6 +5,9 @@ use molten_dataspace_core::turn::*;
 use molten_dataspace_core::value::*;
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 fn assert_step(actor: &str, value: &str) -> RuntimeStep {
     RuntimeStep::Assert {

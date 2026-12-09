@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 fn index_bound() -> u64 {
     u64::try_from(MAX_RECONCILED_INDICES).expect("reconciliation bound fits u64")

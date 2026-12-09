@@ -1,6 +1,9 @@
 //! Engine conformance receipts: required cases, canonical replay state, and normalized receipts.
 
 // r[impl molten.testing.consensus_engine_conformance]
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub fn consensus_engine_conformance_receipt(
     input: &super::types::ConsensusEngineConformanceInput,
 ) -> crate::roster::denial::Result<super::types::ConsensusEngineConformanceReceipt> {

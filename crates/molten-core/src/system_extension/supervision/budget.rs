@@ -1,4 +1,7 @@
 use crate::accumulate::VecSink;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const MAX_CALLBACK_CONCURRENCY: u64 = 1_024;
 const MAX_QUEUED_EVENTS: u64 = 65_536;

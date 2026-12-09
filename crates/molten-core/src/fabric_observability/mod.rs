@@ -4,6 +4,9 @@
 //! stores, exporters, processes, networks, environment state, or adapter
 //! handles, and it never performs repair or other mutation.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod aggregation;
 mod audit;
 mod model;

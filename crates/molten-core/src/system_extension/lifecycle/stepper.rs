@@ -1,4 +1,7 @@
 /// The outcome of one admitted lifecycle step.
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 type Planned = Result<super::LifecycleState, Vec<super::LifecycleIssue>>;
 
 // r[impl molten.system_extension.lifecycle]

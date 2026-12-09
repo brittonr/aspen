@@ -1,6 +1,9 @@
-#![allow(
-    tigerstyle::excessive_file_length,
-    reason = "the compatibility authority module keeps generated Preserves parsing parts stable during nominal admission"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::excessive_file_length,
+        reason = "the compatibility authority module keeps generated Preserves parsing parts stable during nominal admission"
+    )
 )]
 
 pub mod nominal;

@@ -2,6 +2,9 @@
 //! readback summary.
 
 use super::submission::CommandScreen;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 // r[impl molten.consensus.leaderless_profile_boundary]
 // r[impl molten.consensus.runtime_engine_selection]

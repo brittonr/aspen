@@ -9,6 +9,9 @@ use super::*;
 use crate::dataspace::*;
 use crate::datum::*;
 use crate::journal::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 mod p000;
 mod p001;

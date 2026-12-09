@@ -1,6 +1,9 @@
 //! Committed evidence that contradicts a peer snapshot fails closed as a malformed observation.
 
 use super::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A's snapshot records request R1 committed at index 1 (term 2); C reports a different request
 /// R2 committed at index 1 with the same term.

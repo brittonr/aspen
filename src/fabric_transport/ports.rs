@@ -1,8 +1,11 @@
 //! Application-owned transport command capability.
 
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the transport port exposes explicit domain command and transition types"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the transport port exposes explicit domain command and transition types"
+    )
 )]
 
 use super::Transition;

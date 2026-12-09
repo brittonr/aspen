@@ -1,8 +1,14 @@
-#![allow(
-    tigerstyle::non_trait_imports,
-    reason = "the identity projection uses one private framing owner throughout"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the identity projection uses one private framing owner throughout"
+    )
 )]
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod framing;
 
 use framing::FramedHasher;

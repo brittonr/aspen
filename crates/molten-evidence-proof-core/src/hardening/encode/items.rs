@@ -3,6 +3,9 @@
 use crate::error::*;
 use crate::hardening::model::*;
 use crate::hardening::vocabulary::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 pub(super) fn field_string(label: &str, value: &str) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record(label, vec![molten_preserves_core::build::string(value)])

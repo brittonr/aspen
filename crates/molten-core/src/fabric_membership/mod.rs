@@ -3,6 +3,9 @@
 //! Membership snapshots are explicit inputs rather than ambient truth. This
 //! module performs no clock, network, persistence, policy, or role effects.
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod admission;
 mod allocator;
 mod demand;

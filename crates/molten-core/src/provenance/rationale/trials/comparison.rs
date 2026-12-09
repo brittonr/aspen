@@ -9,6 +9,9 @@
 //! explanation rendering on both paths.
 
 use super::*;
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 
 const COST_ITERATIONS: usize = 2_000;
 const COMPARISON_COLUMNS: [&str; 11] = [

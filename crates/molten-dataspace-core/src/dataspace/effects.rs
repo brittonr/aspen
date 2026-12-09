@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::denial::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const RANDOM_XORSHIFT_RIGHT_A: u32 = 12;
 const RANDOM_XORSHIFT_LEFT_B: u32 = 25;

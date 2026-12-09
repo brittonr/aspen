@@ -12,6 +12,9 @@ use crate::extension::vocab::*;
 use crate::extension::wire::emit::*;
 use crate::extension::wire::*;
 use crate::failure::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 const DIAGNOSTICS_LABEL: &str = "plugin extension negotiation diagnostics";
 const SELECTED_LABEL: &str = "plugin selected extension refs";

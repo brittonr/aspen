@@ -1,3 +1,6 @@
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
 mod checks;
 
 const MAX_PROFILE_TIMERS: u64 = 65_536;

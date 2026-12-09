@@ -4,9 +4,12 @@
 // `cargo test -p molten --release --lib codec::encoding_throughput -- --ignored --nocapture`
 // Timings are diagnostic observations of one host, never correctness; the bytes are asserted equal.
 
-#![allow(
-    tigerstyle::ambient_clock,
-    reason = "the measurement harness records wall-clock latency of one diagnostic run; no decision reads the clock"
+#![cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::ambient_clock,
+        reason = "the measurement harness records wall-clock latency of one diagnostic run; no decision reads the clock"
+    )
 )]
 
 const SMALL_ROUNDS: u32 = 20_000;

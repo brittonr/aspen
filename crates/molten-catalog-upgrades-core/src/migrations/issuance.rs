@@ -5,6 +5,9 @@ use molten_preserves_core::model::*;
 
 use crate::failure::*;
 use crate::migrations::*;
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 /// A session admits only a plan with policy and capability refs.
 pub fn admit_session<V>(plan: &UpgradePlan<V>) -> Result<()> {

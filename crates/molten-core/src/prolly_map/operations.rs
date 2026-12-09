@@ -1,6 +1,10 @@
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
+#[cfg(not(any(feature = "std", test)))]
+#[allow(unused_imports)]
+use crate::no_std_prelude::*;
+
 mod diff;
 
 pub use diff::*;

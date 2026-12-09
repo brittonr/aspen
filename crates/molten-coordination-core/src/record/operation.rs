@@ -5,6 +5,9 @@
 //! the operation-id record, each identified by BLAKE3 over its canonical packed bytes. The
 //! Redb-backed idempotency store stays in the shell and delegates here.
 
+#[cfg(not(test))]
+#[allow(unused_imports)]
+use crate::prelude::*;
 pub const SCOPE_ACTOR_TURN: &str = "actor-turn";
 pub const SCOPE_SERVICE_LIFECYCLE: &str = "service-lifecycle";
 pub const SCOPE_PROTOCOL_SESSION: &str = "protocol-session";
