@@ -65,7 +65,9 @@ pub fn parse_replica_message(bytes: &[u8]) -> crate::error::Result<ReplicaMessag
 fn message_value(message: &Message) -> crate::error::Result<preserves::IOValue> {
     match message {
         message @ (Message::RequestVote { .. } | Message::VoteResponse { .. }) => vote_message_value(message),
-        message @ (Message::PreVote { .. } | Message::PreVoteResponse { .. }) => pre_vote_message_value(message),
+        message @ (Message::PreVote { .. }
+        | Message::PreVoteResponse { .. }
+        | Message::TimeoutNow { .. }) => pre_vote_message_value(message),
         message @ (Message::AppendEntries { .. } | Message::AppendResponse { .. }) => {
             append_message_value(message)
         }

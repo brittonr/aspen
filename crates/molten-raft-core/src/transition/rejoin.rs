@@ -106,7 +106,8 @@ pub(super) fn dispatch(transition: &mut MessagePlan<'_>, from: String, message: 
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
         | Message::SnapshotResponse { .. }
-        | Message::RebuildRequired { .. } => {
+        | Message::RebuildRequired { .. }
+        | Message::TimeoutNow { .. } => {
             Err(crate::denial::ReplicaError::Denied("recovery dispatch admitted an ordinary Raft message"))
         }
     }

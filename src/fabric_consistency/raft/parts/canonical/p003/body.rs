@@ -5,6 +5,7 @@
 
 const PRE_VOTE_ARITY: usize = 7;
 const PRE_VOTE_RESPONSE_ARITY: usize = 6;
+const TIMEOUT_NOW_ARITY: usize = 4;
 
 // r[impl molten.consensus.raft_pre_vote]
 fn pre_vote_message_value(message: &Message) -> crate::error::Result<preserves::IOValue> {
@@ -41,6 +42,17 @@ fn pre_vote_message_value(message: &Message) -> crate::error::Result<preserves::
             crate::preserves_rail::u64_value(*config_epoch),
             crate::preserves_rail::u64_value(*fencing_epoch),
         ]),
+        Message::TimeoutNow {
+            term,
+            leader_id,
+            config_epoch,
+            fencing_epoch,
+        } => crate::preserves_rail::record("timeout-now", vec![
+            crate::preserves_rail::u64_value(*term),
+            crate::preserves_rail::string(leader_id),
+            crate::preserves_rail::u64_value(*config_epoch),
+            crate::preserves_rail::u64_value(*fencing_epoch),
+        ]),
         _ => return Err(crate::error::Failure::invalid_harness("pre-vote encoding admitted a non-pre-vote message")),
     })
 }
@@ -66,6 +78,14 @@ fn parse_pre_vote_message(value: &preserves::Value<preserves::IOValue>) -> crate
             granted: required_bool(&fields[3], "Raft pre-vote decision")?,
             config_epoch: required_u64(&fields[4], "Raft pre-vote response config epoch")?,
             fencing_epoch: required_u64(&fields[5], "Raft pre-vote response fencing epoch")?,
+        }));
+    }
+    if let Some(fields) = value.collect_simple_record("timeout-now", Some(TIMEOUT_NOW_ARITY)) {
+        return Ok(Some(Message::TimeoutNow {
+            term: required_u64(&fields[0], "Raft timeout-now term")?,
+            leader_id: required_string(&fields[1], "Raft timeout-now leader id")?,
+            config_epoch: required_u64(&fields[2], "Raft timeout-now config epoch")?,
+            fencing_epoch: required_u64(&fields[3], "Raft timeout-now fencing epoch")?,
         }));
     }
     Ok(None)

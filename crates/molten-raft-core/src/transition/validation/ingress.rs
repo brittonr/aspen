@@ -45,7 +45,8 @@ fn validate_sender(envelope: &ReplicaMessageEnvelope) -> crate::denial::Result<(
         Message::AppendEntries { leader_id, .. }
         | Message::ReadProbe { leader_id, .. }
         | Message::InstallSnapshot { leader_id, .. }
-        | Message::RebuildRequired { leader_id, .. } => leader_id,
+        | Message::RebuildRequired { leader_id, .. }
+        | Message::TimeoutNow { leader_id, .. } => leader_id,
         Message::AppendResponse { follower_id, .. }
         | Message::ReadAcknowledgement { follower_id, .. }
         | Message::SnapshotResponse { follower_id, .. } => follower_id,
@@ -74,6 +75,7 @@ fn validate_request_ref(message: &Message) -> crate::denial::Result<()> {
         | Message::AppendEntries { .. }
         | Message::AppendResponse { .. }
         | Message::SnapshotResponse { .. }
-        | Message::RebuildRequired { .. } => Ok(()),
+        | Message::RebuildRequired { .. }
+        | Message::TimeoutNow { .. } => Ok(()),
     }
 }

@@ -58,6 +58,7 @@ pub fn apply_replica_event(
         ReplicaEvent::BeginDrain => client::handle_begin_drain(state)?,
         ReplicaEvent::Stop => client::handle_stop(state)?,
         ReplicaEvent::LeaderContactLapsed => election::poll::handle_lapse(state)?,
+        ReplicaEvent::TransferLeadership { target_id } => election::handle_transfer_leadership(state, target_id)?,
     };
     validation::validate(&transition, identity)?;
     Ok(transition)

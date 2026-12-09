@@ -40,7 +40,8 @@ fn validate_embedded_sender(envelope: &ReplicaMessageEnvelope) -> crate::denial:
         Message::AppendEntries { leader_id, .. }
         | Message::ReadProbe { leader_id, .. }
         | Message::InstallSnapshot { leader_id, .. }
-        | Message::RebuildRequired { leader_id, .. } => leader_id,
+        | Message::RebuildRequired { leader_id, .. }
+        | Message::TimeoutNow { leader_id, .. } => leader_id,
         Message::AppendResponse { follower_id, .. }
         | Message::ReadAcknowledgement { follower_id, .. }
         | Message::SnapshotResponse { follower_id, .. } => follower_id,
@@ -74,7 +75,8 @@ fn validate_entries(message: &Message, identity: &dyn crate::identity::ReplicaId
         | Message::VoteResponse { .. }
         | Message::AppendResponse { .. }
         | Message::SnapshotResponse { .. }
-        | Message::RebuildRequired { .. } => Ok(()),
+        | Message::RebuildRequired { .. }
+        | Message::TimeoutNow { .. } => Ok(()),
     }
 }
 
@@ -156,7 +158,8 @@ fn validate_recovery(
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
         | Message::SnapshotResponse { .. }
-        | Message::RebuildRequired { .. } => return Ok(()),
+        | Message::RebuildRequired { .. }
+        | Message::TimeoutNow { .. } => return Ok(()),
     };
     crate::denial::refs::validate_content_ref(round_ref)?;
     if from_index == 0 {

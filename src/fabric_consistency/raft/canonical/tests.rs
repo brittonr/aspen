@@ -35,6 +35,13 @@ fn vote_and_append_envelopes_roundtrip_exactly() {
     assert_roundtrip(&append);
     // The append above also carries the leader's no-op; a linearizable read needs it committed.
     let (leader, follower) = super::tests::commit_leader_noop(&leader, &follower);
+    let transfer = apply_replica_event(&leader, ReplicaEvent::TransferLeadership {
+        target_id: NODE_B.to_owned(),
+    })
+    .expect("transfer leadership");
+    let timeout_now = super::tests::sent_envelope_to(&transfer, NODE_B);
+    assert!(matches!(timeout_now.message, Message::TimeoutNow { .. }), "{timeout_now:?}");
+    assert_roundtrip(&timeout_now);
 
     let read = apply_replica_event(&leader, ReplicaEvent::Read {
         request_ref: super::tests::test_ref("canonical-read-request"),

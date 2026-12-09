@@ -42,6 +42,12 @@ pub enum ReplicaEvent {
     /// leader as fresh when it judges a pre-vote. The live shell lets the election timer end
     /// contact; the fast-path simulation sends this event to model delayed leader messages.
     LeaderContactLapsed,
+    /// Raft §3.10 leadership transfer: ask the current leader to hand leadership to `target_id`.
+    /// When `target_id` is already caught up through `last_log_index`, the leader sends
+    /// [`Message::TimeoutNow`]; otherwise it sends catch-up replication first.
+    TransferLeadership {
+        target_id: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -165,6 +171,14 @@ pub enum Message {
         config_epoch: u64,
         fencing_epoch: u64,
     },
+    /// Raft §3.10 `TimeoutNow`: sent by a leader to an up-to-date peer voter to trigger an
+    /// immediate election campaign bypassing Pre-Vote (§9.6).
+    TimeoutNow {
+        term: u64,
+        leader_id: String,
+        config_epoch: u64,
+        fencing_epoch: u64,
+    },
 }
 
 impl Message {
@@ -184,7 +198,8 @@ impl Message {
             | Self::ReadAcknowledgement { term, .. }
             | Self::InstallSnapshot { term, .. }
             | Self::SnapshotResponse { term, .. }
-            | Self::RebuildRequired { term, .. } => *term,
+            | Self::RebuildRequired { term, .. }
+            | Self::TimeoutNow { term, .. } => *term,
         }
     }
 
@@ -202,7 +217,8 @@ impl Message {
             | Self::ReadAcknowledgement { config_epoch, .. }
             | Self::InstallSnapshot { config_epoch, .. }
             | Self::SnapshotResponse { config_epoch, .. }
-            | Self::RebuildRequired { config_epoch, .. } => *config_epoch,
+            | Self::RebuildRequired { config_epoch, .. }
+            | Self::TimeoutNow { config_epoch, .. } => *config_epoch,
         }
     }
 
@@ -220,7 +236,8 @@ impl Message {
             | Self::ReadAcknowledgement { fencing_epoch, .. }
             | Self::InstallSnapshot { fencing_epoch, .. }
             | Self::SnapshotResponse { fencing_epoch, .. }
-            | Self::RebuildRequired { fencing_epoch, .. } => *fencing_epoch,
+            | Self::RebuildRequired { fencing_epoch, .. }
+            | Self::TimeoutNow { fencing_epoch, .. } => *fencing_epoch,
         }
     }
 

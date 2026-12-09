@@ -102,7 +102,8 @@ fn floor(transition: &mut MessagePlan<'_>, from: String, message: Message) -> cr
         | Message::ReadAcknowledgement { .. }
         | Message::InstallSnapshot { .. }
         | Message::SnapshotResponse { .. }
-        | Message::RebuildRequired { .. } => Ok(()),
+        | Message::RebuildRequired { .. }
+        | Message::TimeoutNow { .. } => Ok(()),
     }
 }
 
@@ -128,7 +129,8 @@ fn fenced(
         | Message::AppendResponse { .. }
         | Message::ReadAcknowledgement { .. }
         | Message::SnapshotResponse { .. }
-        | Message::RebuildRequired { .. } => Ok(()),
+        | Message::RebuildRequired { .. }
+        | Message::TimeoutNow { .. } => Ok(()),
     }
 }
 

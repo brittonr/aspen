@@ -95,5 +95,6 @@ fn raft_descriptor(message: &molten_raft_core::model::Message) -> String {
             acknowledged_index,
             ..
         } => format!("raft-rebuild-required:t{term}:i{acknowledged_index}"),
+        molten_raft_core::model::Message::TimeoutNow { term, .. } => format!("raft-timeout-now:t{term}"),
     }
 }
