@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Mutex;
+use std::sync::MutexGuard;
 
 use molten_raft_core::model::RebuildCause;
 use molten_raft_core::model::ReplicaSnapshot;
@@ -11,12 +13,18 @@ use redb::Database;
 use redb::ReadableDatabase;
 use redb::ReadableTable;
 use redb::TableDefinition;
+use redb::TableError;
 use serde::Deserialize;
 use serde::Serialize;
 
 use crate::identity::content_ref_bytes;
 use crate::node::RuntimeError;
 use crate::wire::GenesisSeedPayload;
+
+/// Default Redb page cache size (4 MiB) instead of Redb's 1 GiB default.
+pub const DEFAULT_REDB_CACHE_BYTES: usize = 4 * 1024 * 1024;
+const IN_MEMORY_REDB_CACHE_BYTES: usize = 1024 * 1024;
+const PROBE_REDB_CACHE_BYTES: usize = 256 * 1024;
 
 const META_TABLE: TableDefinition<&str, &[u8]> = TableDefinition::new("molten_raft_meta_v1");
 const LOG_TABLE: TableDefinition<u64, &[u8]> = TableDefinition::new("molten_raft_log_v1");
@@ -174,7 +182,7 @@ pub struct LoadedStoreState {
 
 /// Durable Redb store for one Raft voter.
 pub struct RedbRaftStore {
-    db: Database,
+    db: Mutex<Database>,
 }
 
 impl std::fmt::Debug for RedbRaftStore {
@@ -184,17 +192,26 @@ impl std::fmt::Debug for RedbRaftStore {
 }
 
 impl RedbRaftStore {
-    /// Open or create the Redb database at `dir/raft.redb`.
+    /// Open or create the Redb database at `dir/raft.redb` with the default bounded page cache.
     pub fn open(dir: &Path) -> Result<Self, RuntimeError> {
+        Self::open_with_cache_bytes(dir, DEFAULT_REDB_CACHE_BYTES)
+    }
+
+    /// Open or create the Redb database at `dir/raft.redb` with an explicit page cache size.
+    pub fn open_with_cache_bytes(dir: &Path, cache_bytes: usize) -> Result<Self, RuntimeError> {
         std::fs::create_dir_all(dir).map_err(|error| RuntimeError::Storage(format!("create state dir: {error}")))?;
         let db_path = dir.join("raft.redb");
-        let db = Database::create(&db_path).map_err(|error| RuntimeError::Storage(format!("open redb: {error}")))?;
+        let db = Database::builder()
+            .set_cache_size(cache_bytes)
+            .create(&db_path)
+            .map_err(|error| RuntimeError::Storage(format!("open redb: {error}")))?;
         Self::init_tables(db)
     }
 
     /// Create an ephemeral in-memory Redb database (useful for tests without a state directory).
     pub fn in_memory() -> Result<Self, RuntimeError> {
         let db = Database::builder()
+            .set_cache_size(IN_MEMORY_REDB_CACHE_BYTES)
             .create_with_backend(redb::backends::InMemoryBackend::new())
             .map_err(|error| RuntimeError::Storage(format!("create in-memory redb: {error}")))?;
         Self::init_tables(db)
@@ -206,9 +223,30 @@ impl RedbRaftStore {
         if !db_path.exists() {
             return Ok(false);
         }
-        let store = Self::open(dir)?;
-        let loaded = store.load()?;
-        Ok(loaded.hard_state.is_some())
+        let db = Database::builder()
+            .set_cache_size(PROBE_REDB_CACHE_BYTES)
+            .open_read_only(&db_path)
+            .map_err(|error| RuntimeError::Storage(format!("open redb read-only: {error}")))?;
+        let read = db.begin_read().map_err(|error| RuntimeError::Storage(format!("begin read txn: {error}")))?;
+        let meta = match read.open_table(META_TABLE) {
+            Ok(table) => table,
+            Err(TableError::TableDoesNotExist(_)) => return Ok(false),
+            Err(error) => return Err(RuntimeError::Storage(format!("open meta table: {error}"))),
+        };
+        let has_hard_state = meta
+            .get(KEY_HARD_STATE)
+            .map_err(|error| RuntimeError::Storage(format!("read hard_state: {error}")))?
+            .is_some();
+        Ok(has_hard_state)
+    }
+
+    /// Compact the underlying Redb database file to reclaim freed pages on disk.
+    pub fn compact(&self) -> Result<bool, RuntimeError> {
+        self.lock_db()?.compact().map_err(|error| RuntimeError::Storage(format!("compact redb: {error}")))
+    }
+
+    fn lock_db(&self) -> Result<MutexGuard<'_, Database>, RuntimeError> {
+        self.db.lock().map_err(|_| RuntimeError::Storage("redb mutex poisoned".to_owned()))
     }
 
     fn init_tables(db: Database) -> Result<Self, RuntimeError> {
@@ -225,12 +263,13 @@ impl RedbRaftStore {
                 .map_err(|error| RuntimeError::Storage(format!("init payload table: {error}")))?;
         }
         write.commit().map_err(|error| RuntimeError::Storage(format!("commit init txn: {error}")))?;
-        Ok(Self { db })
+        Ok(Self { db: Mutex::new(db) })
     }
 
     /// Load all persisted hard state, log entries, command payloads, and snapshot.
     pub fn load(&self) -> Result<LoadedStoreState, RuntimeError> {
-        let read = self.db.begin_read().map_err(|error| RuntimeError::Storage(format!("begin read txn: {error}")))?;
+        let db = self.lock_db()?;
+        let read = db.begin_read().map_err(|error| RuntimeError::Storage(format!("begin read txn: {error}")))?;
         let meta = read
             .open_table(META_TABLE)
             .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
@@ -335,10 +374,9 @@ impl RedbRaftStore {
     pub fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), RuntimeError> {
         let encoded = serde_json::to_vec(hard_state)
             .map_err(|error| RuntimeError::Storage(format!("encode hard_state: {error}")))?;
-        let write = self
-            .db
-            .begin_write()
-            .map_err(|error| RuntimeError::Storage(format!("begin hard_state txn: {error}")))?;
+        let db = self.lock_db()?;
+        let write =
+            db.begin_write().map_err(|error| RuntimeError::Storage(format!("begin hard_state txn: {error}")))?;
         {
             let mut meta = write
                 .open_table(META_TABLE)
@@ -367,8 +405,8 @@ impl RedbRaftStore {
         .map_err(|error| RuntimeError::Storage(format!("encode genesis_seed_meta: {error}")))?;
         let hard_encoded = serde_json::to_vec(hard_state)
             .map_err(|error| RuntimeError::Storage(format!("encode hard_state: {error}")))?;
-        let write = self
-            .db
+        let db = self.lock_db()?;
+        let write = db
             .begin_write()
             .map_err(|error| RuntimeError::Storage(format!("begin genesis_seed txn: {error}")))?;
         {
@@ -395,10 +433,8 @@ impl RedbRaftStore {
         entries: &[ReplicatedEntry],
         payloads: &BTreeMap<String, Vec<u8>>,
     ) -> Result<(), RuntimeError> {
-        let write = self
-            .db
-            .begin_write()
-            .map_err(|error| RuntimeError::Storage(format!("begin entries txn: {error}")))?;
+        let db = self.lock_db()?;
+        let write = db.begin_write().map_err(|error| RuntimeError::Storage(format!("begin entries txn: {error}")))?;
         {
             let mut log_table = write
                 .open_table(LOG_TABLE)
@@ -450,10 +486,8 @@ impl RedbRaftStore {
         let hard_encoded = serde_json::to_vec(hard_state)
             .map_err(|error| RuntimeError::Storage(format!("encode hard_state: {error}")))?;
 
-        let write = self
-            .db
-            .begin_write()
-            .map_err(|error| RuntimeError::Storage(format!("begin snapshot txn: {error}")))?;
+        let mut db = self.lock_db()?;
+        let write = db.begin_write().map_err(|error| RuntimeError::Storage(format!("begin snapshot txn: {error}")))?;
         {
             let mut meta = write
                 .open_table(META_TABLE)
@@ -518,6 +552,107 @@ impl RedbRaftStore {
                     .map_err(|error| RuntimeError::Storage(format!("prune payload: {error}")))?;
             }
         }
-        write.commit().map_err(|error| RuntimeError::Storage(format!("commit snapshot: {error}")))
+        write.commit().map_err(|error| RuntimeError::Storage(format!("commit snapshot: {error}")))?;
+        let _ = db.compact().map_err(|error| RuntimeError::Storage(format!("compact snapshot: {error}")))?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use molten_raft_core::model::ReplicaSnapshot;
+    use redb::Database;
+
+    use super::KEY_SNAPSHOT_BYTES;
+    use super::META_TABLE;
+    use super::PersistedHardState;
+    use super::RedbRaftStore;
+    use crate::identity::content_ref_bytes;
+
+    fn sample_snapshot(index: u64, bytes: &[u8]) -> ReplicaSnapshot {
+        ReplicaSnapshot {
+            snapshot_ref: format!("snap:{index}"),
+            group_binding_ref: "group:test".to_owned(),
+            membership_ref: "member:test".to_owned(),
+            config_epoch: 1,
+            fencing_epoch: 1,
+            last_included_index: index,
+            last_included_term: 1,
+            application_state_ref: content_ref_bytes(bytes),
+            completed_requests: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn has_persisted_state_checks_hard_state_without_loading_snapshot() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        assert!(!RedbRaftStore::has_persisted_state(dir.path())?);
+
+        {
+            let _store = RedbRaftStore::open(dir.path())?;
+        }
+        assert!(!RedbRaftStore::has_persisted_state(dir.path())?);
+
+        {
+            let store = RedbRaftStore::open(dir.path())?;
+            let bytes = vec![0xAB; 512 * 1024];
+            let snapshot = sample_snapshot(1, &bytes);
+            let hard_state = PersistedHardState {
+                current_term: 1,
+                commit_index: 1,
+                last_applied: 1,
+                ..PersistedHardState::default()
+            };
+            store.persist_snapshot(&snapshot, &bytes, false, &hard_state)?;
+        }
+        assert!(RedbRaftStore::has_persisted_state(dir.path())?);
+
+        // Corrupt snapshot bytes so `load()` would fail, proving `has_persisted_state`
+        // only inspects `KEY_HARD_STATE` and never loads snapshot bytes.
+        {
+            let db = Database::open(dir.path().join("raft.redb"))?;
+            let write = db.begin_write()?;
+            {
+                let mut meta = write.open_table(META_TABLE)?;
+                let _ = meta.insert(KEY_SNAPSHOT_BYTES, b"corrupted".as_slice())?;
+            }
+            write.commit()?;
+        }
+        assert!(RedbRaftStore::has_persisted_state(dir.path())?);
+
+        let store = RedbRaftStore::open(dir.path())?;
+        assert!(store.load().is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn persist_snapshot_compacts_redb_file_size() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let store = RedbRaftStore::open(dir.path())?;
+
+        let payload_len = 2 * 1024 * 1024;
+        let iterations = 12u64;
+        for i in 1..=iterations {
+            let bytes = vec![u8::try_from(i)?; payload_len];
+            let snapshot = sample_snapshot(i, &bytes);
+            let hard_state = PersistedHardState {
+                current_term: 1,
+                commit_index: i,
+                last_applied: i,
+                ..PersistedHardState::default()
+            };
+            store.persist_snapshot(&snapshot, &bytes, false, &hard_state)?;
+        }
+        drop(store);
+
+        let db_size = std::fs::metadata(dir.path().join("raft.redb"))?.len();
+        let max_expected_bytes = 12 * 1024 * 1024;
+        assert!(
+            db_size < max_expected_bytes,
+            "expected compacted raft.redb to stay below {max_expected_bytes} bytes, got {db_size} bytes"
+        );
+        Ok(())
     }
 }

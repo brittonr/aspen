@@ -33,6 +33,7 @@ pub use node::RaftStateMachine;
 pub use node::RaftTelemetry;
 pub use node::RuntimeError;
 pub use node::TermFence;
+pub use store::DEFAULT_REDB_CACHE_BYTES;
 pub use store::PersistedHardState;
 pub use store::RedbRaftStore;
 pub use transport::RAFT_RUNTIME_ALPN;
