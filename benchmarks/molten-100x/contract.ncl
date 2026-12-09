@@ -23,6 +23,14 @@ let ratchet = {
     vein_peer_repos | Array String,
     vein_max_matches | Integer 10 5000,
     tla_spec_dir | String,
+    onixos_iroh_chaos | {
+      onixos_modules_candidates | Array String | NonEmpty,
+      required_onixos_modules | Array String | NonEmpty,
+      iroh_transport_source | String,
+      chaoscontrol_gate_workflow | String,
+      chaoscontrol_cohort_candidates | Array String | NonEmpty,
+      required_fault_invariants | Array String | NonEmpty,
+    },
     thresholds | {
       required_no_std_cores | AtLeast ratchet.required_no_std_cores,
       min_raft_core_tests_passed | AtLeast ratchet.min_raft_core_tests_passed,

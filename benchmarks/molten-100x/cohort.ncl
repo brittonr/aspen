@@ -30,6 +30,29 @@ let Contract = import "contract.ncl" in
   ],
   vein_max_matches = 200,
   tla_spec_dir = "verification/tla",
+  onixos_iroh_chaos = {
+    onixos_modules_candidates = [
+      "/home/brittonr/git/OnixResearch/onixos",
+      "/home/brittonr/git/onix-modules",
+    ],
+    required_onixos_modules = [
+      "modules/iroh-fleet.ncl",
+      "modules/molten-node.ncl",
+    ],
+    iroh_transport_source = "crates/molten-raft-runtime/src/transport.rs",
+    chaoscontrol_gate_workflow = "workflows/molten-chaoscontrol-gate.ncl",
+    chaoscontrol_cohort_candidates = [
+      "/home/brittonr/git/OnixResearch/chaoscontrol/contracts/onixos-fleet-cohort/profile.ncl",
+    ],
+    required_fault_invariants = [
+      "kiln-raft-fencing",
+      "aspen-molten-raft-consensus-snapshot",
+      "grub-trial-rollback",
+      "zero-downtime-drain",
+      "mantle-cas-blake3-corruption-rejection",
+      "iroh-only-liveness",
+    ],
+  },
   thresholds = {
     required_no_std_cores = Contract.Ratchet.required_no_std_cores,
     min_raft_core_tests_passed = Contract.Ratchet.min_raft_core_tests_passed,

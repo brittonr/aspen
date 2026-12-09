@@ -16,6 +16,14 @@ let TraceLabStatus = std.contract.from_predicate (fun x =>
   x == "executed_pass" || x == "unavailable_lab_tool") in
 let ClaimStatus = std.contract.from_predicate (fun x =>
   x == "verified" || x == "non_claim") in
+let OnixOsReadinessStatus = std.contract.from_predicate (fun x =>
+  x == "verified" || x == "pending_migration") in
+let IrohTransportStatus = std.contract.from_predicate (fun x =>
+  x == "live_verified" || x == "pending_migration") in
+let ChaosGateStatus = std.contract.from_predicate (fun x =>
+  x == "live_verified" || x == "contract_ready_artifact_pending" || x == "pending_migration") in
+let ReadinessClaimStatus = std.contract.from_predicate (fun x =>
+  x == "verified" || x == "partial_readiness" || x == "pending_migration") in
 let CorePurityResult = {
   crate_name | String,
   has_no_std_attr | Exact true,
@@ -45,6 +53,30 @@ let TraceLabInvariant = std.contract.from_predicate (fun t =>
   (t.status == "executed_pass" && t.claim_status == "verified")
   || (t.status == "unavailable_lab_tool" && t.claim_status == "non_claim")) in
 let TraceLabReport = std.contract.Sequence [TraceLabFields, TraceLabInvariant] in
+let OnixOsIrohChaosFields = {
+  onixos_modules_status | OnixOsReadinessStatus,
+  onixos_modules_found | NonNegativeInt,
+  iroh_transport_status | IrohTransportStatus,
+  iroh_transport_source | String,
+  chaoscontrol_gate_status | ChaosGateStatus,
+  chaoscontrol_gate_workflow_present | Bool,
+  chaoscontrol_cohort_profile_found | Bool,
+  enforced_fault_invariants | Array String | NonEmpty,
+  failure_trace_schema | Exact "kiln.failure-trace.v1",
+  claim_status | ReadinessClaimStatus,
+  reason | String,
+} in
+let OnixOsIrohChaosInvariant = std.contract.from_predicate (fun r =>
+  (r.claim_status == "verified"
+    && r.onixos_modules_status == "verified"
+    && r.iroh_transport_status == "live_verified"
+    && r.chaoscontrol_gate_status == "live_verified")
+  || (r.claim_status == "partial_readiness"
+    && r.chaoscontrol_gate_status != "live_verified")
+  || (r.claim_status == "pending_migration"
+    && r.onixos_modules_status == "pending_migration"
+    && r.chaoscontrol_gate_status == "pending_migration")) in
+let OnixOsIrohChaosReport = std.contract.Sequence [OnixOsIrohChaosFields, OnixOsIrohChaosInvariant] in
 let NoStdPurityFields = {
   cores_checked | Integer 7 64,
   cores_passed | Integer 7 64,
@@ -89,6 +121,7 @@ let ReportShape = {
     wall_ms | NonNegativeInt,
   },
   trace_lab | TraceLabReport,
+  onixos_iroh_chaos_readiness | OnixOsIrohChaosReport,
   verdict | Exact "PASS",
 } in
 {
