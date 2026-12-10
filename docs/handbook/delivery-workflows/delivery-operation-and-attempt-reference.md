@@ -24,7 +24,7 @@ Do not assume `receipt-show` is a filesystem-neutral probe: its library path ope
 
 ## Diagnostic identities and records
 
-The [idempotency definitions](../../../src/delivery/parts/idempotency/p000/body.rs) and [store framing](../../../src/delivery/parts/idempotency/p002/body.rs) own these values.
+The [idempotency definitions](../../../src/delivery/idempotency/model.rs) and [store framing](../../../src/delivery/idempotency/store.rs) own these values.
 
 | Record or identity | Material bindings | Interpretation |
 |---|---|---|
@@ -65,5 +65,5 @@ Worked failure case: a receipt can name a planned `after-state-ref` while its st
 - [Coordination delivery contract](../../coordination-delivery.md)
 - [Claims and retry companion](../../technical/replication/delivery-claims-acks-and-retry.md)
 - [CLI declaration](../../../src/cli/workflow/delivery/command.rs)
-- [Diagnostic receipt parsing](../../../src/delivery/parts/idempotency/p001/body.rs)
+- [Diagnostic receipt parsing](../../../src/delivery/idempotency/check.rs)
 - [Coordination receipt encoding](../../../src/coordination_delivery/records.rs)

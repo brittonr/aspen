@@ -35,7 +35,7 @@ The prior review found no Aspen per-source rate limit. Its existing
 check presence and canonical syntax of separate refs; they do not fetch or
 verify the referenced membership, application principal, trust decision, or
 capability. The legacy loopback
-[`poll_one_derived_frame`](../src/fabric_transport/cross_process/iroh/parts/shell/p001/body.rs)
+[`poll_one_derived_frame`](../src/fabric_transport/cross_process/iroh/shell/core/listener.rs)
 awaits a handshake, hashes the observed remote identity, and drives the existing
 session transition using the descriptor's expected context. It is deliberately
 not relabelled as a new protected authority-resolution implementation.

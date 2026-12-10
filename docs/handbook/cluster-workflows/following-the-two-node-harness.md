@@ -14,7 +14,7 @@ The manifest parser checks its header and requires nodes. Planning rejects dupli
 
 Prerequisites are a source checkout with its Rust build dependencies available and permission to create two fresh sibling directories. The state root holds mutable node state; the run directory holds exported evidence. Neither may equal or contain the other. Existing directories are rejected by the ordinary invocation. Choose new paths rather than replacing a prior run.
 
-The following command is source-checked, not executed. Its spelling follows the [CLI declaration and handler](../../../src/cli/ops/parts/cluster/p000/body.rs), reached through the [main module alias](../../../src/main.rs); the [CLI scenario](../../../tests/cliharness/cluster/harness.rs) exercises the same fixture and timeout.
+The following command is source-checked, not executed. Its spelling follows the [CLI declaration and handler](../../../src/cli/ops/cluster/ops.rs), reached through the [main module alias](../../../src/main.rs); the [CLI scenario](../../../tests/cliharness/cluster/harness.rs) exercises the same fixture and timeout.
 
 ```sh
 cargo run -- cluster harness-run \
@@ -30,7 +30,7 @@ The default child binary is the currently executing binary. No separate daemon i
 
 ## 3. Follow planning into child phases
 
-The [runner entry](../../../src/cluster_harness/parts/runner/p000/body.rs) validates execution input, prepares roots, reads the fixture, and prepares three canonical artifacts: fixture metadata, command plan, and derived local process plan. The fixture ref binds fixture text in a dedicated domain. Logical handles such as `local-process:fixture-a` describe isolation in the plan; they are not live transport endpoints.
+The [runner entry](../../../src/cluster_harness/runner/entry.rs) validates execution input, prepares roots, reads the fixture, and prepares three canonical artifacts: fixture metadata, command plan, and derived local process plan. The fixture ref binds fixture text in a dedicated domain. Logical handles such as `local-process:fixture-a` describe isolation in the plan; they are not live transport endpoints.
 
 The shell then invokes node phases in manifest order. `init` initializes each node. `start` invokes the node run path. `workflow` invokes a bounded run loop with a maximum of one request and explicit workflow and heartbeat output files. `status` gathers status evidence. On the all-started path, `stop` runs in reverse order: fixture-b before fixture-a.
 
@@ -40,7 +40,7 @@ These are separate child invocations, not a concurrent two-node network exercise
 
 For each attempted phase, the shell writes a log under `logs/` and prepares a canonical process receipt under `children/processes/`. For example, the start observation for fixture-a is associated with `children/processes/start-fixture-a.preserves` and `logs/start-fixture-a.log`. The receipt binds the log ref and records exit, timeout, and orphan observations; the log is diagnostic text.
 
-After the phases, [artifact capture](../../../src/cluster_harness/parts/runner/p003/body.rs) collects available node files under `children/receipts/fixture-a/` and the corresponding fixture-b directory. Configuration, identity, startup, workflow, heartbeat, health, status-control, shutdown, and stop-control artifacts are the complete successful capture set. Missing files are not manufactured from stdout.
+After the phases, [artifact capture](../../../src/cluster_harness/runner/capture.rs) collects available node files under `children/receipts/fixture-a/` and the corresponding fixture-b directory. Configuration, identity, startup, workflow, heartbeat, health, status-control, shutdown, and stop-control artifacts are the complete successful capture set. Missing files are not manufactured from stdout.
 
 Capture precedes ticket cleanup. Cleanup records observations; it does not erase the distinction between a successful child and one whose effects remain uncertain.
 
@@ -48,7 +48,7 @@ Capture precedes ticket cleanup. Cleanup records observations; it does not erase
 
 The shell builds cleanup, lifecycle, drift, local executable-run, and parent artifacts, then writes the sorted index and verification companion. A complete lifecycle requires all phases and the full per-node capture set. A denied final result may additionally produce a sealed diagnostic failure bundle.
 
-This source-checked, unexecuted command uses the same [CLI declaration](../../../src/cli/ops/parts/cluster/p000/body.rs) and [offline verification scenario](../../../tests/cliharness/cluster/harness.rs):
+This source-checked, unexecuted command uses the same [CLI declaration](../../../src/cli/ops/cluster/ops.rs) and [offline verification scenario](../../../tests/cliharness/cluster/harness.rs):
 
 ```sh
 cargo run -- cluster harness-verify \
@@ -69,6 +69,6 @@ A second source-review boundary is partial startup: the runner attempts normal s
 - [Governing receipt-first harness guide](../../receipt-first-cluster-harness.md)
 - [Technical diagnosis companion](../../technical/operations/receipt-first-cluster-diagnosis.md)
 - [Exact two-node fixture](../../../tests/fixtures/cluster-harness/two-node.cluster)
-- [Runner phase sequencing](../../../src/cluster_harness/parts/runner/p000/body.rs)
-- [Run finalization](../../../src/cluster_harness/parts/runner/p001/body.rs)
+- [Runner phase sequencing](../../../src/cluster_harness/runner/entry.rs)
+- [Run finalization](../../../src/cluster_harness/runner/finalize.rs)
 - [CLI positive and negative scenarios](../../../tests/cliharness/cluster/harness.rs)

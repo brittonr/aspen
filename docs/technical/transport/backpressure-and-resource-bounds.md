@@ -30,9 +30,9 @@ Now change the starting state: other streams already account for 3,584 bytes in 
 
 The pure helper `ensure_event_capacity` checks supplied queue counters. It checks a prospective extra event slot and the current queued-byte count; it is not a payload storage allocator or a complete model of every shell queue. Avoid reading a profile field as proof of a global process-memory bound.
 
-The [cross-process effect port](../../../src/fabric_transport/cross_process/effect/parts/port/p000/body.rs) owns actual queued payload vectors. Registration checks payload count and checked aggregate payload bytes against the profile before adding the payload. Routing removes the payload and subtracts its accounted size. Those shell checks complement, rather than duplicate exactly, the pure stream accounting.
+The [cross-process effect port](../../../src/fabric_transport/cross_process/effect/port/registered.rs) owns actual queued payload vectors. Registration checks payload count and checked aggregate payload bytes against the profile before adding the payload. Routing removes the payload and subtracts its accounted size. Those shell checks complement, rather than duplicate exactly, the pure stream accounting.
 
-The [cross-process frame reader](../../../src/fabric_transport/cross_process/iroh/parts/shell/p002/body.rs) reads a fixed-size prefix, decodes the length, rejects zero or oversized frames, converts the length to the host index type, and only then allocates the payload buffer. It also checks stream termination after the exact payload. This supports a concrete bounded-allocation claim for that function, not a claim that every Iroh-internal allocation is covered by Molten's payload budget.
+The [cross-process frame reader](../../../src/fabric_transport/cross_process/iroh/shell/wire/framing.rs) reads a fixed-size prefix, decodes the length, rejects zero or oversized frames, converts the length to the host index type, and only then allocates the payload buffer. It also checks stream termination after the exact payload. This supports a concrete bounded-allocation claim for that function, not a claim that every Iroh-internal allocation is covered by Molten's payload budget.
 
 ## Verification and limits
 
@@ -47,6 +47,6 @@ Finite bounds do not prove fairness, freedom from deadlock, application admissio
 - [Iroh ALPN routing registry](../../iroh-alpn-routing-registry.md)
 - [Transport limits and state types](../../../crates/molten-core/src/fabric_transport/model/)
 - [Flow-control and deadline transitions](../../../crates/molten-core/src/fabric_transport/transition/)
-- [Registered payload queue accounting](../../../src/fabric_transport/cross_process/effect/parts/port/p000/body.rs)
-- [Bounded cross-process frame I/O](../../../src/fabric_transport/cross_process/iroh/parts/shell/p002/body.rs)
+- [Registered payload queue accounting](../../../src/fabric_transport/cross_process/effect/port/registered.rs)
+- [Bounded cross-process frame I/O](../../../src/fabric_transport/cross_process/iroh/shell/wire/framing.rs)
 - [Transport behavioral tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs)

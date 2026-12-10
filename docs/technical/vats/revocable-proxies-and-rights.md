@@ -26,7 +26,7 @@ Revocation is about subsequent admitted use and cleanup. It is not an undo opera
 
 A useful interpretation is recovery, not creation. If `S` is the sealed set and `R` the recovered set, the checked law is `R` contained in `S`, with both nonempty. Equality is not required: a cooperating object can recover a narrower subset. Matching brands alone cannot justify returning an unrelated extra authority reference.
 
-The [rights fixture](../../../src/runtime/vat/parts/mod/p002/body.rs) constructs a `vat-sealed-value-v1` containing a brand reference and a sealed root-authority reference. It records a matching-brand recovery, a wrong-brand denial, and an over-recovery denial. The fixture's explicit Preserves representation is not evidence of encrypted secrecy or an unforgeable cryptographic container. The inspected predicate checks supplied references and set relationships; it does not decrypt bytes or independently establish possession of a private unsealer.
+The [rights fixture](../../../src/runtime/vat/distributed.rs) constructs a `vat-sealed-value-v1` containing a brand reference and a sealed root-authority reference. It records a matching-brand recovery, a wrong-brand denial, and an over-recovery denial. The fixture's explicit Preserves representation is not evidence of encrypted secrecy or an unforgeable cryptographic container. The inspected predicate checks supplied references and set relationships; it does not decrypt bytes or independently establish possession of a private unsealer.
 
 ## Worked example: delegated catalog administration
 
@@ -38,7 +38,7 @@ For the cooperating objects, recovering the sealed administrative reference with
 
 ## Endowment, admission, and review
 
-The [object-authority validator](../../../crates/molten-dataspace-core/src/predicates/vat/authority.rs) requires the requested reference to belong to both endowed and admitted sets, and requires the entire endowment set to be contained in the admitted set. Possession and policy admission therefore remain separate inputs. The [ambient-authority fixture](../../../src/runtime/vat/parts/mod/p002/body.rs) records unendowed attempts across authority kinds and a specifically endowed/admitted clock case. It does not perform ambient clock, filesystem, or network effects in the pure law.
+The [object-authority validator](../../../crates/molten-dataspace-core/src/predicates/vat/authority.rs) requires the requested reference to belong to both endowed and admitted sets, and requires the entire endowment set to be contained in the admitted set. Possession and policy admission therefore remain separate inputs. The [ambient-authority fixture](../../../src/runtime/vat/distributed.rs) records unendowed attempts across authority kinds and a specifically endowed/admitted clock case. It does not perform ambient clock, filesystem, or network effects in the pure law.
 
 Suggested review uses `molten test vat rights-fixture --out target/vat-rights.preserves`, documented in the architecture, and inspects both expected denial cases as well as recovery. That command was not executed for this article. Review actual dependency enumeration separately from the revocation set calculation, and distinguish reference syntax validation from proof that evidence was admitted.
 
@@ -51,8 +51,8 @@ These fixtures neither implement universal proxy interception nor establish cryp
 - [Technical companion](../README.md)
 - [Architecture: vat/object layer](../../architecture.md#vatobject-layer-goblins-inspired)
 - [Addressable actor unknown effects](../../addressable-actor-runtime.md#unknown-effects)
-- [Vat reference descriptor kinds](../../../src/runtime/vat/parts/mod/p000/body.rs)
+- [Vat reference descriptor kinds](../../../src/runtime/vat/types.rs)
 - [Revocation cleanup checks](../../../crates/molten-dataspace-core/src/predicates/vat/cleanup.rs)
 - [Revocation receipt construction](../../../crates/molten-dataspace-core/src/predicates/vat/cleanup.rs)
 - [Object-authority and rights checks](../../../crates/molten-dataspace-core/src/predicates/vat/authority.rs)
-- [Rights and ambient-authority fixtures](../../../src/runtime/vat/parts/mod/p002/body.rs)
+- [Rights and ambient-authority fixtures](../../../src/runtime/vat/distributed.rs)

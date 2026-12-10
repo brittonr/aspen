@@ -23,9 +23,9 @@ If the input is Markdown, distinguish prose, executable stanzas, and expectation
 
 ## 2. Decide what each expectation actually checks
 
-Read stanza order and modifiers before accepting the aggregate decision. The [stanza runner](../../../src/transcripts/parts/mod/p002/body.rs) treats `skip` as skipped, records `bug` as known-bug, and makes `error` succeed when execution returns an error. A passing expected-error stanza demonstrates the tested denial, not success of the underlying operation. Binding denial occurs before ordinary execution handling.
+Read stanza order and modifiers before accepting the aggregate decision. The [stanza runner](../../../src/transcripts/execute.rs) treats `skip` as skipped, records `bug` as known-bug, and makes `error` succeed when execution returns an error. A passing expected-error stanza demonstrates the tested denial, not success of the underlying operation. Binding denial occurs before ordinary execution handling.
 
-Use the checked-in [transcript tests](../../../src/transcripts/parts/mod/p005/body.rs) as concrete examples. `fresh_runs_are_deterministic_across_temp_roots_and_render_hides_output` uses a hidden Preserves value followed by an exact-output expectation. `restricted_cli_installs_artifact_and_matches_receipt_expectations` tests a local artifact operation with admitted parse input. Neither is a live application upgrade.
+Use the checked-in [transcript tests](../../../src/transcripts/tests/mod.rs) as concrete examples. `fresh_runs_are_deterministic_across_temp_roots_and_render_hides_output` uses a hidden Preserves value followed by an exact-output expectation. `restricted_cli_installs_artifact_and_matches_receipt_expectations` tests a local artifact operation with admitted parse input. Neither is a live application upgrade.
 
 Ask whether the proposed expectation binds the relevant output, decision, receipt kind, or reference. A rendered document is presentation, not a substitute for the run receipt. The CLI render path reconstructs a run with an empty stanza-outcome list when given a receipt, so do not assume rendering restores the original detailed observations.
 
@@ -55,6 +55,6 @@ The [upgrade-plan hook](../../../src/rewrites/parts/mod/p001/body.rs) creates in
 - [Architecture](../../architecture.md)
 - [Migration and rollback theory](../../technical/extensions/upgrade-quarantine-and-migration.md)
 - [Transcript CLI input handling](../../../src/cli/core/transcript/io.rs)
-- [Transcript execution](../../../src/transcripts/parts/mod/p001/body.rs)
+- [Transcript execution](../../../src/transcripts/runner.rs)
 - [Rewrite preview and types](../../../src/rewrites/parts/mod/p000/body.rs)
 - [Rewrite application and upgrade hook](../../../src/rewrites/parts/mod/p001/body.rs)

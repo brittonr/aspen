@@ -25,7 +25,7 @@ The reviewed ambient classes are:
 | Public artifact, chunk, retention, dataspace, and exchange path APIs | bootstrap shell | Retained only when they acquire one typed root and immediately delegate to `*_with_root`. |
 | `src/iroh/exchange.rs::write_explicit_output` | explicit output shell | Retained outside reusable exchange store adapters for caller-selected export output. |
 | `src/local_store.rs` test module and adapter `tests/**` files | adversarial test setup | Retained to construct tampering, symlinks, root replacement, corruption, and missing-file cases. |
-| `src/artifacts/parts/mod/p005/body.rs` | adversarial test setup | Retained because this generated include page contains only the inline `#[cfg(test)]` module. |
+| `src/artifacts/tests/mod.rs` | adversarial test setup | Retained because this generated include page contains only the inline `#[cfg(test)]` module. |
 | Converted production adapter pages | converted operation | No remaining direct `std::fs`/`fs` child calls, `open_ambient_dir`, descendant canonicalization, or path reconstruction followed by ambient I/O. |
 
 ## Relative locators and enumeration

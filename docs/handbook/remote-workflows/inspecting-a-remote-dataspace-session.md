@@ -34,7 +34,7 @@ Those are concrete checks, not a complete verification of every referenced polic
 
 For an assertion, `SessionApplied` includes an applied-assertion value. Inspect its `assertion-ref`, `owner`, `session-ref`, `session-state`, `envelope-ref`, `operation`, and `payload-ref`. Compare the owner with the assertion actor in the runtime snapshot rather than searching only for the payload.
 
-The checked-in [ownership fixture](../../../src/remote/parts/dataspace/tests/m000/p003/body.rs) provides a concrete example: peer `a`'s producer sends `<service-ready "db">` to `peer:b` on `services`; generation 1 is opened at the receiver. The stored assertion belongs to the receiving session, not merely to the remote producer string. The test inspects both the committed event and the retained assertion.
+The checked-in [ownership fixture](../../../src/remote/dataspace/tests/sessions.rs) provides a concrete example: peer `a`'s producer sends `<service-ready "db">` to `peer:b` on `services`; generation 1 is opened at the receiver. The stored assertion belongs to the receiving session, not merely to the remote producer string. The test inspects both the committed event and the retained assertion.
 
 ## 5. Decide whether closure completed
 
@@ -57,5 +57,5 @@ Stop if the only proposed recovery is deleting the registry, reusing the old ide
 - [Assertion lifetimes and cleanup companion](../../technical/dataspaces/assertion-lifetimes-and-cleanup.md)
 - [Session identity and admission](../../../src/remote/parts/dataspace/p006/body.rs)
 - [Closure and session-aware replay](../../../src/remote/parts/dataspace/p007/body.rs)
-- [Session ownership, late delivery, and reconnect fixtures](../../../src/remote/parts/dataspace/tests/m000/p003/body.rs)
+- [Session ownership, late delivery, and reconnect fixtures](../../../src/remote/dataspace/tests/sessions.rs)
 - [Delivery evidence checks](../../../src/remote/parts/dataspace/p003/body.rs)

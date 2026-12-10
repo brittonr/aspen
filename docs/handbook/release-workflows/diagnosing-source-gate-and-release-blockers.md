@@ -68,5 +68,5 @@ Record all three states separately. Keep the candidate blocked for the correspon
 - [Release-policy parser and failure ordering](../../../crates/molten-release-policy/src/main.rs)
 - [Archive observation and bounds](../../../crates/molten-release-policy/src/observe.rs)
 - [Dependency diagnostic taxonomy](../../../crates/molten-core/src/provenance/model.rs)
-- [Octet source-gate checks](../../../src/octet/parts/gate/p004/body.rs)
+- [Octet source-gate checks](../../../src/octet/gate/validation/source_gate.rs)
 - [Gate artifact emission](../../../src/cli/evidence/gate/ops.rs)

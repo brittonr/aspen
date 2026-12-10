@@ -107,7 +107,7 @@ nix run .#cairn-validate-strict   # pinned cairn-validator input + its policy ex
 
 Directory-only corpus selection omits include-only modules from the producer's
 function-bearing `source_paths`. Keep the explicit filename inventory above, or
-pass the [required source-scope files](../src/octet/parts/gate/p000/body.rs)
+pass the [required source-scope files](../src/octet/gate/core/types.rs)
 explicitly alongside source directories so `replay.command` retains their input
 selection. Include the owning `crates/*/src` directories for touched workspace
 packages. Missing scope inventory must remain a gate denial.

@@ -6,7 +6,7 @@ The receipt-first cluster harness makes an isolated local multiprocess run revie
 
 A console transcript records what a process printed. A run directory additionally states which artifacts belong to the run, what kinds they have, how they are encoded, and which content refs are expected. The harness includes fixture metadata, command and process plans, child-process and node lifecycle receipts, a local executable-run receipt, the parent cluster receipt, drift and cleanup artifacts, diagnostic logs, and offline verification.
 
-`artifact-index.tsv` is the entry point. The [index implementation](../../../src/cluster_harness/parts/runner/p004/body.rs) serializes each entry as four tab-separated fields: relative path, artifact kind, expected ref, and format. Its parser checks the header, field count, and entry bound. This means a path alone is not the identity of evidence. Substituting bytes at an unchanged path can change a content ref, canonicality, kind, or decision.
+`artifact-index.tsv` is the entry point. The [index implementation](../../../src/cluster_harness/runner/observe.rs) serializes each entry as four tab-separated fields: relative path, artifact kind, expected ref, and format. Its parser checks the header, field count, and entry bound. This means a path alone is not the identity of evidence. Substituting bytes at an unchanged path can change a content ref, canonicality, kind, or decision.
 
 The shell observes files and constructs observations; deterministic assessment is delegated to the core. This separation makes offline review possible without pretending that file reads are pure or that process execution can be reconstructed from a receipt alone. The [governing contract](../../receipt-first-cluster-harness.md) specifies fail-closed handling of missing files, traversal, malformed or non-canonical values, kind drift, ref mismatches, denied children, missing required kinds, unexpected files, and stale verification companions.
 
@@ -16,11 +16,11 @@ For indexed Preserves artifacts, the inspected shell checks that the path identi
 
 Pass eligibility is another independent observation. If an artifact exposes a decision, a non-pass decision does not become acceptable simply because the value is canonical and its ref matches. Conversely, diagnostic text can be successfully read and content-bound without becoming canonical operational pass evidence. The classification of child logs as adjunct text is essential to this distinction.
 
-The directory scan also detects unindexed files, with explicit exceptions for the index, verification companion, and failure-bundle companion files. Those named exceptions in the [runner helper](../../../src/cluster_harness/parts/runner/p005/body.rs) are not a general permission to add arbitrary explanatory files to a sealed run directory.
+The directory scan also detects unindexed files, with explicit exceptions for the index, verification companion, and failure-bundle companion files. Those named exceptions in the [runner helper](../../../src/cluster_harness/runner/files.rs) are not a general permission to add arbitrary explanatory files to a sealed run directory.
 
 ## The verification companion prevents stale summaries
 
-`verify_run_directory` reads the index and computes an assessment from the current directory. It then derives the expected verification receipt. When the indexed assessment passes, the existing `verification.preserves` companion must parse and equal that expected value. A missing or mismatched companion changes the decision to deny and records a diagnostic-only first divergence. See the [offline verification implementation](../../../src/cluster_harness/parts/runner/p002/body.rs).
+`verify_run_directory` reads the index and computes an assessment from the current directory. It then derives the expected verification receipt. When the indexed assessment passes, the existing `verification.preserves` companion must parse and equal that expected value. A missing or mismatched companion changes the decision to deny and records a diagnostic-only first divergence. See the [offline verification implementation](../../../src/cluster_harness/runner/process.rs).
 
 This avoids treating yesterday's verification summary as evidence about today's files. It also means diagnosis should preserve the original directory rather than editing a suspicious artifact until the display looks right. A successful regeneration is a new evidence event, not a retroactive correction of the historical run.
 
@@ -44,8 +44,8 @@ These are review suggestions, not commands executed for this article. A passing 
 
 - [Receipt-first cluster harness](../../receipt-first-cluster-harness.md)
 - [Production operator runbooks](../../production-operator-runbooks.md)
-- [Offline verification and root admission](../../../src/cluster_harness/parts/runner/p002/body.rs)
-- [Index and artifact observation implementation](../../../src/cluster_harness/parts/runner/p004/body.rs)
-- [Verification companion and file helpers](../../../src/cluster_harness/parts/runner/p005/body.rs)
+- [Offline verification and root admission](../../../src/cluster_harness/runner/process.rs)
+- [Index and artifact observation implementation](../../../src/cluster_harness/runner/observe.rs)
+- [Verification companion and file helpers](../../../src/cluster_harness/runner/files.rs)
 - [Canonical parent and failure-bundle tests](../../../src/cluster_harness/tests.rs)
 - [Technical companion](../README.md)

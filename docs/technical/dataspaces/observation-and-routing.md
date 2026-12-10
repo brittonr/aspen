@@ -34,9 +34,9 @@ Now compare an assertion observation: if two producers maintain the exact readin
 
 ## Reference evidence and verification
 
-The [reference harness](../../../src/runtime/dataspace/parts/syndicate/p001/body.rs) authorizes the Molten request before applying steps, previews fanout, and denies steps that exceed the supplied budget. It then compares canonical event references across the adopted local scenarios. That is scoped parity and resource evidence, not evidence of interoperable networking or inherited authority; the [governing reference boundary](../../syndicate-reference-harness.md) says so explicitly.
+The [reference harness](../../../src/runtime/dataspace/syndicate/runner.rs) authorizes the Molten request before applying steps, previews fanout, and denies steps that exceed the supplied budget. It then compares canonical event references across the adopted local scenarios. That is scoped parity and resource evidence, not evidence of interoperable networking or inherited authority; the [governing reference boundary](../../syndicate-reference-harness.md) says so explicitly.
 
-Suggested review cases are late observer registration, future assertion, retraction, overlapping local subscriptions, unsupported wildcard binding, and exact AST reference mismatch. The [existing routing tests](../../../src/runtime/dataspace/parts/tests/p000/body.rs) cover current/future/retraction observation, envelope matching, and deterministic harness fanout throttling. These are recommended inspection and execution targets, not claimed execution results here.
+Suggested review cases are late observer registration, future assertion, retraction, overlapping local subscriptions, unsupported wildcard binding, and exact AST reference mismatch. The [existing routing tests](../../../src/runtime/dataspace/tests.rs) cover current/future/retraction observation, envelope matching, and deterministic harness fanout throttling. These are recommended inspection and execution targets, not claimed execution results here.
 
 ## Limits and non-claims
 
@@ -49,5 +49,5 @@ No routing result establishes freshness, remote availability, exactly-once handl
 - [Pattern parsing and matching](../../../crates/molten-dataspace-core/src/predicates/dataspace/pattern.rs)
 - [State observation staging](../../../crates/molten-dataspace-core/src/dataspace/staging.rs)
 - [Local envelope adapter](../../../src/runtime/dataspace/mod.rs)
-- [Reference admission and fanout](../../../src/runtime/dataspace/parts/syndicate/p001/body.rs)
-- [Routing and observation tests](../../../src/runtime/dataspace/parts/tests/p000/body.rs)
+- [Reference admission and fanout](../../../src/runtime/dataspace/syndicate/runner.rs)
+- [Routing and observation tests](../../../src/runtime/dataspace/tests.rs)

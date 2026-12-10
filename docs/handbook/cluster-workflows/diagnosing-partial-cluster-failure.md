@@ -18,7 +18,7 @@ The [technical diagnosis companion](../../technical/operations/receipt-first-clu
 
 **Discriminating evidence:** compare per-phase process receipts, not the last stdout line. The phase loop attempts every node in order and accumulates success. The next phase starts only when the preceding aggregate phase passes. A failed init can therefore yield init observations for both nodes but no start observations.
 
-The [phase implementation](../../../src/cluster_harness/parts/runner/p000/body.rs) records explicit skipped-phase diagnostics. The [node capture code](../../../src/cluster_harness/parts/runner/p003/body.rs) requires the complete per-node artifact set before constructing a successful lifecycle.
+The [phase implementation](../../../src/cluster_harness/runner/entry.rs) records explicit skipped-phase diagnostics. The [node capture code](../../../src/cluster_harness/runner/capture.rs) requires the complete per-node artifact set before constructing a successful lifecycle.
 
 **Safe next action:** identify the earliest attempted failing phase and inspect its process receipt plus bound log. Keep success evidence from the other node as partial evidence, not as a cluster pass. Determine whether missing artifacts were never expected because a phase was skipped or were expected from an attempted child.
 
@@ -54,14 +54,14 @@ The [phase implementation](../../../src/cluster_harness/parts/runner/p000/body.r
 
 ## When the verifier itself is insufficient
 
-The governing guide states fail-closed intent, but individual helpers have narrower observed behavior. Directory scan errors are ignored by an `if let Ok` branch, and artifact decision parse errors are converted to absence through `.ok().flatten()` in the [observer](../../../src/cluster_harness/parts/runner/p004/body.rs). Do not infer exhaustive semantic validation from a successful directory assessment. Escalate unreadable-tree or malformed-decision concerns with source locations and preserved evidence; these are source-review discrepancies, not demonstrated exploits or confirmed runtime failures.
+The governing guide states fail-closed intent, but individual helpers have narrower observed behavior. Directory scan errors are ignored by an `if let Ok` branch, and artifact decision parse errors are converted to absence through `.ok().flatten()` in the [observer](../../../src/cluster_harness/runner/observe.rs). Do not infer exhaustive semantic validation from a successful directory assessment. Escalate unreadable-tree or malformed-decision concerns with source locations and preserved evidence; these are source-review discrepancies, not demonstrated exploits or confirmed runtime failures.
 
 ## Sources
 
 - [Handbook](../README.md)
 - [Governing harness guide](../../receipt-first-cluster-harness.md)
 - [Technical diagnosis companion](../../technical/operations/receipt-first-cluster-diagnosis.md)
-- [Phase gates](../../../src/cluster_harness/parts/runner/p000/body.rs)
-- [Cleanup inputs and failure finalization](../../../src/cluster_harness/parts/runner/p001/body.rs)
-- [Child execution and deadlines](../../../src/cluster_harness/parts/runner/p002/body.rs)
+- [Phase gates](../../../src/cluster_harness/runner/entry.rs)
+- [Cleanup inputs and failure finalization](../../../src/cluster_harness/runner/finalize.rs)
+- [Child execution and deadlines](../../../src/cluster_harness/runner/process.rs)
 - [CLI failure and tamper scenarios](../../../tests/cliharness/cluster/harness.rs)

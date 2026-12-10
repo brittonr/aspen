@@ -25,7 +25,7 @@ Opening a registry can initialize tables even for observational operations. Clos
 
 ## Registry record and installation fields
 
-The [record definitions](../../../src/artifacts/parts/mod/p000/body.rs) and [canonical constructor](../../../src/artifacts/parts/mod/p001/body.rs) own this vocabulary. Rust fields are API inputs/outputs; canonical Preserves, not Rust layout, defines identity.
+The [record definitions](../../../src/artifacts/core/types.rs) and [canonical constructor](../../../src/artifacts/registry/records.rs) own this vocabulary. Rust fields are API inputs/outputs; canonical Preserves, not Rust layout, defines identity.
 
 | Field or artifact | Meaning | Do not infer |
 |---|---|---|
@@ -70,8 +70,8 @@ Suppose a local install returns a proposed artifact and a denial receipt because
 - [Canonical identity companion](../../technical/foundations/canonical-identity-model.md)
 - [Reference execution](../../unison-reference-execution.md)
 - [Live binding contract](../../live-artifact-binding-and-semantic-effects.md)
-- [Registry definitions and limits](../../../src/artifacts/parts/mod/p000/body.rs)
-- [Canonical records and commit](../../../src/artifacts/parts/mod/p001/body.rs)
-- [Dependency edge taxonomy](../../../src/artifacts/parts/mod/p002/body.rs)
+- [Registry definitions and limits](../../../src/artifacts/core/types.rs)
+- [Canonical records and commit](../../../src/artifacts/registry/records.rs)
+- [Dependency edge taxonomy](../../../src/artifacts/registry/graph.rs)
 - [Binding model](../../../crates/molten-core/src/live_binding/model.rs)
 - [Canonical binding envelope labels](../../../src/parts/live_binding_adoption/p000/body.rs)

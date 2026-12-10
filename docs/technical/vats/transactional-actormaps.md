@@ -43,7 +43,7 @@ Now suppose admission fails after `new` is constructed. A valid rollback descrip
 
 The [predicate evaluator](../../../crates/molten-dataspace-core/src/predicates/vat/actormap.rs) hashes the transaction representation and binds it into the receipt input. Its check labels describe canonical references, delta commit, rollback preservation, spawn visibility, and removal invalidation. A canonical receipt preserves what was checked; it is not authorization to publish the described state.
 
-The existing [vat property tests](../../../src/runtime/vat/parts/mod/tests/m000/p001/body.rs) generate spawn counts and cover successful commit, preserved rollback, and leaked-spawn denial. Suggested review extends beyond a happy-path receipt: compare object membership, reference visibility, and pending-action cleanup separately. The architecture documents `molten test vat run-fixture --out target/vat.preserves` and `molten test vat show target/vat.preserves` as fixture entry points. Those commands were not executed for this article.
+The existing [vat property tests](../../../src/runtime/vat/tests/properties.rs) generate spawn counts and cover successful commit, preserved rollback, and leaked-spawn denial. Suggested review extends beyond a happy-path receipt: compare object membership, reference visibility, and pending-action cleanup separately. The architecture documents `molten test vat run-fixture --out target/vat.preserves` and `molten test vat show target/vat.preserves` as fixture entry points. Those commands were not executed for this article.
 
 ## Limits and adjacent durability
 
@@ -57,4 +57,4 @@ The reference-set predicate does not inspect arbitrary behavior-state mutations,
 - [Actormap membership and rollback laws](../../../crates/molten-dataspace-core/src/predicates/vat/actormap.rs)
 - [Rollback cleanup checks](../../../crates/molten-dataspace-core/src/predicates/vat/cleanup.rs)
 - [Predicate receipt construction](../../../crates/molten-dataspace-core/src/predicates/vat/actormap.rs)
-- [Vat property tests](../../../src/runtime/vat/parts/mod/tests/m000/p001/body.rs)
+- [Vat property tests](../../../src/runtime/vat/tests/properties.rs)

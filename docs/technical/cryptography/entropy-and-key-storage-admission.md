@@ -12,17 +12,17 @@ The checked [production template](../../fabric-cryptographic-identity/profile-te
 
 ## Resolution does not silently repair missing identity
 
-`IrohEd25519::new` first admits the production profile, requires capability-file support, validates the backend reference, and accepts only Identity or Secrets node-state namespaces. The [resolution implementation](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs) checks revocation before observing the purpose-specific leaf. Missing, nonregular, and regular files take distinct paths.
+`IrohEd25519::new` first admits the production profile, requires capability-file support, validates the backend reference, and accepts only Identity or Secrets node-state namespaces. The [resolution implementation](../../../src/fabric_crypto_identity/file/adapter/signing.rs) checks revocation before observing the purpose-specific leaf. Missing, nonregular, and regular files take distinct paths.
 
 A missing file is generated only when the caller explicitly permits first-boot generation. With that permission disabled, the adapter returns an error rather than inventing a replacement identity. A nonregular leaf is rejected. A regular file must have restricted permissions before bounded reading and record decoding. These decisions preserve the distinction between intentional enrollment and recovery from unexpected key loss: treating every missing key as first boot would change public identity while hiding the operational failure.
 
-The generated binary record contains the `MCKEY001` schema marker, a big-endian generation, and 32 secret bytes. The writer requests mode `0600`. Decoding requires the exact record length and schema and a positive generation; it is not generic deserialization of a debug or JSON object. See the [record layout](../../../src/fabric_crypto_identity/file/parts/adapter/p000/body.rs), [encoding](../../../src/fabric_crypto_identity/file/parts/adapter/p005/body.rs), and [decoding guards](../../../src/fabric_crypto_identity/file/parts/adapter/p003/body.rs).
+The generated binary record contains the `MCKEY001` schema marker, a big-endian generation, and 32 secret bytes. The writer requests mode `0600`. Decoding requires the exact record length and schema and a positive generation; it is not generic deserialization of a debug or JSON object. See the [record layout](../../../src/fabric_crypto_identity/file/adapter/types.rs), [encoding](../../../src/fabric_crypto_identity/file/adapter/records.rs), and [decoding guards](../../../src/fabric_crypto_identity/file/adapter/validation.rs).
 
 ## Permission observations have a scope
 
 On Unix, `permission_status` checks that group and other permission bits are absent. Missing mode information is unsupported; non-Unix builds report unsupported through this helper. `require_restricted_permission` rejects both unsafe and unsupported results. The precise inspected predicate is not a general proof of file ownership, ACL safety, mount safety, process isolation, or absence of a privileged reader. Requesting mode `0600` at creation and inspecting restricted mode bits at use are concrete protections within a larger host-security boundary.
 
-Public status is a different surface from key admission. The core redactor retains bounded public fields and receipt references, marks sensitive diagnostic categories as redacted, and rejects an input declaring private material present. It does not transform raw private bytes into safe public evidence. As the [governing status prose](../../fabric-cryptographic-identity.md) requires, a status for a resolved key also names that key's opaque handle reference. The redactor accepts it only as a canonical BLAKE3 reference, and the [canonical status record](../../../src/fabric_crypto_identity/parts/canonical/p001/body.rs) carries it under the versioned `fabric-crypto-status-v2` record and `molten.crypto-identity.status.v2` schema. The file adapter builds that status from the resolved handle, never from the key record, so two rotated generations produce statuses that differ in their handle references. A status without a handle reference keeps the `v1` record, so records produced before the field existed keep their canonical identity.
+Public status is a different surface from key admission. The core redactor retains bounded public fields and receipt references, marks sensitive diagnostic categories as redacted, and rejects an input declaring private material present. It does not transform raw private bytes into safe public evidence. As the [governing status prose](../../fabric-cryptographic-identity.md) requires, a status for a resolved key also names that key's opaque handle reference. The redactor accepts it only as a canonical BLAKE3 reference, and the [canonical status record](../../../src/fabric_crypto_identity/canonical/status.rs) carries it under the versioned `fabric-crypto-status-v2` record and `molten.crypto-identity.status.v2` schema. The file adapter builds that status from the resolved handle, never from the key record, so two rotated generations produce statuses that differ in their handle references. A status without a handle reference keeps the `v1` record, so records produced before the field existed keep their canonical identity.
 
 ## Illustrative restart failure
 
@@ -32,7 +32,7 @@ Conversely, suppose the restored leaf is absent and generation permission is fal
 
 ## Review and verification guidance
 
-Suggested verification covers first generation, restart resolution with generation disabled, missing state, nonregular leaves, unsafe permissions, malformed record length, and fixture-profile rejection. Relevant scenarios live in [production lifecycle tests](../../../src/fabric_crypto_identity/parts/tests/p000/body.rs) and [negative adapter tests](../../../src/fabric_crypto_identity/parts/tests/p001/body.rs). No tests were executed for this documentation article.
+Suggested verification covers first generation, restart resolution with generation disabled, missing state, nonregular leaves, unsafe permissions, malformed record length, and fixture-profile rejection. Relevant scenarios live in [production lifecycle tests](../../../src/fabric_crypto_identity/tests/production.rs) and [negative adapter tests](../../../src/fabric_crypto_identity/tests/artifactauth.rs). No tests were executed for this documentation article.
 
 Review entropy provenance separately from storage admission and canonical public evidence. The production model lists `ManagedSecret` as eligible, but the inspected implementation here is the capability-file adapter; eligibility is not evidence of an implemented or reviewed managed service. Deterministic BLAKE3 fixtures remain test integrity mechanisms, not substitute production identities.
 
@@ -46,6 +46,6 @@ This boundary does not guarantee backend availability, secure erasure, host comp
 - [Nominal authority references](../../nominal-authority-references.md)
 - [Production profile template](../../fabric-cryptographic-identity/profile-template.ncl)
 - [Pure generation admission](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs)
-- [Capability-file resolution and generation](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs)
-- [Permission and record guards](../../../src/fabric_crypto_identity/file/parts/adapter/p003/body.rs)
-- [Canonical public status](../../../src/fabric_crypto_identity/parts/canonical/p001/body.rs)
+- [Capability-file resolution and generation](../../../src/fabric_crypto_identity/file/adapter/signing.rs)
+- [Permission and record guards](../../../src/fabric_crypto_identity/file/adapter/validation.rs)
+- [Canonical public status](../../../src/fabric_crypto_identity/canonical/status.rs)

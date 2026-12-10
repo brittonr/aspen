@@ -85,8 +85,8 @@ The later [live-capture slice of #63](https://github.com/brittonr/aspen/issues/6
 [readcode]: https://github.com/brittonr/aspen/blob/f2f171a80c89f206caabbb43fc68821c947368c8/src/fabric_consistency/raft/transition/client.rs#L35-L107
 [guard]: https://github.com/brittonr/aspen/blob/f2f171a80c89f206caabbb43fc68821c947368c8/src/fabric_consistency/raft/transition/support.rs#L136-L143
 [readack]: https://github.com/brittonr/aspen/blob/f2f171a80c89f206caabbb43fc68821c947368c8/src/fabric_consistency/raft/transition/message/read.rs#L48-L83
-[durable]: ../src/fabric_consistency/raft/parts/recovery/p000/body.rs#L46-L189
+[durable]: ../src/fabric_consistency/raft/recovery/plan.rs#L46-L189
 [executor]: ../src/fabric_consistency/raft/executor/mod.rs#L49-L85
-[ledger]: ../src/fabric_consistency/raft/parts/evidence/p001/body.rs#L72-L187
+[ledger]: ../src/fabric_consistency/raft/evidence/ledger.rs#L72-L187
 [receipts]: ../src/fabric_consistency/raft/live_process/receipt.rs#L6-L40
 [native]: ../.cairn/archive/2026-11-29-add-chaoscontrol-consensus-conformance/evidence/2026-11-20-native-consumer-adapter.md

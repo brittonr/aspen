@@ -18,7 +18,7 @@ This document is source-checked, not a runtime verification report. No commands 
 - [ ] Does the receiver retain an independently selected expected reference rather than accepting a ticket's advertised identity as its entire policy?
 - [ ] Where are canonical Preserves bytes produced or parsed, and where is BLAKE3 checked? Identify the exact comparison before import. Rust memory layout, debug text, and transport endpoint identity are not replacements.
 - [ ] Are text output files distinguished from canonical stored bytes? A text rendering can represent the same value without having the canonical byte hash.
-- [ ] For federation resources, does actual artifact kind match the advertised resource type as well as the canonical hash? The [pull implementation](../../../src/federation/parts/mod/p002/body.rs) checks both.
+- [ ] For federation resources, does actual artifact kind match the advertised resource type as well as the canonical hash? The [pull implementation](../../../src/federation/fixture/pull.rs) checks both.
 - [ ] Does the security description accurately characterize the inspected federation signature helper? It hashes payload and supplied context/key material; do not claim a public-key verification protocol from its function name.
 
 ## Verify receiver selection and boundedness
@@ -33,7 +33,7 @@ This document is source-checked, not a runtime verification report. No commands 
 
 - [ ] Does the caller choose an open session whose receiver and topic match the delivery context? The [session admission function](../../../src/remote/parts/dataspace/p006/body.rs) checks declared-owner existence/state, but does not itself compare those context fields with the envelope.
 - [ ] Are evidence lists backed by resolved, substantively admitted artifacts? Nonempty canonical references and membership checks do not prove every referenced capability or policy is valid now.
-- [ ] Does an admitted assertion identify its receiving owner in both evidence and runtime state? Use the [session fixture](../../../src/remote/parts/dataspace/tests/m000/p003/body.rs) as the concrete evidence shape.
+- [ ] Does an admitted assertion identify its receiving owner in both evidence and runtime state? Use the [session fixture](../../../src/remote/dataspace/tests/sessions.rs) as the concrete evidence shape.
 - [ ] Is actual disconnect handling connected to closure? The live gossip event helper ignores neighbor notifications as deliveries; that alone neither invokes nor proves cleanup.
 - [ ] Do closure evidence, observer events, and retained state agree? Confirm late delivery to a closed owner leaves state unchanged, and reconnect uses a new generation rather than resurrecting historical facts.
 
@@ -41,7 +41,7 @@ This document is source-checked, not a runtime verification report. No commands 
 
 - [ ] Can the reviewer identify all writes before a returned error? Explicit bundle output precedes optional ledger imports; federation imports happen resource by resource.
 - [ ] Does recovery reconcile imported, skipped, and denied resources before another effectful attempt? Reject unconditional retries, deletion of state, or relaxed admission as repair techniques.
-- [ ] Are locator reachability and sampled possession claims kept diagnostic? [Locator admission](../../../src/federation/parts/mod/p004/body.rs) requires additional evidence categories; a reachable peer alone cannot authorize import.
+- [ ] Are locator reachability and sampled possession claims kept diagnostic? [Locator admission](../../../src/federation/fixture/locator.rs) requires additional evidence categories; a reachable peer alone cannot authorize import.
 - [ ] Are replay results separated from current liveness and exactly-once claims? Unknown or closed session replay is diagnostic-only in the session-aware helper.
 
 ## Worked review decision
@@ -61,7 +61,7 @@ List missing integration evidence explicitly. Reference-list validators do not p
 - [DAG synchronization contract](../../dag-sync.md)
 - [Assertion lifetime companion](../../technical/dataspaces/assertion-lifetimes-and-cleanup.md)
 - [DAG closure companion](../../technical/replication/bounded-dag-closure-exchange.md)
-- [Federation policy fields](../../../src/federation/parts/mod/p000/body.rs)
-- [Federation signature implementation](../../../src/federation/parts/mod/p003/body.rs)
+- [Federation policy fields](../../../src/federation/fixture/model.rs)
+- [Federation signature implementation](../../../src/federation/fixture/codec.rs)
 - [Traversal reference selection](../../../src/remote/parts/dataspace/p009/body.rs)
 - [Session closure and replay](../../../src/remote/parts/dataspace/p007/body.rs)

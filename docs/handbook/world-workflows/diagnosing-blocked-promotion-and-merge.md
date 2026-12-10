@@ -39,7 +39,7 @@ molten world-promotion reconcile \
 
 ## Symptom: a merge plan contains conflicts or refuses a base
 
-**Discriminating evidence:** distinguish missing/ambiguous ancestry, unavailable root material, schema disagreement, and genuine concurrent changes. The [merge declaration and loader](../../../src/cli/runtime/parts/worldmerge/p000/body.rs) take explicit base, left, and right commits; the CLI walks ancestry for the supplied base. The pure planner receives common-ancestor facts rather than independently discovering history.
+**Discriminating evidence:** distinguish missing/ambiguous ancestry, unavailable root material, schema disagreement, and genuine concurrent changes. The [merge declaration and loader](../../../src/cli/runtime/worldmerge/ops.rs) take explicit base, left, and right commits; the CLI walks ancestry for the supplied base. The pure planner receives common-ancestor facts rather than independently discovering history.
 
 **Safe next action:** retain all source identities and the exact profile. For a durable-key delete-versus-update case, preserve the conflicting key and three versions for application review. Do not pick the newer timestamp or lexically smaller digest. For divergent tasks, scheduler, effects, time, entropy, authority observations, or opaque machine roots, do not substitute keyed application merging.
 
@@ -61,5 +61,5 @@ molten world-promotion reconcile \
 - [Promotion companion](../../technical/world-effects/promotion-and-reservation-atomicity.md)
 - [Typed merge companion](../../technical/world-state/typed-diff-and-merge-conflicts.md)
 - [Promotion transaction implementation](../../../src/world_promotion/store/transaction.rs)
-- [Merge CLI include implementation](../../../src/cli/runtime/parts/worldmerge/p000/body.rs)
+- [Merge CLI include implementation](../../../src/cli/runtime/worldmerge/ops.rs)
 - [Workflow apply-denial output](../../../src/cli/runtime/world/output.rs)

@@ -8,13 +8,13 @@ The rail pins a Sightglass source revision and raw measurement schema. Compilati
 
 Sightglass's stock benchmark API is core-module oriented. A wrapper that embeds a Molten component is consequently an input artifact with its own Mantle bundle and engine-cohort identity, not a guest that Molten silently builds during measurement. The governing document records an earlier diagnostic CLI build and help-surface smoke check, but explicitly excludes that local diagnostic build from production receipts. This article reports no newly executed benchmark or performance result.
 
-The [runner's file admission](../../../src/wasm/performance/parts/runner/p001/body.rs) opens each runner, engine, and benchmark leaf with no-follow semantics, requires a bounded regular file, reads and rehashes its contents, checks read-only permissions, rewinds, and retains the handle. Linux process locators use `/proc/<pid>/fd/<fd>` for those same handles. Unsupported hosts deny rather than selecting a path-based fallback. This avoids replacing measured handles with later pathname resolution; it is not a claim of general host integrity or protection against every privileged mutation.
+The [runner's file admission](../../../src/wasm/performance/runner/measurements.rs) opens each runner, engine, and benchmark leaf with no-follow semantics, requires a bounded regular file, reads and rehashes its contents, checks read-only permissions, rewinds, and retains the handle. Linux process locators use `/proc/<pid>/fd/<fd>` for those same handles. Unsupported hosts deny rather than selecting a path-based fallback. This avoids replacing measured handles with later pathname resolution; it is not a claim of general host integrity or protection against every privileged mutation.
 
 The outer shell owns process fan-out and aggregate runtime/output bounds. Raw host process identifiers are normalized into bounded suite-local ordinals. Original paths, stderr, and operating-system process IDs remain diagnostics, not canonical run identity. This distinction permits canonical evidence to describe the admitted measurement rather than accidental host naming.
 
 ## Comparability is a predicate before arithmetic
 
-The [comparison core](../../../src/wasm/performance/parts/comparison/p001/body.rs) checks exact agreement on suite, benchmark, source component, component profile, performance profile, engine cohort, engine artifact, runner artifact, runtime configuration, target, host class, measurement mechanism, and resource envelope. Consumer class, recorded effects, and phase/event keys also have to match.
+The [comparison core](../../../src/wasm/performance/comparison/analysis.rs) checks exact agreement on suite, benchmark, source component, component profile, performance profile, engine cohort, engine artifact, runner artifact, runtime configuration, target, host class, measurement mechanism, and resource envelope. Consumer class, recorded effects, and phase/event keys also have to match.
 
 A candidate may have different optimized output bytes while retaining the same source component identity. That allowance is not general permission to compare arbitrary workloads. Conversely, two runs displaying the same workload name are not comparable if one changed the runner artifact or resource envelope. Incompatible inputs are reported rather than ranked. This protects interpretation before any plausible-looking percentage is computed.
 
@@ -48,7 +48,7 @@ Performance evidence is recorded-only. It does not prove security, behavioral co
 
 - [Performance evidence contract](../../wasm-component-performance.md)
 - [Component runtime boundary](../../wasm-component-runtime.md)
-- [Measured-file admission and raw sample representation](../../../src/wasm/performance/parts/runner/p001/body.rs)
-- [Compatibility and fixed-point comparison](../../../src/wasm/performance/parts/comparison/p001/body.rs)
+- [Measured-file admission and raw sample representation](../../../src/wasm/performance/runner/measurements.rs)
+- [Compatibility and fixed-point comparison](../../../src/wasm/performance/comparison/analysis.rs)
 - [Comparison behavior tests](../../../src/wasm/performance/tests/comparison.rs)
 - [Technical companion](../README.md)

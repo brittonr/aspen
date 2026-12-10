@@ -34,7 +34,7 @@ A dashboard that treats every owner-specific retraction as global loss of readin
 
 Suggested review cases include two owners with equal values, duplicate insertion by one owner, retraction by the wrong owner, and cleanup of messages in both directions. Inspect both the returned reference lists and the retained snapshot; a plausible summary alone is insufficient. Separately review how the caller supplies live owners and how lifecycle cleanup reaches observers.
 
-The [predicate tests](../../../crates/molten-dataspace-core/src/predicates/tests/p000.rs) include duplicate ownership until final retraction. The [dataspace tests](../../../src/runtime/dataspace/parts/tests/p000/body.rs) include reference-harness ownership cleanup. They are source references for review, not a report of tests executed during this documentation change.
+The [predicate tests](../../../crates/molten-dataspace-core/src/predicates/tests/p000.rs) include duplicate ownership until final retraction. The [dataspace tests](../../../src/runtime/dataspace/tests.rs) include reference-harness ownership cleanup. They are source references for review, not a report of tests executed during this documentation change.
 
 ## Limits and non-claims
 
@@ -48,4 +48,4 @@ The local actor string is an ownership key, not independent capability proof. Ca
 - [Actor-scope cleanup and retraction staging](../../../crates/molten-dataspace-core/src/dataspace/turns.rs)
 - [Live-owner visibility predicate](../../../crates/molten-dataspace-core/src/predicates/dataspace/visibility.rs)
 - [Ownership visibility tests](../../../crates/molten-dataspace-core/src/predicates/tests/p000.rs)
-- [Reference-harness cleanup tests](../../../src/runtime/dataspace/parts/tests/p000/body.rs)
+- [Reference-harness cleanup tests](../../../src/runtime/dataspace/tests.rs)

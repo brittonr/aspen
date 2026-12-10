@@ -22,7 +22,7 @@ The [pipeline validator](../../../crates/molten-dataspace-core/src/predicates/va
 
 Each entry carries `sequence`, `target_ref`, and `operation`. Sequence values must be unique and strictly increasing in the supplied order. Targets must be canonical content references and operations nonempty. The check does not require contiguous numbering or a particular first sequence number. Thus entries numbered 10 and 30 can satisfy ordering just as entries numbered 1 and 2 can. Sorting a malformed queue before recording its evidence would conceal the submitted ordering error rather than explain it.
 
-The vat fixture uses a queue bound of four, visible in the [fixture constants](../../../src/runtime/vat/parts/mod/p000/body.rs). Four is not a universal product capacity or a measured throughput limit. The validator accepts an explicit bound; queue length is not a bound on payload bytes, object execution cost, total application promises, or wall-clock latency.
+The vat fixture uses a queue bound of four, visible in the [fixture constants](../../../src/runtime/vat/types.rs). Four is not a universal product capacity or a measured throughput limit. The validator accepts an explicit bound; queue length is not a bound on payload bytes, object execution cost, total application promises, or wall-clock latency.
 
 ## Admitting a dependent use
 
@@ -40,7 +40,7 @@ Now the source promise becomes broken because the target turn aborted. Keeping e
 
 ## Verification and limits
 
-The existing [vat property tests](../../../src/runtime/vat/parts/mod/tests/m000/p001/body.rs) cover queues within the fixture bound, overflow, and terminal cleanup. The [promise fixture](../../../src/runtime/vat/parts/mod/p001/body.rs) constructs resolution, breakage, cancellation, timeout, terminal mutation denial, and unresolved-use denial cases. Suggested review compares each denial against the specific input boundary rather than merely checking for a receipt. These checks were inspected, not executed for this article.
+The existing [vat property tests](../../../src/runtime/vat/tests/properties.rs) cover queues within the fixture bound, overflow, and terminal cleanup. The [promise fixture](../../../src/runtime/vat/fixtures.rs) constructs resolution, breakage, cancellation, timeout, terminal mutation denial, and unresolved-use denial cases. Suggested review compares each denial against the specific input boundary rather than merely checking for a receipt. These checks were inspected, not executed for this article.
 
 The predicates provide no delivery guarantee, fairness proof, remote cancellation guarantee, or exactly-once execution guarantee. Bounded queuing prevents one represented queue from exceeding its declared entry count; production resource admission and transport behavior remain separate concerns.
 
@@ -52,6 +52,6 @@ The predicates provide no delivery guarantee, fairness proof, remote cancellatio
 - [Promise-state shape](../../../crates/molten-dataspace-core/src/predicates/vat/settle.rs)
 - [Promise transitions](../../../crates/molten-dataspace-core/src/predicates/vat/settle.rs)
 - [Pipeline and promise-use checks](../../../crates/molten-dataspace-core/src/predicates/vat/settle.rs)
-- [Vat fixture constants](../../../src/runtime/vat/parts/mod/p000/body.rs)
-- [Promise fixture](../../../src/runtime/vat/parts/mod/p001/body.rs)
-- [Vat property tests](../../../src/runtime/vat/parts/mod/tests/m000/p001/body.rs)
+- [Vat fixture constants](../../../src/runtime/vat/types.rs)
+- [Promise fixture](../../../src/runtime/vat/fixtures.rs)
+- [Vat property tests](../../../src/runtime/vat/tests/properties.rs)

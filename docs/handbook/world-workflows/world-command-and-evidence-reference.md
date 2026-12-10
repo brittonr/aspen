@@ -67,7 +67,7 @@ Canonical Preserves plus the relevant BLAKE3 identity construction define artifa
 
 [World Commit](../../../src/cli/runtime/worldcommit.rs) provides `inspect`, `validate`, `explain`, and `plan-restore` over an explicit positional commit and `--state-root`. [World Snapshot](../../../src/cli/runtime/worldsnapshot.rs) consumes descriptor files; compatibility compares the source against the destination descriptor's cohort. Its standalone restore denies without a runtime adapter.
 
-[World Promotion](../../../src/cli/runtime/worldpromotion.rs) has a separate JSON request format. Its `plan` does not accept the workflow graph. `outbox-inspect` reads reservations; `reconcile` reports unresolved counts without automatic retry. [World Merge](../../../src/cli/runtime/parts/worldmerge/p000/body.rs), included by [worldmerge.rs](../../../src/cli/runtime/worldmerge.rs), compares explicit base/left/right commits and keeps standalone publication disabled.
+[World Promotion](../../../src/cli/runtime/worldpromotion.rs) has a separate JSON request format. Its `plan` does not accept the workflow graph. `outbox-inspect` reads reservations; `reconcile` reports unresolved counts without automatic retry. [World Merge](../../../src/cli/runtime/worldmerge/ops.rs), included by [worldmerge.rs](../../../src/cli/runtime/worldmerge.rs), compares explicit base/left/right commits and keeps standalone publication disabled.
 
 ## Worked lookup: a misleading successful preview
 

@@ -17,7 +17,7 @@ Components:
 
 Messages:
 - `runtime` → `effects`: typed effect request and terminal observation
-  - Payload: `EffectRequest / EffectResponse` {request_ref, effect_id, operation, handler_profile, capability_refs, decision, output_ref} in `src/effects/parts/mod/p000/body.rs`
+  - Payload: `EffectRequest / EffectResponse` {request_ref, effect_id, operation, handler_profile, capability_refs, decision, output_ref} in `src/effects/types.rs`
 - `dataspaces` → `runtime`: assertion or retraction turn plan
   - Payload: `PendingTurn` {actions, events, actor, cause} in `crates/molten-dataspace-core/src/turn/mod.rs`
 
@@ -100,7 +100,7 @@ Questions:
 
 | From | To | Message | Payload | Chapter |
 |---|---|---|---|---|
-| `runtime` | `effects` | typed effect request and terminal observation | `EffectRequest / EffectResponse` {request_ref, effect_id, operation, handler_profile, capability_refs, decision, output_ref} in `src/effects/parts/mod/p000/body.rs` | Turn and dataspace runtime |
+| `runtime` | `effects` | typed effect request and terminal observation | `EffectRequest / EffectResponse` {request_ref, effect_id, operation, handler_profile, capability_refs, decision, output_ref} in `src/effects/types.rs` | Turn and dataspace runtime |
 | `dataspaces` | `runtime` | assertion or retraction turn plan | `PendingTurn` {actions, events, actor, cause} in `crates/molten-dataspace-core/src/turn/mod.rs` | Turn and dataspace runtime |
 | `runtime` | `content-store` | content operation and canonical manifest ref | `ContentCommand` {operation_ref, adapter_ref, operation, manifest_ref, range, deadline_tick} in `crates/molten-core/src/content_store_adapter/model.rs` | Storage and world state |
 | `prolly` | `redb` | immutable block publication and generation check | `ProllyPublicationReceipt` {map_id, prior_root_ref, next_root_ref, generation, staged_block_refs, status} in `src/prolly_map/records.rs` | Storage and world state |

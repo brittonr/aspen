@@ -28,7 +28,7 @@ Ordering matters when assessing resource behavior: `ProductionEntropyAdapter::dr
 
 ## Evidence deliberately omits secret material
 
-`entropy_evidence_metadata` records profile, stream, purpose, capability reference, generation, mode, replay class, deterministic-input reference, and start/request/end positions. `entropy_event` validates the capability reference, rejects incompatible mode/replay combinations, requires a deterministic-input reference for simulation, and forbids one for production. It serializes consumption metadata without output bytes or raw seed ([canonical entropy event](../../../src/fabric_time/parts/canonical/p001/body.rs)). Production replay thus needs separately authorized secret input rather than a receipt containing that input.
+`entropy_evidence_metadata` records profile, stream, purpose, capability reference, generation, mode, replay class, deterministic-input reference, and start/request/end positions. `entropy_event` validates the capability reference, rejects incompatible mode/replay combinations, requires a deterministic-input reference for simulation, and forbids one for production. It serializes consumption metadata without output bytes or raw seed ([canonical entropy event](../../../src/fabric_time/canonical/events.rs)). Production replay thus needs separately authorized secret input rather than a receipt containing that input.
 
 As the [governing prose](../../fabric-time-scheduler-runtime.md#entropy) requires, the evidence is capability-bound. Entropy events carry a `capability-ref` detail under their own versioned record, `fabric-time-entropy-event-v2` with schema `molten.fabric-time.entropy-event.v2`; events of every other kind keep their earlier labels and canonical bytes, and `named_event` refuses the entropy kind so no entropy event lacks the binding. `replay_fixture_entropy` ([replay](../../../src/fabric_time/history/mod.rs)) checks each recorded event's evidence reference, decodes its capability reference, and fails with the typed `EntropyReplayError::Entropy(EntropyError::CapabilityMismatch { .. })` when it differs from the admitted stream's, before recomputing and comparing the draw. The executable fixture publishes its deterministic entropy events only after they pass that replay. Production evidence cannot be recomputed without its secret input, so this replay covers deterministic streams. The reference is still a binding, not possession: the extension shell's check that the capability is admitted remains a separate step.
 
@@ -46,6 +46,6 @@ Suggested checks include split draws across eight-byte boundaries, exhaustion by
 - [Entropy draws and stream generation](../../../crates/molten-core/src/fabric_time/randomness/sampling.rs)
 - [System-extension capability and byte-envelope checks](../../../src/fabric_time/shell.rs)
 - [Production entropy shell](../../../src/fabric_time/parts/adapters/p002/body.rs)
-- [Canonical entropy event](../../../src/fabric_time/parts/canonical/p001/body.rs)
+- [Canonical entropy event](../../../src/fabric_time/canonical/events.rs)
 - [Entropy regression tests](../../../crates/molten-core/src/fabric_time/tests/seeding.rs)
 - [Technical companion](../README.md)

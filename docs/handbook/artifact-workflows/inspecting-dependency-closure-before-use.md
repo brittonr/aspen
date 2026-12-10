@@ -14,7 +14,7 @@ Prefer an isolated inspection registry prepared through an approved state-copy o
 
 These commands are not uniformly read-only. Even loading helpers call `ensure_index_tables`, which creates directories, opens a database with creation enabled, and ensures tables. Closure inspection additionally stores a receipt. Verify the selected registry is the intended existing directory before proceeding; do not point diagnostics at a misspelled path and mistake a newly created empty registry for evidence of lost artifacts.
 
-The inspected [registry initialization](../../../src/artifacts/parts/mod/p013/body.rs) and [closure receipt persistence](../../../src/artifacts/parts/mod/p008/body.rs) support these cautions. If you cannot permit those writes, stop at source and retained-evidence review until the state owner provides a suitable inspection surface.
+The inspected [registry initialization](../../../src/artifacts/core/storage.rs) and [closure receipt persistence](../../../src/artifacts/registry/views.rs) support these cautions. If you cannot permit those writes, stop at source and retained-evidence review until the state owner provides a suitable inspection surface.
 
 ## 2. Resolve the exact subject before querying
 
@@ -49,11 +49,11 @@ The destination guard prevents an ordinary existing-path overwrite, not races wi
 
 If any reference is missing, stop before use. Give the exact missing set to the receiver-owned fetch/admission workflow. Do not accept unrelated sender-pushed extras as permission to import. If traversal exceeds a bound, preserve the error rather than treating a partial list as a complete closure.
 
-If no reference is missing, distinguish registry availability from integrity. The [traversal](../../../src/artifacts/parts/mod/p011/body.rs) consults artifact existence and derived dependency entries; it does not independently decode and hash every artifact or payload. A higher-assurance consumer must load and verify the exact members through its owning boundary. The direct artifact reader compares canonical record identity to the requested ref; payload loading performs a separate path.
+If no reference is missing, distinguish registry availability from integrity. The [traversal](../../../src/artifacts/registry/receipts.rs) consults artifact existence and derived dependency entries; it does not independently decode and hash every artifact or payload. A higher-assurance consumer must load and verify the exact members through its owning boundary. The direct artifact reader compares canonical record identity to the requested ref; payload loading performs a separate path.
 
 ## Worked decision: dependent present, schema metadata unresolved
 
-The [dependency fixture](../../../src/artifacts/parts/mod/tests/m000/p001/body.rs) installs `base`, then `dependent` importing `base`. Closure includes both. Its helper also supplies schema, policy, and evidence refs without installing all those referenced objects. Thus a complete import closure must not be relabelled “all evidence verified.” Carry the closure observation forward, but require the consuming policy/schema/effect loaders to discharge their separate obligations.
+The [dependency fixture](../../../src/artifacts/tests/views_and_graph.rs) installs `base`, then `dependent` importing `base`. Closure includes both. Its helper also supplies schema, policy, and evidence refs without installing all those referenced objects. Thus a complete import closure must not be relabelled “all evidence verified.” Carry the closure observation forward, but require the consuming policy/schema/effect loaders to discharge their separate obligations.
 
 For late binding, one immutable snapshot and exactly one matching supplied closure are required by [unit resolution](../../../crates/molten-core/src/live_binding/binding.rs). That pure helper normalizes supplied dependency IDs; it does not fetch or prove their contents. Stop before execution or cutover if verification, compatibility, migration, or current admission evidence is absent.
 
@@ -65,5 +65,5 @@ For late binding, one immutable snapshot and exactly one matching supplied closu
 - [Live binding contract](../../live-artifact-binding-and-semantic-effects.md)
 - [Artifact CLI commands](../../../src/cli/core/artifact/command.rs)
 - [Artifact CLI operations](../../../src/cli/core/artifact/ops.rs)
-- [Registry traversal](../../../src/artifacts/parts/mod/p011/body.rs)
-- [Registry initialization](../../../src/artifacts/parts/mod/p013/body.rs)
+- [Registry traversal](../../../src/artifacts/registry/receipts.rs)
+- [Registry initialization](../../../src/artifacts/core/storage.rs)

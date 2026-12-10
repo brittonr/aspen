@@ -12,7 +12,7 @@ This is a stronger review surface than terminal output, but not a reason to igno
 
 ## What the validation code checks
 
-The inspected [fault-validation implementation](../../../src/nixos/vm/parts/validation/p002/body.rs) rejects missing descriptor and receipt collections. For each descriptor it checks identity presence, topology-ref equality, target-node membership, minimum bounded duration, and caveats. For each receipt it checks that the descriptor reference is present in the supplied descriptor set.
+The inspected [fault-validation implementation](../../../src/nixos/vm/validation/core/parse.rs) rejects missing descriptor and receipt collections. For each descriptor it checks identity presence, topology-ref equality, target-node membership, minimum bounded duration, and caveats. For each receipt it checks that the descriptor reference is present in the supplied descriptor set.
 
 A pass receipt requires `supported` host status plus nonempty pre-fault, injection, child, and post-fault reference collections. An empty child collection is explicitly diagnosed as a log-only pass. Non-pass receipts need diagnostic evidence. Every receipt also needs log refs, replay status, and caveats. An expected unavailable outcome cannot be reported as pass, and the log-only-pass negative fault kind cannot be promoted to pass.
 
@@ -45,7 +45,7 @@ These artifacts provide bounded platform-integration evidence. They do not estab
 - [NixOS VM executable fault evidence](../../nixos-vm-executable-faults.md)
 - [Distributed testing evidence and scopes](../../distributed-testing.md)
 - [Whole-system simulation claim boundary](../../fabric-whole-system-simulation.md)
-- [Fault evidence validation implementation](../../../src/nixos/vm/parts/validation/p002/body.rs)
-- [VM receipt and shard construction](../../../src/nixos/parts/vm/p001/body.rs)
-- [VM fault validation fixtures](../../../src/nixos/vm/parts/validation/tests/m000/p001/body.rs)
+- [Fault evidence validation implementation](../../../src/nixos/vm/validation/core/parse.rs)
+- [VM receipt and shard construction](../../../src/nixos/vm/faults.rs)
+- [VM fault validation fixtures](../../../src/nixos/vm/validation/tests/faults.rs)
 - [Technical companion](../README.md)

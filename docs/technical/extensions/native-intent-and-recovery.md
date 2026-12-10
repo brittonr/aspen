@@ -4,7 +4,7 @@ Native recovery reconstructs what the host knows about interrupted work without 
 
 ## The durable object is a host knowledge record
 
-The native instance record binds manifest, executable, profile, and state schema; lifecycle and generation; resource and sequence state; semantic state and checkpoint references; and operation/evidence collections. It is not simply a process identifier to restart. `system_extension::Durable` serializes canonical instance records through the Redb durability adapter, while an in-memory journal supports conformance use. The [journal implementation](../../../src/system_extension/native_host/parts/journal/p000/body.rs) exposes saving, latest-instance lookup, and history.
+The native instance record binds manifest, executable, profile, and state schema; lifecycle and generation; resource and sequence state; semantic state and checkpoint references; and operation/evidence collections. It is not simply a process identifier to restart. `system_extension::Durable` serializes canonical instance records through the Redb durability adapter, while an in-memory journal supports conformance use. The [journal implementation](../../../src/system_extension/native_host/parts/journal/store.rs) exposes saving, latest-instance lookup, and history.
 
 These records distinguish semantic state from lifecycle checkpoint state. A callback's admitted next-state value is not automatically interchangeable with the checkpoint selected for restart recovery. The [general runtime](../../system-extension-runtime.md) keeps checkpoint and recovery explicit for that reason.
 
@@ -12,11 +12,11 @@ Pure operation-law functions do not persist anything themselves. `commit_native_
 
 ## Intent before materialization and execution
 
-`invoke_native` commits callback intent before materializing payload and prior-state values. It constructs and independently decodes the canonical callback envelope before invoking `ExecutionFabricPort`. The executor itself routes execution through that port, rather than directly spawning with an ambient process API. These steps are visible in the [native executor](../../../src/system_extension/native_host/parts/executor/p001/body.rs).
+`invoke_native` commits callback intent before materializing payload and prior-state values. It constructs and independently decodes the canonical callback envelope before invoking `ExecutionFabricPort`. The executor itself routes execution through that port, rather than directly spawning with an ambient process API. These steps are visible in the [native executor](../../../src/system_extension/native_host/parts/executor/process.rs).
 
 Execution admission is independent of the request it admits. `execution_request` builds the request from executable evidence and the envelope, but validates it against the service's admitted authority grant and the active generation read from the live instance record; only the host-derived operation identity and that generation scope the grant. *Resolved discrepancy:* earlier revisions cloned the grant, overwrote every binding field from the request, and passed the request's own generation as the active generation, so authority and stale-generation checks compared the request with itself. A generation fenced between intent commit and execution, or a grant that differs from the executable evidence, now denies before any process starts.
 
-The v2 profile requires reference-and-byte values, not reference-only placeholders. A successful process observation is still insufficient: `accept_execution_receipt` requires an accepted exit observation and nontruncated stdout, decodes the bounded outcome, projects it to the generic callback outcome, and validates it before publishing returned values. Publication includes response outputs, effect-request bodies, semantic state, and checkpoint values. See [result admission](../../../src/system_extension/native_host/parts/executor/p002/body.rs).
+The v2 profile requires reference-and-byte values, not reference-only placeholders. A successful process observation is still insufficient: `accept_execution_receipt` requires an accepted exit observation and nontruncated stdout, decodes the bounded outcome, projects it to the generic callback outcome, and validates it before publishing returned values. Publication includes response outputs, effect-request bodies, semantic state, and checkpoint values. See [result admission](../../../src/system_extension/native_host/parts/executor/admit.rs).
 
 Each publication has its own committed intent before `NativeCallbackValuePort::publish`. If publication definitely rejects, the operation receives terminal evidence. If the failure reports that publication may have occurred, the operation becomes `Unknown` without inventing a terminal observation. This uncertainty also propagates to the callback completion record. The ordering preserves an important distinction: a process can have exited while the host still lacks a definite publication outcome.
 
@@ -40,7 +40,7 @@ Even if an operator can locate bytes with the expected BLAKE3 identity, that obs
 
 Review every external boundary for a preceding saved intent and a subsequent definite or uncertain observation. The [native host tests](../../../src/system_extension/native_host/tests/mod.rs) contain canonical envelope/outcome cases, rejected reference-only values, value-port uncertainty cases, and in-memory/Redb journal round trips. Suggested failure-injection review places interruption between intent save, publication, observation save, and dependent routing. These are suggested checks; this article reports no execution of them.
 
-Also distinguish terminal provider execution from successful completion delivery. `IntentRecordingEffectPort` admits the materialized provider output before recording anything terminal; an invalid output leaves the effect `Unknown` without a terminal reference, so the invalid output reference is never committed. It does not retry the provider or infer workload success. Once the delegate has been called, a failure to admit, journal, or publish the outcome record returns `UncertainExternalOutcome` rather than a storage failure. *Resolved discrepancy:* earlier revisions persisted the invalid output as `Terminal` before returning the admission error and classified post-effect journal failures as storage. See the [effect router](../../../src/system_extension/native_host/parts/service/p002/body.rs). The extension decides its semantic transition after an admitted completion callback.
+Also distinguish terminal provider execution from successful completion delivery. `IntentRecordingEffectPort` admits the materialized provider output before recording anything terminal; an invalid output leaves the effect `Unknown` without a terminal reference, so the invalid output reference is never committed. It does not retry the provider or infer workload success. Once the delegate has been called, a failure to admit, journal, or publish the outcome record returns `UncertainExternalOutcome` rather than a storage failure. *Resolved discrepancy:* earlier revisions persisted the invalid output as `Terminal` before returning the admission error and classified post-effect journal failures as storage. See the [effect router](../../../src/system_extension/native_host/parts/service/ingress.rs). The extension decides its semantic transition after an admitted completion callback.
 
 ## Limits and non-claims
 
@@ -51,7 +51,7 @@ The profile is a local materialized-values pilot. Canonical journal records do n
 - [Native system-extension host](../../native-system-extension-host.md)
 - [System-extension runtime](../../system-extension-runtime.md)
 - [Pure native recovery and removal laws](../../../crates/molten-core/src/system_extension/native_host/recovery.rs)
-- [Callback and publication intent ordering](../../../src/system_extension/native_host/parts/executor/p001/body.rs)
-- [Process result and value admission](../../../src/system_extension/native_host/parts/executor/p002/body.rs)
-- [Canonical native journal](../../../src/system_extension/native_host/parts/journal/p000/body.rs)
+- [Callback and publication intent ordering](../../../src/system_extension/native_host/parts/executor/process.rs)
+- [Process result and value admission](../../../src/system_extension/native_host/parts/executor/admit.rs)
+- [Canonical native journal](../../../src/system_extension/native_host/parts/journal/store.rs)
 - [Native protocol and journal tests](../../../src/system_extension/native_host/tests/mod.rs)

@@ -29,9 +29,9 @@ Follow aliases through [main.rs](../../../src/main.rs). At the leaf, identify fi
 
 ## 3. Check whether selection restricts execution or reporting
 
-A worked source-review case is `Selection::DeterministicSimulation`. The name might suggest that live adapters are not touched. The [fixture implementation](../../../src/fabric_time/parts/fixture/p000/body.rs) instead constructs both profiles, runs live and virtual conformance, observes the live clock, and runs production entropy before constructing the selected report. Selection affects report construction and final-time choice; it is not an offline execution switch.
+A worked source-review case is `Selection::DeterministicSimulation`. The name might suggest that live adapters are not touched. The [fixture implementation](../../../src/fabric_time/fixture/runner.rs) instead constructs both profiles, runs live and virtual conformance, observes the live clock, and runs production entropy before constructing the selected report. Selection affects report construction and final-time choice; it is not an offline execution switch.
 
-The [existing reproducibility test](../../../src/fabric_time/parts/tests/p000/body.rs) explicitly concerns deterministic report identity despite live adapter execution. Therefore choose this fixture only if those host effects are acceptable. If your requirement is “no live clock or production entropy access,” stop: this CLI route does not establish that requirement. Do not substitute a seed, suppress the host failure, or relabel the result as pure simulation.
+The [existing reproducibility test](../../../src/fabric_time/tests/fixtures.rs) explicitly concerns deterministic report identity despite live adapter execution. Therefore choose this fixture only if those host effects are acceptable. If your requirement is “no live clock or production entropy access,” stop: this CLI route does not establish that requirement. Do not substitute a seed, suppress the host failure, or relabel the result as pure simulation.
 
 ## 4. Use a bounded readback when it answers the question
 
@@ -63,5 +63,5 @@ A passing fixture is scoped evidence. It does not prove production readiness, gl
 - [Fabric-time runtime contract](../../fabric-time-scheduler-runtime.md)
 - [Node-state filesystem authority](../../node-state-filesystem-authority.md)
 - [Root routing](../../../src/main/root.rs)
-- [Fabric-time fixture implementation](../../../src/fabric_time/parts/fixture/p000/body.rs)
+- [Fabric-time fixture implementation](../../../src/fabric_time/fixture/runner.rs)
 - [Fabric-time report handler](../../../src/cli/runtime/fabric_time/ops.rs)

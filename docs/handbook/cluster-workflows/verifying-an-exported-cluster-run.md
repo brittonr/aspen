@@ -26,7 +26,7 @@ If the index is missing or malformed, retain that acquisition result. Ask the pr
 
 ## 3. Run the offline verifier once on the preserved input
 
-Set `CLUSTER_RUN_DIR` yourself to the reviewed directory. The guard below prevents an empty variable becoming an unintended path. The command is source-checked, not executed; provenance is the [CLI declaration and handler](../../../src/cli/ops/parts/cluster/p000/body.rs), its [main alias](../../../src/main.rs), and the [offline CLI scenario](../../../tests/cliharness/cluster/harness.rs).
+Set `CLUSTER_RUN_DIR` yourself to the reviewed directory. The guard below prevents an empty variable becoming an unintended path. The command is source-checked, not executed; provenance is the [CLI declaration and handler](../../../src/cli/ops/cluster/ops.rs), its [main alias](../../../src/main.rs), and the [offline CLI scenario](../../../tests/cliharness/cluster/harness.rs).
 
 ```sh
 cargo run -- cluster harness-verify \
@@ -60,7 +60,7 @@ Record source revision, acquisition identity, actual verifier result, unresolved
 - [Handbook](../README.md)
 - [Governing harness guide](../../receipt-first-cluster-harness.md)
 - [Technical diagnosis companion](../../technical/operations/receipt-first-cluster-diagnosis.md)
-- [Verifier and companion comparison](../../../src/cluster_harness/parts/runner/p002/body.rs)
-- [Observation ordering and canonical text checks](../../../src/cluster_harness/parts/runner/p004/body.rs)
-- [Allowed companion files and file reads](../../../src/cluster_harness/parts/runner/p005/body.rs)
+- [Verifier and companion comparison](../../../src/cluster_harness/runner/process.rs)
+- [Observation ordering and canonical text checks](../../../src/cluster_harness/runner/observe.rs)
+- [Allowed companion files and file reads](../../../src/cluster_harness/runner/files.rs)
 - [CLI verification and tamper scenarios](../../../tests/cliharness/cluster/harness.rs)

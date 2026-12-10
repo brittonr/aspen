@@ -55,4 +55,4 @@ The planner is not a reservation transaction. The assignment shell is not an exa
 - [Intent/effect/commit shell](../../../src/fabric_membership/shell.rs)
 - [In-memory persistence mechanism](../../../src/fabric_membership/persistence.rs)
 - [Capability-rooted durable assignment mechanism](../../../src/fabric_membership/persistence.rs)
-- [Assignment uncertainty regression cases](../../../src/fabric_membership/parts/tests/p001/body.rs)
+- [Assignment uncertainty regression cases](../../../src/fabric_membership/tests/core/shell.rs)

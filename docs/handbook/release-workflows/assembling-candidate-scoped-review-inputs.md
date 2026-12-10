@@ -58,7 +58,7 @@ Inspect the canonical Preserves artifact, its diagnostics, and its evidence-only
 
 The candidate gate uses `CandidateEvidenceBinding` with `artifact_ref` and `source_ref`. Its groups are Rust validation, nextest, Nix checks, Cairn validation, Octet, dogfood, release-bundle verification, promotion, export verification, and pilot decision. Follow each required group's artifact to its producer and compare its source binding to the candidate under review.
 
-The [candidate implementation](../../../src/prod/parts/readiness/p002/body.rs) explicitly records that declared binding does not prove external artifact truth. A structurally accepted binding is not evidence that a benchmark ran, a VM booted, or a promotion was authorized. Keep unavailable scopes visible and do not replace them with fixture metadata.
+The [candidate implementation](../../../src/prod/readiness/candidate.rs) explicitly records that declared binding does not prove external artifact truth. A structurally accepted binding is not evidence that a benchmark ran, a VM booted, or a promotion was authorized. Keep unavailable scopes visible and do not replace them with fixture metadata.
 
 ## 5. Resolve a stale-candidate case safely
 
@@ -72,7 +72,7 @@ Likewise, a passing profile with equal export refs cannot cure an unrelated stal
 - [Production operator runbooks](../../production-operator-runbooks.md)
 - [Proof workflow](../../proof-workflow.md)
 - [Readiness and proof-scope companion](../../technical/proof/release-readiness-and-proof-scope.md)
-- [Release-profile validator](../../../src/prod/release/parts/profile/p000/body.rs)
-- [Candidate input types](../../../src/prod/parts/readiness/p000/body.rs)
-- [Candidate-binding implementation](../../../src/prod/parts/readiness/p002/body.rs)
+- [Release-profile validator](../../../src/prod/release/profile/validate.rs)
+- [Candidate input types](../../../src/prod/readiness/types.rs)
+- [Candidate-binding implementation](../../../src/prod/readiness/candidate.rs)
 - [Conformance rails, not candidate approval](../../../flake.nix)

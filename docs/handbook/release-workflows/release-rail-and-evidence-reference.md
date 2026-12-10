@@ -74,6 +74,6 @@ A matching Git pin does not guarantee a matching metadata-free NAR hash. A depen
 - [Readiness companion](../../technical/proof/release-readiness-and-proof-scope.md)
 - [Dependency profile](../../../config/release-dependencies/profile.ncl)
 - [Repository observation implementation](../../../crates/molten-release-policy/src/observe.rs)
-- [Release-profile implementation](../../../src/prod/release/parts/profile/p000/body.rs)
+- [Release-profile implementation](../../../src/prod/release/profile/validate.rs)
 - [Release rail definitions](../../../flake.nix)
 - [Profiler artifact roles](../../../src/profiling.rs)

@@ -12,7 +12,7 @@ Both the deterministic adapter and the Iroh adapter invoke this command algebra 
 
 ## Readiness is composed before publication
 
-The [cross-process listener shell](../../../src/fabric_transport/cross_process/iroh/parts/shell/p001/body.rs) first validates its inputs and binds an explicit endpoint. It derives endpoint identity and locator information, constructs the canonical descriptor, plans listener state, starts the listener, and submits a readiness observation. That observation distinguishes endpoint setup, exact ALPN activation, registration ownership, transport capability, protocol capability, and active profile.
+The [cross-process listener shell](../../../src/fabric_transport/cross_process/iroh/shell/core/listener.rs) first validates its inputs and binds an explicit endpoint. It derives endpoint identity and locator information, constructs the canonical descriptor, plans listener state, starts the listener, and submits a readiness observation. That observation distinguishes endpoint setup, exact ALPN activation, registration ownership, transport capability, protocol capability, and active profile.
 
 Only after these steps does the shell plan endpoint export. Publication is thus more than serializing an address. The descriptor is bound to the admitted profile and protocol and has a lifecycle context. An address that happens to accept a connection is not a substitute for the expected endpoint binding.
 
@@ -50,5 +50,5 @@ No automatic retry, consensus, durable delivery, or exactly-once semantics emerg
 - [Pure transport module boundary](../../../crates/molten-core/src/fabric_transport/mod.rs)
 - [Drain and cleanup transition laws](../../../crates/molten-core/src/fabric_transport/transition/registry.rs)
 - [Deterministic adapter and fault observations](../../../src/fabric_transport/parts/adapters/p000/body.rs)
-- [Cross-process listener readiness and close](../../../src/fabric_transport/cross_process/iroh/parts/shell/p001/body.rs)
+- [Cross-process listener readiness and close](../../../src/fabric_transport/cross_process/iroh/shell/core/listener.rs)
 - [Transport drain tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs)

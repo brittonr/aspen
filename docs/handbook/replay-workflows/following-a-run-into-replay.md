@@ -7,7 +7,7 @@ The [deterministic playback companion](../../technical/foundations/deterministic
 
 ## 1. Identify the actual input
 
-The [fixture choices](../../../src/deterministic/parts/replay/p003/body.rs) define one baseline turn. Its input message is `message:root-to-helper`, its request payload is `logical-now:turn-0001`, and its recorded response payload is `logical-time:42`. The actor is `actor:helper`; the journal names `turn:0001`. These are fixture strings, not evidence that an adapter read a clock.
+The [fixture choices](../../../src/deterministic/replay/core/parts.rs) define one baseline turn. Its input message is `message:root-to-helper`, its request payload is `logical-now:turn-0001`, and its recorded response payload is `logical-time:42`. The actor is `actor:helper`; the journal names `turn:0001`. These are fixture strings, not evidence that an adapter read a clock.
 
 `ChangedEffectResponse` selects `logical-time:43` instead. It does not alter the input message or request choice. That makes this a useful counterexample: later output and state references can change because their canonical records depend on the response, while the earlier request boundary remains equal.
 
@@ -17,7 +17,7 @@ The observable source boundary is the `RunChoices` value passed into hash constr
 
 `run_parts` constructs an identity value, hashes it, then constructs effect, output, and state references. The response record binds the request reference and labels its source `recorded-effect-log`. The policy-decision record binds that response. Action, receipt, output, and after-state records extend the dependency chain.
 
-The [fixture packager](../../../src/deterministic/parts/replay/p001/body.rs) embeds identity and effect-log values beside their references, a sequence containing the journal, and output/final-state references. Identity is canonical Preserves plus BLAKE3, not Rust memory layout or the exact whitespace of rendered text. Preserve the whole fixture, not a copied terminal hash alone.
+The [fixture packager](../../../src/deterministic/replay/core/fixture.rs) embeds identity and effect-log values beside their references, a sequence containing the journal, and output/final-state references. Identity is canonical Preserves plus BLAKE3, not Rust memory layout or the exact whitespace of rendered text. Preserve the whole fixture, not a copied terminal hash alone.
 
 ## 3. Materialize an isolated example
 
@@ -42,9 +42,9 @@ A notable boundary: `tamper` parses the supplied file, then constructs the selec
 
 ## 4. Observe comparison meaning, not imagined output
 
-The [parser](../../../src/deterministic/parts/replay/p011/body.rs) checks embedded identity/effect-log hashes and the output/final-state bindings to the selected journal. The [summary adapter](../../../src/deterministic/parts/replay/p013/body.rs) creates seven ordered semantic boundaries for the first turn. Comparison checks identity first, then those boundaries before downstream aggregates.
+The [parser](../../../src/deterministic/replay/compare/journal.rs) checks embedded identity/effect-log hashes and the output/final-state bindings to the selected journal. The [summary adapter](../../../src/deterministic/replay/compare/summary.rs) creates seven ordered semantic boundaries for the first turn. Comparison checks identity first, then those boundaries before downstream aggregates.
 
-The checked-in [comparison test](../../../src/deterministic/parts/replay/tests/m000/p005/body.rs) expects this variant to deny at `turns[0].effect-response-ref`. Its event index is 3. This describes the source-backed expected result, not newly observed terminal output. It is a first differing comparison boundary, not proof of the ultimate causal defect in an application.
+The checked-in [comparison test](../../../src/deterministic/replay/tests/multiturn.rs) expects this variant to deny at `turns[0].effect-response-ref`. Its event index is 3. This describes the source-backed expected result, not newly observed terminal output. It is a first differing comparison boundary, not proof of the ultimate causal defect in an application.
 
 ## 5. Preserve the boundary the CLI does not export
 
@@ -57,6 +57,6 @@ Keep both fixtures and the comparison receipt. If a downstream reviewer needs th
 - [Handbook](../README.md)
 - [Multi-turn compare and explain contract](../../replay-multiturn-explain.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
-- [Fixture construction](../../../src/deterministic/parts/replay/p003/body.rs)
-- [Comparison implementation](../../../src/deterministic/parts/replay/p013/body.rs)
-- [Comparison and explain tests](../../../src/deterministic/parts/replay/tests/m000/p005/body.rs)
+- [Fixture construction](../../../src/deterministic/replay/core/parts.rs)
+- [Comparison implementation](../../../src/deterministic/replay/compare/summary.rs)
+- [Comparison and explain tests](../../../src/deterministic/replay/tests/multiturn.rs)

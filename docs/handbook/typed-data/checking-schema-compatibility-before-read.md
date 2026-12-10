@@ -19,7 +19,7 @@ Record the construction alongside each reference. If all you possess is a Rust t
 
 Treat expected and actual as directional roles. For equal references, the ordinary get binding check accepts the schema directly. This does not evaluate a separate compatibility policy record. The caller still needs admission and a valid payload; equality is not authority.
 
-For unequal references, do not remove `expected_schema_ref` merely to make a read succeed. The [storage binding implementation](../../../src/typed/parts/storage/p002/body.rs) accepts absence of an expectation, but doing so abandons this consumer check. Instead, decide whether a reviewed compatibility artifact or an actual migration is appropriate.
+For unequal references, do not remove `expected_schema_ref` merely to make a read succeed. The [storage binding implementation](../../../src/typed/storage/ops/get.rs) accepts absence of an expectation, but doing so abandons this consumer check. Instead, decide whether a reviewed compatibility artifact or an actual migration is appropriate.
 
 ## 3. Inspect identity modes and decision precedence
 
@@ -43,7 +43,7 @@ There is an important trust boundary: parsing a supplied compatibility record ch
 
 ## Worked decision: the profile fixture
 
-The [integration fixture](../../../src/typed/parts/storage/tests/m000/p000/body.rs) stores `<profile "alice" 7>` and constructs two structural identities with a `profile` shape containing `name` and `age`. Their schema references differ, but the matching structural shape yields a compatible read. The [alternate case](../../../src/typed/parts/storage/tests/m000/p001/body.rs) switches to unique identities: the mismatch is denied, then a directional storage alias permits the read.
+The [integration fixture](../../../src/typed/storage/tests/roundtrip.rs) stores `<profile "alice" 7>` and constructs two structural identities with a `profile` shape containing `name` and `age`. Their schema references differ, but the matching structural shape yields a compatible read. The [alternate case](../../../src/typed/storage/tests/admission.rs) switches to unique identities: the mismatch is denied, then a directional storage alias permits the read.
 
 Use this case to distinguish three results in a review: exact equality needs no compatibility path; structural agreement requires the proper modes; unique identity needs an admitted relationship rather than a matching shape. The fixture supplies local references and does not prove deployment policy, general migration safety, or successful execution in this batch.
 
@@ -54,6 +54,6 @@ Use this case to distinguish three results in a review: exact equality needs no 
 - [Schema Identity and Evolution](../../technical/envelopes/schema-identity-and-evolution.md)
 - [Identity artifacts and fingerprints](../../../src/schema/parts/identity/p000/body.rs)
 - [Compatibility parsing and precedence](../../../src/schema/parts/identity/p001/body.rs)
-- [Storage compatibility consumer](../../../src/typed/parts/storage/p002/body.rs)
-- [Structural fixture](../../../src/typed/parts/storage/tests/m000/p000/body.rs)
-- [Unique and alias fixture](../../../src/typed/parts/storage/tests/m000/p001/body.rs)
+- [Storage compatibility consumer](../../../src/typed/storage/ops/get.rs)
+- [Structural fixture](../../../src/typed/storage/tests/roundtrip.rs)
+- [Unique and alias fixture](../../../src/typed/storage/tests/admission.rs)

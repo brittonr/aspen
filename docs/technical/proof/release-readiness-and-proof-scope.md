@@ -12,7 +12,7 @@ CI/release pass evidence also uses zero retries under that contract. An explorat
 
 ## What release profile validation checks
 
-`release_profile_core::Input` identifies a profile and tier, optional candidate reference, evidence references, generated-export freshness values, whether stack provenance is required, accepted Valence policy hashes, and caveats. The [profile validator](../../../src/prod/release/parts/profile/p000/body.rs) recognizes development, pilot, and release tiers. Release-specific checks require a non-placeholder candidate and the supplied evidence-reference fields, including source gate, policy, Octet, Cairn, stack provenance, and production profile.
+`release_profile_core::Input` identifies a profile and tier, optional candidate reference, evidence references, generated-export freshness values, whether stack provenance is required, accepted Valence policy hashes, and caveats. The [profile validator](../../../src/prod/release/profile/validate.rs) recognizes development, pilot, and release tiers. Release-specific checks require a non-placeholder candidate and the supplied evidence-reference fields, including source gate, policy, Octet, Cairn, stack provenance, and production profile.
 
 For release tier, stack provenance cannot be optional. Expected and actual generated-export references must both be supplied, be valid references, agree with each other, and avoid recognized placeholders. Accepted Valence policy hashes cannot be absent for release; duplicate and recognized placeholder values produce diagnostics. These checks describe the supplied profile values. They do not execute a source gate, contact a provenance service, or cryptographically validate every referenced artifact.
 
@@ -20,7 +20,7 @@ The validator sorts and deduplicates diagnostics, derives pass or deny, serializ
 
 ## Replay coverage is readback, not execution
 
-The [replay matrix implementation](../../../src/deterministic/parts/replay/p005/body.rs) distinguishes `Deterministic`, `Recorded`, `DiagnosticOnly`, and `NonReplayable` rows. Each row names subsystem and workflow and can reference a fresh run, replay verification, second fresh run, negative evidence, replay index, and caveats.
+The [replay matrix implementation](../../../src/deterministic/replay/evidence/coverage.rs) distinguishes `Deterministic`, `Recorded`, `DiagnosticOnly`, and `NonReplayable` rows. Each row names subsystem and workflow and can reference a fresh run, replay verification, second fresh run, negative evidence, replay index, and caveats.
 
 Deterministic and recorded rows require the first four evidence references. Diagnostic-only rows cannot supply replay verification as deterministic evidence and need caveats. Non-replayable rows cannot report fresh-run or verification references as replay pass evidence and also need caveats. Duplicate row identities are diagnosed. The matrix's canonical record includes an evidence-only check.
 
@@ -44,6 +44,6 @@ Follow canonical references from candidate to profile, child receipts, replay ob
 - [Distributed testing evidence](../../distributed-testing.md)
 - [Replay coverage readiness](../../replay-coverage-readiness.md)
 - [Valence stack evidence adapter](../../valence-stack-evidence-adapter.md)
-- [Release profile validation](../../../src/prod/release/parts/profile/p000/body.rs)
-- [Replay coverage matrix validation](../../../src/deterministic/parts/replay/p005/body.rs)
+- [Release profile validation](../../../src/prod/release/profile/validate.rs)
+- [Replay coverage matrix validation](../../../src/deterministic/replay/evidence/coverage.rs)
 - [Technical companion](../README.md)

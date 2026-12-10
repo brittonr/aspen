@@ -14,9 +14,9 @@ The distinction prevents a misleading collapse of all error paths into “safe t
 
 The [Iroh loopback adapter](../../../src/fabric_transport/parts/adapters/p001/body.rs) records the send transition before running its diagnostic exchange. Network failure causes a nondefinitive failed-session transition. A mismatched echo similarly records malformed-input failure. Only after the expected echo is checked does the adapter submit `AcknowledgeFrame`.
 
-This loopback is a same-process diagnostic rail. Resolved discrepancy: earlier revisions read the loopback frame with a bounded `read_to_end`, whereas the [cross-process shell](../../../src/fabric_transport/cross_process/iroh/parts/shell/p002/body.rs) used a length-prefixed bounded frame reader. Both now use the shell's `write_bounded_frame` and `read_bounded_frame`. They write an 8-byte big-endian length prefix and refuse a zero or over-bound length before allocating, as well as a short payload and trailing bytes. The [loopback framing tests](../../../src/fabric_transport/parts/adapters/tests/framing.rs) cover each refusal.
+This loopback is a same-process diagnostic rail. Resolved discrepancy: earlier revisions read the loopback frame with a bounded `read_to_end`, whereas the [cross-process shell](../../../src/fabric_transport/cross_process/iroh/shell/wire/framing.rs) used a length-prefixed bounded frame reader. Both now use the shell's `write_bounded_frame` and `read_bounded_frame`. They write an 8-byte big-endian length prefix and refuse a zero or over-bound length before allocating, as well as a short payload and trailing bytes. The [loopback framing tests](../../../src/fabric_transport/parts/adapters/tests/framing.rs) cover each refusal.
 
-For cross-process effects, the [registered port](../../../src/fabric_transport/cross_process/effect/parts/port/p000/body.rs) records submission before exchanging bytes, checks returned exchange evidence against the request and payload, and then acknowledges. Adapter failure or mismatched exchange evidence returns a canonical failed-session transition reference. A successful function return from this routing layer can therefore contain failure evidence; consumers must interpret the referenced transition, not infer success from the absence of a language-level error.
+For cross-process effects, the [registered port](../../../src/fabric_transport/cross_process/effect/port/registered.rs) records submission before exchanging bytes, checks returned exchange evidence against the request and payload, and then acknowledges. Adapter failure or mismatched exchange evidence returns a canonical failed-session transition reference. A successful function return from this routing layer can therefore contain failure evidence; consumers must interpret the referenced transition, not infer success from the absence of a language-level error.
 
 ## Replay denial has a concrete scope
 
@@ -47,7 +47,7 @@ The runtime document's parent-run and offline-verification artifacts provide bou
 - [Peer session transition relation](../../peer-session-transition-relation.md)
 - [Delivery and failure transition laws](../../../crates/molten-core/src/fabric_transport/transition/)
 - [Live diagnostic loopback acknowledgement](../../../src/fabric_transport/parts/adapters/p001/body.rs)
-- [Cross-process bounded framing](../../../src/fabric_transport/cross_process/iroh/parts/shell/p002/body.rs)
-- [Cross-process replay and evidence checks](../../../src/fabric_transport/cross_process/effect/parts/port/p000/body.rs)
+- [Cross-process bounded framing](../../../src/fabric_transport/cross_process/iroh/shell/wire/framing.rs)
+- [Cross-process replay and evidence checks](../../../src/fabric_transport/cross_process/effect/port/registered.rs)
 - [Generic registered transport shell](../../../src/fabric_transport/shell.rs)
 - [Transport failure tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs)

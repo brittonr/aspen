@@ -48,7 +48,7 @@ This guide is source-checked; its failure cases are source-review cases and exis
 
 ## Symptom: a time artifact cannot be shown
 
-**Discriminating evidence.** The [time reader](../../../src/cli/runtime/fabric_time/ops.rs) checks metadata size, reads UTF-8 text, parses Preserves, and decodes a run report. An individual event is the wrong record type; the [fixture tests](../../../src/fabric_time/parts/tests/p000/body.rs) explicitly reject one as a report.
+**Discriminating evidence.** The [time reader](../../../src/cli/runtime/fabric_time/ops.rs) checks metadata size, reads UTF-8 text, parses Preserves, and decodes a run report. An individual event is the wrong record type; the [fixture tests](../../../src/fabric_time/tests/fixtures.rs) explicitly reject one as a report.
 
 **Safe next action.** Locate the enclosing report and retain the event for its own consumer. Do not assume every `.preserves` file is text: world outputs write canonical bytes while the time fixture uses text rendering.
 

@@ -4,8 +4,8 @@
 
 `ManagedSecret` was an eligibility label, **not an implemented loader**. At the
 reviewed source cohort, [the backend enum](https://github.com/brittonr/aspen/blob/35478ffb0a6291e2dad583f9bec62fb26b4b10ae/crates/molten-core/src/fabric_crypto_identity/model.rs#L80-L98)
-listed it, while [the actual loader](https://github.com/brittonr/aspen/blob/35478ffb0a6291e2dad583f9bec62fb26b4b10ae/src/fabric_crypto_identity/file/parts/adapter/p002/body.rs#L202-L222)
-read a capability-rooted regular file. [The constructor](https://github.com/brittonr/aspen/blob/35478ffb0a6291e2dad583f9bec62fb26b4b10ae/src/fabric_crypto_identity/file/parts/adapter/p001/body.rs#L10-L16)
+listed it, while [the actual loader](https://github.com/brittonr/aspen/blob/35478ffb0a6291e2dad583f9bec62fb26b4b10ae/src/fabric_crypto_identity/file/adapter/rotation.rs#L202-L222)
+read a capability-rooted regular file. [The constructor](https://github.com/brittonr/aspen/blob/35478ffb0a6291e2dad583f9bec62fb26b4b10ae/src/fabric_crypto_identity/file/adapter/signing.rs#L10-L16)
 required `CapabilityFile`; no systemd-creds, Vault or TPM service implemented
 `ManagedSecret`. This follows the [full issue decision](https://github.com/brittonr/aspen/issues/9#issuecomment-6768827011),
 not an inference that managed eligibility implies availability.

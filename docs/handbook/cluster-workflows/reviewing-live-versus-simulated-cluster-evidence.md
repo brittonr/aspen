@@ -31,7 +31,7 @@ The [simulation inputs companion](../../technical/simulation/deterministic-simul
 - [ ] Is cleanup supported by actual stop process and node shutdown artifacts, not just a populated summary field?
 - [ ] Is the experiment described as bounded local integration rather than live network execution?
 
-The [runner](../../../src/cluster_harness/parts/runner/p000/body.rs) invokes separate local child phases. Its one-request workflow bound is not evidence that a cross-node application request was sent. Its normal reverse-stop path requires aggregate startup success; [cleanup construction](../../../src/cluster_harness/parts/runner/p001/body.rs) does not justify inferring individual stop execution after partial startup. Record such uncertainty rather than overriding it with a parent pass-looking field.
+The [runner](../../../src/cluster_harness/runner/entry.rs) invokes separate local child phases. Its one-request workflow bound is not evidence that a cross-node application request was sent. Its normal reverse-stop path requires aggregate startup success; [cleanup construction](../../../src/cluster_harness/runner/finalize.rs) does not justify inferring individual stop execution after partial startup. Record such uncertainty rather than overriding it with a parent pass-looking field.
 
 ## 4. Demand executable VM evidence for platform claims
 
@@ -42,7 +42,7 @@ The [runner](../../../src/cluster_harness/parts/runner/p000/body.rs) invokes sep
 - [ ] Does every shard preserve its actual scope: `fixture-metadata`, `executable-vm`, `aggregate-index`, or `diagnostic-only`?
 - [ ] Does an aggregate merely index children, or does the review incorrectly treat that index as another executable pass?
 
-The [VM validator](../../../src/nixos/vm/parts/validation/p002/body.rs) checks topology membership and ref relationships, rejects unavailable pass claims, and diagnoses missing injection or child refs. These are necessary checks, not proof that every supplied ref denotes a physically successful intervention. Review the producing workflow as well.
+The [VM validator](../../../src/nixos/vm/validation/core/parse.rs) checks topology membership and ref relationships, rejects unavailable pass claims, and diagnoses missing injection or child refs. These are necessary checks, not proof that every supplied ref denotes a physically successful intervention. Review the producing workflow as well.
 
 ## 5. Verify the live exchange boundary
 
@@ -75,6 +75,6 @@ A well-formed receipt remains evidence, not authority. Stop acceptance when the 
 - [Governing VM fault contract](../../nixos-vm-executable-faults.md)
 - [VM fault technical companion](../../technical/simulation/vm-fault-evidence-boundary.md)
 - [Simulation inputs technical companion](../../technical/simulation/deterministic-simulation-inputs.md)
-- [Local harness phases](../../../src/cluster_harness/parts/runner/p000/body.rs)
-- [VM fault validation](../../../src/nixos/vm/parts/validation/p002/body.rs)
+- [Local harness phases](../../../src/cluster_harness/runner/entry.rs)
+- [VM fault validation](../../../src/nixos/vm/validation/core/parse.rs)
 - [Project consensus and identity boundaries](../../../README.md)

@@ -11,7 +11,7 @@ Use this checklist before approving a typed-storage migration experiment or acce
 
 ## Check recipe claims against available execution
 
-- [ ] Is the recipe a parsed `storage-migration-recipe-v1` with source/target schema refs, transformer ref/kind, mode, effect manifest, handler profile, policy, provenance, source-gate, test-evidence, rollback, lineage, evidence, and required checks? Use the [recipe parser](../../../src/typed/parts/storage/p004/body.rs) to identify what is actually validated.
+- [ ] Is the recipe a parsed `storage-migration-recipe-v1` with source/target schema refs, transformer ref/kind, mode, effect manifest, handler profile, policy, provenance, source-gate, test-evidence, rollback, lineage, evidence, and required checks? Use the [recipe parser](../../../src/typed/storage/ops/recipes.rs) to identify what is actually validated.
 - [ ] Does the proposed transformation fit the implemented transform? `identity` and `schema-rename` both clone the old value. The inspected path does not execute an arbitrary referenced program. A request to add fields, translate units, or repair malformed content is not implemented by changing the target schema reference.
 - [ ] Are evidence references backed by inspectable artifacts and their real owners? The recipe builder synthesizes default source-gate, provenance, test-evidence, rollback, and lineage references. Their existence and check labels do not prove that tests, rollback, or external policy execution occurred.
 - [ ] Is target conformance independently demonstrated at the required semantic level? The migration path validates canonical content and executable-authority restrictions, then binds the recipe's target schema. Do not treat its output-validation phase label as proof a general target-schema validator ran.
@@ -20,11 +20,11 @@ Use this checklist before approving a typed-storage migration experiment or acce
 
 - [ ] Is admission obtained from the real calling context rather than `Admission::local_fixture`? Stored values, recipes, content references, and receipts do not mint load or migration authority.
 - [ ] If compatibility avoids a migration, does the reviewed producer bind expected/actual refs, identity modes, directional alias, and policy decision? The shared compatibility consumer accepts `migration-available`; that is not transformation evidence. It also does not independently re-establish alias scope from its referenced artifact.
-- [ ] For lazy reads, has the reviewer inspected the error branch? The [lazy wrapper](../../../src/typed/parts/storage/p008/body.rs) attempts its recipe after any initial get error, subject to recipe/target/mode checks, not only a typed schema-mismatch category. This source-review observation requires explicit failure analysis; it is not a reason to retry an uncertain effect automatically.
+- [ ] For lazy reads, has the reviewer inspected the error branch? The [lazy wrapper](../../../src/typed/storage/ops/lazy.rs) attempts its recipe after any initial get error, subject to recipe/target/mode checks, not only a typed schema-mismatch category. This source-review observation requires explicit failure analysis; it is not a reason to retry an uncertain effect automatically.
 
 ## Identify persistence and recovery boundaries
 
-- [ ] Does the plan distinguish chunk writes from the Redb index transaction? The [migration implementation](../../../src/typed/parts/storage/p003/body.rs) stores the payload before `persist_entry`. Index entry, inline data when applicable, and receipt commit together there; this is not proof of a transaction across the entire store.
+- [ ] Does the plan distinguish chunk writes from the Redb index transaction? The [migration implementation](../../../src/typed/storage/ops/migrate.rs) stores the payload before `persist_entry`. Index entry, inline data when applicable, and receipt commit together there; this is not proof of a transaction across the entire store.
 - [ ] Is the recovery plan concrete about uncertain completion? Capture old/new storage refs, old/new value refs, recipe ref, revision, and receipt. Require evidence of current state before re-execution. Do not make deletion of state or unconditional retry the recovery strategy.
 - [ ] Is rollback execution actually available and demonstrated for this operation? A `rollback_ref` and generated phase receipts are not an implemented rollback protocol. State the missing execution prerequisite rather than claiming recoverability from metadata alone.
 - [ ] Is concurrent publication behavior accounted for by the owning integration? A local fixture roundtrip does not establish isolation against concurrent writers, global cutover, exactly-once migration, or crash recovery.
@@ -36,7 +36,7 @@ Use this checklist before approving a typed-storage migration experiment or acce
 
 ## Worked review outcome
 
-The [explicit migration fixture](../../../src/typed/parts/storage/tests/m000/p000/body.rs) stores `<profile "alice" 7>`, constructs a `schema-rename` recipe, observes a target-schema read denial before migration, and asserts equal old/new value hashes afterward. This supports reviewing a local binding change with unchanged canonical data. It does not support a claim that an age field was converted or a production rollback was exercised.
+The [explicit migration fixture](../../../src/typed/storage/tests/roundtrip.rs) stores `<profile "alice" 7>`, constructs a `schema-rename` recipe, observes a target-schema read denial before migration, and asserts equal old/new value hashes afterward. This supports reviewing a local binding change with unchanged canonical data. It does not support a claim that an age field was converted or a production rollback was exercised.
 
 Accept an experiment only for the behavior its evidence covers: correct source binding, supported transform, expected new binding, preserved canonical value where intended, and attributable receipts. Hold a broader release decision if target semantic validation, real authorization, recovery, or live integration evidence is missing. The checked-in assertions were inspected, not run here.
 
@@ -46,8 +46,8 @@ Accept an experiment only for the behavior its evidence covers: correct source b
 - [Schema Migration Core pilot](../../schema-migration-core-pilot.md)
 - [Schema Identity and Evolution](../../technical/envelopes/schema-identity-and-evolution.md)
 - [rkyv derived-cache boundary](../../rkyv-derived-cache-boundary.md)
-- [Recipe construction and parsing](../../../src/typed/parts/storage/p004/body.rs)
-- [Migration and phase evidence](../../../src/typed/parts/storage/p003/body.rs)
-- [Supported transforms](../../../src/typed/parts/storage/p005/body.rs)
-- [Lazy migration wrapper](../../../src/typed/parts/storage/p008/body.rs)
-- [Migration fixtures](../../../src/typed/parts/storage/tests/m000/p000/body.rs)
+- [Recipe construction and parsing](../../../src/typed/storage/ops/recipes.rs)
+- [Migration and phase evidence](../../../src/typed/storage/ops/migrate.rs)
+- [Supported transforms](../../../src/typed/storage/core/payload.rs)
+- [Lazy migration wrapper](../../../src/typed/storage/ops/lazy.rs)
+- [Migration fixtures](../../../src/typed/storage/tests/roundtrip.rs)

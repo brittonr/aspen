@@ -119,7 +119,7 @@
       payload = {
         type = "EffectRequest / EffectResponse",
         fields = [ "request_ref", "effect_id", "operation", "handler_profile", "capability_refs", "decision", "output_ref" ],
-        source = "src/effects/parts/mod/p000/body.rs",
+        source = "src/effects/types.rs",
       },
       chapter = "turn-runtime",
     },

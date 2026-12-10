@@ -12,7 +12,7 @@ This division prevents a common category error: a migration receipt records an a
 
 ## Replacement ordering and irreversible observations
 
-The host's `replace_generation` first checks stable extension and service identity, exact executor/manifest execution-profile agreement, a declared `Recover` callback, and a checkpoint reference matching the active lifecycle state. It then plans migration using the destination manifest and computes the next generation with checked arithmetic. See the [generation replacement shell](../../../src/system_extension/parts/host/p003/body.rs).
+The host's `replace_generation` first checks stable extension and service identity, exact executor/manifest execution-profile agreement, a declared `Recover` callback, and a checkpoint reference matching the active lifecycle state. It then plans migration using the destination manifest and computes the next generation with checked arithmetic. See the [generation replacement shell](../../../src/system_extension/host/recovery.rs).
 
 After these preconditions, the host applies the begin-upgrade or begin-rollback transition, creates and records canonical migration evidence, installs the destination manifest and executor, and invokes recovery using the named checkpoint. Only a successful executed recovery callback is followed by the corresponding success transition and returned replacement artifacts.
 
@@ -38,7 +38,7 @@ This is an important review boundary, not a new migration guarantee. Operators n
 
 Review precondition denial separately from post-cutover failure. Suggested cases include identity change, executor profile mismatch, missing recovery callback, checkpoint mismatch, unsupported source schema, generation overflow, and destination recovery returning invalid state. Then inspect the resulting phase, active generation, restart count, and evidence rather than just whether the operation returned an error.
 
-The existing [core tests](../../../crates/molten-core/src/system_extension/tests.rs) cover explicit lifecycle and checkpoint/recovery failure paths. The [host implementation](../../../src/system_extension/parts/host/p001/body.rs) distinguishes executor failure from outcome denial, which determines the supervision class. These are source-backed review pointers, not claims that a replacement scenario was executed while writing this article.
+The existing [core tests](../../../crates/molten-core/src/system_extension/tests.rs) cover explicit lifecycle and checkpoint/recovery failure paths. The [host implementation](../../../src/system_extension/host/lifecycle.rs) distinguishes executor failure from outcome denial, which determines the supervision class. These are source-backed review pointers, not claims that a replacement scenario was executed while writing this article.
 
 ## Limits and non-claims
 
@@ -52,6 +52,6 @@ The cutover does not claim atomic migration across providers, automatic rollback
 - [State migration admission](../../../crates/molten-core/src/system_extension/manifest/upgrade.rs)
 - [Lifecycle and generation transitions](../../../crates/molten-core/src/system_extension/lifecycle/stepper.rs)
 - [Failure supervision](../../../crates/molten-core/src/system_extension/supervision/verdicts.rs)
-- [Generation replacement ordering](../../../src/system_extension/parts/host/p003/body.rs)
-- [Host outcome failure classification](../../../src/system_extension/parts/host/p001/body.rs)
+- [Generation replacement ordering](../../../src/system_extension/host/recovery.rs)
+- [Host outcome failure classification](../../../src/system_extension/host/lifecycle.rs)
 - [Core lifecycle regression cases](../../../crates/molten-core/src/system_extension/tests.rs)

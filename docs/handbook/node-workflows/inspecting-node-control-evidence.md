@@ -12,7 +12,7 @@ This procedure is source-checked and not executed for this document. The [operat
 
 For already captured artifacts, use `node show` to obtain a supported summary. It reads the supplied Preserves file and calls the daemon summary dispatcher. It does not enqueue or execute the request. A summary is a navigation aid, not a substitute for examining the canonical fields and linked artifacts.
 
-This guarded example accepts the path to an actual non-secret control or lifecycle artifact. Spelling is supported by the [Show declaration](../../../src/cli/ops/node/command/base.rs), [top-level routing](../../../src/main.rs), and [show implementation](../../../src/cli/ops/node/parts/lifecycle/p001/body.rs). Source-checked; not executed. Do not point it at endpoint secret files or raw tickets.
+This guarded example accepts the path to an actual non-secret control or lifecycle artifact. Spelling is supported by the [Show declaration](../../../src/cli/ops/node/command/base.rs), [top-level routing](../../../src/main.rs), and [show implementation](../../../src/cli/ops/node/lifecycle/status.rs). Source-checked; not executed. Do not point it at endpoint secret files or raw tickets.
 
 ```sh
 : "${CONTROL_ARTIFACT:?Set a reviewed non-secret Preserves artifact path}"

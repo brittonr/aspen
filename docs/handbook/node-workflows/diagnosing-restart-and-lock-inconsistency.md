@@ -8,7 +8,7 @@ A node restart error is a reason to identify the last observed boundary, not per
 
 `node status` is not a neutral diagnostic: it writes health and control receipts and imports them. Prefer inspecting existing captured artifacts before creating a new observation. `node show` reads a supplied Preserves artifact and prints its supported summary; the summary is not canonical verification or a process probe.
 
-For a reviewed non-secret artifact, this command's spelling and behavior are supported by the [Show declaration](../../../src/cli/ops/node/command/base.rs), [main alias](../../../src/main.rs), and [show shell](../../../src/cli/ops/node/parts/lifecycle/p001/body.rs). Source-checked; not executed.
+For a reviewed non-secret artifact, this command's spelling and behavior are supported by the [Show declaration](../../../src/cli/ops/node/command/base.rs), [main alias](../../../src/main.rs), and [show shell](../../../src/cli/ops/node/lifecycle/status.rs). Source-checked; not executed.
 
 ```sh
 : "${LIFECYCLE_ARTIFACT:?Set a preserved non-secret lifecycle artifact path}"

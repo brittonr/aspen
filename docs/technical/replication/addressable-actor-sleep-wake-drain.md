@@ -16,7 +16,7 @@ The [wake planner](../../../crates/molten-core/src/addressable_actor/transition/
 
 `start_succeeded` accepts only a starting actor and the matching active wake reference. It then enters running, clears the active wake, and updates the last activity tick. This callback boundary prevents an unrelated completion from being interpreted as the success of the current startup. Request-level generation and lifecycle fencing remain necessary around that local wake check.
 
-The [service shell](../../../src/addressable_actor/parts/service/p000/body.rs) validates profile and host binding, checks expected published state, commits the planned transition, and only then executes effects when the commit is confirmed. Every effect receives a fresh admission observation. Mismatched or refused admission stops the sequence; an execution observation naming another effect or admission is treated as failure. Thus a committed starting state does not imply that checkpoint restoration, runtime startup, and dispatch all succeeded.
+The [service shell](../../../src/addressable_actor/service/apply.rs) validates profile and host binding, checks expected published state, commits the planned transition, and only then executes effects when the commit is confirmed. Every effect receives a fresh admission observation. Mismatched or refused admission stops the sequence; an execution observation naming another effect or admission is treated as failure. Thus a committed starting state does not imply that checkpoint restoration, runtime startup, and dispatch all succeeded.
 
 ## Sleep is quiescence at admitted logical time
 
@@ -42,7 +42,7 @@ Delivery completion has another boundary: the actor supplies a durable semantic-
 
 ## Unknown effects and evidence limits
 
-An executed effect with unknown outcome stops the remaining sequence. The shell attempts a separate transition recording the unknown effect and degraded state. A narrow persistence qualification matters: [recording logic](../../../src/addressable_actor/parts/service/p001/body.rs) returns the new published state only when that follow-up commit is confirmed; otherwise it retains the previous value. The governing profile says unknown effects are recorded and move the actor to degraded. The inspected helper does not establish durable recording when its own commit remains unconfirmed. This companion leaves that boundary explicit rather than assuming persistence succeeded.
+An executed effect with unknown outcome stops the remaining sequence. The shell attempts a separate transition recording the unknown effect and degraded state. A narrow persistence qualification matters: [recording logic](../../../src/addressable_actor/service/reconcile.rs) returns the new published state only when that follow-up commit is confirmed; otherwise it retains the previous value. The governing profile says unknown effects are recorded and move the actor to degraded. The inspected helper does not establish durable recording when its own commit remains unconfirmed. This companion leaves that boundary explicit rather than assuming persistence succeeded.
 
 Under the governing contract, recorded unknown state blocks wake, delivery, and recovery until explicit resolution permits checkpoint recovery; resolution does not authorize automatic retry of the uncertain effect. Suggested review should inspect stale wake callbacks, sleep at the threshold with pending work, nonzero drain remainder, admission changes between effects, and unknown-effect recording with an unconfirmed commit. These are proposed checks, not executed results here.
 
@@ -55,6 +55,6 @@ Canonical receipts bind planned and final state plus effect and status observati
 - [Wake and idle-sleep transitions](../../../crates/molten-core/src/addressable_actor/transition/operations/wake.rs)
 - [Drain and stop transitions](../../../crates/molten-core/src/addressable_actor/transition/operations/lifecycle.rs)
 - [Semantic completion and unknown-effect transitions](../../../crates/molten-core/src/addressable_actor/transition/operations/delivery.rs)
-- [Actor shell admission and effect execution](../../../src/addressable_actor/parts/service/p000/body.rs)
-- [Actor reconciliation, unknown recording, and receipts](../../../src/addressable_actor/parts/service/p001/body.rs)
+- [Actor shell admission and effect execution](../../../src/addressable_actor/service/apply.rs)
+- [Actor reconciliation, unknown recording, and receipts](../../../src/addressable_actor/service/reconcile.rs)
 - [Technical companion](../README.md)

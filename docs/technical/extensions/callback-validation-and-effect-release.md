@@ -16,11 +16,11 @@ When scheduling succeeds, the shell advances the invocation sequence, records an
 
 The effect target must be an admitted fabric port, not ambient filesystem, network, clock, randomness, process, or environment access. Its `(port-id, version)` binding must exist, and its operation and schemas must belong to the manifest's requirements. Duplicate request references in the returned effect collection deny; that check is collection validation, not an across-time exactly-once mechanism.
 
-In the [host dispatch shell](../../../src/system_extension/parts/host/p001/body.rs), invalid outcomes take the policy-violation failure path. Effect-reservation failure takes the resource-violation path. Only after successful outcome validation and reservation does the host call `commit_admitted_outcome`, release callback resources, update the semantic state reference and health, and produce a successful canonical callback receipt. Executor or commit failures instead take the executor-failure path. This ordering prevents an invalid outcome from becoming a successful approved-effect result.
+In the [host dispatch shell](../../../src/system_extension/host/lifecycle.rs), invalid outcomes take the policy-violation failure path. Effect-reservation failure takes the resource-violation path. Only after successful outcome validation and reservation does the host call `commit_admitted_outcome`, release callback resources, update the semantic state reference and health, and produce a successful canonical callback receipt. Executor or commit failures instead take the executor-failure path. This ordering prevents an invalid outcome from becoming a successful approved-effect result.
 
 ## Approval and routing are different events
 
-`route_approved_effects` requires a successful host-owned callback receipt, revalidates its approved effects against the currently admitted manifest and active generation, reserves effect-request capacity, and resolves each canonical binding before calling `FabricEffectPort::route`. It records completion evidence for returned outputs and releases the routing reservation. See the [routing implementation](../../../src/system_extension/parts/host/p002/body.rs).
+`route_approved_effects` requires a successful host-owned callback receipt, revalidates its approved effects against the currently admitted manifest and active generation, reserves effect-request capacity, and resolves each canonical binding before calling `FabricEffectPort::route`. It records completion evidence for returned outputs and releases the routing reservation. See the [routing implementation](../../../src/system_extension/host/effects.rs).
 
 This is not an atomic transaction over the entire effect list. Routing iterates through effects; an earlier provider interaction may have occurred before a later interaction fails. A returned routing error therefore cannot be read as “no external effect happened.” Conversely, successful callback evidence precedes routing and cannot prove that any provider accepted the effect.
 
@@ -48,6 +48,6 @@ Canonical receipts bind observations and admitted values; they neither grant new
 - [Native system-extension host](../../native-system-extension-host.md)
 - [Plugin lifecycle FSM](../../plugin-lifecycle-fsm.md)
 - [Core callback and effect validators](../../../crates/molten-core/src/system_extension/callback/)
-- [Host outcome admission ordering](../../../src/system_extension/parts/host/p001/body.rs)
-- [Approved-effect routing](../../../src/system_extension/parts/host/p002/body.rs)
+- [Host outcome admission ordering](../../../src/system_extension/host/lifecycle.rs)
+- [Approved-effect routing](../../../src/system_extension/host/effects.rs)
 - [Core callback regression cases](../../../crates/molten-core/src/system_extension/tests.rs)

@@ -6,7 +6,7 @@ This is a lookup guide for a receipt-first local cluster export, not a schema re
 
 ## Directory-level artifacts and owners
 
-The [runner constants](../../../src/cluster_harness/parts/runner/p000/body.rs) own filenames. The [canonical builders](../../../src/cluster_harness/parts/canonical/p000/body.rs) and [parent/verification builders](../../../src/cluster_harness/parts/canonical/p001/body.rs) own the corresponding record construction.
+The [runner constants](../../../src/cluster_harness/runner/entry.rs) own filenames. The [canonical builders](../../../src/cluster_harness/canonical/builders.rs) and [parent/verification builders](../../../src/cluster_harness/canonical/parent.rs) own the corresponding record construction.
 
 | Relative path | Indexed kind or role | Producer and review use |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ Only the index, verification companion, and two named failure companions are exe
 - [Handbook](../README.md)
 - [Governing harness guide](../../receipt-first-cluster-harness.md)
 - [Technical diagnosis companion](../../technical/operations/receipt-first-cluster-diagnosis.md)
-- [Filename and runner input definitions](../../../src/cluster_harness/parts/runner/p000/body.rs)
-- [Node artifact capture](../../../src/cluster_harness/parts/runner/p003/body.rs)
-- [Index serialization and observations](../../../src/cluster_harness/parts/runner/p004/body.rs)
+- [Filename and runner input definitions](../../../src/cluster_harness/runner/entry.rs)
+- [Node artifact capture](../../../src/cluster_harness/runner/capture.rs)
+- [Index serialization and observations](../../../src/cluster_harness/runner/observe.rs)
 - [Core required kinds and assessment](../../../crates/molten-core/src/cluster/harness.rs)

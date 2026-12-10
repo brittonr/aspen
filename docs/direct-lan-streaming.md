@@ -92,10 +92,10 @@ The review uses primary `oxidecomputer/cancel-safe-futures` sources pinned to [`
 This decision is confined to the inventoried call sites. It is not a claim that cancellation is generally safe, that arbitrary service futures are droppable, or that unrelated runtime loops need no review. Maintenance changes that add spawned work, a shared async critical section, Sink-based queueing or independent joined cleanup must reopen this ownership decision. External two-host/Kiln/Cloud Hypervisor prerequisites remain unchanged.
 
 [protected-port]: ../src/fabric_transport/consumer.rs
-[direct-operation]: ../src/fabric_transport/cross_process/iroh/direct/parts/operation/body.rs
+[direct-operation]: ../src/fabric_transport/cross_process/iroh/direct/operation.rs
 [direct-pump]: ../src/fabric_transport/cross_process/iroh/direct/pump.rs
-[direct-listener]: ../src/fabric_transport/cross_process/iroh/direct/parts/listener/body.rs
-[direct-outbound]: ../src/fabric_transport/cross_process/iroh/direct/parts/outbound/body.rs
+[direct-listener]: ../src/fabric_transport/cross_process/iroh/direct/listener.rs
+[direct-outbound]: ../src/fabric_transport/cross_process/iroh/direct/outbound.rs
 [direct-registered]: ../src/fabric_transport/cross_process/effect/stream.rs
 [socket-service]: ../tests/fixtures/direct-lan-streams/service.rs
 [cancel-service]: ../tests/fixtures/direct-lan-streams/cancellation/service.rs
@@ -103,7 +103,7 @@ This decision is confined to the inventoried call sites. It is not a claim that 
 [cancel-transfer]: ../tests/fixtures/direct-lan-streams/cancellation/transfer.rs
 [cancel-module]: ../tests/fixtures/direct-lan-streams/cancellation.rs
 [cancel-evidence]: ../.cairn/archive/2026-11-29-admit-direct-lan-streams/evidence/cancellation-20261117/checks.json
-[unreachable-service]: ../src/fabric_transport/cross_process/parts/tests/p002/body.rs
+[unreachable-service]: ../src/fabric_transport/cross_process/tests/direct.rs
 [oxide-sink]: https://github.com/oxidecomputer/cancel-safe-futures/blob/ca46c04cce2c7de8eb56be2329abd2c56282a4a3/src/sink/mod.rs
 [oxide-permit]: https://github.com/oxidecomputer/cancel-safe-futures/blob/ca46c04cce2c7de8eb56be2329abd2c56282a4a3/src/sink/permit.rs
 [oxide-join]: https://github.com/oxidecomputer/cancel-safe-futures/blob/ca46c04cce2c7de8eb56be2329abd2c56282a4a3/src/macros/join_then_try.rs

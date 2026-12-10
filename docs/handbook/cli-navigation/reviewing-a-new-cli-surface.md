@@ -29,7 +29,7 @@ A reviewer should be able to point to the exact point where untrusted input beco
 ## Effects and artifact acceptance
 
 - [ ] Has the author enumerated actual shell effects, including clock, entropy, file, process, and transport access? A profile called deterministic does not automatically suppress live effects.
-- [ ] Is the command honestly classified as a fixture, planner, reader, or live operation? [Fabric-time execution](../../../src/fabric_time/parts/fixture/p000/body.rs) runs both adapters before selecting report data; [world CLI routing](../../../src/cli/runtime/world.rs) plans even for read-named verbs.
+- [ ] Is the command honestly classified as a fixture, planner, reader, or live operation? [Fabric-time execution](../../../src/fabric_time/fixture/runner.rs) runs both adapters before selecting report data; [world CLI routing](../../../src/cli/runtime/world.rs) plans even for read-named verbs.
 - [ ] Are output destination kind, encoding, ownership, overwrite behavior, and parent-directory requirements stated? Compare [world writes](../../../src/cli/runtime/world/output.rs) with [fabric-time artifact planning](../../../src/cli/runtime/fabric_time/ops.rs).
 - [ ] Does a failure after partial publication preserve an intelligible evidence boundary? Do not claim transactional output unless the writer implements it.
 - [ ] Are secret-bearing input values excluded from proposed summaries and review attachments? Stable references can support diagnosis without exposing credentials.

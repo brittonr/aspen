@@ -8,7 +8,7 @@ The core `OpaqueKeyHandle` carries a schema, `handle_ref`, `profile_ref`, purpos
 
 The five purposes are `TransportEndpoint`, `FederationOrigin`, `Delegation`, `EvidenceSigning`, and `Authority`. Purpose is not inferred from the public key's encoding. Two operations can use the same signature algorithm while belonging to different authority contexts. Naming the role explicitly prevents an endpoint identity from silently becoming a federation-origin signing identity merely because both use Ed25519.
 
-`key_handle` builds a Preserves record containing the public handle fields and hashes that record to obtain `handle_ref`. Its implementation also constructs a self-check signing request and passes it through core admission. Thus the handle reference identifies the canonical public description, rather than Rust memory layout, a display string, or secret bytes. See the [canonical handle implementation](../../../src/fabric_crypto_identity/parts/canonical/p000/body.rs).
+`key_handle` builds a Preserves record containing the public handle fields and hashes that record to obtain `handle_ref`. Its implementation also constructs a self-check signing request and passes it through core admission. Thus the handle reference identifies the canonical public description, rather than Rust memory layout, a display string, or secret bytes. See the [canonical handle implementation](../../../src/fabric_crypto_identity/canonical/records.rs).
 
 Opacity should not be confused with unforgeability of the public data structure. Its fields are visible, and a content reference is reproducible from its content. The critical control is whether the shell resolves actual admitted key state and whether the request agrees with that state. Possession of a copied handle does not cause a private key to appear and does not itself satisfy the caller's external authorization obligations.
 
@@ -16,7 +16,7 @@ Opacity should not be confused with unforgeability of the public data structure.
 
 `plan_sign` is deterministic over the supplied profile and request. It validates the signature domain and handle; rejects exposed secret material; checks profile, purpose, and signer-public-reference agreement; and compares the requested generation and handle reference with the supplied current values. These comparisons are visible in [core admission](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs). The function does not open a file, sample entropy, or determine independently which generation is current.
 
-The file adapter supplies that missing operational fact. `sign` resolves the purpose-specific persisted key with first-boot generation disabled, uses that resolution's generation and handle reference in the core request, and only then loads a key record and signs canonical domain bytes. The [shell implementation](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs) therefore has a different responsibility from the planner: it connects pure comparisons to capability-rooted storage and an actual cryptographic effect.
+The file adapter supplies that missing operational fact. `sign` resolves the purpose-specific persisted key with first-boot generation disabled, uses that resolution's generation and handle reference in the core request, and only then loads a key record and signs canonical domain bytes. The [shell implementation](../../../src/fabric_crypto_identity/file/adapter/signing.rs) therefore has a different responsibility from the planner: it connects pure comparisons to capability-rooted storage and an actual cryptographic effect.
 
 The integration wrappers add consumer-specific purpose checks. `sign_federation_payload` requires federation purpose on both handle and domain; `sign_evidence_payload` requires evidence purpose. Their [implementation](../../../src/fabric_crypto_identity/integration.rs) forwards only after that distinction holds. This is a narrower guarantee than proving federation membership or evidence admissibility.
 
@@ -32,7 +32,7 @@ A second failure is temporal rather than categorical. If a caller retains an old
 
 Review a signing call by tracing four values together: intended consumer purpose, canonical domain purpose, resolved key purpose, and actual current handle. Then identify where the policy reference originates. Reference well-formedness is not policy approval, just as a `KeyRef`'s nominal category is not proof of current authority.
 
-Suggested verification is to exercise a valid same-purpose signing path, a transport-to-federation substitution, and a stale-handle request after rotation. Existing shell scenarios are located in [identity adapter tests](../../../src/fabric_crypto_identity/parts/tests/p000/body.rs). These are review targets, not newly executed test evidence for this article.
+Suggested verification is to exercise a valid same-purpose signing path, a transport-to-federation substitution, and a stale-handle request after rotation. Existing shell scenarios are located in [identity adapter tests](../../../src/fabric_crypto_identity/tests/production.rs). These are review targets, not newly executed test evidence for this article.
 
 ## Limits and non-claims
 
@@ -44,6 +44,6 @@ Handle admission does not prove membership, capability possession, trust-root se
 - [Nominal authority references](../../nominal-authority-references.md)
 - [Core key model](../../../crates/molten-core/src/fabric_crypto_identity/records.rs)
 - [Core signing admission](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs)
-- [Canonical handle construction](../../../src/fabric_crypto_identity/parts/canonical/p000/body.rs)
-- [Capability-file signing](../../../src/fabric_crypto_identity/file/parts/adapter/p001/body.rs)
+- [Canonical handle construction](../../../src/fabric_crypto_identity/canonical/records.rs)
+- [Capability-file signing](../../../src/fabric_crypto_identity/file/adapter/signing.rs)
 - [Consumer purpose checks](../../../src/fabric_crypto_identity/integration.rs)

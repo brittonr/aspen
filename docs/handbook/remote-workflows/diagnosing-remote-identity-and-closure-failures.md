@@ -52,9 +52,9 @@ Inline data cannot repair a denied plan when the response helper sees a nonempty
 
 **Symptom:** the pull has both `imported_refs` and `denied_refs`, or an import operation returns an error after processing began.
 
-**Discriminating evidence:** [the federation loop](../../../src/federation/parts/mod/p002/body.rs) processes resources individually. Type/delegate checks precede duplicate skipping; bounds, source readability, hash, and actual artifact kind influence later decisions. An overall `fail` is not an atomic rollback signal.
+**Discriminating evidence:** [the federation loop](../../../src/federation/fixture/pull.rs) processes resources individually. Type/delegate checks precede duplicate skipping; bounds, source readability, hash, and actual artifact kind influence later decisions. An overall `fail` is not an atomic rollback signal.
 
-**Safe next action:** reconcile actual destination artifacts with retained result evidence before authorizing another operation. Check the original policy rather than weakening it. A signature mismatch should be investigated against expected purpose, trust root, algorithm, and supplied key context in [signature verification](../../../src/federation/parts/mod/p003/body.rs), not “fixed” by trusting the advertised root.
+**Safe next action:** reconcile actual destination artifacts with retained result evidence before authorizing another operation. Check the original policy rather than weakening it. A signature mismatch should be investigated against expected purpose, trust root, algorithm, and supplied key context in [signature verification](../../../src/federation/fixture/codec.rs), not “fixed” by trusting the advertised root.
 
 **Stop condition:** earlier effects cannot be distinguished from pending work, or recovery requires unrestricted delegation or policy bypass.
 
@@ -70,5 +70,5 @@ Inspect the declared receiving session before investigating transport retries. U
 - [Bounded DAG closure companion](../../technical/replication/bounded-dag-closure-exchange.md)
 - [Exchange verification and output ordering](../../../src/iroh/parts/exchange/p000/body.rs)
 - [Traversal plan and response validation](../../../src/remote/parts/dataspace/p005/body.rs)
-- [Federation pull processing](../../../src/federation/parts/mod/p002/body.rs)
+- [Federation pull processing](../../../src/federation/fixture/pull.rs)
 - [Session denial and ownership](../../../src/remote/parts/dataspace/p006/body.rs)

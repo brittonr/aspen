@@ -15,9 +15,9 @@ This checklist is source-checked, not an executed verification report. Ask for a
 
 ## Inspect the diagnostic-to-effect boundary
 
-- [ ] Where is the first diagnostic record committed relative to starting the business effect? The [first-decision implementation](../../../src/delivery/parts/idempotency/p006/body.rs) persists before returning. Require a caller-specific account of crashes before effect start, after possible effect, and before terminal evidence.
+- [ ] Where is the first diagnostic record committed relative to starting the business effect? The [first-decision implementation](../../../src/delivery/idempotency/decisions.rs) persists before returning. Require a caller-specific account of crashes before effect start, after possible effect, and before terminal evidence.
 - [ ] Does a duplicate reuse the prior recorded semantic result without claiming the result was newly measured? Require both the prior receipt binding and application-owned completion evidence when completion matters.
-- [ ] Are changed payload, policy, and evidence inputs treated as comparison changes rather than harmless retries? The [decision law](../../../src/delivery/parts/idempotency/p001/body.rs) compares operation identity, payload, and evidence vector before window arithmetic.
+- [ ] Are changed payload, policy, and evidence inputs treated as comparison changes rather than harmless retries? The [decision law](../../../src/delivery/idempotency/check.rs) compares operation identity, payload, and evidence vector before window arithmetic.
 - [ ] Is `retry` understood as a gap-policy decision with side effects suppressed? Require the missing sequence/window evidence; do not accept “retry receipt present” as authorization to repeat an uncertain external action.
 - [ ] If concurrency guarantees are claimed, is there consumer-visible evidence beyond a sequential fixture? Reads/classification and the first-decision write are separate source steps. This observation is a review boundary, not a reproduced concurrency bug or proof of an unsupported guarantee.
 
@@ -51,5 +51,5 @@ Worked rejection case: a proposal says “timer failed, so rerun the claim and w
 - [Coordination delivery contract](../../coordination-delivery.md)
 - [Claims and retry companion](../../technical/replication/delivery-claims-acks-and-retry.md)
 - [Addressable actor completion and uncertainty](../../addressable-actor-runtime.md)
-- [Diagnostic generated trace](../../../src/delivery/parts/idempotency/tests/m000/p000/body.rs)
+- [Diagnostic generated trace](../../../src/delivery/idempotency/tests/core.rs)
 - [Coordination uncertainty fixtures](../../../src/coordination_delivery/tests/uncertain.rs)
