@@ -1,3 +1,5 @@
+use crate::tests::*;
+
 #[test]
 fn cli_upgrade_protocol_drain_task_gates_on_ledger_protocol_evidence() {
     let dir = temp_dir("upgrade-cli-protocol-drain");
@@ -39,11 +41,7 @@ fn protocol_gate_for_lifecycle(
     molten::protocol_session::gate_protocol_session_lifecycle(molten::protocol_session::ProtocolSessionGateInput {
         install_receipt: lifecycle.install.value.clone(),
         initial_states: lifecycle.initial_states.iter().map(|state| state.value.clone()).collect(),
-        operation_receipts: lifecycle
-            .operations
-            .iter()
-            .map(|operation| operation.receipt.value.clone())
-            .collect(),
+        operation_receipts: lifecycle.operations.iter().map(|operation| operation.receipt.value.clone()).collect(),
         messages: lifecycle
             .operations
             .iter()
@@ -74,12 +72,7 @@ fn protocol_drain_with_ledger_gate_passes(fixture: &ProtocolDrainFixture) {
         fixture.store.clone(),
     );
     let receipt_out = fixture.dir.join("protocol-drain-task.preserves");
-    run_protocol_drain_task(
-        fixture.store.clone(),
-        fixture.ledger_root.clone(),
-        plan.plan_ref,
-        &receipt_out,
-    );
+    run_protocol_drain_task(fixture.store.clone(), fixture.ledger_root.clone(), plan.plan_ref, &receipt_out);
     let receipt = parse_protocol_drain_receipt(&receipt_out);
     assert_eq!(receipt.decision, "pass");
     assert!(to_text(&receipt.value).expect("receipt text").contains("protocol-session-drain"));
@@ -105,9 +98,7 @@ fn protocol_drain_without_ledger_gate_denies(fixture: ProtocolDrainFixture) {
     run_protocol_drain_task(missing_store, fixture.dir.join("ledger"), plan.plan_ref, &receipt_out);
     let receipt = parse_protocol_drain_receipt(&receipt_out);
     assert_eq!(receipt.decision, "deny");
-    assert!(to_text(&receipt.value)
-        .expect("missing receipt text")
-        .contains("not readable from ledger"));
+    assert!(to_text(&receipt.value).expect("missing receipt text").contains("not readable from ledger"));
 }
 
 fn protocol_drain_plan_value(
@@ -125,18 +116,27 @@ fn protocol_drain_plan_value(
         capability_refs: vec![test_ref("upgrade-capability")],
         affected_refs: vec![old_protocol_ref.to_string(), new_protocol_ref.to_string()],
         impact_refs: vec![old_protocol_ref.to_string()],
-        tasks: vec![protocol_drain_task(old_protocol_ref, new_protocol_ref, precondition_ref)],
+        tasks: vec![protocol_drain_task(
+            old_protocol_ref,
+            new_protocol_ref,
+            precondition_ref,
+        )],
         compatibility: protocol_drain_compatibility(old_protocol_ref, new_protocol_ref),
         rollback_refs: vec![test_ref("rollback")],
         policy_refs: vec![test_ref("upgrade-policy")],
         evidence_refs: vec![test_ref("upgrade-evidence")],
-        source_gate_receipt_values: vec![molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests()
-            .expect("source gate fixture")],
+        source_gate_receipt_values: vec![
+            molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture"),
+        ],
     })
     .expect("protocol drain plan")
 }
 
-fn protocol_drain_task(old_protocol_ref: &str, new_protocol_ref: &str, precondition_ref: String) -> molten::upgrades::UpgradeTaskInput {
+fn protocol_drain_task(
+    old_protocol_ref: &str,
+    new_protocol_ref: &str,
+    precondition_ref: String,
+) -> molten::upgrades::UpgradeTaskInput {
     molten::upgrades::UpgradeTaskInput {
         task_id: "drain-sessions".to_string(),
         kind: "drain-sessions".to_string(),
@@ -149,7 +149,10 @@ fn protocol_drain_task(old_protocol_ref: &str, new_protocol_ref: &str, precondit
     }
 }
 
-fn protocol_drain_compatibility(old_protocol_ref: &str, new_protocol_ref: &str) -> molten::upgrades::UpgradeCompatibilityWindow {
+fn protocol_drain_compatibility(
+    old_protocol_ref: &str,
+    new_protocol_ref: &str,
+) -> molten::upgrades::UpgradeCompatibilityWindow {
     molten::upgrades::UpgradeCompatibilityWindow {
         old_refs: vec![old_protocol_ref.to_string()],
         new_refs: vec![new_protocol_ref.to_string()],
@@ -189,5 +192,6 @@ fn run_protocol_drain_task(store: PathBuf, ledger: PathBuf, plan_ref: String, re
 }
 
 fn parse_protocol_drain_receipt(receipt_out: &Path) -> molten::upgrades::UpgradeReceipt {
-    molten::upgrades::parse_upgrade_receipt(&read_preserves_file(receipt_out).expect("read receipt")).expect("parse receipt")
+    molten::upgrades::parse_upgrade_receipt(&read_preserves_file(receipt_out).expect("read receipt"))
+        .expect("parse receipt")
 }

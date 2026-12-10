@@ -1,3 +1,5 @@
+use crate::tests::*;
+
 #[test]
 fn cli_dogfood_local_node_commands_work() {
     let dir = temp_dir("dogfood-cli");
@@ -56,15 +58,17 @@ fn run_dogfood_local_node(dir: &Path) -> DogfoodCliFixture {
 }
 
 fn assert_dogfood_evidence_files(release_gate: &Path, replay_verify: &Path, replay_index: &Path) {
-    assert!(fs::read_to_string(release_gate)
-        .expect("read release gate")
-        .contains("release-gate-receipt-v1"));
-    assert!(fs::read_to_string(replay_verify)
-        .expect("read replay verify")
-        .contains("deterministic-replay-verify-v1"));
-    assert!(fs::read_to_string(replay_index)
-        .expect("read replay index")
-        .contains("deterministic-replay-index-v1"));
+    assert!(fs::read_to_string(release_gate).expect("read release gate").contains("release-gate-receipt-v1"));
+    assert!(
+        fs::read_to_string(replay_verify)
+            .expect("read replay verify")
+            .contains("deterministic-replay-verify-v1")
+    );
+    assert!(
+        fs::read_to_string(replay_index)
+            .expect("read replay index")
+            .contains("deterministic-replay-index-v1")
+    );
 }
 
 fn exercise_dogfood_receipts(fixture: &DogfoodCliFixture) {
@@ -96,8 +100,7 @@ fn export_dogfood_report(fixture: &DogfoodCliFixture, ledger_root: PathBuf) {
     })
     .expect("receipts export dogfood report");
     assert_eq!(
-        canonical_hash(&read_preserves_file(&exported_report).expect("exported dogfood report"))
-            .expect("exported ref"),
+        canonical_hash(&read_preserves_file(&exported_report).expect("exported dogfood report")).expect("exported ref"),
         fixture.report_ref
     );
     write_dogfood_summary(fixture);
@@ -117,8 +120,7 @@ fn write_dogfood_summary(fixture: &DogfoodCliFixture) {
 }
 
 fn export_nix_dogfood(fixture: &DogfoodCliFixture) -> NixDogfoodFixture {
-    fs::write(fixture.dir.join("after-nextest.txt"), "/nix/store/test-molten-nextest\n")
-        .expect("write nextest marker");
+    fs::write(fixture.dir.join("after-nextest.txt"), "/nix/store/test-molten-nextest\n").expect("write nextest marker");
     let evidence = fixture.dir.join("nix-dogfood-evidence.preserves");
     let verify = fixture.dir.join("nix-dogfood-verify.preserves");
     run_dogfood_command(DogfoodCommand::NixReleaseExport {
@@ -139,11 +141,8 @@ fn export_nix_dogfood(fixture: &DogfoodCliFixture) -> NixDogfoodFixture {
 }
 
 fn verify_stale_nextest_marker(fixture: &DogfoodCliFixture, nix: &NixDogfoodFixture) {
-    fs::write(
-        fixture.dir.join("after-nextest.txt"),
-        "/nix/store/stale-molten-nextest\n",
-    )
-    .expect("tamper nextest marker");
+    fs::write(fixture.dir.join("after-nextest.txt"), "/nix/store/stale-molten-nextest\n")
+        .expect("tamper nextest marker");
     let stale_verify = fixture.dir.join("nix-dogfood-verify-stale.preserves");
     run_dogfood_command(DogfoodCommand::NixReleaseVerify {
         output_path: fixture.dir.clone(),
@@ -154,10 +153,7 @@ fn verify_stale_nextest_marker(fixture: &DogfoodCliFixture, nix: &NixDogfoodFixt
     let value = read_preserves_file(&stale_verify).expect("read stale nix verify");
     let receipt = molten::operator_dogfood::parse_nix_dogfood_verify_receipt(&value).expect("parse stale nix verify");
     assert_eq!(receipt.decision, "deny");
-    assert!(receipt
-        .diagnostics
-        .iter()
-        .any(|diagnostic| diagnostic.contains("nextest-marker-ref mismatch")));
+    assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("nextest-marker-ref mismatch")));
 }
 
 fn verify_tampered_dogfood_report(fixture: &DogfoodCliFixture, nix: &NixDogfoodFixture) {
@@ -170,12 +166,15 @@ fn verify_tampered_dogfood_report(fixture: &DogfoodCliFixture, nix: &NixDogfoodF
     })
     .expect("dogfood nix release verify tampered report");
     let value = read_preserves_file(&tampered_verify).expect("read tampered nix verify");
-    let receipt = molten::operator_dogfood::parse_nix_dogfood_verify_receipt(&value).expect("parse tampered nix verify");
+    let receipt =
+        molten::operator_dogfood::parse_nix_dogfood_verify_receipt(&value).expect("parse tampered nix verify");
     assert_eq!(receipt.decision, "deny");
-    assert!(receipt
-        .diagnostics
-        .iter()
-        .any(|diagnostic| diagnostic.contains("Nix dogfood output observation failed")));
+    assert!(
+        receipt
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.contains("Nix dogfood output observation failed"))
+    );
     fs::write(&fixture.report, to_text(&fixture.report_value).expect("report text")).expect("restore report");
 }
 

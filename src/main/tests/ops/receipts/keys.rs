@@ -1,3 +1,5 @@
+use crate::tests::*;
+
 #[test]
 fn cli_receipt_key_commands_work() {
     let dir = temp_dir("receipt-keys-cli");

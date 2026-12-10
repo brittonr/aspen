@@ -28,7 +28,6 @@ pub mod capability_qualification;
 #[doc(hidden)]
 #[path = "typed/storage.rs"]
 pub mod cells;
-#[path = "cluster.rs"]
 pub mod cluster;
 pub mod cluster_harness;
 #[doc(hidden)]
@@ -133,7 +132,6 @@ pub mod local_store;
 #[doc(hidden)]
 #[path = "nixos/vm.rs"]
 pub mod machine;
-#[path = "materialization.rs"]
 pub mod materialization;
 #[doc(hidden)]
 #[path = "eval/cache.rs"]
@@ -285,4 +283,7 @@ pub(crate) mod test_support;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "test/loopback.rs"]
 pub(crate) mod test_loopback;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/parts/lib/p000/body.rs"));
+
+mod compat;
+
+pub use compat::*;

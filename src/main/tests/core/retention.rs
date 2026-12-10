@@ -1,3 +1,14 @@
+mod audit;
+mod base;
+mod clearance;
+mod lifecycle;
+
+use self::audit::*;
+use self::base::*;
+use self::clearance::*;
+use self::lifecycle::*;
+use crate::tests::*;
+
 #[test]
 fn cli_retention_commands_work() {
     let dir = temp_dir("retention-cli");
@@ -11,13 +22,13 @@ fn cli_retention_commands_work() {
     run_retention_fixture(&dir);
 }
 
-struct RetentionFixture {
-    root: PathBuf,
-    policy_ref: String,
-    evidence_ref: String,
-    authority_ref: String,
-    owner_ref: String,
-    object_ref: String,
+pub(super) struct RetentionFixture {
+    pub(super) root: PathBuf,
+    pub(super) policy_ref: String,
+    pub(super) evidence_ref: String,
+    pub(super) authority_ref: String,
+    pub(super) owner_ref: String,
+    pub(super) object_ref: String,
 }
 
 impl RetentionFixture {
@@ -33,13 +44,8 @@ impl RetentionFixture {
     }
 }
 
-struct ClearanceFixture {
-    request_out: PathBuf,
-    remote_ref: String,
-    peer_ref: String,
+pub(super) struct ClearanceFixture {
+    pub(super) request_out: PathBuf,
+    pub(super) remote_ref: String,
+    pub(super) peer_ref: String,
 }
-
-include!("retention/base.rs");
-include!("retention/clearance.rs");
-include!("retention/lifecycle.rs");
-include!("retention/audit.rs");

@@ -1,2 +1,2 @@
-include!("receipts/base.rs");
-include!("receipts/keys.rs");
+mod base;
+mod keys;

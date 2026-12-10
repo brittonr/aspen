@@ -1,4 +1,7 @@
-fn remote_clearance_roundtrip(dir: &Path, fixture: &RetentionFixture) -> ClearanceFixture {
+use super::*;
+use crate::tests::*;
+
+pub(super) fn remote_clearance_roundtrip(dir: &Path, fixture: &RetentionFixture) -> ClearanceFixture {
     let clearance = write_remote_clearance(dir, fixture);
     let response_out = respond_to_clearance(
         dir,
@@ -117,7 +120,7 @@ fn import_clearance(
     import_out
 }
 
-fn retained_clearance_is_denied(dir: &Path, fixture: &RetentionFixture, clearance: ClearanceFixture) {
+pub(super) fn retained_clearance_is_denied(dir: &Path, fixture: &RetentionFixture, clearance: ClearanceFixture) {
     let retained_refs = vec![cli_synthetic_ref("retention-remote-retained").expect("remote retained ref")];
     let response = respond_to_clearance(
         dir,

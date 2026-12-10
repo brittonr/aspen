@@ -1,4 +1,7 @@
-fn define_retention_class(dir: &Path, fixture: &RetentionFixture) {
+use super::*;
+use crate::tests::*;
+
+pub(super) fn define_retention_class(dir: &Path, fixture: &RetentionFixture) {
     let class_out = dir.join("class.preserves");
     run_retention_command(RetentionCommand::Class(cli_retention::command::base::Class {
         class_name: molten::retention::CLASS_PRIVATE_SECRET_REF.to_string(),
@@ -15,7 +18,7 @@ fn define_retention_class(dir: &Path, fixture: &RetentionFixture) {
     show_retention_artifact(class_out, "show retention class");
 }
 
-fn admit_retention_authority(dir: &Path, fixture: &RetentionFixture) {
+pub(super) fn admit_retention_authority(dir: &Path, fixture: &RetentionFixture) {
     let admission_out = dir.join("authority-admission.preserves");
     run_retention_command(RetentionCommand::Admit(cli_retention::command::base::Admit {
         root: fixture.root.clone(),
@@ -39,6 +42,6 @@ fn admit_retention_authority(dir: &Path, fixture: &RetentionFixture) {
     show_retention_artifact(admission_out, "show retention admission");
 }
 
-fn show_retention_artifact(artifact: PathBuf, label: &str) {
+pub(super) fn show_retention_artifact(artifact: PathBuf, label: &str) {
     run_retention_command(RetentionCommand::Show(cli_retention::command::ops::Show { artifact })).expect(label);
 }

@@ -130,7 +130,9 @@ mod cli_receipts {
 }
 #[path = "cli/ops/sourcebinding.rs"]
 mod cli_source_binding;
-include!("cliports.rs");
+#[path = "main/ports.rs"]
+mod ports;
+use ports::*;
 #[path = "cli/workflow/remote.rs"]
 mod mesh_port;
 mod cli_remote {
@@ -293,5 +295,5 @@ fn main() {
 }
 
 #[cfg(test)]
-#[path = "main/tests.rs"]
+#[path = "main/tests/mod.rs"]
 mod tests;

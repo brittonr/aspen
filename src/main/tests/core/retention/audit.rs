@@ -1,4 +1,7 @@
-fn audit_retention_gc(dir: &Path, root: &Path) {
+use super::*;
+use crate::tests::*;
+
+pub(super) fn audit_retention_gc(dir: &Path, root: &Path) {
     let audit_object_ref = cli_synthetic_ref("retention-audit-object").expect("audit object ref");
     let audit_object = RetentionCliObject {
         root,
@@ -22,11 +25,7 @@ fn audit_retention_gc(dir: &Path, root: &Path) {
     show_retention_artifact(audit_out, "show retention gc audit");
 }
 
-fn store_audit_execution(
-    root: &Path,
-    object_ref: &str,
-    apply_ref: &str,
-) -> molten::retention::GcExecutionGate {
+fn store_audit_execution(root: &Path, object_ref: &str, apply_ref: &str) -> molten::retention::GcExecutionGate {
     let audit_execution = molten::retention::store_gc_execution_gate(molten::retention::GcExecutionGateInput {
         root,
         subsystem: "ledger-gc",

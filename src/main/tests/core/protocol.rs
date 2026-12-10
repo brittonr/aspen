@@ -1,3 +1,5 @@
+use crate::tests::*;
+
 #[test]
 fn cli_protocol_commands_work() {
     let dir = temp_dir("protocol-cli");
@@ -115,7 +117,10 @@ fn write_delivery_operation(dir: &Path, fixture: &DeliveryFixture) {
         out: Some(operation_out.clone()),
     })
     .expect("write operation id");
-    run_delivery_command(DeliveryCommand::Show { artifact: operation_out }).expect("show operation id");
+    run_delivery_command(DeliveryCommand::Show {
+        artifact: operation_out,
+    })
+    .expect("show operation id");
 }
 
 fn run_first_delivery_check(
@@ -126,10 +131,9 @@ fn run_first_delivery_check(
     let first_receipt = dir.join("first.preserves");
     run_delivery_command(delivery_check(root, fixture, fixture.result_ref.clone(), Some(first_receipt.clone())))
         .expect("first delivery check");
-    let first = molten::delivery_idempotency::parse_receipt(
-        &read_preserves_file(&first_receipt).expect("read first receipt"),
-    )
-    .expect("parse first receipt");
+    let first =
+        molten::delivery_idempotency::parse_receipt(&read_preserves_file(&first_receipt).expect("read first receipt"))
+            .expect("parse first receipt");
     assert_eq!(first.decision, "first");
     first
 }
@@ -149,13 +153,8 @@ fn run_duplicate_delivery_check(
     first: molten::delivery_idempotency::Receipt,
 ) {
     let duplicate_receipt = dir.join("duplicate.preserves");
-    run_delivery_command(delivery_check(
-        root,
-        fixture,
-        fixture.result_ref.clone(),
-        Some(duplicate_receipt.clone()),
-    ))
-    .expect("duplicate delivery check");
+    run_delivery_command(delivery_check(root, fixture, fixture.result_ref.clone(), Some(duplicate_receipt.clone())))
+        .expect("duplicate delivery check");
     let duplicate = molten::delivery_idempotency::parse_receipt(
         &read_preserves_file(&duplicate_receipt).expect("read duplicate receipt"),
     )

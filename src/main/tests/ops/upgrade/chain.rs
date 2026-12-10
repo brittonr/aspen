@@ -1,3 +1,5 @@
+use crate::tests::*;
+
 #[test]
 fn cli_chain_publish_fetch_commands_work() {
     let dir = temp_dir("chain-cli");
@@ -31,13 +33,8 @@ fn chain_publish_fixture(dir: &Path) -> ChainPublishFixture {
 }
 
 fn import_chain_payload(ledger: &Path) -> String {
-    let payload_value = molten::preserves_rail::record(
-        "cli-chain-payload",
-        vec![molten::preserves_rail::string("ok")],
-    );
-    molten::ledger::import_artifact(ledger, &payload_value)
-        .expect("import chain payload")
-        .artifact_ref
+    let payload_value = molten::preserves_rail::record("cli-chain-payload", vec![molten::preserves_rail::string("ok")]);
+    molten::ledger::import_artifact(ledger, &payload_value).expect("import chain payload").artifact_ref
 }
 
 fn append_genesis_chain_link(ledger: &Path, chain: &molten::evidence_chain::ChainScope, payload_ref: String) -> String {
@@ -84,7 +81,5 @@ fn fetch_chain_segment(dir: &Path, fixture: ChainPublishFixture, bundle_ref: Str
     .expect("fetch chain segment");
     let entries = molten::ledger::list_artifacts(&fixture.destination).expect("list destination ledger");
     assert!(entries.iter().any(|entry| entry.artifact_kind == "chain-link"));
-    assert!(entries
-        .iter()
-        .any(|entry| entry.artifact_kind == "iroh-chain-exchange-receipt"));
+    assert!(entries.iter().any(|entry| entry.artifact_kind == "iroh-chain-exchange-receipt"));
 }

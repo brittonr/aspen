@@ -1,21 +1,16 @@
-include!("provenance/provenance.rs");
+mod cases;
+
+use crate::tests::*;
 
 #[test]
 fn cli_service_runtime_commands_work() {
     let dir = temp_dir("service-cli");
     let out = dir.join("two-service");
-    run_service_command(ServiceCommand::RunTwoService { out: out.clone() })
-        .expect("run two-service service runtime");
+    run_service_command(ServiceCommand::RunTwoService { out: out.clone() }).expect("run two-service service runtime");
     let report = out.join("report.preserves");
     assert!(report.exists());
-    run_service_command(ServiceCommand::Show {
-        report: report.clone(),
-    })
-    .expect("show service runtime report");
-    run_service_command(ServiceCommand::Replay {
-        report: report.clone(),
-    })
-    .expect("replay service runtime report");
+    run_service_command(ServiceCommand::Show { report: report.clone() }).expect("show service runtime report");
+    run_service_command(ServiceCommand::Replay { report: report.clone() }).expect("replay service runtime report");
     let rerun = dir.join("rerun");
     run_service_command(ServiceCommand::Run {
         suite: out.join("suite.preserves"),
@@ -33,14 +28,10 @@ fn cli_service_supervision_commands_work() {
         .expect("run service supervision fixture");
     let report = out.join("report.preserves");
     assert!(report.exists());
-    run_service_command(ServiceCommand::ShowSupervision {
-        report: report.clone(),
-    })
-    .expect("show service supervision report");
-    run_service_command(ServiceCommand::ReplaySupervision {
-        report: report.clone(),
-    })
-    .expect("replay service supervision report");
+    run_service_command(ServiceCommand::ShowSupervision { report: report.clone() })
+        .expect("show service supervision report");
+    run_service_command(ServiceCommand::ReplaySupervision { report: report.clone() })
+        .expect("replay service supervision report");
     run_service_command(ServiceCommand::GateSupervision {
         report: report.clone(),
         receipt_out: Some(dir.join("supervision-gate.preserves")),
@@ -145,9 +136,5 @@ fn gate_remote_two_peer(dir: &Path) {
 }
 
 fn read_turn_context_ref(path: &Path) -> String {
-    read_preserves_file(path)
-        .expect("read turn ref")
-        .as_string()
-        .expect("turn ref string")
-        .into_owned()
+    read_preserves_file(path).expect("read turn ref").as_string().expect("turn ref string").into_owned()
 }

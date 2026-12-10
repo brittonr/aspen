@@ -1,3 +1,5 @@
+use crate::tests::*;
+
 #[test]
 fn cli_receipt_commands_work() {
     let dir = temp_dir("receipt-cli");
@@ -75,12 +77,7 @@ fn export_receipt_artifact(dir: &Path, fixture: &ReceiptArtifactFixture) -> Expo
 
 fn inspect_exported_receipt(fixture: &ReceiptArtifactFixture, exported: ExportedReceiptFixture) {
     let exported_value = read_preserves_file(&exported.artifact).expect("read exported receipt");
-    assert_eq!(
-        canonical_hash(&exported_value).expect("exported receipt ref"),
-        fixture.artifact_ref
-    );
+    assert_eq!(canonical_hash(&exported_value).expect("exported receipt ref"), fixture.artifact_ref);
     let export_receipt = read_preserves_file(&exported.export_receipt).expect("read export receipt");
-    assert!(to_text(&export_receipt)
-        .expect("export receipt text")
-        .contains("ledger-export-receipt-v1"));
+    assert!(to_text(&export_receipt).expect("export receipt text").contains("ledger-export-receipt-v1"));
 }

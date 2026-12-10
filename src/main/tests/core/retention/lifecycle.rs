@@ -1,4 +1,7 @@
-fn pin_unpin_and_tombstone(dir: &Path, fixture: &RetentionFixture) {
+use super::*;
+use crate::tests::*;
+
+pub(super) fn pin_unpin_and_tombstone(dir: &Path, fixture: &RetentionFixture) {
     let pin_out = dir.join("pin.preserves");
     run_retention_command(RetentionCommand::Pin(cli_retention::command::base::Pin {
         root: fixture.root.clone(),
@@ -24,16 +27,10 @@ fn pin_unpin_and_tombstone(dir: &Path, fixture: &RetentionFixture) {
 
 fn deny_pinned_delete(dir: &Path, fixture: &RetentionFixture) {
     let denied_receipt = dir.join("delete-denied.preserves");
-    run_retention_command(retention_check(
-        fixture,
-        molten::retention::ACTION_DELETE,
-        Some(denied_receipt.clone()),
-    ))
-    .expect("deny pinned delete");
-    let denied = molten::retention::parse_receipt(
-        &read_preserves_file(&denied_receipt).expect("read denied receipt"),
-    )
-    .expect("parse denied receipt");
+    run_retention_command(retention_check(fixture, molten::retention::ACTION_DELETE, Some(denied_receipt.clone())))
+        .expect("deny pinned delete");
+    let denied = molten::retention::parse_receipt(&read_preserves_file(&denied_receipt).expect("read denied receipt"))
+        .expect("parse denied receipt");
     assert_eq!(denied.decision, "deny");
 }
 
@@ -58,10 +55,9 @@ fn tombstone_retention_object(dir: &Path, fixture: &RetentionFixture) {
         Some(tombstone_receipt.clone()),
     ))
     .expect("tombstone retention object");
-    let receipt = molten::retention::parse_receipt(
-        &read_preserves_file(&tombstone_receipt).expect("read tombstone receipt"),
-    )
-    .expect("parse tombstone receipt");
+    let receipt =
+        molten::retention::parse_receipt(&read_preserves_file(&tombstone_receipt).expect("read tombstone receipt"))
+            .expect("parse tombstone receipt");
     assert_eq!(receipt.decision, "pass");
     let explain = molten::retention::explain_candidate(molten::retention::CandidateExplainInput {
         root: &fixture.root,
@@ -96,7 +92,7 @@ fn retention_check(fixture: &RetentionFixture, action: &str, receipt_out: Option
     })
 }
 
-fn run_retention_fixture(dir: &Path) {
+pub(super) fn run_retention_fixture(dir: &Path) {
     let fixture_out = dir.join("fixture");
     run_retention_command(RetentionCommand::RunFixture(cli_retention::command::ops::RunFixture {
         out: fixture_out.clone(),

@@ -1,2 +1,2 @@
-include!("catalog/catalog.rs");
-include!("catalog/dogfood.rs");
+mod core;
+mod dogfood;

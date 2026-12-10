@@ -1,3 +1,5 @@
+use crate::tests::*;
+
 #[test]
 fn cli_transcript_commands_work() {
     let dir = temp_dir("transcript-cli");
@@ -123,8 +125,8 @@ fn put_cache_value(dir: &Path) -> CacheFixture {
         receipt_out: Some(dir.join("put-receipt.preserves")),
     }))
     .expect("cache put");
-    let key = molten::eval_cache::parse_key(&read_preserves_file(&key_out).expect("read key"))
-        .expect("parse cache key");
+    let key =
+        molten::eval_cache::parse_key(&read_preserves_file(&key_out).expect("read key")).expect("parse cache key");
     CacheFixture {
         cache,
         key,
@@ -195,7 +197,11 @@ fn invalidate_cache_entry(dir: &Path, fixture: CacheFixture) {
         action: molten::retention::ACTION_TOMBSTONE,
     };
     let retention = retention_cli_args_for_object(retention_object);
-    let apply_refs = vec![retention_apply_ref(retention_object, "eval-cache-invalidate", &retention)];
+    let apply_refs = vec![retention_apply_ref(
+        retention_object,
+        "eval-cache-invalidate",
+        &retention,
+    )];
     let invalidate_receipt = dir.join("invalidate-receipt.preserves");
     crate::cli_cache::run(crate::cli_cache::Command::Invalidate(crate::cli_cache::command::Invalidate {
         cache: fixture.cache.clone(),
