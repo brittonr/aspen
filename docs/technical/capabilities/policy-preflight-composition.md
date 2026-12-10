@@ -6,7 +6,7 @@ Policy preflight makes the material used by a decision explicit before execution
 
 Preflight asks whether the declared policy and authority material is acceptable for the harness boundary and whether its evidence is internally bound. Request admission asks whether a specific actor action is allowed under that material. Confusing them produces a common failure: an operator sees a passing preflight receipt and assumes every later request is authorized.
 
-The runner makes their order visible. `run_suite_inner` calls `prepare_suite_run` before `collect_trace`. Preparation rejects missing explicit actor registries, capability fixtures, and budget fixtures; validates executor preflight inputs; checks the suite's step bound; and constructs policy, capability, and budget gate values. Only then does trace collection initialize runtime state and visit steps ([runner ordering](../../../src/harness/parts/runner/p000/body.rs)). This is an inspected local harness flow, not a claim about every process in the repository.
+The runner makes their order visible. `run_suite_inner` calls `prepare_suite_run` before `collect_trace`. Preparation rejects missing explicit actor registries, capability fixtures, and budget fixtures; validates executor preflight inputs; checks the suite's step bound; and constructs policy, capability, and budget gate values. Only then does trace collection initialize runtime state and visit steps ([runner ordering](../../../src/harness/runner/driver.rs)). This is an inspected local harness flow, not a claim about every process in the repository.
 
 At the request layer, `AdmissionPolicy::decide_with_capabilities` first checks `CapabilityContext::authorize`, then evaluates policy deny rules. A grant match and absence of a deny rule are separate conditions. `AdmissionPolicy::allow_all` removes policy denials; it does not, when used through this combined entry point, manufacture a missing capability grant ([request admission](../../../src/runtime/admission/mod.rs)).
 
@@ -34,7 +34,7 @@ Likewise, replacing the suite's grants while retaining an old capability gate ca
 
 ## Verification and review
 
-Suggested review walks each binding edge in both construction and validation directions. Retain independent cases for changed policy material, changed grant material, missing preflight, and mismatched envelope/proofset references. At request time, distinguish missing authority from explicit policy denial; at the effect boundary, inspect whether denied execution is suppressed rather than merely annotated. Existing harness tests include missing and tampered preflight scenarios ([test source](../../../src/harness/parts/mod/tests/m000/p003/body.rs)); they are source evidence, not executions performed for this article.
+Suggested review walks each binding edge in both construction and validation directions. Retain independent cases for changed policy material, changed grant material, missing preflight, and mismatched envelope/proofset references. At request time, distinguish missing authority from explicit policy denial; at the effect boundary, inspect whether denied execution is suppressed rather than merely annotated. Existing harness tests include missing and tampered preflight scenarios ([test source](../../../src/harness/tests/suite/screening.rs)); they are source evidence, not executions performed for this article.
 
 ## Limits and non-claims
 
@@ -45,8 +45,8 @@ A Basalt contract-envelope acceptance result is not a blanket proof of applicati
 - [Architecture](../../architecture.md)
 - [Nominal authority references](../../nominal-authority-references.md)
 - [Filesystem authority boundary](../../local-filesystem-authority.md)
-- [Harness ordering](../../../src/harness/parts/runner/p000/body.rs)
+- [Harness ordering](../../../src/harness/runner/driver.rs)
 - [Policy preflight material and normalization checks](../../../src/harness/schema/gates/covenant.rs)
 - [Capability gate and validation](../../../src/harness/schema/grants/grants.rs)
 - [Request-time policy composition](../../../src/runtime/admission/mod.rs)
-- [Authority preflight test cases](../../../src/harness/parts/mod/tests/m000/p003/body.rs)
+- [Authority preflight test cases](../../../src/harness/tests/suite/screening.rs)

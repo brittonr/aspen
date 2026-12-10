@@ -14,7 +14,7 @@ Do not replace the suite's capabilities with a report from an earlier successful
 
 ## 2. Follow parsing into execution admission
 
-The public path is `run_suite_value`, through [the runner](../../../src/harness/parts/runner/p000/body.rs), into `parse_suite`. Parsing retains the original Preserves value for the suite reference. Canonical Preserves plus BLAKE3 define content identity, not the Rust struct layout or the text file's whitespace.
+The public path is `run_suite_value`, through [the runner](../../../src/harness/runner/driver.rs), into `parse_suite`. Parsing retains the original Preserves value for the suite reference. Canonical Preserves plus BLAKE3 define content identity, not the Rust struct layout or the text file's whitespace.
 
 The parser can represent omitted fixtures, but `prepare_suite_run` refuses evidence-bearing execution without an explicit actor registry, capabilities, and budget. For this example all three are present. The native actor declarations need no executor configuration. Actor IDs referenced by steps must occur in the registry. Policy is a separate optional fixture; the checked-in example does not declare policy denial rules.
 
@@ -62,6 +62,6 @@ If actually executed successfully, this path supplies local deterministic fixtur
 - [Deterministic playback theory](../../technical/foundations/deterministic-playback-contract.md)
 - [Two-actor fixture](../../../examples/two-actor.preserves)
 - [Suite parser](../../../src/harness/schema/model/intake.rs)
-- [Runner admission and trace](../../../src/harness/parts/runner/p000/body.rs)
-- [Runner budgets and rollback](../../../src/harness/parts/runner/p001/body.rs)
+- [Runner admission and trace](../../../src/harness/runner/driver.rs)
+- [Runner budgets and rollback](../../../src/harness/runner/dispatch.rs)
 - [Report validation and replay](../../../src/harness/replay.rs)

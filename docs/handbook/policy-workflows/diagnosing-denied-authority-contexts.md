@@ -37,9 +37,9 @@ An asterisk token scope additionally requires attenuation exactly `attenuated`. 
 
 **Discriminating evidence:** distinguish the policy/capability gate from the per-step result. [Runtime admission](../../../src/runtime/admission/mod.rs) first checks capability grants and then policy deny rules. `missing capability grant` means that the policy's apparent permissiveness is irrelevant. A matching grant plus a matching deny rule is also denied.
 
-**Worked case:** the checked-in `deny-effect-validation` fixture gives `producer` a clock grant and then explicitly denies that clock action. The [test](../../../src/harness/parts/mod/tests/m000/p003/body.rs) expects validation to reject a forged effect request/response inserted after rollback. The right investigation is whether dispatch was suppressed, not how to make the policy gate fail earlier.
+**Worked case:** the checked-in `deny-effect-validation` fixture gives `producer` a clock grant and then explicitly denies that clock action. The [test](../../../src/harness/tests/suite/screening.rs) expects validation to reject a forged effect request/response inserted after rollback. The right investigation is whether dispatch was suppressed, not how to make the policy gate fail earlier.
 
-**Safe next action:** locate the request's actor/action/target/value and the matching rule. Preserve the original report; inspect the [denied-turn dispatch](../../../src/harness/parts/runner/p001/body.rs) before considering a later invocation. A passing harness report can accurately describe a denied action.
+**Safe next action:** locate the request's actor/action/target/value and the matching rule. Preserve the original report; inspect the [denied-turn dispatch](../../../src/harness/runner/dispatch.rs) before considering a later invocation. A passing harness report can accurately describe a denied action.
 
 ## Symptom: effect profile says “stale or revoked”
 
@@ -64,4 +64,4 @@ Identify the exact helper and time domain before interpreting the disagreement. 
 - [Revocation cleanup](../../../crates/molten-capability-authority-core/src/delegation/admission/liveness.rs)
 - [Token diagnostic rules](../../../crates/molten-capability-authority-core/src/credential/tokens/admission.rs)
 - [Effect profile diagnostic rules](../../../crates/molten-capability-authority-core/src/actions/findings.rs)
-- [Denied-effect and tampered-evidence cases](../../../src/harness/parts/mod/tests/m000/p003/body.rs)
+- [Denied-effect and tampered-evidence cases](../../../src/harness/tests/suite/screening.rs)

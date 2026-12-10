@@ -20,7 +20,7 @@ Acceptance evidence should connect input, decision, and observable boundary. An 
 - [ ] **Does the packet bind the actual changed policy?** Require the canonical policy snapshot and the generated Nickel source/export relationships. [Policy parsing](../../../src/harness/schema/gates/covenant.rs) recomputes hashes and normalization; retaining old gate material after changing policy must not be accepted.
 - [ ] **Are backend and contract identities reviewed?** Check contract version, input/output schemas, receipt schema, and normalized-source reference. Do not accept arbitrary Nickel evaluation as equivalent to the selected Molten contract.
 - [ ] **Does changed capability material invalidate its old evidence?** [Capability validation](../../../src/harness/schema/grants/grants.rs) compares snapshot and grant refs and reconstructs expected gate evidence. Require a case that changes material without updating its evidence graph.
-- [ ] **Are negative artifacts preserved as negative?** Missing Basalt authority preflight, tampered grant bindings, and unchecked UCAN proof material have dedicated [test cases](../../../src/harness/parts/mod/tests/m000/p003/body.rs). A diagnostic failure artifact must not be submitted as a passing report.
+- [ ] **Are negative artifacts preserved as negative?** Missing Basalt authority preflight, tampered grant bindings, and unchecked UCAN proof material have dedicated [test cases](../../../src/harness/tests/suite/screening.rs). A diagnostic failure artifact must not be submitted as a passing report.
 
 Request evidence of semantic rejection and boundary behavior, not just assertions that source text contains particular labels.
 
@@ -42,7 +42,7 @@ Do not merge endpoint conventions silently: [currentness](../../../crates/molten
 
 ## Effect suppression and resource acceptance
 
-- [ ] **Does a denial prevent the effect, rather than annotate it?** Identify the early return or equivalent suppression in the real shell. The harness [denied branch](../../../src/harness/parts/runner/p001/body.rs) rolls back before step application; another integration needs its own evidence.
+- [ ] **Does a denial prevent the effect, rather than annotate it?** Identify the early return or equivalent suppression in the real shell. The harness [denied branch](../../../src/harness/runner/dispatch.rs) rolls back before step application; another integration needs its own evidence.
 - [ ] **Does the manifest/profile comparison use the changed inputs?** Require artifact/effect/operation identity, schema compatibility, resource class, capability requirements, and legitimate current policy/context refs.
 - [ ] **Are resources enforced outside the receipt?** The [profile helper](../../../crates/molten-capability-authority-core/src/actions/findings.rs) checks nonempty resource refs and support matching. Require the effect owner's actual resource-enforcement evidence rather than upgrading that list check into a capacity guarantee.
 - [ ] **Are uncertain prior outcomes handled safely?** If the review involves a failed live invocation, establish its outcome before proposing another. No unconditional retry, deletion, or bypass is acceptable evidence of a safe policy transition.
@@ -60,6 +60,6 @@ Close the review only when the positive behavior, meaningful negative boundaries
 - [Nickel toolchain contract](../../nickel-toolchain.md)
 - [Nominal reference contract](../../nominal-authority-references.md)
 - [Policy and capability composition](../../../src/runtime/admission/mod.rs)
-- [Preflight and denial negative cases](../../../src/harness/parts/mod/tests/m000/p003/body.rs)
+- [Preflight and denial negative cases](../../../src/harness/tests/suite/screening.rs)
 - [Currentness negative cases](../../../src/authority/parts/mod/tests/m000/p001/body.rs)
 - [Effect manifest/profile contract](../../effect-manifest-profiles.md)

@@ -435,13 +435,14 @@ in
         diff -u "$out/consumer-catalog.json" "$out/provider-catalog.json"
 
         for fixture in positive raw-field raw-alias; do
-          mkdir -p "$fixture/crates/molten-core/src/parts"
+          mkdir -p "$fixture/crates/molten-core/src"
           cp "$src/$core" "$fixture/$core"
-          cp -R "$src/crates/molten-core/src/parts/nominal" "$fixture/crates/molten-core/src/parts/nominal"
+          cp "$src/crates/molten-core/src/nominal/"*.rs "$fixture/crates/molten-core/src/"
           cp "$src/dylint.toml" "$fixture/dylint.toml"
           chmod -R u+w "$fixture"
           printf '%s\n' '[package]' 'name = "molten-nominal-check"' \
-            'version = "0.0.0"' 'edition = "2024"' '[lib]' \
+            'version = "0.0.0"' 'edition = "2024"' '[features]' \
+            'default = ["std"]' 'std = []' '[lib]' \
             'path = "crates/molten-core/src/nominal.rs"' '[workspace]' \
             '[workspace.metadata.octet]' 'default_scope = ["-p", "molten-nominal-check"]' \
             'cargo_check_args = ["--lib", "--offline"]' > "$fixture/Cargo.toml"
@@ -482,7 +483,7 @@ in
         for fixture in positive raw-field raw-alias; do
           if [ "$fixture" != positive ]; then
             mkdir -p "$out/$fixture-plain"
-            rustc --edition=2024 --crate-type=lib --crate-name nominal_check \
+            rustc --edition=2024 --cfg 'feature="std"' --crate-type=lib --crate-name nominal_check \
               "$fixture/$core" --out-dir "$out/$fixture-plain"
           fi
           if (

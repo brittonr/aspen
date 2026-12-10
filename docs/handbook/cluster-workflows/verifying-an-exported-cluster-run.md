@@ -26,7 +26,7 @@ If the index is missing or malformed, retain that acquisition result. Ask the pr
 
 ## 3. Run the offline verifier once on the preserved input
 
-Set `CLUSTER_RUN_DIR` yourself to the reviewed directory. The guard below prevents an empty variable becoming an unintended path. The command is source-checked, not executed; provenance is the [CLI declaration and handler](../../../src/cli/ops/parts/cluster/p000/body.rs), its [main alias](../../../src/main.rs), and the [offline CLI scenario](../../../tests/parts/cliharness/p018/body.rs).
+Set `CLUSTER_RUN_DIR` yourself to the reviewed directory. The guard below prevents an empty variable becoming an unintended path. The command is source-checked, not executed; provenance is the [CLI declaration and handler](../../../src/cli/ops/parts/cluster/p000/body.rs), its [main alias](../../../src/main.rs), and the [offline CLI scenario](../../../tests/cliharness/cluster/harness.rs).
 
 ```sh
 cargo run -- cluster harness-verify \
@@ -47,7 +47,7 @@ A build or dependency failure is not an integrity verdict. Record it as verifica
 
 ## 5. Work through a packaging failure
 
-The [checked-in tamper scenario](../../../tests/parts/cliharness/p018/body.rs) appends a newline to `drift-summary.preserves` after a successful fixture run and expects offline denial. It also replaces that artifact with a symlink on Unix and expects unreadable-artifact denial. These are inspected test cases, not results produced here.
+The [checked-in tamper scenario](../../../tests/cliharness/cluster/harness.rs) appends a newline to `drift-summary.preserves` after a successful fixture run and expects offline denial. It also replaces that artifact with a symlink on Unix and expects unreadable-artifact denial. These are inspected test cases, not results produced here.
 
 The operator lesson is specific: a packaging tool that reformats Preserves can invalidate canonical text even when a parser accepts the value. Compare against the preserved producer export, not a hand-edited index. If transfer corruption is established, acquire a fresh complete copy under a new location and document its relationship to the original. Never change the companion or expected refs simply to obtain pass.
 
@@ -63,4 +63,4 @@ Record source revision, acquisition identity, actual verifier result, unresolved
 - [Verifier and companion comparison](../../../src/cluster_harness/parts/runner/p002/body.rs)
 - [Observation ordering and canonical text checks](../../../src/cluster_harness/parts/runner/p004/body.rs)
 - [Allowed companion files and file reads](../../../src/cluster_harness/parts/runner/p005/body.rs)
-- [CLI verification and tamper scenarios](../../../tests/parts/cliharness/p018/body.rs)
+- [CLI verification and tamper scenarios](../../../tests/cliharness/cluster/harness.rs)

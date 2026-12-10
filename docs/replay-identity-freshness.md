@@ -24,4 +24,4 @@ current shutdown. These local bindings do not prove process termination, crash
 durability, remote shutdown authority or whole-system liveness.
 
 See the [node artifact reference](handbook/node-workflows/node-artifact-and-state-root-reference.md)
-and [canonical run records](../src/node/parts/runtime/p009/body.rs).
+and [canonical run records](../src/node/runtime/wire/bindings.rs).

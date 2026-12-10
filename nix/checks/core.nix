@@ -413,8 +413,10 @@ in
           src/node/daemon/tests/lifecycle/looping.rs \
           src/node/daemon/tests/services/loopbacks.rs \
           src/node/daemon/tests/services/supervisors.rs \
-          tests/parts/cliharness/p000/body.rs \
-          tests/parts/cliharness/p013/body.rs \
+          tests/cliharness/config/happy.rs \
+          tests/cliharness/support/command.rs \
+          tests/cliharness/support/archive.rs \
+          tests/cliharness/support/nodeops.rs \
           > "$TMPDIR/converted.json"
         touch "$out"
       '';

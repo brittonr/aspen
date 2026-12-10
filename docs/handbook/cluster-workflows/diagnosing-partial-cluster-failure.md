@@ -64,4 +64,4 @@ The governing guide states fail-closed intent, but individual helpers have narro
 - [Phase gates](../../../src/cluster_harness/parts/runner/p000/body.rs)
 - [Cleanup inputs and failure finalization](../../../src/cluster_harness/parts/runner/p001/body.rs)
 - [Child execution and deadlines](../../../src/cluster_harness/parts/runner/p002/body.rs)
-- [CLI failure and tamper scenarios](../../../tests/parts/cliharness/p018/body.rs)
+- [CLI failure and tamper scenarios](../../../tests/cliharness/cluster/harness.rs)

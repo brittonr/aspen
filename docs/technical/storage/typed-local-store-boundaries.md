@@ -4,7 +4,7 @@ A local store is an authority-bearing adapter, not a directory convention. This 
 
 ## Types select operations; handles supply authority
 
-`ArtifactStoreRoot`, `ChunkStoreRoot`, `RetentionStoreRoot`, `DataspaceStoreRoot`, and `ExchangeStoreRoot` express which store a reusable operation expects. The inspected implementation also defines ledger, delivery, and durable roots. The [typed-root macro](../../../crates/molten-node-host/src/local_store/parts/mod/p001/body.rs) wraps a `StorageRoot` containing a store kind and an open capability directory. Each typed root opens the appropriate kind and exposes a borrowed root for filesystem operations.
+`ArtifactStoreRoot`, `ChunkStoreRoot`, `RetentionStoreRoot`, `DataspaceStoreRoot`, and `ExchangeStoreRoot` express which store a reusable operation expects. The inspected implementation also defines ledger, delivery, and durable roots. The [typed-root macro](../../../crates/molten-node-host/src/local_store/ops.rs) wraps a `StorageRoot` containing a store kind and an open capability directory. Each typed root opens the appropriate kind and exposes a borrowed root for filesystem operations.
 
 There are two distinct protections here. The typed wrapper prevents accidental substitution at typed call sites. The open directory provides operational containment. A type wrapper around a string, followed by ambient `std::fs` calls on reconstructed descendants, would provide the former appearance without the latter mechanism. Conversely, a generic directory handle says little about whether an artifact operation was intentionally given chunk-store authority.
 
@@ -12,7 +12,7 @@ Path-taking compatibility functions belong to bootstrap shells: they acquire a m
 
 ## Locators carry names, not ambient authority
 
-`Locator` is a validated logical relative path. Its [implementation](../../../crates/molten-node-host/src/local_store/parts/mod/p000/body.rs) rejects parent traversal and rooted or platform-prefixed components, requires a nonempty result, and limits component count. Joining two validated paths checks their combined count. The governing contract additionally specifies denial of remote tickets, URLs, and content references as local locators.
+`Locator` is a validated logical relative path. Its [implementation](../../../crates/molten-node-host/src/local_store/paths.rs) rejects parent traversal and rooted or platform-prefixed components, requires a nonempty result, and limits component count. Joining two validated paths checks their combined count. The governing contract additionally specifies denial of remote tickets, URLs, and content references as local locators.
 
 The parser's behavior should not be conflated with the stricter materialization parser. The inspected local parser ignores `CurDir` components during normalization. The [materialization contract](../../filesystem-materialization-authority.md) explicitly rejects dot components and additional aliases. Both are relative-path boundaries, but they serve different admission formats; copying an assertion about one parser into the other would overstate equivalence.
 
@@ -44,6 +44,6 @@ These roots constrain local filesystem access. They do not establish manifest tr
 - [Node-state filesystem authority](../../node-state-filesystem-authority.md)
 - [Filesystem materialization authority](../../filesystem-materialization-authority.md)
 - [Content-store adapter runtime](../../content-store-adapter.md)
-- [Local path and entry definitions](../../../crates/molten-node-host/src/local_store/parts/mod/p000/body.rs)
-- [Root operations, database handles, and typed wrappers](../../../crates/molten-node-host/src/local_store/parts/mod/p001/body.rs)
+- [Local path and entry definitions](../../../crates/molten-node-host/src/local_store/paths.rs)
+- [Root operations, database handles, and typed wrappers](../../../crates/molten-node-host/src/local_store/ops.rs)
 - [Technical companion](../README.md)

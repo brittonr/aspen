@@ -14,7 +14,7 @@ The manifest parser checks its header and requires nodes. Planning rejects dupli
 
 Prerequisites are a source checkout with its Rust build dependencies available and permission to create two fresh sibling directories. The state root holds mutable node state; the run directory holds exported evidence. Neither may equal or contain the other. Existing directories are rejected by the ordinary invocation. Choose new paths rather than replacing a prior run.
 
-The following command is source-checked, not executed. Its spelling follows the [CLI declaration and handler](../../../src/cli/ops/parts/cluster/p000/body.rs), reached through the [main module alias](../../../src/main.rs); the [CLI scenario](../../../tests/parts/cliharness/p018/body.rs) exercises the same fixture and timeout.
+The following command is source-checked, not executed. Its spelling follows the [CLI declaration and handler](../../../src/cli/ops/parts/cluster/p000/body.rs), reached through the [main module alias](../../../src/main.rs); the [CLI scenario](../../../tests/cliharness/cluster/harness.rs) exercises the same fixture and timeout.
 
 ```sh
 cargo run -- cluster harness-run \
@@ -48,7 +48,7 @@ Capture precedes ticket cleanup. Cleanup records observations; it does not erase
 
 The shell builds cleanup, lifecycle, drift, local executable-run, and parent artifacts, then writes the sorted index and verification companion. A complete lifecycle requires all phases and the full per-node capture set. A denied final result may additionally produce a sealed diagnostic failure bundle.
 
-This source-checked, unexecuted command uses the same [CLI declaration](../../../src/cli/ops/parts/cluster/p000/body.rs) and [offline verification scenario](../../../tests/parts/cliharness/p018/body.rs):
+This source-checked, unexecuted command uses the same [CLI declaration](../../../src/cli/ops/parts/cluster/p000/body.rs) and [offline verification scenario](../../../tests/cliharness/cluster/harness.rs):
 
 ```sh
 cargo run -- cluster harness-verify \
@@ -71,4 +71,4 @@ A second source-review boundary is partial startup: the runner attempts normal s
 - [Exact two-node fixture](../../../tests/fixtures/cluster-harness/two-node.cluster)
 - [Runner phase sequencing](../../../src/cluster_harness/parts/runner/p000/body.rs)
 - [Run finalization](../../../src/cluster_harness/parts/runner/p001/body.rs)
-- [CLI positive and negative scenarios](../../../tests/parts/cliharness/p018/body.rs)
+- [CLI positive and negative scenarios](../../../tests/cliharness/cluster/harness.rs)

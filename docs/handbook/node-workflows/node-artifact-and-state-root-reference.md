@@ -64,7 +64,7 @@ The [path helpers](../../../src/node/daemon/state/paths.rs) derive names from a 
 | `receipts/adapter-start-<name>.preserves` | Adapter startup evidence written before the root startup artifact. |
 | `receipts/adapter-shutdown-<name>.preserves` | Adapter shutdown evidence produced by an admitted plan. |
 
-Do not derive trust from a basename. Resolve the actual canonical value and compare its request/startup/result bindings. The endpoint namespace also contains `node-endpoint.secret` and `node-endpoint.id`, defined by the [identity implementation](../../../src/node/parts/identity/p000/body.rs). The former is secret material and must not enter ordinary diagnostic bundles.
+Do not derive trust from a basename. Resolve the actual canonical value and compare its request/startup/result bindings. The endpoint namespace also contains `node-endpoint.secret` and `node-endpoint.id`, defined by the [identity implementation](../../../src/node/identity/types.rs). The former is secret material and must not enter ordinary diagnostic bundles.
 
 ## Worked inventory failure
 
@@ -83,5 +83,5 @@ Canonical identity comes from Preserves and BLAKE3, not host paths, in-memory po
 - [Root and namespace ownership](../../../crates/molten-node-host/src/node/state/authority.rs)
 - [Lifecycle classifier and restart](../../../src/node/daemon/records/inspection.rs)
 - [Publication ordering](../../../src/node/daemon/lifecycle/running.rs)
-- [Canonical run and completion records](../../../src/node/parts/runtime/p009/body.rs)
+- [Canonical run and completion records](../../../src/node/runtime/wire/bindings.rs)
 - [Current-run observation and immutable receipt readback](../../../src/node/daemon/state/tracking.rs)

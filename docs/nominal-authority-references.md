@@ -49,7 +49,7 @@ Scopes are exact normalized physical paths (also matched as suffixes of absolute
 
 The generic families `EntityRef<D>` and `CanonicalRef<D>` own private text storage, marker domains, checked constructors, `as_str`, `domain`, and consuming conversion. Entity construction uses a bounded lowercase grammar; canonical construction requires lowercase `blake3:` references with the exact digest length. Construction checks category syntax only.
 
-Validation helpers, supplementary APIs, and existing unit tests are textually included from `crates/molten-core/src/parts/nominal/p000/body.rs`. The registered aliases and admitted-set field declarations remain in the exact catalogued core file.
+Validation helpers, supplementary APIs, and existing unit tests are textually included from `crates/molten-core/src/nominal/checks.rs`. The registered aliases and admitted-set field declarations remain in the exact catalogued core file.
 
 The provider originally skipped macro-expanded aliases. The local provider repair inspects local `domains!` aliases using resolved Rust types and the physical source callsite, while retaining external macro exclusions. The actual-source negative now produces `primitive_domain_alias`; Molten's existing macro and alias APIs remain unchanged. This observed local coverage still requires immutable-cohort adoption before acceptance.
 

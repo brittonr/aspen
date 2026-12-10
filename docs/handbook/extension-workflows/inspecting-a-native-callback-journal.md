@@ -70,5 +70,5 @@ Finish with one of: identities and observations consistent; additional named evi
 - [Intent and publication ordering](../../../src/system_extension/native_host/parts/executor/p001/body.rs)
 - [Result admission and uncertainty propagation](../../../src/system_extension/native_host/parts/executor/p002/body.rs)
 - [Value-port uncertainty and journal tests](../../../src/system_extension/native_host/tests/mod.rs)
-- [Provider-output denial cases](../../../tests/parts/nativesystemextension/p001/body.rs)
+- [Provider-output denial cases](../../../tests/nativesystemextension/outputgate.rs)
 - [Actual CLI surface](../../../src/cli/runtime/system_extension/command.rs)

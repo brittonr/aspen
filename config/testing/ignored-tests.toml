@@ -303,91 +303,91 @@ disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p004/body.rs"
+path = "tests/cliharness/node/lifecycle.rs"
 test = "cli_node_init_run_status_and_stop_write_receipts"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p005/body.rs"
+path = "tests/cliharness/node/control.rs"
 test = "cli_node_control_ingress_build_publish_deliver_work"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p005/body.rs"
+path = "tests/cliharness/node/control.rs"
 test = "cli_node_live_ingress_loopback_enqueues_request"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p007/body.rs"
+path = "tests/cliharness/node/serve.rs"
 test = "cli_node_live_send_denies_offline_ticket_without_addresses"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p007/body.rs"
+path = "tests/cliharness/node/serve.rs"
 test = "cli_node_serve_drains_shutdown_request"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p007/body.rs"
+path = "tests/cliharness/node/serve.rs"
 test = "cli_node_serve_live_iroh_empty_listener_receipt"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p007/body.rs"
+path = "tests/cliharness/node/serve.rs"
 test = "cli_node_supervisor_policy_fixture_and_serve_receipt"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p016/body.rs"
+path = "tests/cliharness/cluster/lifecycle.rs"
 test = "cli_cluster_two_node_lifecycle_roundtrip_writes_canonical_receipts"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p018/body.rs"
+path = "tests/cliharness/cluster/harness.rs"
 test = "cli_cluster_harness_admits_exact_bound_fixture_with_actual_child"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p018/body.rs"
+path = "tests/cliharness/cluster/harness.rs"
 test = "cli_cluster_harness_executes_checked_fixture_and_verifies_offline"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p018/body.rs"
+path = "tests/cliharness/cluster/harness.rs"
 test = "cli_cluster_harness_offline_verifier_denies_tampered_artifact"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p023/body.rs"
+path = "tests/cliharness/node/control.rs"
 test = "cli_node_profile_backed_init_binds_startup_metadata"
 category = "signed-source-trust"
 disposition = "environment-blocked"
 prerequisite = "independently signed producer output and trust record (operator-held signing key)"
 
 [[test]]
-path = "tests/parts/cliharness/p027/body.rs"
+path = "tests/cliharness/node/liveimport.rs"
 test = "cli_node_live_ticket_and_authority_import_receipts_work"
 category = "signed-source-trust"
 disposition = "environment-blocked"

@@ -77,7 +77,7 @@ These are proposed verification activities, not commands executed for this artic
 - [Lifecycle classification and restart implementation](../../../src/node/daemon/records/inspection.rs)
 - [Shutdown preservation regression cases](../../../src/node/daemon/tests/shutdown/halts.rs)
 - [Technical companion](../README.md)
-- [Canonical run and completion values](../../../src/node/parts/runtime/p009/body.rs)
+- [Canonical run and completion values](../../../src/node/runtime/wire/bindings.rs)
 - [Capability-rooted observations and immutable completion readback](../../../src/node/daemon/state/tracking.rs)
 - [Current-run regression cases](../../../src/node/daemon/tests/shutdown/succession.rs)
 - [Torn heartbeat ledger member regression](../../../src/node/daemon/tests/shutdown/tearing.rs)
