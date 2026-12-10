@@ -9,7 +9,7 @@
     "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "a0b7381702134f5f822610d96514e8e65dc06dc9f2d4715c288be0d2e6461e65",
+  "inputsHash": "cc04e419da6280592952929e11ffdc2cf23bb2eba5367a0f00f544489d6a53d0",
   "crates": {
     "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0": {
       "crateName": "molten-coordination-core",

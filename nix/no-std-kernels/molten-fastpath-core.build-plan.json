@@ -8,7 +8,7 @@
     "molten-fastpath-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0"
   },
   "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "e21c347635b807425f8934c9735dd705cd98d7dbefe88823aaac362d75de77f0",
+  "inputsHash": "4be39deafc2936331995ce9d6f1364424e165480c446627cc953801218f9864b",
   "crates": {
     "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0": {
       "crateName": "molten-fastpath-core",

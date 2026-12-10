@@ -9,7 +9,7 @@
     "molten-raft-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0"
   },
   "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "3845f34cd340b04bb619805867e1652cce9525be23fdec7f7145ce95256a2069",
+  "inputsHash": "537c3b19d0416fd6cefc7c1dad424fa869a503a3318d3e437389f2b8de288a9a",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",

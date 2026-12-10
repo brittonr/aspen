@@ -12,7 +12,7 @@
     "molten-retention-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0"
   },
   "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "36a4ba3ce00ccfe4bfa8a84ce0cc2719f7295f6f2d5c2f7c5a8e92baa828e189",
+  "inputsHash": "a25486bdc07bc2973693ce9cbaff7978b60da8c25648b912a91289aafd0bef25",
   "crates": {
     "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0": {
       "crateName": "molten-catalog-upgrades-core",

@@ -10,7 +10,7 @@
     "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0"
   },
   "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "a32d772f18832c3ef7b3668aef9ef34c2f407e3472ee5155318b857c5b160d04",
+  "inputsHash": "aa001c57af73178bc626e6921396e7ceede99742c34193f445bf3d42c832ddde",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",

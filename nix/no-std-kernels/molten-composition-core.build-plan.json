@@ -8,7 +8,7 @@
     "molten-composition-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0"
   },
   "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "3afbaa237fb2053b892fc69ddb2d213befa46fac4ee3e99d0f3493e9e657a806",
+  "inputsHash": "abd0a935a9cf51e693805385377fb410363f44862bfbb9c403b69c14f84569ec",
   "crates": {
     "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0": {
       "crateName": "molten-composition-core",
