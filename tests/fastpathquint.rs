@@ -92,7 +92,7 @@ impl FastPathDriver {
         promise_mode: String,
         conflict_free: bool,
     ) -> quint_connect::Result {
-        let attempt = attempt(&command, &ack_mode, &promise_mode, conflict_free, &self.recovery);
+        let attempt = fixtures::attempt(&command, &ack_mode, &promise_mode, conflict_free, &self.recovery);
         // The derived five-replica quorums: superquorum 4, so a superquorum can omit the proposer.
         let quorums = molten::fabric_consistency::fastpath::derive_quorums(5)
             .ok_or_else(|| std::io::Error::other("five replicas must derive fast-path quorums"))?;
@@ -116,7 +116,7 @@ impl FastPathDriver {
         // Each model command is one session operation, so the ledger never sees a conflicting retry.
         let outcome = self
             .ledger
-            .converge(&operation(&command))
+            .converge(&fixtures::operation(&command))
             .map_err(|issue| std::io::Error::other(molten::fabric_consistency::fastpath::failure(issue)))?;
         if outcome.is_applied {
             self.applied.push(command.clone());
@@ -223,7 +223,8 @@ impl State<FastPathDriver> for Projection {
     }
 }
 
-include!("parts/fastpathquint/p000/body.rs");
+#[path = "fastpathquint/fixtures.rs"]
+mod fixtures;
 
 // r[verify molten.consensus.fast_path_model.stable_view]
 #[quint_connect::quint_test(

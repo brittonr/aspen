@@ -62,7 +62,7 @@ impl<D: ReferenceDomain> Clone for EntityRef<D> {
 impl<D: ReferenceDomain> EntityRef<D> {
     pub fn new(value: impl Into<String>) -> Result<Self, ReferenceError> {
         let value = value.into();
-        validate_entity::<D>(&value)?;
+        checks::validate_entity::<D>(&value)?;
         Ok(Self {
             value,
             marker: core::marker::PhantomData,
@@ -100,7 +100,7 @@ impl<D: ReferenceDomain> Clone for CanonicalRef<D> {
 impl<D: ReferenceDomain> CanonicalRef<D> {
     pub fn new(value: impl Into<String>) -> Result<Self, ReferenceError> {
         let value = value.into();
-        validate_canonical::<D>(&value)?;
+        checks::validate_canonical::<D>(&value)?;
         Ok(Self {
             value,
             marker: core::marker::PhantomData,
@@ -281,19 +281,10 @@ pub enum AuthorityDecision {
     Deny,
 }
 
-pub fn decide_authority(
-    supplied: &AuthorityReferenceSet,
-    expected: &AuthorityReferenceSet,
-    policy_allows: bool,
-    is_expired: bool,
-    is_revoked: bool,
-) -> AuthorityDecision {
-    let is_exact_roles_match = supplied == expected;
-    if is_exact_roles_match && policy_allows && !is_expired && !is_revoked {
-        AuthorityDecision::Allow
-    } else {
-        AuthorityDecision::Deny
-    }
-}
+mod checks;
+#[cfg(test)]
+mod tests;
 
-include!("parts/nominal/p000/body.rs");
+pub use checks::decide_authority;
+pub use checks::historical_replay_is_evidence_only;
+pub use checks::require_session;
