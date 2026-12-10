@@ -2,4 +2,4 @@
 pub use molten_node_host::local_store::*;
 
 #[cfg(test)]
-include!("tests.rs");
+mod tests;

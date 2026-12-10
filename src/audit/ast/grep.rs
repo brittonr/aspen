@@ -1,10 +1,17 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/audit/parts/ast_grep/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/audit/parts/ast_grep/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/audit/parts/ast_grep/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/audit/parts/ast_grep/p004/body.rs"));
+#[path = "grep/catalog.rs"]
+mod catalog;
+#[path = "grep/checks.rs"]
+mod checks;
+#[path = "grep/identity.rs"]
+mod identity;
+#[path = "grep/profile.rs"]
+mod profile;
+
+pub use self::catalog::*;
+use self::checks::*;
+pub use self::identity::*;
+pub use self::profile::*;
 
 #[cfg(test)]
-mod tests {
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/audit/parts/ast_grep/tests/p000/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/audit/parts/ast_grep/tests/p001/body.rs"));
-}
+#[path = "grep/tests/mod.rs"]
+mod tests;

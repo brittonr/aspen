@@ -2,15 +2,15 @@
 
 #[test]
 fn missing_endpoint_stalled_recovery_and_contradictory_final_read_block_valid() {
-    let (mut expected, mut evidence) = support::fixture();
+    let (mut expected, mut evidence) = super::support::fixture();
     let saved = evidence.recovery.pop().expect("endpoint");
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Recovery));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Recovery));
     evidence.recovery.push(saved);
     evidence.recovery[0].stable_membership = false;
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Recovery));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Recovery));
     evidence.recovery[0].stable_membership = true;
     evidence.recovery[0].elapsed_ms = 1001;
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Recovery));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Recovery));
     evidence.recovery[0].elapsed_ms = 0;
     let original = evidence.recovery[1].value.clone();
     let alternate = if original == serde_json::json!({"type":"integer","value":1}) {
@@ -33,16 +33,16 @@ fn missing_endpoint_stalled_recovery_and_contradictory_final_read_block_valid() 
         )
         .expect("id")
     );
-    expected.checked = support::checked(&evidence);
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Recovery));
+    expected.checked = super::support::checked(&evidence);
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Recovery));
 }
 
 #[test]
 fn independently_selected_stability_and_final_read_deadlines_are_enforced() {
-    let (mut expected, mut evidence) = support::fixture();
-    assert_eq!(super::import(&expected, &evidence).expect("in-bound observation").status, "bounded-valid");
+    let (mut expected, mut evidence) = super::support::fixture();
+    assert_eq!(super::super::import(&expected, &evidence).expect("in-bound observation").status, "bounded-valid");
     expected.fault.profile.stable_membership_ms = 2;
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Recovery));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Recovery));
     expected.fault.profile.stable_membership_ms = 1;
 
     let events = evidence.history["events"].as_array_mut().expect("events");
@@ -59,25 +59,25 @@ fn independently_selected_stability_and_final_read_deadlines_are_enforced() {
         )
         .expect("id")
     );
-    expected.checked = support::checked(&evidence);
+    expected.checked = super::support::checked(&evidence);
     expected.fault.profile.final_read_deadline_ms = 3;
-    assert_eq!(super::import(&expected, &evidence).expect("in-bound deadline").status, "bounded-valid");
+    assert_eq!(super::super::import(&expected, &evidence).expect("in-bound deadline").status, "bounded-valid");
     expected.fault.profile.final_read_deadline_ms = 2;
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Recovery));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Recovery));
 }
 
 #[test]
 fn selected_fault_without_observed_effect_and_teardown_gap_are_rejected() {
-    let (mut expected, mut evidence) = support::fixture();
-    let effect = support::reference("effect");
+    let (mut expected, mut evidence) = super::support::fixture();
+    let effect = super::support::reference("effect");
     expected.fault.profile.fault = crate::live_reliability::fault::Mechanism::ProcessRestart {
         endpoint: expected.admitted.profile().endpoints[0].clone(),
         down_ms: 1,
         snapshot_catch_up: false,
     };
     expected.fault.effect_ref = Some(effect.clone());
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
-    evidence.faults.push(super::FaultObservation {
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Fault));
+    evidence.faults.push(super::super::FaultObservation {
         id: "restart".into(),
         mechanism: "process-restart".into(),
         selected: 0,
@@ -88,17 +88,17 @@ fn selected_fault_without_observed_effect_and_teardown_gap_are_rejected() {
         effect_ref: effect,
         effect_record: None,
     });
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Fault));
     evidence.faults.clear();
-    expected.fault = support::no_fault();
+    expected.fault = super::support::no_fault();
     evidence.teardown = false;
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Teardown));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Teardown));
 }
 
 #[test]
 fn observed_partition_heal_and_recovery_remain_bounded_observations() {
-    let (mut expected, mut evidence) = support::fixture();
-    let effect = support::reference("effect");
+    let (mut expected, mut evidence) = super::support::fixture();
+    let effect = super::support::reference("effect");
     expected.fault.profile.fault = crate::live_reliability::fault::Mechanism::TemporaryPartition {
         left: expected.endpoints.iter().take(1).cloned().collect(),
         right: expected.endpoints.iter().skip(1).cloned().collect(),
@@ -136,7 +136,7 @@ fn observed_partition_heal_and_recovery_remain_bounded_observations() {
         )
         .expect("id")
     );
-    evidence.faults.push(super::FaultObservation {
+    evidence.faults.push(super::super::FaultObservation {
         id: "partition".into(),
         mechanism: "temporary-partition".into(),
         selected: 0,
@@ -151,27 +151,27 @@ fn observed_partition_heal_and_recovery_remain_bounded_observations() {
         read.ready_event += 5;
         read.stable_membership_event += 5;
     }
-    expected.checked = support::checked(&evidence);
-    assert_eq!(super::import(&expected, &evidence).expect("recovered partition").status, "bounded-valid");
+    expected.checked = super::support::checked(&evidence);
+    assert_eq!(super::super::import(&expected, &evidence).expect("recovered partition").status, "bounded-valid");
     let admitted = expected.fault.clone();
-    expected.fault = support::no_fault();
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
+    expected.fault = super::support::no_fault();
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Fault));
     expected.fault = admitted.clone();
-    expected.fault.effect_ref = Some(support::reference("another-provider-effect"));
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
+    expected.fault.effect_ref = Some(super::support::reference("another-provider-effect"));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Fault));
     expected.fault = admitted.clone();
     expected.fault.profile.heal_deadline_ms = 1;
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Fault));
     expected.fault = admitted;
     evidence.non_claims.remove("release");
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Claim));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Claim));
 }
 
 /// A majority stop around the shared run's two writes: `before_stop` write events precede the
 /// fault stages and complete `ok`; the rest complete `inside_outcome` before heal (index 7).
-fn quorum_loss_fixture(before_stop: usize, inside_outcome: &str) -> (super::Expected, super::Observed) {
-    let (mut expected, mut evidence) = support::fixture();
-    let effect = support::reference("effect");
+fn quorum_loss_fixture(before_stop: usize, inside_outcome: &str) -> (super::super::Expected, super::super::Observed) {
+    let (mut expected, mut evidence) = super::support::fixture();
+    let effect = super::support::reference("effect");
     let original = evidence.history["events"].as_array().expect("events").clone();
     let (samples, operations) = original.split_at(3);
     let (writes, rest) = operations.split_at(4);
@@ -203,7 +203,7 @@ fn quorum_loss_fixture(before_stop: usize, inside_outcome: &str) -> (super::Expe
         .expect("id")
     );
     let stop = before_stop as u64;
-    evidence.faults.push(super::FaultObservation {
+    evidence.faults.push(super::super::FaultObservation {
         id: "majority".into(),
         mechanism: "majority-stop".into(),
         selected: stop,
@@ -231,7 +231,7 @@ fn quorum_loss_fixture(before_stop: usize, inside_outcome: &str) -> (super::Expe
         final_read_deadline_ms: 100,
     };
     expected.fault.effect_ref = Some(effect);
-    expected.checked = support::checked(&evidence);
+    expected.checked = super::support::checked(&evidence);
     (expected, evidence)
 }
 
@@ -239,13 +239,13 @@ fn quorum_loss_fixture(before_stop: usize, inside_outcome: &str) -> (super::Expe
 #[test]
 fn majority_stop_requires_unacknowledged_writes_during_the_loss() {
     let (expected, evidence) = quorum_loss_fixture(0, "fail");
-    assert_eq!(super::import(&expected, &evidence).expect("quorum lost").status, "bounded-valid");
+    assert_eq!(super::super::import(&expected, &evidence).expect("quorum lost").status, "bounded-valid");
     let (expected, evidence) = quorum_loss_fixture(2, "fail");
-    assert_eq!(super::import(&expected, &evidence).expect("write before stop").status, "bounded-valid");
+    assert_eq!(super::super::import(&expected, &evidence).expect("write before stop").status, "bounded-valid");
     let (expected, evidence) = quorum_loss_fixture(0, "ok");
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Fault));
     let (expected, evidence) = quorum_loss_fixture(4, "fail");
-    assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Fault));
+    assert_eq!(super::super::import(&expected, &evidence).err(), Some(super::super::Issue::Fault));
 }
 
 #[test]
@@ -258,5 +258,5 @@ fn quorum_loss_is_required_of_majority_stop_only() {
         snapshot_catch_up: false,
     };
     evidence.faults[0].mechanism = "process-restart".into();
-    assert_eq!(super::import(&expected, &evidence).expect("restart").status, "bounded-valid");
+    assert_eq!(super::super::import(&expected, &evidence).expect("restart").status, "bounded-valid");
 }

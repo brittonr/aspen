@@ -1,2 +1,5 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/content_store_adapter/parts/canonical/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/content_store_adapter/parts/canonical/p001/body.rs"));
+mod primitives;
+mod records;
+
+use self::primitives::*;
+pub use self::records::*;

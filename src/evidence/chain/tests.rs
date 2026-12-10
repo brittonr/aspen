@@ -1,5 +1,9 @@
 //! Chain shell tests over a ledger under a temporary node-state root.
 
+type TestCase = hegel::TestCase;
+
+use super::*;
+
 type Value<T> = preserves::Value<T>;
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
@@ -131,13 +135,26 @@ fn chain_verify_receipt_value_with_policy(input: &ChainVerifyReceiptPolicyValueI
     super::chain_verify_receipt_value_with_policy(input).expect("chain verify receipt value")
 }
 
-include!("../parts/chain/tests/m000/p000/body.rs");
-include!("../parts/chain/tests/m000/p001/body.rs");
-include!("../parts/chain/tests/m000/p002/body.rs");
-include!("../parts/chain/tests/m000/p005/body.rs");
-include!("../parts/chain/tests/m000/p003/body.rs");
-include!("../parts/chain/tests/m000/p004/body.rs");
-include!("../parts/chain/tests/m000/p006/body.rs");
+#[path = "tests/ledger/checkpoints.rs"]
+mod checkpoints;
+#[path = "tests/ledger/delete.rs"]
+mod delete;
+#[path = "tests/ledger/diagnostics.rs"]
+mod diagnostics;
+#[path = "tests/ledger/fixtures.rs"]
+mod fixtures;
+#[path = "tests/ledger/gc.rs"]
+mod gc;
+#[path = "tests/ledger/links.rs"]
+mod links;
+#[path = "../parts/chain/tests/m000/p003/body.rs"]
+mod support;
+
+use self::checkpoints::*;
+use self::delete::*;
+use self::diagnostics::*;
+use self::fixtures::*;
+use self::support::*;
 
 #[path = "tests/parity.rs"]
 mod parity;

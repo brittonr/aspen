@@ -1,6 +1,6 @@
 // Snapshot installation and transport-frame bounds share the recipe test fixtures.
 fn start_replica(
-    config: &super::super::Configuration,
+    config: &super::super::super::Configuration,
     group: &crate::fabric_consistency::Group,
 ) -> crate::fabric_consistency::raft::ReplicaState {
     crate::fabric_consistency::raft::plan_live_replica_start(crate::fabric_consistency::raft::ReplicaStartInput {
@@ -40,8 +40,8 @@ fn sent_to(
 }
 
 fn elected_pair(
-    config: &super::super::Configuration,
-    node_2: &super::super::Configuration,
+    config: &super::super::super::Configuration,
+    node_2: &super::super::super::Configuration,
     group: &crate::fabric_consistency::Group,
 ) -> (crate::fabric_consistency::raft::ReplicaState, crate::fabric_consistency::raft::ReplicaState) {
     let leader = start_replica(config, group);
@@ -87,20 +87,20 @@ fn elected_pair(
 }
 
 fn committed_snapshot(
-    config: &super::super::Configuration,
-    node_2: &super::super::Configuration,
+    config: &super::super::super::Configuration,
+    node_2: &super::super::super::Configuration,
     group: &crate::fabric_consistency::Group,
 ) -> (crate::fabric_consistency::raft::ReplicaState, std::collections::BTreeMap<String, u64>) {
     let (mut leader, mut follower) = elected_pair(config, node_2, group);
     let mut committed = std::collections::BTreeMap::new();
     let limit = config.replica.snapshot_threshold_entries;
     for position in 1..=config.replica.snapshot_threshold_entries {
-        let request_ref = reference(&format!("distinct-request-{position}"));
+        let request_ref = super::reference(&format!("distinct-request-{position}"));
         let proposal = crate::fabric_consistency::raft::apply_replica_event(
             &leader,
             crate::fabric_consistency::raft::ReplicaEvent::Propose {
                 request_ref: request_ref.clone(),
-                command_ref: reference("bounded-command"),
+                command_ref: super::reference("bounded-command"),
                 command_schema_ref: config.registry.command_schema_ref.clone(),
             },
         )
@@ -134,7 +134,7 @@ fn committed_snapshot(
     let leader = crate::fabric_consistency::raft::apply_replica_event(
         &leader,
         crate::fabric_consistency::raft::ReplicaEvent::CreateSnapshot {
-            application_state_ref: reference("registry-state"),
+            application_state_ref: super::reference("registry-state"),
         },
     )
     .unwrap()
@@ -142,7 +142,10 @@ fn committed_snapshot(
     (leader, committed)
 }
 
-fn admit_frame(config: &super::super::Configuration, encoded: &crate::fabric_consistency::raft::ReplicaMessage) -> u64 {
+fn admit_frame(
+    config: &super::super::super::Configuration,
+    encoded: &crate::fabric_consistency::raft::ReplicaMessage,
+) -> u64 {
     let profile = config.transport.profile.clone().into_profile().unwrap();
     let protocol = config.transport.protocol.clone().into_descriptor(&profile).unwrap();
     let peer = &config.transport.peers["node-3"];
@@ -196,9 +199,9 @@ fn admit_frame(config: &super::super::Configuration, encoded: &crate::fabric_con
 // r[verify molten.consensus.snapshot_threshold]
 #[test]
 fn selected_full_retention_snapshot_fits_admitted_protocol_frame_and_installs() {
-    let input = input();
+    let input = super::input();
     let group = input.group.open(&input.mechanisms.registration_authority_ref).unwrap();
-    let output = super::materialize(input).unwrap();
+    let output = super::super::materialize(input).unwrap();
     let config = &output.configurations["node-1"];
     let fresh = start_replica(&output.configurations["node-3"], &group);
     let (leader, committed) = committed_snapshot(config, &output.configurations["node-2"], &group);

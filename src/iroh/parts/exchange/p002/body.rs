@@ -1,5 +1,6 @@
+use super::*;
 
-fn receipts(
+pub(super) fn receipts(
     refs: &[String],
     artifacts: &OrderedMap<String, &ChainBundleArtifact>,
 ) -> Result<Vec<ParsedChainVerifyReceipt>> {
@@ -13,13 +14,13 @@ fn receipts(
         .collect()
 }
 
-fn primary(receipts: &[ParsedChainVerifyReceipt]) -> Result<&ParsedChainVerifyReceipt> {
+pub(super) fn primary(receipts: &[ParsedChainVerifyReceipt]) -> Result<&ParsedChainVerifyReceipt> {
     receipts
         .first()
         .ok_or_else(|| MoltenError::invalid_harness("chain bundle must contain a verify receipt"))
 }
 
-fn check_primary(input: PrimaryCheck<'_>) -> Result<()> {
+pub(super) fn check_primary(input: PrimaryCheck<'_>) -> Result<()> {
     let primary = input.primary;
     if primary.decision != "pass" {
         return Err(MoltenError::invalid_harness(format!(
@@ -48,7 +49,10 @@ fn check_primary(input: PrimaryCheck<'_>) -> Result<()> {
     Ok(())
 }
 
-fn payloads(verify: &ParsedChainVerifyReceipt, artifacts: &OrderedMap<String, &ChainBundleArtifact>) -> Result<()> {
+pub(super) fn payloads(
+    verify: &ParsedChainVerifyReceipt,
+    artifacts: &OrderedMap<String, &ChainBundleArtifact>,
+) -> Result<()> {
     for payload_ref in &verify.payload_refs {
         if !artifacts.contains_key(payload_ref) {
             return Err(MoltenError::invalid_harness(format!(
@@ -59,7 +63,7 @@ fn payloads(verify: &ParsedChainVerifyReceipt, artifacts: &OrderedMap<String, &C
     Ok(())
 }
 
-fn predicates(
+pub(super) fn predicates(
     verify: &ParsedChainVerifyReceipt,
     predicates: &OrderedMap<String, crate::evidence_chain::ChainPredicateReceipt>,
 ) -> Result<()> {
@@ -78,7 +82,7 @@ fn predicates(
     Ok(())
 }
 
-fn checkpoints(
+pub(super) fn checkpoints(
     refs: &[String],
     artifacts: &OrderedMap<String, &ChainBundleArtifact>,
 ) -> Result<Vec<crate::evidence_chain::ChainCheckpoint>> {
@@ -92,7 +96,7 @@ fn checkpoints(
         .collect()
 }
 
-fn validate_chain_links(
+pub(super) fn validate_chain_links(
     links: &OrderedMap<String, crate::evidence_chain::ChainLink>,
     verify: &ParsedChainVerifyReceipt,
     anchor_ref: Option<&str>,
@@ -132,7 +136,7 @@ fn validate_chain_links(
     Ok(())
 }
 
-fn validate_bundle_checkpoints(
+pub(super) fn validate_bundle_checkpoints(
     chain: &crate::evidence_chain::ChainScope,
     checkpoints: &[crate::evidence_chain::ChainCheckpoint],
     artifacts: &OrderedMap<String, &ChainBundleArtifact>,
@@ -172,7 +176,7 @@ fn validate_bundle_checkpoints(
     Ok(())
 }
 
-fn parse_chain_bundle_artifacts(value: &Value<IoValue>) -> Result<Vec<ChainBundleArtifact>> {
+pub(super) fn parse_chain_bundle_artifacts(value: &Value<IoValue>) -> Result<Vec<ChainBundleArtifact>> {
     let artifacts = value
         .collect_simple_record("artifacts", Some(1))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifacts ...> field"))?;
@@ -255,7 +259,7 @@ fn parse_diagnostic_kinds(value: &Value<IoValue>) -> Result<Vec<String>> {
         .collect()
 }
 
-fn chain_receipt_value(input: &ChainReceiptValueInput<'_>) -> IoValue {
+pub(super) fn chain_receipt_value(input: &ChainReceiptValueInput<'_>) -> IoValue {
     let mut refs = vec![record("artifact-ref", vec![
         string("chain-segment-bundle"),
         string(input.bundle_ref),
@@ -288,12 +292,4 @@ fn chain_receipt_value(input: &ChainReceiptValueInput<'_>) -> IoValue {
             record("check", vec![string("transport-does-not-grant-trust"), string("pass")]),
         ])]),
     ])
-}
-
-fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
-    let actual = required_string(value, field)?;
-    if actual != expected {
-        return Err(MoltenError::invalid_harness(format!("expected {field} {expected}, got {actual}")));
-    }
-    Ok(())
 }

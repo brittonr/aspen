@@ -5,6 +5,9 @@ use molten_preserves_core::build::*;
 
 use super::pacing::*;
 use super::rebasing::*;
+use super::*;
+
+type TestCase = hegel::TestCase;
 
 type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
 type PackedValue = molten_preserves_core::model::PackedValue;
@@ -100,6 +103,14 @@ fn parse_checks(value: &PackedValue) -> Result<Vec<(String, String)>> {
     molten_coordination_core::values::parse_checks(value).map_err(crate::error::Failure::from_kernel)
 }
 
+fn lease(ttl: u64) -> PackedValue {
+    record("lease", vec![u64_value(ttl)])
+}
+
+fn presented_time(ticks: u64) -> PackedValue {
+    record("now", vec![u64_value(ticks)])
+}
+
 fn lease_expiry(payload: Option<&PackedValue>, now: u64) -> Result<u64> {
     let ttl = payload.map(|value| simple_record(value, "lease", 1).map(|fields| fields[0].clone())).transpose()?;
     let ttl = ttl
@@ -143,11 +154,23 @@ fn other_kernel_refusals_keep_their_text_as_invalid_harness_failures() {
     assert_eq!(denied.class(), None);
 }
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/tests/m000/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/tests/m000/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/tests/m000/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/tests/m000/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/tests/m000/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/tests/m000/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/tests/m000/p006/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/coordination/parts/mod/tests/m000/p007/body.rs"));
+#[path = "tests/primitives/core.rs"]
+mod basics;
+#[path = "tests/clock/fencing.rs"]
+mod fencing;
+#[path = "tests/clock/live.rs"]
+mod live;
+#[path = "tests/primitives/modes_and_batches.rs"]
+mod modes_and_batches;
+#[path = "tests/primitives/properties.rs"]
+mod properties;
+#[path = "tests/clock/replay.rs"]
+mod replay;
+#[path = "tests/primitives/trace.rs"]
+mod trace;
+#[path = "tests/clock/transitions.rs"]
+mod transitions;
+
+use self::basics::*;
+use self::fencing::*;
+use self::properties::*;

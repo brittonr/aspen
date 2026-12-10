@@ -1,5 +1,6 @@
+use super::*;
 
-fn parsed_parts(artifacts: &[ChainBundleArtifact]) -> Result<Parts<'_>> {
+pub(super) fn parsed_parts(artifacts: &[ChainBundleArtifact]) -> Result<Parts<'_>> {
     let parts = artifacts
         .iter()
         .map(|artifact| (artifact.artifact_ref.clone(), artifact))
@@ -32,7 +33,7 @@ fn parsed_parts(artifacts: &[ChainBundleArtifact]) -> Result<Parts<'_>> {
     })
 }
 
-fn anchors(chain: &crate::evidence_chain::ChainScope, artifacts: &[ChainBundleArtifact]) -> Result<()> {
+pub(super) fn anchors(chain: &crate::evidence_chain::ChainScope, artifacts: &[ChainBundleArtifact]) -> Result<()> {
     for artifact in artifacts.iter().filter(|artifact| artifact.kind == "chain-anchor") {
         let anchor = crate::evidence_chain::parse_chain_anchor(&artifact.value)?;
         if anchor.chain != *chain {

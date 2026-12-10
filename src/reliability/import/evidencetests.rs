@@ -188,4 +188,5 @@ fn valid_disagreement_with_missing_witness_or_overbound_report_fails_closed() {
     assert_eq!(super::import(&expected, &evidence).err(), Some(super::Issue::Witness));
 }
 
-include!("evidence/faultrecoverytests.rs");
+#[path = "evidence/faultrecoverytests.rs"]
+mod faultrecovery;

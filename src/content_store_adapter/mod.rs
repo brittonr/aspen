@@ -17,7 +17,6 @@ mod live_tier;
 mod local;
 mod persistence;
 mod simulation;
-#[path = "parts/write.rs"]
 mod write;
 
 pub use canonical::*;

@@ -550,7 +550,9 @@ mod publish_tests {
     }
 }
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/content_store_adapter/live/parts/object_faults.rs"));
+#[cfg(test)]
+#[path = "object/fault_tests.rs"]
+mod fault_tests;
 
 #[cfg(test)]
 mod live_tests {
@@ -849,5 +851,11 @@ mod retention_tests {
     }
 }
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/content_store_adapter/live/parts/object_put.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/content_store_adapter/live/parts/object_contracts.rs"));
+#[path = "object/put.rs"]
+mod put;
+
+pub use self::put::*;
+
+#[cfg(test)]
+#[path = "parts/object_contracts.rs"]
+mod completion_tests;

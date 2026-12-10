@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn publish_chain_segment(input: &PublishChainSegmentInput<'_>) -> Result<ChainSegment> {
     let root = open_capability_exchange_root(input.iroh_root)?;
@@ -250,20 +251,20 @@ fn parse_chain_segment_bundle(
     })
 }
 
-struct Parts<'a> {
-    artifacts: OrderedMap<String, &'a ChainBundleArtifact>,
-    links: OrderedMap<String, crate::evidence_chain::ChainLink>,
-    predicates: OrderedMap<String, crate::evidence_chain::ChainPredicateReceipt>,
-    has_forks: bool,
+pub(super) struct Parts<'a> {
+    pub(super) artifacts: OrderedMap<String, &'a ChainBundleArtifact>,
+    pub(super) links: OrderedMap<String, crate::evidence_chain::ChainLink>,
+    pub(super) predicates: OrderedMap<String, crate::evidence_chain::ChainPredicateReceipt>,
+    pub(super) has_forks: bool,
 }
 
-struct PrimaryCheck<'a> {
-    primary: &'a ParsedChainVerifyReceipt,
-    chain: &'a crate::evidence_chain::ChainScope,
-    anchor_ref: Option<&'a str>,
-    head_ref: Option<&'a str>,
-    fork_policy: crate::evidence_chain::ChainForkPolicy,
-    has_forks: bool,
+pub(super) struct PrimaryCheck<'a> {
+    pub(super) primary: &'a ParsedChainVerifyReceipt,
+    pub(super) chain: &'a crate::evidence_chain::ChainScope,
+    pub(super) anchor_ref: Option<&'a str>,
+    pub(super) head_ref: Option<&'a str>,
+    pub(super) fork_policy: crate::evidence_chain::ChainForkPolicy,
+    pub(super) has_forks: bool,
 }
 
 fn validate_chain_bundle(input: ValidateChainBundleInput<'_>) -> Result<()> {

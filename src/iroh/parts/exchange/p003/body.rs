@@ -1,5 +1,6 @@
+use super::*;
 
-fn parse_chain_scope(value: &Value<IoValue>) -> Result<crate::evidence_chain::ChainScope> {
+pub(super) fn parse_chain_scope(value: &Value<IoValue>) -> Result<crate::evidence_chain::ChainScope> {
     let value = value_to_iovalue(value);
     let chain = value
         .collect_simple_record("chain", Some(3))
@@ -11,7 +12,7 @@ fn parse_chain_scope(value: &Value<IoValue>) -> Result<crate::evidence_chain::Ch
     ))
 }
 
-fn chain_scope_value(chain: &crate::evidence_chain::ChainScope) -> IoValue {
+pub(super) fn chain_scope_value(chain: &crate::evidence_chain::ChainScope) -> IoValue {
     record("chain", vec![
         record("scope", vec![string(&chain.scope)]),
         record("id", vec![string(&chain.id)]),
@@ -19,11 +20,11 @@ fn chain_scope_value(chain: &crate::evidence_chain::ChainScope) -> IoValue {
     ])
 }
 
-fn optional_ref_value(value: Option<&str>) -> IoValue {
+pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
 }
 
-fn parse_optional_ref_field(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
+pub(super) fn parse_optional_ref_field(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
     let record = value
         .collect_simple_record(label, Some(1))
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> field")))?;
@@ -37,7 +38,7 @@ fn parse_optional_ref_field(value: &Value<IoValue>, label: &str) -> Result<Optio
     }
 }
 
-fn parse_ref_sequence_field(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(super) fn parse_ref_sequence_field(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     let record = value
         .collect_simple_record(label, Some(1))
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> field")))?;
@@ -47,7 +48,7 @@ fn parse_ref_sequence_field(value: &Value<IoValue>, label: &str) -> Result<Vec<S
     values.iter().map(|value| required_ref(value, label)).collect()
 }
 
-fn parse_check_names(value: &Value<IoValue>) -> Result<Vec<String>> {
+pub(super) fn parse_check_names(value: &Value<IoValue>) -> Result<Vec<String>> {
     let record = value
         .collect_simple_record("checks", Some(1))
         .ok_or_else(|| MoltenError::invalid_harness("expected <checks ...> field"))?;
@@ -71,7 +72,7 @@ fn parse_check_names(value: &Value<IoValue>) -> Result<Vec<String>> {
         .collect()
 }
 
-fn require_check(checks: &[String], expected: &str) -> Result<()> {
+pub(super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
@@ -79,25 +80,38 @@ fn require_check(checks: &[String], expected: &str) -> Result<()> {
     }
 }
 
-fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     let record = value
         .collect_simple_record(label, Some(1))
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> field")))?;
     required_string(&record[0], label)
 }
 
-fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
+pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
 }
 
-fn push_bounded<T>(values: &mut impl crate::bounded::VecSink<T>, value: T, maximum: usize, label: &str) -> Result<()> {
+pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
+    let actual = required_string(value, field)?;
+    if actual != expected {
+        return Err(MoltenError::invalid_harness(format!("expected {field} {expected}, got {actual}")));
+    }
+    Ok(())
+}
+
+pub(super) fn push_bounded<T>(
+    values: &mut impl crate::bounded::VecSink<T>,
+    value: T,
+    maximum: usize,
+    label: &str,
+) -> Result<()> {
     crate::bounded::push(values, value, maximum, label)
 }
 
-fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
+pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     let reference = required_string(value, field)?;
     validate_content_ref(&reference).map_err(|error| {
         MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
@@ -105,7 +119,7 @@ fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     Ok(reference)
 }
 
-fn receipt_value(input: &ReceiptValueInput<'_>) -> IoValue {
+pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> IoValue {
     let mut refs = vec![record("artifact-ref", vec![string("bundle"), string(input.bundle_ref)])];
     if let Some(verify_ref) = input.verify_ref {
         refs.push(record("artifact-ref", vec![string("verify-receipt"), string(verify_ref)]));
@@ -126,21 +140,15 @@ fn receipt_value(input: &ReceiptValueInput<'_>) -> IoValue {
     ])
 }
 
-fn blob_store_path(bundle_ref: &str) -> Result<LocalStorePath> {
+pub(super) fn blob_store_path(bundle_ref: &str) -> Result<LocalStorePath> {
     let hex = content_ref_hex(bundle_ref)
         .map_err(|error| MoltenError::invalid_harness(format!("unsupported Iroh bundle ref {bundle_ref}: {error}")))?;
     LocalStorePath::parse(&format!("blobs/blake3_{hex}.bin"))
 }
 
 #[cfg(test)]
-fn blob_path(root: &Path, bundle_ref: &str) -> Result<std::path::PathBuf> {
+pub(super) fn blob_path(root: &Path, bundle_ref: &str) -> Result<std::path::PathBuf> {
     let hex = content_ref_hex(bundle_ref)
         .map_err(|error| MoltenError::invalid_harness(format!("unsupported Iroh bundle ref {bundle_ref}: {error}")))?;
     Ok(root.join("blobs").join(format!("blake3_{hex}.bin")))
-}
-
-#[cfg(test)]
-mod tests {
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/iroh/parts/exchange/tests/m000/p000/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/iroh/parts/exchange/tests/m000/p001/body.rs"));
 }
