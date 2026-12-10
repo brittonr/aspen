@@ -9,6 +9,8 @@ use super::*;
 type Put = super::script::Put;
 type Forgery = super::script::Forgery;
 
+// r[verify molten.consensus.fast_path_acceleration.recovery]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_fence_stale_term_stale_epoch_foreign_and_non_leader_fast_frames() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];

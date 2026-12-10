@@ -48,3 +48,22 @@ fn artifact_classifier_keeps_core_and_profiles_distinct_without_fallback() {
     assert!(classify_for_profile(RequestedExecutionProfile::LegacyCoreV1, &component).is_err());
     assert!(classify_artifact(super::support::fixture_ref("not-wasm").as_bytes()).is_err());
 }
+
+// r[verify molten.evidence_gates.canonical_wasm_ref_and_tracey_sync]
+#[test]
+fn shell_profile_ref_matches_canonical_packed_preserves_and_distinguishes_admitted_cohorts() {
+    let base = supported().expect("supported profile");
+    let sliced = time_sliced().expect("time-sliced profile");
+    let effects = hosted().expect("hosted effect profile");
+
+    let base_ref = r#ref(&base);
+    let expected = molten_preserves_core::identity::domain_value_ref(
+        molten_wasm_policy_core::component::profile::COMPONENT_PROFILE_REF_DOMAIN,
+        &molten_wasm_policy_core::component::profile::canonical_value(&base),
+    )
+    .into_string();
+    assert_eq!(base_ref, expected);
+    assert_ne!(base_ref, r#ref(&sliced));
+    assert_ne!(base_ref, r#ref(&effects));
+    assert_ne!(r#ref(&sliced), r#ref(&effects));
+}

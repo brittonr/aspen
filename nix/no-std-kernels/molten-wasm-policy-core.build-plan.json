@@ -1,16 +1,46 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
+  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave13-defrag-p1",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0"
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave13-defrag-p1/crates/molten-wasm-policy-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-wasm-policy-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0"
+    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave13-defrag-p1/crates/molten-preserves-core#0.1.0",
+    "molten-wasm-policy-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave13-defrag-p1/crates/molten-wasm-policy-core#0.1.0"
   },
-  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "353bdc52ea486e5ee4e1431baff79cd1e7d149b9f67e8f6946b655f6032ec5e7",
+  "cargoLockHash": "cbe1c0cb0d2377669af3786484b6b3f52fb76b8da8cf3204971a163af4046b7a",
+  "inputsHash": "7bc4f9697a3957ce20be1cd68314fd9f5bc63f5f700385ccc1c8fe30ddaeb0a3",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave13-defrag-p1/crates/molten-preserves-core#0.1.0": {
+      "crateName": "molten-preserves-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-preserves-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave13-defrag-p1/crates/molten-wasm-policy-core#0.1.0": {
       "crateName": "molten-wasm-policy-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -24,6 +54,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
           "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave13-defrag-p1/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",

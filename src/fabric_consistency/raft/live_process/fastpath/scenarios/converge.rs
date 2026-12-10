@@ -10,6 +10,9 @@ use super::*;
 type Put = super::script::Put;
 type Command = super::script::Command;
 
+// r[verify molten.consensus.fast_path_acceleration.dual_path]
+// r[verify molten.consensus.fast_path_acceleration.recovery]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_converge_fast_and_original_paths_and_refuse_reordered_and_forged_frames() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];

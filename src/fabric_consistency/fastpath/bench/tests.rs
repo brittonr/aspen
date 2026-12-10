@@ -42,6 +42,7 @@ pub(super) fn synthetic_benchmark() -> Benchmark {
     super::record::benchmark(&profile, runs).expect("benchmark record")
 }
 
+// r[verify molten.consensus.fast_path_acceleration.evidence]
 #[test]
 fn latency_and_throughput_summaries_use_nearest_rank_and_thousandths() {
     let hundred: Vec<u64> = (1..=100).rev().collect();
@@ -69,6 +70,7 @@ fn procfs_entries_parse_and_malformed_entries_fail_closed() {
     assert!(super::probe::loopback_bytes_of_dev("    lo: 1000 10\n").is_err());
 }
 
+// r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
 fn the_adaptive_arm_routes_by_its_profile_and_the_fixed_arm_always_attempts() {
     use crate::fabric_consistency::fastpath::shell::FastPathRouter;
@@ -89,6 +91,9 @@ fn the_adaptive_arm_routes_by_its_profile_and_the_fixed_arm_always_attempts() {
     assert_eq!(super::route::scale(health), health);
 }
 
+// r[verify molten.consensus.fast_path_acceleration.evidence]
+// r[verify molten.consensus.fast_path_acceleration.nonclaims]
+// r[verify molten.consensus.fast_path_acceleration.production_admission]
 #[test]
 fn a_benchmark_record_verifies_offline_and_denies_production() {
     let (ledger, benchmark_ref) = super::record::ledger(synthetic_benchmark()).expect("benchmark ledger");
@@ -98,6 +103,8 @@ fn a_benchmark_record_verifies_offline_and_denies_production() {
 
 /// Each claiming label, forged into an otherwise valid run directory, is refused offline; the
 /// ledger itself refuses to hold it.
+// r[verify molten.consensus.fast_path_acceleration.evidence]
+// r[verify molten.consensus.fast_path_acceleration.nonclaims]
 #[test]
 fn the_offline_verifier_refuses_claims_accepted_thresholds_and_bound_environments() {
     type Mutation = fn(&mut Benchmark);

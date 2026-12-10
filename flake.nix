@@ -1320,6 +1320,7 @@
               "cfg-if"
               "constant_time_eq"
               "cpufeatures"
+              "molten-preserves-core"
               "serde"
               "serde_core"
             ];

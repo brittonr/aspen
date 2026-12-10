@@ -165,6 +165,7 @@ pub(super) fn storage() -> (cap_tempfile::TempDir, molten_node_host::node_state:
 /// production verdict for the descriptor the fast arms ran through the registered base port,
 /// denies with an unaccepted threshold set, a loopback benchmark, no operator approval (H3), and no
 /// base production receipt (H1).
+// r[verify molten.consensus.fast_path_acceleration.production_admission]
 pub(super) fn assert_verifies_and_denies(
     ledger: &crate::fabric_consistency::fastpath::shell::FastPathLedger,
     benchmark_ref: &str,

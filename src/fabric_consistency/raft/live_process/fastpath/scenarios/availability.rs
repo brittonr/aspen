@@ -7,6 +7,9 @@ use super::*;
 
 type Put = super::script::Put;
 
+// r[verify molten.consensus.fast_path_acceleration.dual_path]
+// r[verify molten.consensus.fast_path_acceleration.profile]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_lose_the_fast_path_with_one_replica_down_and_keep_committing() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
@@ -35,6 +38,10 @@ fn three_processes_lose_the_fast_path_with_one_replica_down_and_keep_committing(
     super::steps::assert_shells_healthy(&cluster.stop());
 }
 
+// r[verify molten.consensus.fast_path_acceleration.dual_path]
+// r[verify molten.consensus.fast_path_acceleration.profile]
+// r[verify molten.consensus.live_raft_static_voter_counts]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn five_processes_keep_the_fast_path_through_one_loss_and_the_base_through_two() {
     let [a, _b, _c, d, e] = VOTERS;

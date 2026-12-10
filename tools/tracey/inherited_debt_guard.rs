@@ -12,6 +12,7 @@
 //! r[impl molten.project.inherited_tracey_debt.active_delta_non_claims]
 //! r[impl molten.testing.traceability_code_backed_coverage]
 
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::env;
 use std::ffi::OsStr;
@@ -521,46 +522,130 @@ fn target_roots(package: &Path) -> Result<Vec<PathBuf>, String> {
 }
 
 /// Rust sources reachable from a workspace target's module tree through `mod` declarations,
-/// `#[path]` mounts, and `include!`, excluding items and files disabled by an always-false `cfg`.
+/// `#[path]` mounts, verified item-passthrough macros, and `include!`, excluding items and files
+/// disabled by an always-false `cfg`.
+// r[impl molten.evidence_gates.canonical_wasm_ref_and_tracey_sync]
 fn compiled_sources(root: &Path) -> Result<BTreeSet<PathBuf>, String> {
-    let mut reached = BTreeSet::new();
+    let mut reached = BTreeMap::<PathBuf, (String, Vec<PathBuf>, PackageInfo)>::new();
+    let mut passthrough_macros = BTreeSet::<PassthroughMacro>::new();
     let mut queue = Vec::new();
     for package in workspace_members(root)? {
+        let package_info = read_package_info(&package);
         for target in target_roots(&package)? {
             let bases = target.parent().map(Path::to_path_buf).into_iter().collect::<Vec<_>>();
-            queue.push((normalize(&target), bases, package.clone()));
+            queue.push((normalize(&target), bases, package_info.clone()));
         }
     }
-    while let Some((file, bases, package)) = queue.pop() {
-        if !file.is_file() || reached.contains(&file) {
-            continue;
-        }
-        let text = fs::read_to_string(&file).map_err(|error| format!("{}: {error}", file.display()))?;
-        if file_is_cfg_disabled(&text) {
-            continue;
-        }
-        reached.insert(file.clone());
-        let directory = file.parent().map(Path::to_path_buf).unwrap_or_default();
-        for (name, path_attribute) in module_declarations(&text) {
-            let mut candidates = Vec::new();
-            for base in bases.iter().chain(std::iter::once(&directory)) {
-                match &path_attribute {
-                    Some(path) => candidates.push(base.join(path)),
-                    None => candidates.extend([base.join(format!("{name}.rs")), base.join(&name).join("mod.rs")]),
-                }
+    loop {
+        let macros_before = passthrough_macros.len();
+        while let Some((file, bases, package)) = queue.pop() {
+            if !file.is_file() || reached.contains_key(&file) {
+                continue;
             }
-            if let Some(child) = candidates.into_iter().map(|path| normalize(&path)).find(|path| path.is_file()) {
-                let child_bases = module_bases(&child);
-                queue.push((child, child_bases, package.clone()));
+            let text = fs::read_to_string(&file).map_err(|error| format!("{}: {error}", file.display()))?;
+            if file_is_cfg_disabled(&text) {
+                continue;
             }
+            passthrough_macros.extend(passthrough_macro_definitions(&text, &file, &package));
+            enqueue_children(&file, &text, &bases, &package, &passthrough_macros, &mut queue);
+            reached.insert(file, (text, bases, package));
         }
-        for included in included_paths(&text, &directory, &package) {
-            let mut included_bases = bases.clone();
-            included_bases.extend(module_bases(&included));
-            queue.push((included, included_bases, package.clone()));
+        if passthrough_macros.len() == macros_before {
+            break;
+        }
+        for (file, (text, bases, package)) in &reached {
+            enqueue_children(file, text, bases, package, &passthrough_macros, &mut queue);
+        }
+        if queue.is_empty() {
+            break;
         }
     }
-    Ok(reached)
+    Ok(reached.into_keys().collect())
+}
+
+#[derive(Debug, Clone)]
+struct PackageInfo {
+    root: PathBuf,
+    crate_ident: String,
+    declared_features: BTreeSet<String>,
+}
+
+/// A live `macro_rules!` definition whose sole arm expands `($($item:item)*)` (or `+`) verbatim.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum PassthroughMacro {
+    Exported { crate_ident: String, name: String },
+    Local { file: PathBuf, name: String },
+}
+
+fn read_package_info(package: &Path) -> PackageInfo {
+    let Ok(manifest) = fs::read_to_string(package.join(CARGO_MANIFEST)) else {
+        return PackageInfo {
+            root: package.to_path_buf(),
+            crate_ident: String::new(),
+            declared_features: BTreeSet::new(),
+        };
+    };
+    let mut section = "";
+    let mut package_name = None;
+    let mut lib_name = None;
+    let mut declared_features = BTreeSet::new();
+    for raw_line in manifest.lines() {
+        let line = raw_line.split('#').next().unwrap_or(raw_line).trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line.starts_with('[') {
+            section = line;
+            continue;
+        }
+        if section == "[package]" && line.starts_with("name") {
+            package_name = quoted_strings(line).into_iter().next();
+        } else if section == "[lib]" && line.starts_with("name") {
+            lib_name = quoted_strings(line).into_iter().next();
+        } else if section == "[features]"
+            && let Some((key, _)) = line.split_once('=')
+        {
+            let key = key.trim().trim_matches('"');
+            if !key.is_empty() {
+                declared_features.insert(key.to_string());
+            }
+        }
+    }
+    let crate_ident = lib_name.or(package_name).map(|name| name.replace('-', "_")).unwrap_or_default();
+    PackageInfo {
+        root: package.to_path_buf(),
+        crate_ident,
+        declared_features,
+    }
+}
+
+fn enqueue_children(
+    file: &Path,
+    text: &str,
+    bases: &[PathBuf],
+    package: &PackageInfo,
+    passthrough_macros: &BTreeSet<PassthroughMacro>,
+    queue: &mut Vec<(PathBuf, Vec<PathBuf>, PackageInfo)>,
+) {
+    let directory = file.parent().map(Path::to_path_buf).unwrap_or_default();
+    for (name, path_attribute) in module_declarations(text, file, package, passthrough_macros) {
+        let mut candidates = Vec::new();
+        for base in bases.iter().chain(std::iter::once(&directory)) {
+            match &path_attribute {
+                Some(path) => candidates.push(base.join(path)),
+                None => candidates.extend([base.join(format!("{name}.rs")), base.join(&name).join("mod.rs")]),
+            }
+        }
+        if let Some(child) = candidates.into_iter().map(|path| normalize(&path)).find(|path| path.is_file()) {
+            let child_bases = module_bases(&child);
+            queue.push((child, child_bases, package.clone()));
+        }
+    }
+    for included in included_paths(text, file, &directory, package, passthrough_macros) {
+        let mut included_bases = bases.to_vec();
+        included_bases.extend(module_bases(&included));
+        queue.push((included, included_bases, package.clone()));
+    }
 }
 
 /// Directories in which `mod child;` declared by `file` may resolve: beside a `mod.rs`/root file,
@@ -577,11 +662,18 @@ fn module_bases(file: &Path) -> Vec<PathBuf> {
 
 /// Item-level out-of-line `mod name;` declarations with their `#[path]` attribute. Only real tokens
 /// count: comments and string literals are blanked first, and declarations inside always-false
-/// `cfg` items, `macro_rules!` bodies, or any macro invocation's arguments are skipped.
-fn module_declarations(text: &str) -> Vec<(String, Option<String>)> {
+/// `cfg` items, `macro_rules!` bodies, or non-passthrough macro invocation arguments are skipped.
+fn module_declarations(
+    text: &str,
+    file: &Path,
+    package: &PackageInfo,
+    passthrough_macros: &BTreeSet<PassthroughMacro>,
+) -> Vec<(String, Option<String>)> {
     let views = rust_views(text);
     let disabled = inert_lines(&views);
-    let arguments = macro_argument_ranges(&views.code);
+    let local_non_passthrough = local_non_passthrough_macros(&views, package);
+    let arguments =
+        macro_argument_ranges(&views.code, file, &package.crate_ident, passthrough_macros, &local_non_passthrough);
     let original_lines = text.split('\n').collect::<Vec<_>>();
     let mut declarations = Vec::new();
     let mut path_attribute = None;
@@ -600,7 +692,10 @@ fn module_declarations(text: &str) -> Vec<(String, Option<String>)> {
             }
             continue;
         }
-        if let Some(name) = out_of_line_module(line)
+        let candidate = out_of_line_module(line).or_else(|| {
+            inline_passthrough_module(line, file, &package.crate_ident, passthrough_macros, &local_non_passthrough)
+        });
+        if let Some(name) = candidate
             && !disabled.contains(&index)
             && !arguments.iter().any(|range| range.contains(&line_start))
         {
@@ -609,6 +704,46 @@ fn module_declarations(text: &str) -> Vec<(String, Option<String>)> {
         path_attribute = None;
     }
     declarations
+}
+
+/// Extracts `mod name;` when written on a single line inside a verified passthrough macro, e.g.
+/// `with_harness! { mod wrapped; }`.
+fn inline_passthrough_module(
+    line: &str,
+    file: &Path,
+    current_crate: &str,
+    passthrough_macros: &BTreeSet<PassthroughMacro>,
+    local_non_passthrough: &BTreeSet<String>,
+) -> Option<String> {
+    let bang = line.find('!')?;
+    let bytes = line.as_bytes();
+    if bang == 0 || !is_identifier_byte(bytes[bang - 1]) {
+        return None;
+    }
+    let name_start =
+        bytes[..bang].iter().rposition(|byte| !is_identifier_byte(*byte)).map_or(0, |position| position + 1);
+    let qualifier = macro_path_qualifier(bytes, name_start);
+    let macro_name = &line[name_start..bang];
+    if !is_passthrough_invocation(
+        &qualifier,
+        macro_name,
+        file,
+        current_crate,
+        passthrough_macros,
+        local_non_passthrough,
+    ) {
+        return None;
+    }
+    let after = line[bang + 1..].trim();
+    let inner = after
+        .strip_prefix('{')
+        .and_then(|rest| rest.strip_suffix('}'))
+        .or_else(|| after.strip_prefix('(').and_then(|rest| rest.strip_suffix(");").or_else(|| rest.strip_suffix(')'))))
+        .or_else(|| {
+            after.strip_prefix('[').and_then(|rest| rest.strip_suffix("];").or_else(|| rest.strip_suffix(']')))
+        })?
+        .trim();
+    out_of_line_module(inner)
 }
 
 fn out_of_line_module(line: &str) -> Option<String> {
@@ -626,13 +761,21 @@ fn out_of_line_module(line: &str) -> Option<String> {
 
 /// Files named by item-level `include!` tokens, relative to the including file or, with
 /// `CARGO_MANIFEST_DIR`, to the package root. Invocations in comments, string literals,
-/// always-false `cfg` items, `macro_rules!` bodies, or another macro invocation's arguments are
-/// ignored, and macro-mediated includes are never resolved, so files reached only through a macro
-/// are reported as debt rather than coverage.
-fn included_paths(text: &str, directory: &Path, package: &Path) -> Vec<PathBuf> {
+/// always-false `cfg` items, `macro_rules!` bodies, or non-passthrough macro invocation arguments
+/// are ignored, and macro-mediated includes are never resolved, so files reached only through an
+/// opaque macro are reported as debt rather than coverage.
+fn included_paths(
+    text: &str,
+    file: &Path,
+    directory: &Path,
+    package: &PackageInfo,
+    passthrough_macros: &BTreeSet<PassthroughMacro>,
+) -> Vec<PathBuf> {
     let views = rust_views(text);
     let inert = inert_lines(&views);
-    let arguments = macro_argument_ranges(&views.code);
+    let local_non_passthrough = local_non_passthrough_macros(&views, package);
+    let arguments =
+        macro_argument_ranges(&views.code, file, &package.crate_ident, passthrough_macros, &local_non_passthrough);
     let code = views.code.as_bytes();
     let mut paths = Vec::new();
     for (start, _) in views.code.match_indices(INCLUDE_MACRO) {
@@ -649,7 +792,7 @@ fn included_paths(text: &str, directory: &Path, package: &Path) -> Vec<PathBuf> 
         let strings = quoted_strings(invocation);
         let path = if invocation.contains(MANIFEST_DIR_VARIABLE) {
             let relative = strings.iter().filter(|value| *value != MANIFEST_DIR_VARIABLE).cloned().collect::<String>();
-            package.join(relative.trim_start_matches('/'))
+            package.root.join(relative.trim_start_matches('/'))
         } else if let Some(relative) = strings.first() {
             directory.join(relative)
         } else {
@@ -660,11 +803,17 @@ fn included_paths(text: &str, directory: &Path, package: &Path) -> Vec<PathBuf> 
     paths
 }
 
-/// Byte ranges (open..=close delimiter) of the token trees passed to every macro invocation other
-/// than `include!` itself. Tokens inside them are not item-level: the macro may discard or rewrite
-/// them, so `mod`/`include!` there add no reachability. `include!`'s own argument stays live, so
-/// `include!(concat!(env!(…), "…"))` still resolves.
-fn macro_argument_ranges(code: &str) -> Vec<std::ops::RangeInclusive<usize>> {
+/// Byte ranges (open..=close delimiter) of the token trees passed to every non-passthrough macro
+/// invocation other than `include!` itself. Tokens inside opaque macro invocations are not
+/// item-level: the macro may discard or rewrite them, so `mod`/`include!` there add no
+/// reachability. Verified item-passthrough macros and `include!`'s own argument stay live.
+fn macro_argument_ranges(
+    code: &str,
+    current_file: &Path,
+    current_crate: &str,
+    passthrough_macros: &BTreeSet<PassthroughMacro>,
+    local_non_passthrough: &BTreeSet<String>,
+) -> Vec<std::ops::RangeInclusive<usize>> {
     let bytes = code.as_bytes();
     let mut ranges = Vec::new();
     for (bang, _) in code.match_indices('!') {
@@ -673,9 +822,20 @@ fn macro_argument_ranges(code: &str) -> Vec<std::ops::RangeInclusive<usize>> {
         }
         let name_start =
             bytes[..bang].iter().rposition(|byte| !is_identifier_byte(*byte)).map_or(0, |position| position + 1);
-        let is_builtin_include = &code[name_start..bang] == INCLUDE_MACRO.trim_end_matches("!(")
-            && is_builtin_include_path(&macro_path_qualifier(bytes, name_start));
-        if is_builtin_include {
+        let macro_name = &code[name_start..bang];
+        let qualifier = macro_path_qualifier(bytes, name_start);
+        let is_builtin_include =
+            macro_name == INCLUDE_MACRO.trim_end_matches("!(") && is_builtin_include_path(&qualifier);
+        if is_builtin_include
+            || is_passthrough_invocation(
+                &qualifier,
+                macro_name,
+                current_file,
+                current_crate,
+                passthrough_macros,
+                local_non_passthrough,
+            )
+        {
             continue;
         }
         let Some(relative) = bytes[bang + 1..].iter().position(|byte| !byte.is_ascii_whitespace()) else {
@@ -687,6 +847,208 @@ fn macro_argument_ranges(code: &str) -> Vec<std::ops::RangeInclusive<usize>> {
         }
     }
     ranges
+}
+
+fn is_passthrough_invocation(
+    qualifier: &str,
+    macro_name: &str,
+    current_file: &Path,
+    current_crate: &str,
+    passthrough_macros: &BTreeSet<PassthroughMacro>,
+    local_non_passthrough: &BTreeSet<String>,
+) -> bool {
+    if qualifier.is_empty() {
+        if local_non_passthrough.contains(macro_name) {
+            return false;
+        }
+        return passthrough_macros.contains(&PassthroughMacro::Local {
+            file: current_file.to_path_buf(),
+            name: macro_name.to_string(),
+        }) || passthrough_macros.iter().any(|entry| match entry {
+            PassthroughMacro::Exported { name, .. } => name == macro_name,
+            PassthroughMacro::Local { .. } => false,
+        });
+    }
+    if qualifier == "crate::" {
+        return !current_crate.is_empty()
+            && passthrough_macros.contains(&PassthroughMacro::Exported {
+                crate_ident: current_crate.to_string(),
+                name: macro_name.to_string(),
+            });
+    }
+    let trimmed = qualifier.strip_prefix("::").unwrap_or(qualifier);
+    let Some(crate_ident) = trimmed.strip_suffix("::") else {
+        return false;
+    };
+    !crate_ident.contains("::")
+        && passthrough_macros.contains(&PassthroughMacro::Exported {
+            crate_ident: crate_ident.to_string(),
+            name: macro_name.to_string(),
+        })
+}
+
+/// Scans `text` for live `macro_rules!` definitions whose sole arm expands `($($item:item)*)` (or
+/// `+`) verbatim without discarding or rewriting items. If gated by `#[cfg(feature = "...")]`, the
+/// named feature must exist in `package`'s manifest.
+fn passthrough_macro_definitions(text: &str, file: &Path, package: &PackageInfo) -> BTreeSet<PassthroughMacro> {
+    let views = rust_views(text);
+    let disabled = cfg_disabled_lines(&views);
+    let original_lines = text.split('\n').collect::<Vec<_>>();
+    let code_lines = views.code.split('\n').collect::<Vec<_>>();
+    let comment_lines = views.comments.split('\n').collect::<Vec<_>>();
+    let bytes = views.code.as_bytes();
+    let mut found = BTreeSet::new();
+    for (start, keyword) in views.code.match_indices(MACRO_RULES) {
+        if start > 0 && is_identifier_byte(bytes[start - 1]) {
+            continue;
+        }
+        let line_index = line_of(bytes, start);
+        if disabled.contains(&line_index) {
+            continue;
+        }
+        let after = start + keyword.len();
+        let Some(relative) = bytes[after..].iter().position(|byte| matches!(byte, b'{' | b'(' | b'[')) else {
+            continue;
+        };
+        let open = after + relative;
+        let close = matching_close(bytes, open).min(bytes.len().saturating_sub(1));
+        let raw_name = views.code[after..open].trim();
+        let name = raw_name.strip_prefix("r#").unwrap_or(raw_name);
+        if name.is_empty() || !name.bytes().all(is_identifier_byte) {
+            continue;
+        }
+        if !is_item_passthrough_body(&views.code[open + 1..close]) {
+            continue;
+        }
+        let (is_exported, has_undeclared_feature) =
+            inspect_macro_attributes(line_index, &code_lines, &comment_lines, &original_lines, package);
+        if has_undeclared_feature {
+            continue;
+        }
+        if is_exported && !package.crate_ident.is_empty() {
+            found.insert(PassthroughMacro::Exported {
+                crate_ident: package.crate_ident.clone(),
+                name: name.to_string(),
+            });
+        } else {
+            found.insert(PassthroughMacro::Local {
+                file: file.to_path_buf(),
+                name: name.to_string(),
+            });
+        }
+    }
+    found
+}
+
+/// Names of local `macro_rules!` definitions in `views` that are not item-passthrough macros, so
+/// an unqualified call to a shadowing local macro never matches an exported passthrough macro.
+fn local_non_passthrough_macros(views: &RustViews, package: &PackageInfo) -> BTreeSet<String> {
+    let disabled = cfg_disabled_lines(views);
+    let bytes = views.code.as_bytes();
+    let mut passthrough_names = BTreeSet::new();
+    let mut all_names = BTreeSet::new();
+    for (start, keyword) in views.code.match_indices(MACRO_RULES) {
+        if start > 0 && is_identifier_byte(bytes[start - 1]) {
+            continue;
+        }
+        let line_index = line_of(bytes, start);
+        if disabled.contains(&line_index) {
+            continue;
+        }
+        let after = start + keyword.len();
+        let Some(relative) = bytes[after..].iter().position(|byte| matches!(byte, b'{' | b'(' | b'[')) else {
+            continue;
+        };
+        let open = after + relative;
+        let close = matching_close(bytes, open).min(bytes.len().saturating_sub(1));
+        let raw_name = views.code[after..open].trim();
+        let name = raw_name.strip_prefix("r#").unwrap_or(raw_name);
+        if name.is_empty() || !name.bytes().all(is_identifier_byte) {
+            continue;
+        }
+        all_names.insert(name.to_string());
+        if is_item_passthrough_body(&views.code[open + 1..close]) {
+            let _ = package;
+            passthrough_names.insert(name.to_string());
+        }
+    }
+    all_names.difference(&passthrough_names).cloned().collect()
+}
+
+fn inspect_macro_attributes(
+    macro_line: usize,
+    code_lines: &[&str],
+    comment_lines: &[&str],
+    original_lines: &[&str],
+    package: &PackageInfo,
+) -> (bool, bool) {
+    let mut is_exported = false;
+    let mut has_undeclared_feature = false;
+    let mut cursor = macro_line;
+    while cursor > 0 {
+        cursor -= 1;
+        let trimmed = code_lines[cursor].trim();
+        let is_comment_only =
+            trimmed.is_empty() && comment_lines.get(cursor).is_some_and(|comment| !comment.trim().is_empty());
+        if is_comment_only {
+            continue;
+        }
+        if !trimmed.starts_with("#[") {
+            break;
+        }
+        let compacted = compact(trimmed);
+        if compacted == "#[macro_export]" {
+            is_exported = true;
+        }
+        if compacted.starts_with("#[cfg(feature=")
+            && let Some(original) = original_lines.get(cursor)
+            && let Some(feature) = quoted_strings(original).into_iter().next()
+            && !package.declared_features.contains(&feature)
+        {
+            has_undeclared_feature = true;
+        }
+    }
+    (is_exported, has_undeclared_feature)
+}
+
+/// Returns true only for a single-arm macro body of the form `($($var:item)*) => { $($var)* };`
+/// (with `*` or `+` repetition and any standard outer delimiters).
+fn is_item_passthrough_body(body: &str) -> bool {
+    let compacted = compact(body);
+    let trimmed = compacted.strip_suffix(';').unwrap_or(&compacted);
+    let mut parts = trimmed.split("=>");
+    let (Some(lhs), Some(rhs), None) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+    let Some(lhs_inner) = strip_outer_delimiters(lhs) else {
+        return false;
+    };
+    let Some(rhs_inner) = strip_outer_delimiters(rhs) else {
+        return false;
+    };
+    let (lhs_body, lhs_quant) = if let Some(inner) = lhs_inner.strip_prefix("$(").and_then(|s| s.strip_suffix(")*")) {
+        (inner, '*')
+    } else if let Some(inner) = lhs_inner.strip_prefix("$(").and_then(|s| s.strip_suffix(")+")) {
+        (inner, '+')
+    } else {
+        return false;
+    };
+    let Some(var_name) = lhs_body.strip_prefix('$').and_then(|s| s.strip_suffix(":item")) else {
+        return false;
+    };
+    if var_name.is_empty() || !var_name.bytes().all(is_identifier_byte) {
+        return false;
+    }
+    let expected_rhs_same = format!("$({var_name_ref}){lhs_quant}", var_name_ref = format!("${var_name}"));
+    let expected_rhs_star = format!("$(${var_name})*");
+    rhs_inner == expected_rhs_same || (lhs_quant == '+' && rhs_inner == expected_rhs_star)
+}
+
+fn strip_outer_delimiters(text: &str) -> Option<&str> {
+    text.strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .or_else(|| text.strip_prefix('{').and_then(|s| s.strip_suffix('}')))
+        .or_else(|| text.strip_prefix('[').and_then(|s| s.strip_suffix(']')))
 }
 
 /// The `path::` prefix written before a macro name starting at `name_start` (empty when
@@ -1750,5 +2112,137 @@ r[appendix]
         assert!(workspace_members(root).is_err());
         fs::write(root.join(CARGO_MANIFEST), "[workspace]\nmembers = [\"crates/*-core\"]\n").expect("manifest");
         assert!(workspace_members(root).is_err());
+    }
+
+    const PASSTHROUGH_FIXTURE_SPEC: &str = "# Spec
+r[code.exported_wrapped]
+r[code.exported_nested]
+r[code.local_wrapped]
+r[code.inline_wrapped]
+r[code.uncompiled_orphan]
+r[code.discarded_macro]
+r[code.undeclared_feature_macro]
+r[code.cfg_disabled_macro_call]
+";
+
+    #[test]
+    fn compiled_passthrough_macros_admit_verify_markers_while_uncompiled_and_opaque_macros_reject() {
+        // r[verify molten.evidence_gates.canonical_wasm_ref_and_tracey_sync]
+        let root_manifest = "[workspace]\nmembers = [\".\", \"crates/helper-core\"]\n[package]\nname = \"root\"\n";
+        let helper_manifest = "[package]\nname = \"helper-core\"\n[features]\ntest-fixtures = []\n";
+        let helper_lib = r###"
+#[cfg(feature = "test-fixtures")]
+#[macro_export]
+macro_rules! with_loopback_harness {
+    ($($item:item)*) => { $($item)* };
+}
+
+#[cfg(not(feature = "test-fixtures"))]
+#[macro_export]
+macro_rules! with_loopback_harness {
+    ($($item:item)*) => {};
+}
+
+#[cfg(feature = "undeclared-feature")]
+#[macro_export]
+macro_rules! with_undeclared_feature {
+    ($($item:item)*) => { $($item)* };
+}
+
+#[macro_export]
+macro_rules! discard_items {
+    ($($item:item)*) => {};
+}
+"###;
+        let root_lib = r###"
+// @[impl code.exported_wrapped]
+// @[impl code.exported_nested]
+// @[impl code.local_wrapped]
+// @[impl code.inline_wrapped]
+// @[impl code.uncompiled_orphan]
+// @[impl code.discarded_macro]
+// @[impl code.undeclared_feature_macro]
+// @[impl code.cfg_disabled_macro_call]
+pub fn root_impl() {}
+
+macro_rules! local_pass {
+    ($($item:item)*) => { $($item)* };
+}
+
+helper_core::with_loopback_harness! {
+    mod wrapped;
+}
+
+local_pass! {
+    mod local_wrapped;
+}
+
+local_pass! { mod inline_wrapped; }
+
+helper_core::discard_items! {
+    mod discarded_macro;
+}
+
+helper_core::with_undeclared_feature! {
+    mod undeclared_feature_macro;
+}
+
+#[cfg(any())]
+helper_core::with_loopback_harness! {
+    mod cfg_disabled_macro_call;
+}
+"###;
+        let verify_fn = |id: &str| format!("// @[verify {id}]\n#[test]\nfn verifies() {{}}\n");
+        let wrapped_mod = format!("mod nested;\n{}", verify_fn("code.exported_wrapped"));
+        let fixture = FixtureRoot::new("passthrough-macros", &[
+            (".cairn/specs/fixture/spec.md", PASSTHROUGH_FIXTURE_SPEC),
+            (CARGO_MANIFEST, root_manifest),
+            ("crates/helper-core/Cargo.toml", helper_manifest),
+            ("crates/helper-core/src/lib.rs", helper_lib),
+            ("src/lib.rs", root_lib),
+            ("src/wrapped/mod.rs", &wrapped_mod),
+            ("src/wrapped/nested.rs", &verify_fn("code.exported_nested")),
+            ("src/local_wrapped.rs", &verify_fn("code.local_wrapped")),
+            ("src/inline_wrapped.rs", &verify_fn("code.inline_wrapped")),
+            ("src/uncompiled_orphan.rs", &verify_fn("code.uncompiled_orphan")),
+            ("src/discarded_macro.rs", &verify_fn("code.discarded_macro")),
+            ("src/undeclared_feature_macro.rs", &verify_fn("code.undeclared_feature_macro")),
+            ("src/cfg_disabled_macro_call.rs", &verify_fn("code.cfg_disabled_macro_call")),
+        ]);
+
+        let references = read_references(&fixture.0).expect("passthrough fixture references");
+        let requirements = read_requirements(&fixture.0).expect("passthrough fixture requirements");
+        let coverage = classify(requirements, &set(&[]), &references);
+
+        // Positive controls: compiled item-passthrough macros (cross-crate, nested, local, single-line) are
+        // accepted.
+        assert_eq!(
+            coverage.covered,
+            set(&[
+                "code.exported_nested",
+                "code.exported_wrapped",
+                "code.inline_wrapped",
+                "code.local_wrapped",
+            ])
+        );
+        // Negative controls: uncompiled orphan, discarding macro, undeclared-feature macro, and
+        // cfg-disabled call are rejected.
+        assert_eq!(
+            references.uncompiled_marker_files,
+            set(&[
+                "src/cfg_disabled_macro_call.rs",
+                "src/discarded_macro.rs",
+                "src/uncompiled_orphan.rs",
+                "src/undeclared_feature_macro.rs",
+            ])
+        );
+        for rejected in [
+            "code.cfg_disabled_macro_call",
+            "code.discarded_macro",
+            "code.uncompiled_orphan",
+            "code.undeclared_feature_macro",
+        ] {
+            assert!(coverage.missing.contains(rejected), "{rejected} must stay uncovered");
+        }
     }
 }

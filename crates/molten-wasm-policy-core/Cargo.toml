@@ -11,6 +11,7 @@ path = "src/lib.rs"
 
 [dependencies]
 blake3 = { version = "1", default-features = false }
+molten-preserves-core = { path = "../molten-preserves-core" }
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
 
 [dev-dependencies]

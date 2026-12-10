@@ -10,6 +10,9 @@ use super::*;
 
 type Put = super::script::Put;
 
+// r[verify molten.consensus.fast_path_acceleration.dual_path]
+// r[verify molten.consensus.fast_path_acceleration.recovery]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_partition_a_minority_and_heal_it() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
@@ -54,6 +57,8 @@ fn three_processes_partition_a_minority_and_heal_it() {
     super::steps::assert_shells_healthy(&cluster.stop());
 }
 
+// r[verify molten.consensus.fast_path_acceleration.recovery]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_recover_a_fast_commit_after_the_proposer_crashes() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];

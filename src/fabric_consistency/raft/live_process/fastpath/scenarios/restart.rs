@@ -47,6 +47,8 @@ fn restart_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> 
     (restored, settled)
 }
 
+// r[verify molten.consensus.fast_path_acceleration.recovery]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_restore_the_fast_acceptance_table_across_a_full_restart() {
     let fast = Put::new("restart-fast", "k1");
@@ -60,6 +62,8 @@ fn three_processes_restore_the_fast_acceptance_table_across_a_full_restart() {
     assert!(counters.recovered >= 1, "the restarted leader recovered the fast commit");
 }
 
+// r[verify molten.consensus.fast_path_acceleration.recovery]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_without_their_tables_lose_a_fast_commit_across_a_full_restart() {
     let fast = Put::new("restart-lost", "k1");

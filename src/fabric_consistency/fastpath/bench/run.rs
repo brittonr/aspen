@@ -153,6 +153,9 @@ fn run_profile(profile: &Profile) {
 }
 
 /// The CI smoke run: every arm of `loopback_smoke` on three loopback replica processes.
+// r[verify molten.consensus.fast_path_acceleration.production_admission]
+// r[verify molten.consensus.fast_path_acceleration.evidence]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn loopback_benchmark_smoke_measures_every_arm_and_records_a_denied_non_claim() {
     run_profile(&super::profile::smoke());

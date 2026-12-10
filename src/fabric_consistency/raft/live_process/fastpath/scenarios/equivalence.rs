@@ -55,6 +55,9 @@ fn canonical_run(label: &str, shell: super::script::Shell) -> (States, States) {
     (midway, finals)
 }
 
+// r[verify molten.consensus.fast_path_acceleration.dual_path]
+// r[verify molten.consensus.fast_path_acceleration.production_admission]
+// r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_with_a_disabled_descriptor_match_the_unshelled_base_run() {
     let (base_midway, base) = canonical_run("fastpath-live-equivalence-base", super::script::Shell::Absent);

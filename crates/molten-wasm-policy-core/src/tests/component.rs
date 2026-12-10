@@ -96,3 +96,66 @@ fn slicing_binds_only_the_time_sliced_profile_with_a_covering_budget() {
     });
     assert!(crate::component::profile::validate_runtime(&synchronous).is_err());
 }
+
+// r[verify molten.evidence_gates.canonical_wasm_ref_and_tracey_sync]
+#[test]
+fn canonical_profile_ref_hashes_packed_preserves_deterministically_and_ignores_debug_text() {
+    struct MutatedDebugWrapper<'a>(&'a crate::component::model::RuntimeProfile);
+
+    impl core::fmt::Debug for MutatedDebugWrapper<'_> {
+        fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            formatter.write_str("MutatedDebugOutput { completely: \"different\", field_order: [9, 8, 7] }")
+        }
+    }
+
+    let profile = super::support::component_profile();
+    let expected_value = crate::component::profile::canonical_value(&profile);
+    let packed = molten_preserves_core::writer::encode_canonical(&expected_value);
+    let decoded = molten_preserves_core::reader::decode_canonical(
+        &packed,
+        &molten_preserves_core::reader::DecodeLimits::IN_MEMORY,
+    )
+    .expect("canonical profile bytes decode cleanly");
+    assert_eq!(decoded, expected_value);
+
+    let expected_ref =
+        molten_preserves_core::identity::domain_ref(crate::component::profile::COMPONENT_PROFILE_REF_DOMAIN, &packed)
+            .into_string();
+    let actual_ref = crate::component::profile::r#ref(&profile);
+    assert_eq!(actual_ref, expected_ref);
+    assert!(crate::refs::valid_content_ref(&actual_ref));
+
+    // Negative control: altering Debug formatting text cannot alter the canonical packed Preserves ref.
+    let wrapped = MutatedDebugWrapper(&profile);
+    assert_ne!(alloc::format!("{profile:?}"), alloc::format!("{wrapped:?}"));
+    assert_eq!(crate::component::profile::r#ref(wrapped.0), actual_ref);
+
+    // Ordering of allowed_imports / allowed_wasi_interfaces is canonicalized before encoding.
+    let mut unsorted = profile.clone();
+    unsorted.allowed_imports = alloc::vec!["z:pkg/iface@1.0.0".to_string(), "a:pkg/iface@1.0.0".to_string()];
+    unsorted.allowed_wasi_interfaces = alloc::vec!["wasi:z@0.2.6".to_string(), "wasi:a@0.2.6".to_string()];
+    let mut sorted = profile.clone();
+    sorted.allowed_imports = alloc::vec!["a:pkg/iface@1.0.0".to_string(), "z:pkg/iface@1.0.0".to_string()];
+    sorted.allowed_wasi_interfaces = alloc::vec!["wasi:a@0.2.6".to_string(), "wasi:z@0.2.6".to_string()];
+    assert_eq!(crate::component::profile::r#ref(&unsorted), crate::component::profile::r#ref(&sorted));
+
+    // Semantic changes across nested fields (features, determinism, resources, slicing) change the ref.
+    let mut changed_feature = profile.clone();
+    changed_feature.features.tail_call = true;
+    assert_ne!(crate::component::profile::r#ref(&changed_feature), actual_ref);
+
+    let mut changed_determinism = profile.clone();
+    changed_determinism.determinism.nan_canonicalization = false;
+    assert_ne!(crate::component::profile::r#ref(&changed_determinism), actual_ref);
+
+    let mut changed_resources = profile.clone();
+    changed_resources.resources.fuel += 1;
+    assert_ne!(crate::component::profile::r#ref(&changed_resources), actual_ref);
+
+    let mut changed_slicing = profile.clone();
+    changed_slicing.slicing = Some(crate::component::model::SlicingProfile {
+        quantum_fuel: 1_000,
+        total_budget_fuel: 10_000,
+    });
+    assert_ne!(crate::component::profile::r#ref(&changed_slicing), actual_ref);
+}
