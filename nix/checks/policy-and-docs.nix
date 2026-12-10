@@ -2467,4 +2467,35 @@ in
         fi
         touch "$out"
       '';
+
+  # Phase 2 / Phase 4 structural monolith CI guard: zero `parts/**/body.rs` `include!()` shards,
+  # zero `compat_module!` aliases, single `wasmtime` major version in `Cargo.lock`, and zero
+  # retired Wasmtime-33 RPC crates (`wasmtime-rpc`, `wrpc-*`) in workspace manifests.
+  structural-monolith-guard =
+    pkgs.runCommand "molten-structural-monolith-guard"
+      {
+        nativeBuildInputs = [ pkgs.nushell ];
+        src = sourceForConfigChecks;
+      }
+      ''
+        set -euo pipefail
+        HOME="$TMPDIR" XDG_CONFIG_HOME="$TMPDIR" \
+          nu --no-config-file "$src/scripts/structural-monolith-guard.nu" --root "$src"
+        touch "$out"
+      '';
+
+  # Planted positive and negative controls proving `structural-monolith-guard` fails closed on
+  # each structural invariant violation while passing on clean fixtures.
+  structural-monolith-guard-controls =
+    pkgs.runCommand "molten-structural-monolith-guard-controls"
+      {
+        nativeBuildInputs = [ pkgs.nushell ];
+        src = sourceForConfigChecks;
+      }
+      ''
+        set -euo pipefail
+        HOME="$TMPDIR" XDG_CONFIG_HOME="$TMPDIR" \
+          nu --no-config-file "$src/scripts/structural-monolith-guard-controls.nu"
+        touch "$out"
+      '';
 }
