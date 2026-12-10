@@ -1,3 +1,10 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/runner/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/runner/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/runner/p002/body.rs"));
+#[path = "runner/dispatch.rs"]
+mod dispatch;
+#[path = "runner/driver.rs"]
+mod driver;
+#[path = "runner/ledger.rs"]
+mod ledger;
+
+use self::dispatch::*;
+pub use self::driver::*;
+use self::ledger::*;

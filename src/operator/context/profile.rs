@@ -1,3 +1,10 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/context/parts/profile/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/context/parts/profile/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/context/parts/profile/p002/body.rs"));
+#[path = "profile/codec.rs"]
+mod codec;
+#[path = "profile/model.rs"]
+mod model;
+#[cfg(test)]
+#[path = "profile/tests.rs"]
+mod tests;
+
+use self::codec::*;
+pub use self::model::*;

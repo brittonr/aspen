@@ -20,11 +20,27 @@ fn required_tamper_mutations() -> &'static [&'static str] {
     molten_evidence_proof_core::hardening::REQUIRED_TAMPER_MUTATIONS
 }
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/testing/parts/hardening/tests/m000/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/testing/parts/hardening/tests/m000/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/testing/parts/hardening/tests/m000/p002/body.rs"));
+use super::*;
 
+#[path = "hardening/bounds.rs"]
+mod bounds;
+#[path = "hardening/checks.rs"]
+mod checks;
+#[path = "hardening/controls.rs"]
+mod controls;
 #[path = "hardening/gates.rs"]
 mod gates;
 #[path = "hardening/receipts.rs"]
 mod receipts;
+
+use self::bounds::*;
+
+#[test]
+fn evidence_matrix_manifest_accepts_positive_and_negative_entries() {
+    bounds::check_evidence_matrix_accepts_positive_and_negative();
+}
+
+#[test]
+fn evidence_matrix_manifest_denies_missing_negative_and_stale_id() {
+    bounds::check_evidence_matrix_denies_missing_negative_and_stale();
+}

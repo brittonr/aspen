@@ -52,7 +52,5 @@ pub fn validate(trace: &Run<'_>) -> Validation {
 }
 
 #[cfg(test)]
-mod tests {
-    include!("prooftrace/parts/tests/p000/body.rs");
-    include!("prooftrace/parts/tests/p001/body.rs");
-}
+#[path = "prooftrace/tests.rs"]
+mod tests;

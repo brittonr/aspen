@@ -1,5 +1,6 @@
+use super::*;
 
-fn release_bundle_mismatch_diagnostics(
+pub(super) fn release_bundle_mismatch_diagnostics(
     bundle: &ReleaseEvidenceBundle,
     observed: &ObservedReleaseBundleOutput,
 ) -> Result<Vec<String>> {
@@ -35,7 +36,7 @@ fn release_bundle_mismatch_diagnostics(
     Ok(diagnostics)
 }
 
-fn release_bundle_signature_diagnostics(
+pub(super) fn release_bundle_signature_diagnostics(
     bundle: &ReleaseEvidenceBundle,
     input: &ReleaseEvidenceBundleVerifyInput<'_>,
 ) -> Result<Vec<String>> {
@@ -52,11 +53,11 @@ fn release_bundle_signature_diagnostics(
         match verify_release_bundle_signed_member(signed_value, input, None) {
             Ok(subject_ref) => {
                 if signable_members.iter().any(|(_, member_ref)| member_ref == &subject_ref) {
-                    if signed_subject_refs
-                        .iter()
-                        .any(|entry| entry.1.as_str() == subject_ref.as_str())
-                    {
-                        push_signature_diagnostic(&mut diagnostics, format!("duplicate signed member receipt for subject {subject_ref}"))?;
+                    if signed_subject_refs.iter().any(|entry| entry.1.as_str() == subject_ref.as_str()) {
+                        push_signature_diagnostic(
+                            &mut diagnostics,
+                            format!("duplicate signed member receipt for subject {subject_ref}"),
+                        )?;
                     }
                     signed_subject_refs.push_limited_value(
                         (signed_index, subject_ref),
@@ -64,31 +65,44 @@ fn release_bundle_signature_diagnostics(
                         "release evidence bundle signed member refs",
                     )?;
                 } else {
-                    push_signature_diagnostic(&mut diagnostics, format!("signed member subject {subject_ref} is not a signable bundle member"))?;
+                    push_signature_diagnostic(
+                        &mut diagnostics,
+                        format!("signed member subject {subject_ref} is not a signable bundle member"),
+                    )?;
                 }
             }
-            Err(error) => push_signature_diagnostic(&mut diagnostics, format!("signed member verification failed: {error}"))?,
+            Err(error) => {
+                push_signature_diagnostic(&mut diagnostics, format!("signed member verification failed: {error}"))?
+            }
         }
     }
     if input.is_signed_members_required {
         for (name, member_ref) in &signable_members {
-            if let Some((signed_index, _)) = signed_subject_refs.iter().find(|(_, subject_ref)| subject_ref == member_ref) {
+            if let Some((signed_index, _)) =
+                signed_subject_refs.iter().find(|(_, subject_ref)| subject_ref == member_ref)
+            {
                 if let Err(error) = verify_release_bundle_signed_member(
                     &input.signed_member_values[*signed_index],
                     input,
                     Some(member_ref),
                 ) {
-                    push_signature_diagnostic(&mut diagnostics, format!("signed member receipt for {name} failed subject binding: {error}"))?;
+                    push_signature_diagnostic(
+                        &mut diagnostics,
+                        format!("signed member receipt for {name} failed subject binding: {error}"),
+                    )?;
                 }
             } else {
-                push_signature_diagnostic(&mut diagnostics, format!("missing signed member receipt for {name}: {member_ref}"))?;
+                push_signature_diagnostic(
+                    &mut diagnostics,
+                    format!("missing signed member receipt for {name}: {member_ref}"),
+                )?;
             }
         }
     }
     Ok(diagnostics)
 }
 
-fn push_signature_diagnostic(diagnostics: &mut impl PushLimited<String>, diagnostic: String) -> Result<()> {
+pub(super) fn push_signature_diagnostic(diagnostics: &mut impl PushLimited<String>, diagnostic: String) -> Result<()> {
     diagnostics.push_limited_value(
         diagnostic,
         MAX_OPERATOR_DIAGNOSTICS,
@@ -96,7 +110,7 @@ fn push_signature_diagnostic(diagnostics: &mut impl PushLimited<String>, diagnos
     )
 }
 
-fn release_bundle_signable_members(bundle: &ReleaseEvidenceBundle) -> Result<Vec<(String, String)>> {
+pub(super) fn release_bundle_signable_members(bundle: &ReleaseEvidenceBundle) -> Result<Vec<(String, String)>> {
     let mut signable_members = Vec::new();
     for (name, member_ref) in &bundle.member_refs {
         if name.ends_with(".preserves") {
@@ -110,7 +124,7 @@ fn release_bundle_signable_members(bundle: &ReleaseEvidenceBundle) -> Result<Vec
     Ok(signable_members)
 }
 
-fn verify_release_bundle_signed_member(
+pub(super) fn verify_release_bundle_signed_member(
     signed_value: &IoValue,
     input: &ReleaseEvidenceBundleVerifyInput<'_>,
     expected_subject_ref: Option<&str>,
@@ -173,7 +187,7 @@ pub fn release_export_member_names() -> &'static [&'static str] {
     ]
 }
 
-fn observe_release_export_members(output_path: &Path) -> Result<Vec<(String, String)>> {
+pub(super) fn observe_release_export_members(output_path: &Path) -> Result<Vec<(String, String)>> {
     // r[impl molten.filesystem_materialization.root]
     let policy = release_materialization_policy()?;
     let source = crate::materialization::SourceDirectoryRoot::open_existing(output_path)?;
@@ -201,7 +215,7 @@ fn observe_release_export_members(output_path: &Path) -> Result<Vec<(String, Str
     Ok(members)
 }
 
-fn read_output_text(output_path: &Path, name: &str) -> Result<String> {
+pub(super) fn read_output_text(output_path: &Path, name: &str) -> Result<String> {
     let policy = release_materialization_policy()?;
     let source = crate::materialization::SourceDirectoryRoot::open_existing(output_path)?;
     let path = crate::materialization::Path::parse_within(name, policy.max_path_bytes)?;
@@ -210,14 +224,14 @@ fn read_output_text(output_path: &Path, name: &str) -> Result<String> {
         .map_err(|error| MoltenError::invalid_harness(format!("release output {name} is not UTF-8: {error}")))
 }
 
-fn release_materialization_policy() -> Result<crate::materialization::Policy> {
+pub(super) fn release_materialization_policy() -> Result<crate::materialization::Policy> {
     crate::materialization::Policy::bounded(
         "operator-release-directory-v1",
         crate::materialization::ReplacementPolicy::NoReplace,
     )
 }
 
-fn raw_text_ref(domain: &str, text: &str) -> String {
+pub(super) fn raw_text_ref(domain: &str, text: &str) -> String {
     let mut bytes = Vec::with_capacity(domain.len().saturating_add(text.len()).saturating_add(1));
     bytes.extend_from_slice(domain.as_bytes());
     bytes.push(0);
@@ -225,7 +239,7 @@ fn raw_text_ref(domain: &str, text: &str) -> String {
     crate::preserves_rail::content_ref_from_bytes(&bytes)
 }
 
-fn raw_bytes_ref(domain: &str, name: &str, payload: &[u8]) -> String {
+pub(super) fn raw_bytes_ref(domain: &str, name: &str, payload: &[u8]) -> String {
     let mut bytes =
         Vec::with_capacity(domain.len().saturating_add(name.len()).saturating_add(payload.len()).saturating_add(2));
     bytes.extend_from_slice(domain.as_bytes());
@@ -236,7 +250,7 @@ fn raw_bytes_ref(domain: &str, name: &str, payload: &[u8]) -> String {
     crate::preserves_rail::content_ref_from_bytes(&bytes)
 }
 
-fn mismatch_diagnostic(label: &str, expected: &str, actual: &str) -> Option<String> {
+pub(super) fn mismatch_diagnostic(label: &str, expected: &str, actual: &str) -> Option<String> {
     if expected == actual {
         None
     } else {

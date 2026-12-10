@@ -1,5 +1,16 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/gateway/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/gateway/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/gateway/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/gateway/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/gateway/p003/body.rs"));
+#[path = "gateway/bridge.rs"]
+mod bridge;
+#[path = "gateway/encode.rs"]
+mod encode;
+#[path = "gateway/guards.rs"]
+mod guards;
+#[path = "gateway/model.rs"]
+mod model;
+#[cfg(test)]
+#[path = "gateway/tests.rs"]
+mod tests;
+
+pub use self::bridge::*;
+pub use self::encode::*;
+use self::guards::*;
+pub use self::model::*;

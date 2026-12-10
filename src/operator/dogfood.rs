@@ -7,25 +7,83 @@
 #[path = "dogfood/digest.rs"]
 pub mod digest;
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p018/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p006/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p019/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p020/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p007/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p008/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p021/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p009/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p010/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p011/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p012/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p013/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p014/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p015/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p016/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/operator/parts/dogfood/p017/body.rs"));
+#[path = "dogfood/run/actions.rs"]
+mod actions;
+#[path = "dogfood/promo/attest.rs"]
+mod attest;
+#[path = "dogfood/packs/bundles.rs"]
+mod bundles;
+#[path = "dogfood/model/catalog.rs"]
+mod catalog;
+#[path = "dogfood/wire/checking.rs"]
+mod checking;
+#[path = "dogfood/run/dispatch.rs"]
+mod dispatch;
+#[path = "dogfood/wire/framing.rs"]
+mod framing;
+#[path = "dogfood/packs/guards.rs"]
+mod guards;
+#[path = "dogfood/model/intake.rs"]
+mod intake;
+#[path = "dogfood/promo/keys.rs"]
+mod keys;
+#[path = "dogfood/model/ledger.rs"]
+mod ledger;
+#[path = "dogfood/model/model.rs"]
+mod model;
+#[path = "dogfood/wire/packing.rs"]
+mod packing;
+#[path = "dogfood/wire/parsing.rs"]
+mod parsing;
+#[path = "dogfood/promo/policies.rs"]
+mod policies;
+#[path = "dogfood/promo/promote.rs"]
+mod promote;
+#[path = "dogfood/wire/records.rs"]
+mod records;
+#[path = "dogfood/packs/seals.rs"]
+mod seals;
+#[path = "dogfood/promo/signing.rs"]
+mod signing;
+#[path = "dogfood/model/specs.rs"]
+mod specs;
+#[path = "parts/dogfood/p021/body.rs"]
+mod staging;
+#[path = "dogfood/run/steps.rs"]
+mod steps;
+#[path = "parts/dogfood/p008/body.rs"]
+mod storage;
+#[path = "dogfood/run/verdicts.rs"]
+mod verdicts;
+#[path = "dogfood/run/views.rs"]
+mod views;
+
+use self::actions::*;
+pub use self::attest::*;
+use self::bundles::*;
+pub use self::catalog::*;
+use self::checking::*;
+pub use self::dispatch::*;
+use self::framing::*;
+use self::guards::*;
+pub use self::intake::*;
+pub use self::keys::*;
+pub use self::ledger::*;
+pub use self::model::*;
+use self::packing::*;
+use self::parsing::*;
+pub use self::policies::*;
+pub use self::promote::*;
+use self::records::*;
+use self::seals::*;
+pub use self::signing::*;
+pub use self::specs::*;
+use self::staging::*;
+pub use self::steps::*;
+pub use self::storage::*;
+pub use self::verdicts::*;
+pub use self::views::*;
+
+#[cfg(test)]
+#[path = "dogfood/tests/mod.rs"]
+mod tests;

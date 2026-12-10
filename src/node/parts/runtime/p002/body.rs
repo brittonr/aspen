@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn node_startup_receipt_value(input: &StartupReceiptValueInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;

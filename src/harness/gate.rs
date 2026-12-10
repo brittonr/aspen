@@ -1,11 +1,34 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p008/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p009/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p010/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p006/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/parts/gate/p007/body.rs"));
+#[path = "gate/chain/anchor.rs"]
+mod anchor;
+#[path = "gate/core/archive.rs"]
+mod archive;
+#[path = "gate/chain/assembly.rs"]
+mod assembly;
+#[path = "gate/chain/audit.rs"]
+mod audit;
+#[path = "gate/chain/codec.rs"]
+mod codec;
+#[path = "gate/core/decode.rs"]
+mod decode;
+#[path = "gate/core/entry.rs"]
+mod entry;
+#[path = "gate/core/inspect.rs"]
+mod inspect;
+#[path = "gate/chain/proofs.rs"]
+mod proofs;
+#[path = "gate/core/surface.rs"]
+mod surface;
+#[path = "gate/core/types.rs"]
+mod types;
+
+use self::anchor::*;
+use self::archive::*;
+use self::assembly::*;
+use self::audit::*;
+use self::codec::*;
+use self::decode::*;
+pub use self::entry::*;
+use self::inspect::*;
+use self::proofs::*;
+pub use self::surface::*;
+pub use self::types::*;

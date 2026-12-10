@@ -266,7 +266,16 @@ fn prepare_run(actor_id: &str, source: &str, callable: &str, actor_input: &Prese
     })
 }
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/steel/parts/executor/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/steel/parts/executor/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/steel/parts/executor/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/steel/parts/executor/p003/body.rs"));
+#[path = "builtins.rs"]
+mod builtins;
+#[path = "limits.rs"]
+mod limits;
+#[path = "lower.rs"]
+mod lower;
+#[path = "syntax.rs"]
+mod syntax;
+
+use self::builtins::*;
+use self::limits::*;
+use self::lower::*;
+use self::syntax::*;

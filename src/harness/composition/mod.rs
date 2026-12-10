@@ -7,10 +7,16 @@ pub use molten_composition_core::quantum::SaturationSlice;
 pub use molten_composition_core::vocabulary::FailureScenario;
 pub use molten_composition_core::vocabulary::ScenarioFacts;
 pub use molten_composition_core::vocabulary::ScenarioVariant;
+use molten_core::system_extension::*;
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/composition/parts/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/composition/parts/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/composition/parts/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/harness/composition/parts/p004/body.rs"));
+mod catalog;
+mod fixtures;
+mod pacing;
+mod scenarios;
 #[path = "upgrade.rs"]
 mod upgrade;
+
+pub use self::catalog::*;
+pub(crate) use self::fixtures::*;
+pub use self::pacing::*;
+pub use self::scenarios::*;

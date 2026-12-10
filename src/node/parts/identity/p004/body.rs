@@ -1,5 +1,6 @@
+use super::*;
 
-fn source_metadata_ref(source_class: &str, backend_ref: &str) -> Result<String> {
+pub(super) fn source_metadata_ref(source_class: &str, backend_ref: &str) -> Result<String> {
     crate::preserves_rail::canonical_hash(&record("node-identity-source-metadata", vec![
         record("class", vec![string(source_class)]),
         record("backend-ref", vec![string(backend_ref)]),
@@ -19,7 +20,9 @@ pub fn admitted_rotation_receipt_ref(
     crate::preserves_rail::canonical_hash(&record("node-identity-rotation-admission-v1", vec![
         record("previous-endpoint-id", vec![string(previous_endpoint_id)]),
         record("next-endpoint-id", vec![string(next_endpoint_id)]),
-        record("policy", vec![crate::preserves_rail::sequence(policy_refs.iter().map(string).collect())]),
+        record("policy", vec![crate::preserves_rail::sequence(
+            policy_refs.iter().map(string).collect(),
+        )]),
         record("checks", vec![crate::preserves_rail::sequence(vec![
             record("check", vec![string("operator-authority-required"), string("pass")]),
             record("check", vec![string("peer-refresh-obligation-recorded"), string("pass")]),
@@ -27,18 +30,16 @@ pub fn admitted_rotation_receipt_ref(
     ]))
 }
 
-fn validate_identity_namespace(root: &crate::node_state::Scope) -> Result<()> {
+pub(super) fn validate_identity_namespace(root: &crate::node_state::Scope) -> Result<()> {
     match root.kind() {
-        crate::node_state::NamespaceKind::Identity | crate::node_state::NamespaceKind::Secrets => {
-            Ok(())
-        }
+        crate::node_state::NamespaceKind::Identity | crate::node_state::NamespaceKind::Secrets => Ok(()),
         other => Err(MoltenError::invalid_harness(format!(
             "node identity requires identity or secrets namespace, got {other:?}"
         ))),
     }
 }
 
-fn validate_config(config: &Config) -> Result<()> {
+pub(super) fn validate_config(config: &Config) -> Result<()> {
     if config.node_id.trim().is_empty() {
         return Err(MoltenError::invalid_harness("node id must not be empty"));
     }
@@ -57,7 +58,7 @@ fn validate_config(config: &Config) -> Result<()> {
     validate_refs(&config.policy_refs, "node identity policy ref")
 }
 
-fn persist_new_secret(
+pub(super) fn persist_new_secret(
     root: &crate::node_state::Scope,
     path: &crate::node_state::RelativePath,
     secret_record: &[u8],
@@ -65,16 +66,14 @@ fn persist_new_secret(
     root.write_new_restricted(path, secret_record, OWNER_ONLY_SECRET_FILE_MODE)
 }
 
-fn read_observed_secret(observation: crate::node_state::FileObservation) -> Result<Vec<u8>> {
+pub(super) fn read_observed_secret(observation: crate::node_state::FileObservation) -> Result<Vec<u8>> {
     let crate::node_state::FileObservation::Regular(file) = observation else {
-        return Err(MoltenError::invalid_harness(
-            "persisted endpoint secret changed after source selection",
-        ));
+        return Err(MoltenError::invalid_harness("persisted endpoint secret changed after source selection"));
     };
     file.read_bounded(crate::node_state::MAX_NODE_SECRET_BYTES)
 }
 
-fn secret_file_permission_status(
+pub(super) fn secret_file_permission_status(
     observation: &crate::node_state::FileObservation,
 ) -> IrohSecretPermissionStatus {
     match observation {
@@ -100,35 +99,35 @@ fn secret_file_permission_status(
     }
 }
 
-fn optional_ref_value(value: Option<&str>) -> IoValue {
+pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
 }
 
-fn optional_string_value(value: Option<&str>) -> IoValue {
+pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
 }
 
-fn validate_refs(refs: &[String], field: &str) -> Result<()> {
+pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
     for reference in refs {
         require_ref(reference, field)?;
     }
     Ok(())
 }
 
-fn require_ref(reference: &str, field: &str) -> Result<()> {
+pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
     crate::preserves_rail::validate_content_ref(reference).map_err(|error| {
         MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
     })
 }
 
-fn validate_endpoint_id(endpoint_id: &str, field: &str) -> Result<()> {
+pub(super) fn validate_endpoint_id(endpoint_id: &str, field: &str) -> Result<()> {
     if endpoint_id.starts_with(IROH_ENDPOINT_PREFIX) && endpoint_id.len() > IROH_ENDPOINT_PREFIX.len() {
         return Ok(());
     }
     Err(MoltenError::invalid_harness(format!("expected Iroh endpoint id for {field}, got {endpoint_id}")))
 }
 
-fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(super) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
@@ -146,7 +145,7 @@ fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>
         .collect()
 }
 
-fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
+pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record("checks", Some(1))
@@ -166,7 +165,7 @@ fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
         .collect()
 }
 
-fn require_check(checks: &[(String, String)], name: &str) -> Result<()> {
+pub(super) fn require_check(checks: &[(String, String)], name: &str) -> Result<()> {
     if checks.iter().any(|(check, status)| check == name && status == "pass") {
         Ok(())
     } else {
@@ -174,7 +173,7 @@ fn require_check(checks: &[(String, String)], name: &str) -> Result<()> {
     }
 }
 
-fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))

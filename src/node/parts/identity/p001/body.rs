@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn parse_bootstrap_handshake(value: &IoValue) -> Result<BootstrapHandshake> {
     let fields = value
@@ -37,7 +38,7 @@ pub fn startup_evidence_value(identity_ref: &str, receipt_ref: &str) -> Result<I
     ]))
 }
 
-fn source_denial(
+pub(super) fn source_denial(
     config: &Config,
     backend_ref: &str,
     source_metadata_ref: &str,
@@ -67,7 +68,7 @@ fn source_denial(
     })
 }
 
-fn source_denial_operation(key_source_class: &str) -> &'static str {
+pub(super) fn source_denial_operation(key_source_class: &str) -> &'static str {
     match key_source_class {
         KEY_SOURCE_MANAGED_BACKEND => "managed-backend-required",
         KEY_SOURCE_PERSISTED_FILE => "unsafe-persisted-permissions",
@@ -75,15 +76,19 @@ fn source_denial_operation(key_source_class: &str) -> &'static str {
     }
 }
 
-fn source_denial_checks(key_source_class: &str) -> Vec<&'static str> {
+pub(super) fn source_denial_checks(key_source_class: &str) -> Vec<&'static str> {
     match key_source_class {
         KEY_SOURCE_MANAGED_BACKEND => vec!["resolution-order", "managed-backend-required", "no-secret-material"],
-        KEY_SOURCE_PERSISTED_FILE => vec!["restricted-secret-file", "unsafe-permission-denied", "no-secret-material"],
+        KEY_SOURCE_PERSISTED_FILE => vec![
+            "restricted-secret-file",
+            "unsafe-permission-denied",
+            "no-secret-material",
+        ],
         _ => vec!["resolution-order", "deny-if-unavailable", "no-secret-material"],
     }
 }
 
-fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution> {
+pub(super) fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution> {
     if input.secret_record.is_empty() {
         return Err(MoltenError::invalid_harness("node endpoint key record must not be empty"));
     }
@@ -142,7 +147,7 @@ fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution> {
     })
 }
 
-fn endpoint_observation_denial(
+pub(super) fn endpoint_observation_denial(
     input: &ResolutionInput<'_>,
     observation: &IrohEndpointObservationDecision,
 ) -> Result<Resolution> {
@@ -170,7 +175,7 @@ fn endpoint_observation_denial(
     })
 }
 
-fn endpoint_denial_checks(observation: &IrohEndpointObservationDecision) -> Vec<&'static str> {
+pub(super) fn endpoint_denial_checks(observation: &IrohEndpointObservationDecision) -> Vec<&'static str> {
     if observation.rotation_receipt_ref.is_some() {
         vec!["drift-detection", "stale-rotation-denied", "no-secret-material"]
     } else {
@@ -178,7 +183,10 @@ fn endpoint_denial_checks(observation: &IrohEndpointObservationDecision) -> Vec<
     }
 }
 
-fn resolution_operation<'a>(input: &'a ResolutionInput<'a>, observation_kind: IrohEndpointObservationDecisionKind) -> &'a str {
+pub(super) fn resolution_operation<'a>(
+    input: &'a ResolutionInput<'a>,
+    observation_kind: IrohEndpointObservationDecisionKind,
+) -> &'a str {
     if observation_kind == IrohEndpointObservationDecisionKind::Rotate {
         "rotation"
     } else if input.is_first_boot {
@@ -188,7 +196,7 @@ fn resolution_operation<'a>(input: &'a ResolutionInput<'a>, observation_kind: Ir
     }
 }
 
-fn pass_receipt(
+pub(super) fn pass_receipt(
     input: &ResolutionInput<'_>,
     observation: &IrohEndpointObservationDecision,
     operation: &str,
@@ -213,7 +221,7 @@ fn pass_receipt(
     })
 }
 
-fn pass_checks(observation_kind: IrohEndpointObservationDecisionKind) -> Vec<&'static str> {
+pub(super) fn pass_checks(observation_kind: IrohEndpointObservationDecisionKind) -> Vec<&'static str> {
     let mut checks = vec![
         "resolution-order",
         "stable-endpoint-id",
@@ -228,7 +236,7 @@ fn pass_checks(observation_kind: IrohEndpointObservationDecisionKind) -> Vec<&'s
     checks
 }
 
-fn receipt_value(input: &ReceiptValueInput<'_>) -> IoValue {
+pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> IoValue {
     record("node-identity-receipt-v1", vec![
         string(crate::preserves_rail::NODE_IDENTITY_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
@@ -261,7 +269,7 @@ pub struct EndpointMaterial {
     pub secret_ref: String,
 }
 
-fn derive_endpoint_material(secret_record: &[u8], backend_ref: &str) -> Result<EndpointMaterial> {
+pub(super) fn derive_endpoint_material(secret_record: &[u8], backend_ref: &str) -> Result<EndpointMaterial> {
     let material = crate::fabric_crypto_identity::transport_endpoint_material(secret_record, backend_ref)?;
     Ok(EndpointMaterial {
         public_key: format!("ed25519:{}", material.public_key),
@@ -270,7 +278,7 @@ fn derive_endpoint_material(secret_record: &[u8], backend_ref: &str) -> Result<E
     })
 }
 
-fn selected_backend_ref(config: &Config, source_class: &str) -> Result<String> {
+pub(super) fn selected_backend_ref(config: &Config, source_class: &str) -> Result<String> {
     if source_class == KEY_SOURCE_MANAGED_BACKEND
         && let Some(backend_ref) = config.secret_backend_ref.as_deref()
     {
@@ -280,7 +288,7 @@ fn selected_backend_ref(config: &Config, source_class: &str) -> Result<String> {
     backend_ref(source_class)
 }
 
-fn backend_ref(source_class: &str) -> Result<String> {
+pub(super) fn backend_ref(source_class: &str) -> Result<String> {
     crate::preserves_rail::canonical_hash(&record("node-identity-backend", vec![
         record("class", vec![string(source_class)]),
         record("namespace", vec![string(IDENTITY_NAMESPACE_LABEL)]),

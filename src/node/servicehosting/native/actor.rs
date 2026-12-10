@@ -5,7 +5,10 @@
 //! incarnation. Every operation is bound to exact current Host authority; previews
 //! only describe the request for an independent signer and grant no authority.
 
+mod actions;
+mod dispatch;
 mod dormant;
+mod records;
 
 use crate::node_service_hosting::AuthorityPort;
 use crate::node_service_hosting::RuntimePort;
@@ -23,7 +26,7 @@ pub enum Input<'a> {
 }
 
 impl<'a> Input<'a> {
-    fn parts(self) -> (&'static str, &'a str) {
+    pub(super) fn parts(self) -> (&'static str, &'a str) {
         match self {
             Self::Observe(member) => ("actor-observe", member),
             Self::Checkpoint(member) => ("actor-checkpoint", member),
@@ -35,10 +38,3 @@ impl<'a> Input<'a> {
         }
     }
 }
-
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/node/servicehosting/native/actor/parts/operations/body.rs"
-));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/node/servicehosting/native/actor/parts/values/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/node/servicehosting/native/actor/parts/delivery/body.rs"));

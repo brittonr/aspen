@@ -1,5 +1,16 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/node/parts/identity/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/node/parts/identity/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/node/parts/identity/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/node/parts/identity/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/node/parts/identity/p002/body.rs"));
+#[path = "identity/checks.rs"]
+mod checks;
+#[path = "identity/lifecycle.rs"]
+mod lifecycle;
+#[path = "parts/identity/p001/body.rs"]
+mod outcomes;
+#[path = "parts/identity/p004/body.rs"]
+mod storage;
+#[path = "identity/types.rs"]
+mod types;
+
+use self::checks::*;
+pub use self::lifecycle::*;
+pub use self::outcomes::*;
+pub use self::storage::*;
+pub use self::types::*;

@@ -33,12 +33,19 @@ fn string(value: impl AsRef<str>) -> IoValue {
     crate::preserves_rail::string(value)
 }
 
-include!("../traceability/parts/tests/p000/body.rs");
-include!("../traceability/parts/tests/p001/body.rs");
-include!("../traceability/parts/tests/p002/body.rs");
-include!("../traceability/parts/tests/p003/body.rs");
+use super::*;
 
+#[path = "traceability/audit.rs"]
+mod audit;
+#[path = "traceability/laws.rs"]
+mod laws;
+#[path = "../traceability/parts/tests/p001/body.rs"]
+mod ledger;
 #[path = "traceability/manifests.rs"]
 mod manifests;
 #[path = "traceability/proofs.rs"]
 mod proofs;
+#[path = "traceability/support.rs"]
+mod support;
+
+use self::support::*;

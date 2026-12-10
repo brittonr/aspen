@@ -1,19 +1,15 @@
+use super::*;
 
-fn file_ref_mismatch_diagnostics(expected: &[(String, String)], observed: &[(String, String)]) -> Result<Vec<String>> {
+pub(super) fn file_ref_mismatch_diagnostics(
+    expected: &[(String, String)],
+    observed: &[(String, String)],
+) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     for diagnostic in duplicate_file_ref_diagnostics(expected, "evidence")? {
-        diagnostics.push_limited_value(
-            diagnostic,
-            MAX_OPERATOR_DIAGNOSTICS,
-            "Nix dogfood verify diagnostics",
-        )?;
+        diagnostics.push_limited_value(diagnostic, MAX_OPERATOR_DIAGNOSTICS, "Nix dogfood verify diagnostics")?;
     }
     for diagnostic in duplicate_file_ref_diagnostics(observed, "observed output")? {
-        diagnostics.push_limited_value(
-            diagnostic,
-            MAX_OPERATOR_DIAGNOSTICS,
-            "Nix dogfood verify diagnostics",
-        )?;
+        diagnostics.push_limited_value(diagnostic, MAX_OPERATOR_DIAGNOSTICS, "Nix dogfood verify diagnostics")?;
     }
     if expected.len() != observed.len() {
         diagnostics.push_limited_value(
@@ -52,7 +48,7 @@ fn file_ref_mismatch_diagnostics(expected: &[(String, String)], observed: &[(Str
     Ok(diagnostics)
 }
 
-fn duplicate_file_ref_diagnostics(refs: &[(String, String)], label: &str) -> Result<Vec<String>> {
+pub(super) fn duplicate_file_ref_diagnostics(refs: &[(String, String)], label: &str) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     let mut seen_names = Vec::new();
     for (name, _) in refs {
