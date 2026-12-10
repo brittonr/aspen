@@ -180,6 +180,16 @@ pub struct LoadedStoreState {
     pub genesis_seed: Option<GenesisSeedPayload>,
 }
 
+/// Recovered Raft metadata without eagerly materializing large snapshot/genesis blobs in RAM.
+#[derive(Clone, Debug)]
+pub struct LoadedStoreMetadata {
+    pub hard_state: Option<PersistedHardState>,
+    pub log: Vec<ReplicatedEntry>,
+    pub payloads: BTreeMap<String, Vec<u8>>,
+    pub snapshot: Option<ReplicaSnapshot>,
+    pub has_genesis_seed: bool,
+}
+
 /// Durable Redb store for one Raft voter.
 pub struct RedbRaftStore {
     db: Mutex<Database>,
@@ -370,6 +380,156 @@ impl RedbRaftStore {
         })
     }
 
+    /// Load hard state, log entries, command payloads, and snapshot/seed metadata
+    /// without eagerly copying large snapshot/genesis blobs into memory.
+    pub fn load_metadata(&self) -> Result<LoadedStoreMetadata, RuntimeError> {
+        let db = self.lock_db()?;
+        let read = db.begin_read().map_err(|error| RuntimeError::Storage(format!("begin read txn: {error}")))?;
+        let meta = read
+            .open_table(META_TABLE)
+            .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+        let hard_state = match meta
+            .get(KEY_HARD_STATE)
+            .map_err(|error| RuntimeError::Storage(format!("read hard_state: {error}")))?
+        {
+            Some(guard) => Some(
+                serde_json::from_slice::<PersistedHardState>(guard.value())
+                    .map_err(|error| RuntimeError::Storage(format!("decode hard_state: {error}")))?,
+            ),
+            None => None,
+        };
+        let snapshot = match (
+            meta.get(KEY_SNAPSHOT_META)
+                .map_err(|error| RuntimeError::Storage(format!("read snapshot_meta: {error}")))?,
+            meta.get(KEY_SNAPSHOT_BYTES)
+                .map_err(|error| RuntimeError::Storage(format!("read snapshot_bytes: {error}")))?
+                .is_some(),
+        ) {
+            (Some(meta_guard), true) => {
+                let stored: StoredSnapshot = serde_json::from_slice(meta_guard.value())
+                    .map_err(|error| RuntimeError::Storage(format!("decode snapshot_meta: {error}")))?;
+                Some(ReplicaSnapshot::from(stored))
+            }
+            (None, false) => None,
+            _ => {
+                return Err(RuntimeError::Storage("inconsistent snapshot metadata/bytes in Redb".to_owned()));
+            }
+        };
+        let has_genesis_seed = match (
+            meta.get(KEY_GENESIS_SEED_META)
+                .map_err(|error| RuntimeError::Storage(format!("read genesis_seed_meta: {error}")))?
+                .is_some(),
+            meta.get(KEY_GENESIS_SEED_BYTES)
+                .map_err(|error| RuntimeError::Storage(format!("read genesis_seed_bytes: {error}")))?
+                .is_some(),
+        ) {
+            (true, true) => true,
+            (false, false) => false,
+            _ => {
+                return Err(RuntimeError::Storage("inconsistent genesis seed metadata/bytes in Redb".to_owned()));
+            }
+        };
+
+        let log_table = read
+            .open_table(LOG_TABLE)
+            .map_err(|error| RuntimeError::Storage(format!("open log table: {error}")))?;
+        let mut log = Vec::new();
+        for row in log_table.iter().map_err(|error| RuntimeError::Storage(format!("iter log table: {error}")))? {
+            let (_index, value) = row.map_err(|error| RuntimeError::Storage(format!("read log row: {error}")))?;
+            let stored: StoredEntry = serde_json::from_slice(value.value())
+                .map_err(|error| RuntimeError::Storage(format!("decode log entry: {error}")))?;
+            log.push(ReplicatedEntry::from(stored));
+        }
+
+        let payload_table = read
+            .open_table(PAYLOAD_TABLE)
+            .map_err(|error| RuntimeError::Storage(format!("open payload table: {error}")))?;
+        let mut payloads = BTreeMap::new();
+        for row in payload_table
+            .iter()
+            .map_err(|error| RuntimeError::Storage(format!("iter payload table: {error}")))?
+        {
+            let (key, value) = row.map_err(|error| RuntimeError::Storage(format!("read payload row: {error}")))?;
+            let command_ref = key.value().to_owned();
+            let bytes = value.value().to_vec();
+            if content_ref_bytes(&bytes) != command_ref {
+                return Err(RuntimeError::Storage(format!("corrupted command payload for {command_ref}")));
+            }
+            payloads.insert(command_ref, bytes);
+        }
+
+        Ok(LoadedStoreMetadata {
+            hard_state,
+            log,
+            payloads,
+            snapshot,
+            has_genesis_seed,
+        })
+    }
+
+    /// Load and BLAKE3-verify the persisted snapshot bytes on demand.
+    pub fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, RuntimeError> {
+        let db = self.lock_db()?;
+        let read = db.begin_read().map_err(|error| RuntimeError::Storage(format!("begin read txn: {error}")))?;
+        let meta = read
+            .open_table(META_TABLE)
+            .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+        match (
+            meta.get(KEY_SNAPSHOT_META)
+                .map_err(|error| RuntimeError::Storage(format!("read snapshot_meta: {error}")))?,
+            meta.get(KEY_SNAPSHOT_BYTES)
+                .map_err(|error| RuntimeError::Storage(format!("read snapshot_bytes: {error}")))?,
+        ) {
+            (Some(meta_guard), Some(bytes_guard)) => {
+                let stored: StoredSnapshot = serde_json::from_slice(meta_guard.value())
+                    .map_err(|error| RuntimeError::Storage(format!("decode snapshot_meta: {error}")))?;
+                let bytes = bytes_guard.value().to_vec();
+                if content_ref_bytes(&bytes) != stored.application_state_ref {
+                    return Err(RuntimeError::Storage(
+                        "persisted snapshot bytes do not match application_state_ref".to_owned(),
+                    ));
+                }
+                Ok(Some(bytes))
+            }
+            (None, None) => Ok(None),
+            _ => Err(RuntimeError::Storage("inconsistent snapshot metadata/bytes in Redb".to_owned())),
+        }
+    }
+
+    /// Load and BLAKE3-verify the persisted genesis seed snapshot on demand.
+    pub fn load_genesis_seed(&self) -> Result<Option<GenesisSeedPayload>, RuntimeError> {
+        let db = self.lock_db()?;
+        let read = db.begin_read().map_err(|error| RuntimeError::Storage(format!("begin read txn: {error}")))?;
+        let meta = read
+            .open_table(META_TABLE)
+            .map_err(|error| RuntimeError::Storage(format!("open meta table: {error}")))?;
+        match (
+            meta.get(KEY_GENESIS_SEED_META)
+                .map_err(|error| RuntimeError::Storage(format!("read genesis_seed_meta: {error}")))?,
+            meta.get(KEY_GENESIS_SEED_BYTES)
+                .map_err(|error| RuntimeError::Storage(format!("read genesis_seed_bytes: {error}")))?,
+        ) {
+            (Some(meta_guard), Some(bytes_guard)) => {
+                let stored: StoredGenesisSeedMeta = serde_json::from_slice(meta_guard.value())
+                    .map_err(|error| RuntimeError::Storage(format!("decode genesis_seed_meta: {error}")))?;
+                let bytes = bytes_guard.value().to_vec();
+                if content_ref_bytes(&bytes) != stored.application_state_ref {
+                    return Err(RuntimeError::Storage(
+                        "persisted genesis seed bytes do not match application_state_ref".to_owned(),
+                    ));
+                }
+                Ok(Some(GenesisSeedPayload {
+                    snapshot_index: stored.snapshot_index,
+                    snapshot_term: stored.snapshot_term,
+                    application_state_ref: stored.application_state_ref,
+                    bytes,
+                }))
+            }
+            (None, None) => Ok(None),
+            _ => Err(RuntimeError::Storage("inconsistent genesis seed metadata/bytes in Redb".to_owned())),
+        }
+    }
+
     /// Atomically persist hard state.
     pub fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), RuntimeError> {
         let encoded = serde_json::to_vec(hard_state)
@@ -394,13 +554,31 @@ impl RedbRaftStore {
         seed: &GenesisSeedPayload,
         hard_state: &PersistedHardState,
     ) -> Result<(), RuntimeError> {
-        if content_ref_bytes(&seed.bytes) != seed.application_state_ref {
+        self.save_genesis_seed_parts(
+            seed.snapshot_index,
+            seed.snapshot_term,
+            &seed.application_state_ref,
+            &seed.bytes,
+            hard_state,
+        )
+    }
+
+    /// Atomically persist a verified genesis seed snapshot from borrowed bytes without cloning.
+    pub fn save_genesis_seed_parts(
+        &self,
+        snapshot_index: u64,
+        snapshot_term: u64,
+        application_state_ref: &str,
+        bytes: &[u8],
+        hard_state: &PersistedHardState,
+    ) -> Result<(), RuntimeError> {
+        if content_ref_bytes(bytes) != application_state_ref {
             return Err(RuntimeError::Storage("genesis seed bytes do not match application_state_ref".to_owned()));
         }
         let meta_encoded = serde_json::to_vec(&StoredGenesisSeedMeta {
-            snapshot_index: seed.snapshot_index,
-            snapshot_term: seed.snapshot_term,
-            application_state_ref: seed.application_state_ref.clone(),
+            snapshot_index,
+            snapshot_term,
+            application_state_ref: application_state_ref.to_owned(),
         })
         .map_err(|error| RuntimeError::Storage(format!("encode genesis_seed_meta: {error}")))?;
         let hard_encoded = serde_json::to_vec(hard_state)
@@ -417,7 +595,7 @@ impl RedbRaftStore {
                 .insert(KEY_GENESIS_SEED_META, meta_encoded.as_slice())
                 .map_err(|error| RuntimeError::Storage(format!("write genesis_seed_meta: {error}")))?;
             let _ = meta
-                .insert(KEY_GENESIS_SEED_BYTES, seed.bytes.as_slice())
+                .insert(KEY_GENESIS_SEED_BYTES, bytes)
                 .map_err(|error| RuntimeError::Storage(format!("write genesis_seed_bytes: {error}")))?;
             let _ = meta
                 .insert(KEY_HARD_STATE, hard_encoded.as_slice())
@@ -653,6 +831,54 @@ mod tests {
             db_size < max_expected_bytes,
             "expected compacted raft.redb to stay below {max_expected_bytes} bytes, got {db_size} bytes"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn load_metadata_defers_blob_reads_and_on_demand_loaders_verify_blake3() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let store = RedbRaftStore::open(dir.path())?;
+
+        let snap_bytes = vec![0x5A; 256 * 1024];
+        let seed_bytes = vec![0xA5; 128 * 1024];
+        let seed_ref = content_ref_bytes(&seed_bytes);
+        let snapshot = sample_snapshot(7, &snap_bytes);
+        let hard_state = PersistedHardState {
+            current_term: 2,
+            commit_index: 7,
+            last_applied: 7,
+            seeded: true,
+            ..PersistedHardState::default()
+        };
+
+        store.save_genesis_seed_parts(7, 2, &seed_ref, &seed_bytes, &hard_state)?;
+        store.persist_snapshot(&snapshot, &snap_bytes, false, &hard_state)?;
+
+        let meta = store.load_metadata()?;
+        assert!(meta.has_genesis_seed);
+        assert_eq!(meta.snapshot.as_ref().map(|s| s.last_included_index), Some(7));
+        assert_eq!(store.load_snapshot_bytes()?, Some(snap_bytes));
+        let loaded_seed = store.load_genesis_seed()?.ok_or("genesis seed missing")?;
+        assert_eq!(loaded_seed.snapshot_index, 7);
+        assert_eq!(loaded_seed.application_state_ref, seed_ref);
+        assert_eq!(loaded_seed.bytes, seed_bytes);
+
+        drop(store);
+        {
+            let db = Database::open(dir.path().join("raft.redb"))?;
+            let write = db.begin_write()?;
+            {
+                let mut meta_tbl = write.open_table(META_TABLE)?;
+                let _ = meta_tbl.insert(KEY_SNAPSHOT_BYTES, b"tampered".as_slice())?;
+            }
+            write.commit()?;
+        }
+
+        let reopened = RedbRaftStore::open(dir.path())?;
+        // Metadata load checks key consistency without reading/hashing the blob.
+        assert!(reopened.load_metadata()?.snapshot.is_some());
+        // On-demand blob load fails closed on BLAKE3 mismatch.
+        assert!(reopened.load_snapshot_bytes().is_err());
         Ok(())
     }
 }

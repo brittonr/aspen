@@ -369,15 +369,14 @@ impl RaftNode {
             Some(dir) => RedbRaftStore::open(dir)?,
             None => RedbRaftStore::in_memory()?,
         };
-        let loaded = store.load()?;
+        let loaded = store.load_metadata()?;
         let identity = MoltenRaftIdentity;
 
         let mut replica = initial_state(config.node_id.clone(), membership, profile, &identity)
             .map_err(|err| RuntimeError::Config(format!("init replica state: {err:?}")))?;
 
         let payloads = loaded.payloads;
-        let mut snapshot_bytes: Option<Vec<u8>> = None;
-        let genesis_seed: Option<GenesisSeedPayload> = loaded.genesis_seed;
+        let has_genesis_seed = loaded.has_genesis_seed;
         let mut highest_fencing_token: u64 = 0;
         let mut applied_commits: u64 = 0;
         let mut term_fence: Option<TermFence> = None;
@@ -398,18 +397,17 @@ impl RaftNode {
             highest_fencing_token = hard.highest_fencing_token;
             applied_commits = hard.applied_commits;
             replica.log = loaded.log;
-            if let Some((snap, bytes)) = loaded.snapshot {
+            if let Some(snap) = loaded.snapshot {
                 replica.snapshot = Some(snap);
-                snapshot_bytes = Some(bytes);
             }
             seeded = match config.bootstrap_mode {
                 BootstrapMode::Immediate => true,
                 BootstrapMode::GenesisSeed { is_seed } => {
-                    hard.seeded || is_seed || replica.snapshot.is_some() || genesis_seed.is_some()
+                    hard.seeded || is_seed || replica.snapshot.is_some() || has_genesis_seed
                 }
             };
             bootstrap_seed = hard.is_bootstrap_seed || is_bootstrap_seed;
-            needs_genesis_snapshot = bootstrap_seed && replica.snapshot.is_none() && genesis_seed.is_none();
+            needs_genesis_snapshot = bootstrap_seed && replica.snapshot.is_none() && !has_genesis_seed;
             if let (Some(start_index), Some(entry_ref), Some(token)) =
                 (hard.term_start_index, hard.term_start_entry_ref, hard.term_fencing_token)
             {
@@ -464,11 +462,15 @@ impl RaftNode {
                 .map_err(|err| RuntimeError::Storage(format!("begin empty rebuild: {err:?}")))?;
         }
 
-        // Restore recovered snapshot and replay any committed log suffix above it into the state machine.
+        // Restore recovered snapshot on demand (dropping bytes immediately) and replay
+        // any committed log suffix above it into the state machine.
         let mut restored_through = 0_u64;
-        if let (Some(snap), Some(bytes)) = (&replica.snapshot, &snapshot_bytes) {
+        if let Some(snap) = &replica.snapshot {
+            let bytes = store.load_snapshot_bytes()?.ok_or_else(|| {
+                RuntimeError::Storage("missing persisted snapshot bytes for recovered snapshot".to_owned())
+            })?;
             state_machine
-                .install_snapshot(snap.last_included_index, snap.last_included_term, bytes)
+                .install_snapshot(snap.last_included_index, snap.last_included_term, &bytes)
                 .map_err(RuntimeError::Apply)?;
             restored_through = snap.last_included_index;
         }
@@ -562,8 +564,8 @@ impl RaftNode {
             counters,
             state_machine,
             payloads,
-            snapshot_bytes,
-            genesis_seed,
+            pending_snapshot_bytes: None,
+            has_genesis_seed,
             seeded,
             is_bootstrap_seed: bootstrap_seed,
             needs_genesis_snapshot,
@@ -718,8 +720,10 @@ struct RuntimeDriver {
     counters: Arc<TransportCounters>,
     state_machine: Arc<dyn RaftStateMachine>,
     payloads: BTreeMap<String, Vec<u8>>,
-    snapshot_bytes: Option<Vec<u8>>,
-    genesis_seed: Option<GenesisSeedPayload>,
+    /// Transient snapshot bytes held only during an in-flight snapshot create/install step
+    /// and cleared immediately afterward so cold snapshot blobs never remain pinned in RAM.
+    pending_snapshot_bytes: Option<Vec<u8>>,
+    has_genesis_seed: bool,
     seeded: bool,
     is_bootstrap_seed: bool,
     needs_genesis_snapshot: bool,
@@ -892,10 +896,7 @@ impl RuntimeDriver {
                         Ok(()) => {
                             self.seeded = true;
                             self.snapshots_installed = self.snapshots_installed.saturating_add(1);
-                            self.genesis_seed = Some(seed.clone());
-                            if self.snapshot_bytes.is_none() {
-                                self.snapshot_bytes = Some(seed.bytes.clone());
-                            }
+                            self.has_genesis_seed = true;
                             let hard = self.hard_state_snapshot(
                                 self.replica.current_term,
                                 self.replica.voted_for.clone(),
@@ -933,7 +934,7 @@ impl RuntimeDriver {
             self.payloads.insert(command_ref, bytes);
         }
         if let Some(bytes) = frame.snapshot_bytes {
-            self.snapshot_bytes = Some(bytes);
+            self.pending_snapshot_bytes = Some(bytes);
         }
         let is_timeout_now = matches!(frame.envelope.message, Message::TimeoutNow { .. });
         let before_role = self.replica.role;
@@ -941,6 +942,7 @@ impl RuntimeDriver {
         self.step(ReplicaEvent::Message {
             envelope: frame.envelope,
         });
+        self.pending_snapshot_bytes = None;
         if is_timeout_now
             && before_role == ReplicaRole::Follower
             && self.replica.role == ReplicaRole::Candidate
@@ -1091,7 +1093,18 @@ impl RuntimeDriver {
                 snapshot,
                 is_suffix_retained,
             } => {
-                if let Some(bytes) = self.snapshot_bytes.as_deref() {
+                let loaded_bytes = if self.pending_snapshot_bytes.is_none() {
+                    match self.store.load_snapshot_bytes() {
+                        Ok(bytes) => bytes,
+                        Err(err) => {
+                            self.last_error = Some(err.to_string());
+                            None
+                        }
+                    }
+                } else {
+                    None
+                };
+                if let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_bytes.as_deref()) {
                     let hard = self.hard_state_snapshot(
                         self.replica.current_term,
                         self.replica.voted_for.clone(),
@@ -1101,6 +1114,14 @@ impl RuntimeDriver {
                         self.last_error = Some(err.to_string());
                     }
                 }
+                let referenced: BTreeSet<String> = self
+                    .replica
+                    .log
+                    .iter()
+                    .filter(|entry| !entry.is_leader_noop())
+                    .map(|entry| entry.command_ref.clone())
+                    .collect();
+                self.payloads.retain(|command_ref, _| referenced.contains(command_ref));
             }
             ReplicaEffect::Send { envelope } => {
                 self.send_envelope(envelope);
@@ -1113,7 +1134,18 @@ impl RuntimeDriver {
                 self.heartbeat_ticks_elapsed = 0;
             }
             ReplicaEffect::RestoreApplicationSnapshot { snapshot } => {
-                if let Some(bytes) = self.snapshot_bytes.as_deref() {
+                let loaded_bytes = if self.pending_snapshot_bytes.is_none() {
+                    match self.store.load_snapshot_bytes() {
+                        Ok(bytes) => bytes,
+                        Err(err) => {
+                            self.last_error = Some(err.to_string());
+                            None
+                        }
+                    }
+                } else {
+                    None
+                };
+                if let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_bytes.as_deref()) {
                     match self.state_machine.install_snapshot(
                         snapshot.last_included_index,
                         snapshot.last_included_term,
@@ -1261,25 +1293,27 @@ impl RuntimeDriver {
             Ok(bytes) => {
                 let application_state_ref = content_ref_bytes(&bytes);
                 if genesis_due {
-                    let seed = GenesisSeedPayload {
-                        snapshot_index: self.replica.last_applied,
-                        snapshot_term: self.replica.current_term,
-                        application_state_ref: application_state_ref.clone(),
-                        bytes: bytes.clone(),
-                    };
-                    self.genesis_seed = Some(seed.clone());
                     let hard = self.hard_state_snapshot(
                         self.replica.current_term,
                         self.replica.voted_for.clone(),
                         matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
                     );
-                    if let Err(err) = self.store.save_genesis_seed(&seed, &hard) {
+                    if let Err(err) = self.store.save_genesis_seed_parts(
+                        self.replica.last_applied,
+                        self.replica.current_term,
+                        &application_state_ref,
+                        &bytes,
+                        &hard,
+                    ) {
                         self.last_error = Some(err.to_string());
+                    } else {
+                        self.has_genesis_seed = true;
                     }
                 }
-                self.snapshot_bytes = Some(bytes);
+                self.pending_snapshot_bytes = Some(bytes);
                 self.needs_genesis_snapshot = false;
                 self.step(ReplicaEvent::CreateSnapshot { application_state_ref });
+                self.pending_snapshot_bytes = None;
             }
             Err(err) => {
                 self.last_error = Some(format!("create snapshot failed: {err}"));
@@ -1299,7 +1333,7 @@ impl RuntimeDriver {
             }
         }
         let snapshot_bytes = if matches!(envelope.message, Message::InstallSnapshot { .. }) {
-            self.snapshot_bytes.clone()
+            self.pending_snapshot_bytes.clone().or_else(|| self.store.load_snapshot_bytes().ok().flatten())
         } else {
             None
         };
@@ -1308,14 +1342,20 @@ impl RuntimeDriver {
             && matches!(envelope.message, Message::AppendEntries { .. })
             && !self.peers_known_seeded.contains(&envelope.to)
         {
-            self.genesis_seed.clone().or_else(|| {
+            let persisted_seed = if self.has_genesis_seed {
+                self.store.load_genesis_seed().ok().flatten()
+            } else {
+                None
+            };
+            persisted_seed.or_else(|| {
                 let snap = self.replica.snapshot.as_ref()?;
-                let bytes = self.snapshot_bytes.as_ref()?;
+                let bytes =
+                    self.pending_snapshot_bytes.clone().or_else(|| self.store.load_snapshot_bytes().ok().flatten())?;
                 Some(GenesisSeedPayload {
                     snapshot_index: snap.last_included_index,
                     snapshot_term: snap.last_included_term,
                     application_state_ref: snap.application_state_ref.clone(),
-                    bytes: bytes.clone(),
+                    bytes,
                 })
             })
         } else {
