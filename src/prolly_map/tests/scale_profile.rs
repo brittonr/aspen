@@ -1,0 +1,175 @@
+//! Baseline scale profile for `src/prolly_map` at 1k / 4,096 / 10k / 100k entries
+//! supporting `evaluate-molten-prolly-world-storage-convergence`.
+//!
+//! Measures honest batch-seed, single-key edit, point-lookup latency, and block
+//! byte footprint, and explicitly records the upstream `MAX_ENTRIES = 4_096`
+//! single-map ceiling in `molten-core`.
+
+use std::time::Instant;
+
+use molten_core::prolly_map::*;
+use molten_node_host::node_state::{DirectoryRoot, NamespaceKind};
+
+use super::super::*;
+
+const PROFILE_VALUE_BYTES: usize = 128;
+const POINT_LOOKUP_SAMPLES: usize = 64;
+
+fn make_entry(index: usize, fill: u8) -> SemanticEntry {
+    SemanticEntry {
+        key: format!("rec:{index:08}").into_bytes(),
+        value: vec![fill; PROFILE_VALUE_BYTES],
+    }
+}
+
+fn total_block_bytes(snapshot: &MapSnapshot) -> usize {
+    snapshot.blocks.iter().map(|block| block.bytes.len()).sum()
+}
+
+fn measure_partitioned(
+    store: &mut LocalProllyBlockStore,
+    profile: &ProllyProfile,
+    label: &str,
+    total_entries: usize,
+) {
+    let shard_cap = usize::try_from(profile.limits.max_entries).expect("max_entries");
+    let shard_count = total_entries.div_ceil(shard_cap);
+
+    // 1. Batch seed across `shard_count` partitions.
+    let seed_start = Instant::now();
+    let mut total_blocks = 0usize;
+    let mut total_bytes = 0usize;
+    let mut max_height = 0u16;
+    let mut mid_shard_id = String::new();
+    let mut mid_shard_root: Option<PublishedProllyRoot> = None;
+    let mut mid_shard_snapshot: Option<MapSnapshot> = None;
+    let mid_global_index = total_entries / 2;
+    let mid_shard_idx = mid_global_index / shard_cap;
+
+    for shard in 0..shard_count {
+        let start = shard * shard_cap;
+        let end = (start + shard_cap).min(total_entries);
+        let entries = (start..end)
+            .map(|i| make_entry(i, b'a'))
+            .collect::<Vec<_>>();
+        let built = build_map(profile, &entries).expect("build prolly shard");
+        let empty = build_map(profile, &[]).expect("empty map");
+        let plan = EditPlan {
+            profile_ref: profile.profile_ref.clone(),
+            prior_root_ref: empty.snapshot.root.root_ref.clone(),
+            edit_count: u32::try_from(entries.len()).expect("edit count"),
+            staged_blocks: built.snapshot.blocks.clone(),
+            reused_block_count: 0,
+            strategy: EditStrategy::FullRebuild,
+            leaves_encoded: 0,
+            work: ProllyWorkCounters::default(),
+            next: built,
+        };
+        let map_id = format!("bench-{label}-s{shard:02}");
+        let expected = ExpectedProllyRoot {
+            root_ref: None,
+            generation: 0,
+        };
+        let receipt = publish_prolly_edit(store, &map_id, &expected, &plan).expect("publish seed");
+        assert_eq!(receipt.status, ProllyPublicationStatus::Applied);
+
+        total_blocks += plan.next.snapshot.blocks.len();
+        total_bytes += total_block_bytes(&plan.next.snapshot);
+        max_height = max_height.max(plan.next.snapshot.root.height);
+
+        if shard == mid_shard_idx {
+            let published = store.read_root(&map_id).expect("read root").expect("root");
+            mid_shard_id = map_id;
+            mid_shard_root = Some(published);
+            mid_shard_snapshot = Some(plan.next.snapshot);
+        }
+    }
+    let seed_elapsed = seed_start.elapsed();
+
+    let mid_root = mid_shard_root.expect("mid shard root");
+    let mid_snap = mid_shard_snapshot.expect("mid shard snapshot");
+
+    // 2. Single-key edit (in-memory plan_edits + durable publish_prolly_edit, AND
+    //    end-to-end with load_prolly_snapshot from redb).
+    let target_entry = make_entry(mid_global_index, b'z');
+    let edit_plan_start = Instant::now();
+    let update = plan_edits(profile, &mid_snap, &[MapEdit::Update(target_entry.clone())])
+        .expect("plan single-key edit");
+    let edit_plan_elapsed = edit_plan_start.elapsed();
+
+    let publish_start = Instant::now();
+    let expected = ExpectedProllyRoot {
+        root_ref: Some(mid_root.root.root_ref.clone()),
+        generation: mid_root.generation,
+    };
+    let pub_receipt =
+        publish_prolly_edit(store, &mid_shard_id, &expected, &update).expect("publish edit");
+    assert_eq!(pub_receipt.status, ProllyPublicationStatus::Applied);
+    let publish_elapsed = publish_start.elapsed();
+
+    // 3. Cold snapshot reload from redb + point-lookup latency.
+    let updated_root = store
+        .read_root(&mid_shard_id)
+        .expect("read updated root")
+        .expect("updated root");
+    let load_start = Instant::now();
+    let loaded = load_prolly_snapshot(store, profile, updated_root.root).expect("load snapshot");
+    let load_elapsed = load_start.elapsed();
+
+    let shard_start = mid_shard_idx * shard_cap;
+    let shard_len = ((mid_shard_idx + 1) * shard_cap).min(total_entries) - shard_start;
+    let lookup_start = Instant::now();
+    for sample in 0..POINT_LOOKUP_SAMPLES {
+        let idx = shard_start + (sample * 17) % shard_len;
+        let key = format!("rec:{idx:08}").into_bytes();
+        let found = point_read(profile, &loaded.snapshot, &key)
+            .expect("point read")
+            .expect("entry present");
+        if idx == mid_global_index {
+            assert_eq!(found.value, target_entry.value);
+        }
+    }
+    let lookup_avg_us = lookup_start.elapsed().as_secs_f64() * 1_000_000.0 / (POINT_LOOKUP_SAMPLES as f64);
+
+    let raw_payload_bytes = total_entries * (12 + PROFILE_VALUE_BYTES);
+    eprintln!(
+        "PROLLY_PROFILE_ROW label={label} entries={total_entries} shards={shard_count} \
+         height={max_height} blocks={total_blocks} block_bytes={total_bytes} raw_bytes={raw_payload_bytes} \
+         overhead_x={:.2} seed_ms={:.2} plan_edit_ms={:.2} publish_edit_ms={:.2} \
+         reload_shard_ms={:.2} point_lookup_us={:.2} edit_strategy={:?} staged_blocks={}",
+        total_bytes as f64 / raw_payload_bytes as f64,
+        seed_elapsed.as_secs_f64() * 1_000.0,
+        edit_plan_elapsed.as_secs_f64() * 1_000.0,
+        publish_elapsed.as_secs_f64() * 1_000.0,
+        load_elapsed.as_secs_f64() * 1_000.0,
+        lookup_avg_us,
+        update.strategy,
+        update.staged_blocks.len(),
+    );
+}
+
+#[test]
+fn prolly_map_scale_baseline_1k_4k_10k_100k() {
+    let profile = standard_prolly_profile().expect("standard profile");
+    assert_eq!(profile.limits.max_entries, 4_096);
+
+    // Explicitly verify the upstream single-map ceiling at 10k entries.
+    let over_cap: Vec<SemanticEntry> = (0..10_000).map(|i| make_entry(i, b'a')).collect();
+    let cap_err = build_map(&profile, &over_cap).expect_err("single map > 4096 must fail");
+    assert!(
+        cap_err.contains(&ProllyIssue::EntryLimitExceeded),
+        "expected EntryLimitExceeded, got {cap_err:?}"
+    );
+    eprintln!("PROLLY_NATIVE_MAX_ENTRIES={} (10k_single_map={:?})", profile.limits.max_entries, cap_err);
+
+    let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("tempdir");
+    let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone dir"));
+    root.create_layout().expect("layout");
+    let storage = root.namespace(NamespaceKind::Storage).expect("storage");
+    let mut store = LocalProllyBlockStore::open(&storage).expect("open store");
+
+    measure_partitioned(&mut store, &profile, "1k-native", 1_000);
+    measure_partitioned(&mut store, &profile, "4k-cap", 4_096);
+    measure_partitioned(&mut store, &profile, "10k-sharded", 10_000);
+    measure_partitioned(&mut store, &profile, "100k-sharded", 100_000);
+}

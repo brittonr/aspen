@@ -5,6 +5,7 @@ mod cleanup;
 mod conformance_tests;
 mod content;
 mod deficits;
+mod erasure_barrier;
 mod repair;
 pub(super) mod support;
 

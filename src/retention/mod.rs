@@ -8,6 +8,8 @@
 //! `IOValue`.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 
+pub mod erasure_barrier;
+
 mod bridge;
 mod courier;
 mod decoders;

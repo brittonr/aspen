@@ -109,6 +109,10 @@ fn execute_transfer(
     let (outcome, result_ref) = match outcome {
         TransferOutcome::Received(envelope) => {
             validate_envelope(manifest, action, &envelope)?;
+            if let Some(envelope_ref) = retention.verify_erasure_barrier(action, &envelope)? {
+                validate_ref(&envelope_ref, "replication erasure barrier envelope")?;
+                evidence_refs.push_item(envelope_ref);
+            }
             evidence_refs.push_item(envelope.transfer_ref.clone());
             evidence_refs.push_item(envelope.transport_verification_ref.clone());
             let verification = content.verify(action, &envelope)?;

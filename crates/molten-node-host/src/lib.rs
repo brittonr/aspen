@@ -4,7 +4,10 @@
 //! not own CLI parsing, operator presentation, release policy, workload
 //! semantics, or test harness orchestration.
 
+#![cfg_attr(unix, feature(peer_credentials_unix_socket))]
+
 pub mod error;
+pub mod local_personal;
 pub mod local_store;
 #[path = "node/state.rs"]
 pub mod node_state;
@@ -16,6 +19,7 @@ pub mod core_api {
 pub mod prelude {
     pub use crate::error::Failure;
     pub use crate::error::Result;
+    pub use crate::local_personal::*;
     pub use crate::local_store::*;
     pub use crate::node_state::*;
 }

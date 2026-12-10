@@ -51,6 +51,17 @@ pub trait DurablePort {
 pub trait RetentionPort {
     fn acquire_pin(&mut self, action: &Action) -> crate::error::Result<PinObservation>;
 
+    /// First-class cryptographic-erasure barrier hook evaluated after transfer
+    /// envelope validation and before replica verification. Returning `Err`
+    /// refuses sync fail-closed (defeating stale-peer resurrection).
+    fn verify_erasure_barrier(
+        &mut self,
+        _action: &Action,
+        _envelope: &TransferEnvelope,
+    ) -> crate::error::Result<Option<String>> {
+        Ok(None)
+    }
+
     fn authorize_cleanup(&mut self, action: &Action) -> crate::error::Result<CleanupObservation>;
 }
 

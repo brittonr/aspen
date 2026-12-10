@@ -7,6 +7,7 @@
 )]
 
 mod conformance;
+mod erasure;
 mod model;
 mod multiprocess;
 mod operator;
@@ -15,6 +16,7 @@ mod records;
 mod service;
 
 pub use conformance::*;
+pub use erasure::*;
 pub use model::*;
 pub use multiprocess::*;
 pub use operator::*;
