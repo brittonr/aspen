@@ -7,6 +7,8 @@
 // normal parser. Lowering never executes a stage.
 
 /// Registry target that a candidate's `finish` call must name with profile `selected-sequence-v2`.
+use super::*;
+
 pub const JOB_CONSTRUCTION_TARGET: &str = "molten.job-dag";
 /// Logical module that holds the caller's parameters as one native Nickel data literal.
 pub const JOB_CONSTRUCTION_PARAMETERS_MODULE: &str = "molten/parameters.ncl";
@@ -47,7 +49,8 @@ pub struct ConstructedNickelJobInput<'a> {
     pub modules: &'a [ConstructionModule<'a>],
     /// Available to authors as the captured module `molten/parameters.ncl`.
     pub parameters: &'a serde_json::Value,
-    /// Output roots as fragment key paths from the root key to an operation key. Empty selects sinks.
+    /// Output roots as fragment key paths from the root key to an operation key. Empty selects
+    /// sinks.
     pub outputs: &'a [&'a [&'a str]],
     /// Exact absolute `molten-nickel-eval-worker` executable and its measured content ref.
     pub worker: &'a FilePath,
@@ -209,17 +212,33 @@ fn construction_modules<'a>(
         if shipped.contains(&module.logical_id) {
             return Err(MoltenError::invalid_harness("construction module reuses a shipped logical identity"));
         }
-        author_bytes =
-            checked_count_sum(author_bytes, module.source.len(), MAX_JOB_AUTHORING_BYTES, "construction source closure")?;
-        modules.push(nickel_eval::captured::Module { name: module.logical_id, source: module.source });
+        author_bytes = checked_count_sum(
+            author_bytes,
+            module.source.len(),
+            MAX_JOB_AUTHORING_BYTES,
+            "construction source closure",
+        )?;
+        modules.push(nickel_eval::captured::Module {
+            name: module.logical_id,
+            source: module.source,
+        });
     }
     let library = std::str::from_utf8(choregraph_nickel::construction::model::profile::LIBRARY_BYTES)
         .map_err(|_| MoltenError::invalid_harness("shipped construction library is not UTF-8"))?;
     let contracts = std::str::from_utf8(choregraph_nickel::construction::model::profile::CONTRACTS_BYTES)
         .map_err(|_| MoltenError::invalid_harness("shipped construction contracts are not UTF-8"))?;
-    modules.push(nickel_eval::captured::Module { name: library_module, source: library });
-    modules.push(nickel_eval::captured::Module { name: contracts_module, source: contracts });
-    modules.push(nickel_eval::captured::Module { name: JOB_CONSTRUCTION_PARAMETERS_MODULE, source: parameters });
+    modules.push(nickel_eval::captured::Module {
+        name: library_module,
+        source: library,
+    });
+    modules.push(nickel_eval::captured::Module {
+        name: contracts_module,
+        source: contracts,
+    });
+    modules.push(nickel_eval::captured::Module {
+        name: JOB_CONSTRUCTION_PARAMETERS_MODULE,
+        source: parameters,
+    });
     debug_assert_eq!(modules.len(), input.modules.len() + JOB_CONSTRUCTION_SHIPPED_MODULES);
     Ok(modules)
 }
@@ -270,5 +289,14 @@ fn construction_lowerer_ref() -> Result<String> {
     ]))
 }
 
-include!("construction/registry.rs");
-include!("construction/lower.rs");
+#[path = "construction/lower.rs"]
+mod lower;
+#[path = "construction/registry.rs"]
+mod registry;
+
+use self::lower::ConstructionProvenance;
+pub use self::lower::constructed_node_id;
+use self::lower::construction_provenance;
+use self::lower::lower_construction_projection;
+use self::registry::JOB_CONSTRUCTION_SOURCE_FIELD;
+pub use self::registry::job_construction_registry;

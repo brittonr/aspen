@@ -11,8 +11,8 @@
 //! remote dataspace, or a process stays here.
 //!
 //! The selected-sequence registry (`selected/`) and captured Nickel authoring (`authoring/`) are
-//! included textually and unedited: their source text is hashed into selected stage signatures
-//! and job-lowering provenance, so the names they use resolve in this scope.
+//! mounted as real submodules via `#[path]`: their source text is hashed into selected stage
+//! signatures and job-lowering provenance, so their physical paths stay fixed.
 
 type FilePath = std::path::Path;
 type IoValue = preserves::IOValue;
@@ -114,14 +114,57 @@ pub use self::records::*;
 pub use self::summaries::*;
 pub use self::topology::*;
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/job/selected/registry.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/job/selected/routing.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/job/authoring/inputs.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/job/authoring/model.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/job/authoring/evaluate.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/job/authoring/lower.rs"));
 #[cfg(feature = "job-dag-construction")]
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/job/authoring/construction.rs"));
+#[path = "authoring/construction.rs"]
+mod authoring_construction;
+#[path = "authoring/evaluate.rs"]
+mod authoring_evaluate;
+#[path = "authoring/inputs.rs"]
+mod authoring_inputs;
+#[path = "authoring/lower.rs"]
+mod authoring_lower;
+#[path = "authoring/model.rs"]
+mod authoring_model;
+#[path = "selected/registry.rs"]
+mod selected_registry;
+#[path = "selected/routing.rs"]
+mod selected_routing;
+
+#[cfg(feature = "job-dag-construction")]
+pub use self::authoring_construction::*;
+#[cfg(test)]
+use self::authoring_evaluate::job_evaluator_identity;
+pub use self::authoring_evaluate::lower_captured_nickel_job;
+pub use self::authoring_inputs::CapturedJobModule;
+pub use self::authoring_inputs::CapturedNickelJobInput;
+pub use self::authoring_inputs::JobGraphOrigin;
+pub use self::authoring_inputs::LoweredNickelJob;
+use self::authoring_inputs::MAX_JOB_AUTHORING_BYTES;
+#[cfg(test)]
+use self::authoring_inputs::bound_job_parameters;
+use self::authoring_inputs::captured_source_check;
+use self::authoring_inputs::job_nickel_literal;
+use self::authoring_lower::lower_job_graph_export;
+use self::authoring_model::JobGraphExport;
+use self::authoring_model::parse_graph_export;
+pub use self::selected_registry::SELECTED_SEQUENCE_PROFILE;
+pub use self::selected_registry::selected_control_schema;
+pub use self::selected_registry::selected_dag_value;
+pub use self::selected_registry::selected_node_value;
+use self::selected_registry::selected_operation;
+use self::selected_registry::selected_ports;
+pub use self::selected_registry::selected_sequence_schema;
+pub use self::selected_registry::selected_stage_signature;
+use self::selected_registry::validate_selected_graph;
+use self::selected_registry::validate_selected_port_metadata;
+use self::selected_routing::count_selected_final_values;
+use self::selected_routing::execute_selected_stage;
+use self::selected_routing::gather_selected_inputs;
+#[cfg(test)]
+use self::selected_routing::selected_output_values;
+use self::selected_routing::validate_selected_current;
+use self::selected_routing::validate_selected_output_roots;
+use self::selected_routing::validate_selected_outputs;
 
 #[cfg(test)]
 #[path = "selected/tests.rs"]

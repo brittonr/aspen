@@ -1,10 +1,18 @@
-// Host-selected Choregraph target registry for the construction route; included by `construction.rs`.
+// Host-selected Choregraph target registry for the construction route; included by
+// `construction.rs`.
 
-const JOB_CONSTRUCTION_VALUE_TYPE: &str = "u64-sequence";
-const JOB_CONSTRUCTION_UNIT_TYPE: &str = "Unit";
-const JOB_CONSTRUCTION_SOURCE_FIELD: &str = "values";
-const JOB_CONSTRUCTION_SINGLE_INPUT_OPERATIONS: [&str; 5] =
-    ["identity-u64", "concat-u64", "partition-even-u64", "drop-u64", "sum-u64"];
+use super::*;
+
+pub(super) const JOB_CONSTRUCTION_VALUE_TYPE: &str = "u64-sequence";
+pub(super) const JOB_CONSTRUCTION_UNIT_TYPE: &str = "Unit";
+pub(super) const JOB_CONSTRUCTION_SOURCE_FIELD: &str = "values";
+pub(super) const JOB_CONSTRUCTION_SINGLE_INPUT_OPERATIONS: [&str; 5] = [
+    "identity-u64",
+    "concat-u64",
+    "partition-even-u64",
+    "drop-u64",
+    "sum-u64",
+];
 
 /// The host-selected Choregraph registry for `selected-sequence-v2`. Each implementation is the
 /// exact Aspen stage signature, so changing a built-in changes the registry and every binding.

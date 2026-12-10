@@ -1,6 +1,8 @@
 // r[verify molten.compute_capacity.durable_reconciliation]
 // r[verify molten.compute_capacity.offers]
 // r[verify molten.compute_capacity.backing_pools]
+use super::*;
+
 #[test]
 fn offer_round_trip_and_canonical_packed_ref() {
     let input = sample_offer();

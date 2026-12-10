@@ -1,8 +1,10 @@
-const MAX_WORKSPACE_LABEL_BYTES: usize = 64;
-const MAX_WORKSPACE_PATH_COMPONENTS: usize = 32;
+use super::bridge::*;
+
+pub(super) const MAX_WORKSPACE_LABEL_BYTES: usize = 64;
+pub(super) const MAX_WORKSPACE_PATH_COMPONENTS: usize = 32;
 const WORKSPACE_ROLE_COUNT: usize = 7;
 const MAX_REASONABLE_WORKSPACE_BOUND: usize = 1_024;
-const TEST_LIST_ARGUMENT: &str = "--list";
+pub(super) const TEST_LIST_ARGUMENT: &str = "--list";
 
 const _: () = assert!(MAX_WORKSPACE_LABEL_BYTES <= MAX_REASONABLE_WORKSPACE_BOUND);
 const _: () = assert!(MAX_WORKSPACE_PATH_COMPONENTS <= MAX_REASONABLE_WORKSPACE_BOUND);
@@ -80,7 +82,7 @@ impl WorkspacePath {
         })
     }
 
-    fn as_path(&self) -> &std::path::Path {
+    pub(super) fn as_path(&self) -> &std::path::Path {
         &self.relative
     }
 
@@ -89,9 +91,9 @@ impl WorkspacePath {
     }
 }
 
-struct WorkspaceInner {
+pub(super) struct WorkspaceInner {
     temp_dir: cap_tempfile::TempDir,
-    workspace_id: blake3::Hash,
+    pub(super) workspace_id: blake3::Hash,
     logical_label: String,
     diagnostic_host_path: std::path::PathBuf,
 }
@@ -108,7 +110,7 @@ impl std::fmt::Debug for WorkspaceInner {
 
 #[derive(Clone)]
 pub(crate) struct Workspace {
-    inner: std::sync::Arc<WorkspaceInner>,
+    pub(super) inner: std::sync::Arc<WorkspaceInner>,
 }
 
 impl std::fmt::Debug for Workspace {
@@ -211,8 +213,8 @@ impl Workspace {
 }
 
 pub(crate) struct Root<R: WorkspaceRoleMarker> {
-    dir: cap_std::fs::Dir,
-    inner: std::sync::Arc<WorkspaceInner>,
+    pub(super) dir: cap_std::fs::Dir,
+    pub(super) inner: std::sync::Arc<WorkspaceInner>,
     marker: std::marker::PhantomData<R>,
 }
 
@@ -251,9 +253,9 @@ impl<R: WorkspaceRoleMarker> Root<R> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ArtifactExportPlan {
-    artifact_label: String,
-    source: WorkspacePath,
-    destination: WorkspacePath,
+    pub(super) artifact_label: String,
+    pub(super) source: WorkspacePath,
+    pub(super) destination: WorkspacePath,
 }
 
 impl ArtifactExportPlan {

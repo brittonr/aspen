@@ -1,10 +1,12 @@
 // Lowering of an admitted Choregraph v3 projection onto a `selected-sequence-v2` JobDag through the
 // normal parser; included by `construction.rs`. Lowering never executes a stage.
 
+use super::*;
+
 const JOB_CONSTRUCTION_NODE_PREFIX: &str = "c";
 const JOB_CONSTRUCTION_NODE_LOCAL: &str = "node";
 
-fn lower_construction_projection(
+pub(super) fn lower_construction_projection(
     projection: &choregraph_nickel::construction::model::projection::LatticeV3,
     outputs: &[&[&str]],
 ) -> Result<JobDag> {
@@ -12,7 +14,12 @@ fn lower_construction_projection(
         return Err(MoltenError::invalid_harness("graph construction declared effects; selected-sequence-v2 is pure"));
     }
     ensure_count_at_most(projection.nodes.len(), MAX_JOB_NODES, "constructed graph nodes")?;
-    checked_count_sum(projection.edges.len(), projection.control_edges.len(), MAX_JOB_EDGES, "constructed graph edges")?;
+    checked_count_sum(
+        projection.edges.len(),
+        projection.control_edges.len(),
+        MAX_JOB_EDGES,
+        "constructed graph edges",
+    )?;
     ensure_count_at_most(outputs.len(), MAX_JOB_ROOTS, "constructed graph outputs")?;
     let mut node_ids = OrderedMap::new();
     let mut ports = OrderedMap::new();
@@ -42,16 +49,26 @@ fn lower_construction_projection(
         let (from_node, from_port) = construction_lookup(&ports, edge.source, "constructed data source")?;
         let (to_node, to_port) = construction_lookup(&ports, edge.target, "constructed data target")?;
         edges.push(job_edge_value(EdgeValueInput {
-            from_node, from_port, to_node, to_port,
-            schema_ref: Some(&sequence_schema), partitioning: "single", materialization: "stream",
+            from_node,
+            from_port,
+            to_node,
+            to_port,
+            schema_ref: Some(&sequence_schema),
+            partitioning: "single",
+            materialization: "stream",
         })?);
     }
     for edge in &projection.control_edges {
         let from_node = construction_lookup(&node_ids, edge.source, "constructed control source")?;
         let to_node = construction_lookup(&node_ids, edge.target, "constructed control target")?;
         edges.push(job_edge_value(EdgeValueInput {
-            from_node, from_port: "done", to_node, to_port: "after",
-            schema_ref: Some(&control_schema), partitioning: "single", materialization: "stream",
+            from_node,
+            from_port: "done",
+            to_node,
+            to_port: "after",
+            schema_ref: Some(&control_schema),
+            partitioning: "single",
+            materialization: "stream",
         })?);
     }
     let mut roots = Vec::with_capacity(outputs.len());
@@ -60,8 +77,13 @@ fn lower_construction_projection(
         roots.push(construction_lookup(&node_ids, node.id, "constructed output")?.clone());
     }
     let value = selected_dag_value(DagValueInput {
-        nodes, edges, output_roots: &roots, schema_refs: &[],
-        effect_manifest_refs: &[], policy_refs: &[], evidence_refs: &[],
+        nodes,
+        edges,
+        output_roots: &roots,
+        schema_refs: &[],
+        effect_manifest_refs: &[],
+        policy_refs: &[],
+        evidence_refs: &[],
     })?;
     parse_job_dag_value(&value)
 }
@@ -129,17 +151,17 @@ fn construction_scoped_id(path: &[&str]) -> Result<String> {
     Ok(scoped)
 }
 
-struct ConstructionProvenance<'a> {
-    binding: &'a choregraph_nickel::construction::association::CompilationBinding,
-    evaluator_binding: &'a [u8],
-    worker_ref: &'a str,
-    registry_ref: &'a str,
-    lowerer_ref: &'a str,
-    dag: &'a JobDag,
-    origins: &'a [choregraph_nickel::construction::model::projection::Origin],
+pub(super) struct ConstructionProvenance<'a> {
+    pub(super) binding: &'a choregraph_nickel::construction::association::CompilationBinding,
+    pub(super) evaluator_binding: &'a [u8],
+    pub(super) worker_ref: &'a str,
+    pub(super) registry_ref: &'a str,
+    pub(super) lowerer_ref: &'a str,
+    pub(super) dag: &'a JobDag,
+    pub(super) origins: &'a [choregraph_nickel::construction::model::projection::Origin],
 }
 
-fn construction_provenance(sources: ConstructionProvenance<'_>) -> Result<IoValue> {
+pub(super) fn construction_provenance(sources: ConstructionProvenance<'_>) -> Result<IoValue> {
     let origins = serde_json::to_string(sources.origins)
         .map_err(|error| MoltenError::invalid_harness(format!("construction origins: {error}")))?;
     Ok(crate::preserves_rail::record("job-construction-lowering-v1", vec![

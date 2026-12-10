@@ -1,9 +1,11 @@
 // Enum codecs for the canonical compute-capacity records.
+use super::*;
+
 fn enum_value(value: &Field, name: &str) -> Result<String> {
     text(value, name)
 }
 
-fn health(value: &Field) -> Result<molten_core::compute_capacity::Health> {
+pub(super) fn health(value: &Field) -> Result<molten_core::compute_capacity::Health> {
     match enum_value(value, "health")?.as_str() {
         "healthy" => Ok(molten_core::compute_capacity::Health::Healthy),
         "degraded" => Ok(molten_core::compute_capacity::Health::Degraded),
@@ -13,7 +15,7 @@ fn health(value: &Field) -> Result<molten_core::compute_capacity::Health> {
     }
 }
 
-fn health_name(value: molten_core::compute_capacity::Health) -> &'static str {
+pub(super) fn health_name(value: molten_core::compute_capacity::Health) -> &'static str {
     match value {
         molten_core::compute_capacity::Health::Healthy => "healthy",
         molten_core::compute_capacity::Health::Degraded => "degraded",
@@ -22,7 +24,7 @@ fn health_name(value: molten_core::compute_capacity::Health) -> &'static str {
     }
 }
 
-fn granularity(value: &Field) -> Result<molten_core::compute_capacity::Granularity> {
+pub(super) fn granularity(value: &Field) -> Result<molten_core::compute_capacity::Granularity> {
     match enum_value(value, "granularity")?.as_str() {
         "chip" => Ok(molten_core::compute_capacity::Granularity::Chip),
         "mmio-bundle" => Ok(molten_core::compute_capacity::Granularity::MmioBundle),
@@ -34,7 +36,7 @@ fn granularity(value: &Field) -> Result<molten_core::compute_capacity::Granulari
     }
 }
 
-fn granularity_name(value: molten_core::compute_capacity::Granularity) -> &'static str {
+pub(super) fn granularity_name(value: molten_core::compute_capacity::Granularity) -> &'static str {
     match value {
         molten_core::compute_capacity::Granularity::Chip => "chip",
         molten_core::compute_capacity::Granularity::MmioBundle => "mmio-bundle",
@@ -45,7 +47,7 @@ fn granularity_name(value: molten_core::compute_capacity::Granularity) -> &'stat
     }
 }
 
-fn pool_kind(value: &Field) -> Result<molten_core::compute_capacity::PoolKind> {
+pub(super) fn pool_kind(value: &Field) -> Result<molten_core::compute_capacity::PoolKind> {
     match enum_value(value, "pool kind")?.as_str() {
         "dedicated-memory-bytes" => Ok(molten_core::compute_capacity::PoolKind::DedicatedMemoryBytes),
         "unified-memory-bytes" => Ok(molten_core::compute_capacity::PoolKind::UnifiedMemoryBytes),
@@ -54,7 +56,7 @@ fn pool_kind(value: &Field) -> Result<molten_core::compute_capacity::PoolKind> {
     }
 }
 
-fn pool_kind_name(value: molten_core::compute_capacity::PoolKind) -> &'static str {
+pub(super) fn pool_kind_name(value: molten_core::compute_capacity::PoolKind) -> &'static str {
     match value {
         molten_core::compute_capacity::PoolKind::DedicatedMemoryBytes => "dedicated-memory-bytes",
         molten_core::compute_capacity::PoolKind::UnifiedMemoryBytes => "unified-memory-bytes",
@@ -62,7 +64,7 @@ fn pool_kind_name(value: molten_core::compute_capacity::PoolKind) -> &'static st
     }
 }
 
-fn label_authority(value: &Field) -> Result<molten_core::fabric_membership::LabelAuthority> {
+pub(super) fn label_authority(value: &Field) -> Result<molten_core::fabric_membership::LabelAuthority> {
     match enum_value(value, "label authority")?.as_str() {
         "advisory" => Ok(molten_core::fabric_membership::LabelAuthority::Advisory),
         "measured" => Ok(molten_core::fabric_membership::LabelAuthority::Measured),
@@ -72,7 +74,7 @@ fn label_authority(value: &Field) -> Result<molten_core::fabric_membership::Labe
     }
 }
 
-fn allocation_kind(value: &Field) -> Result<molten_core::compute_capacity::AllocationKind> {
+pub(super) fn allocation_kind(value: &Field) -> Result<molten_core::compute_capacity::AllocationKind> {
     match enum_value(value, "allocation kind")?.as_str() {
         "execution" => Ok(molten_core::compute_capacity::AllocationKind::Execution),
         "serving-deployment" => Ok(molten_core::compute_capacity::AllocationKind::ServingDeployment),
@@ -80,14 +82,14 @@ fn allocation_kind(value: &Field) -> Result<molten_core::compute_capacity::Alloc
     }
 }
 
-fn allocation_kind_name(value: molten_core::compute_capacity::AllocationKind) -> &'static str {
+pub(super) fn allocation_kind_name(value: molten_core::compute_capacity::AllocationKind) -> &'static str {
     match value {
         molten_core::compute_capacity::AllocationKind::Execution => "execution",
         molten_core::compute_capacity::AllocationKind::ServingDeployment => "serving-deployment",
     }
 }
 
-fn status(value: &Field) -> Result<molten_core::compute_capacity::ReservationStatus> {
+pub(super) fn status(value: &Field) -> Result<molten_core::compute_capacity::ReservationStatus> {
     match enum_value(value, "allocation status")?.as_str() {
         "intent" => Ok(molten_core::compute_capacity::ReservationStatus::Intent),
         "active" => Ok(molten_core::compute_capacity::ReservationStatus::Active),
@@ -97,7 +99,7 @@ fn status(value: &Field) -> Result<molten_core::compute_capacity::ReservationSta
     }
 }
 
-fn status_name(value: molten_core::compute_capacity::ReservationStatus) -> &'static str {
+pub(super) fn status_name(value: molten_core::compute_capacity::ReservationStatus) -> &'static str {
     match value {
         molten_core::compute_capacity::ReservationStatus::Intent => "intent",
         molten_core::compute_capacity::ReservationStatus::Active => "active",
@@ -106,7 +108,7 @@ fn status_name(value: molten_core::compute_capacity::ReservationStatus) -> &'sta
     }
 }
 
-fn enforcement(value: &Field) -> Result<molten_core::compute_capacity::EnforcementStrength> {
+pub(super) fn enforcement(value: &Field) -> Result<molten_core::compute_capacity::EnforcementStrength> {
     match enum_value(value, "enforcement")?.as_str() {
         "logical-fence-only" => Ok(molten_core::compute_capacity::EnforcementStrength::LogicalFenceOnly),
         "backend-acknowledged" => Ok(molten_core::compute_capacity::EnforcementStrength::BackendAcknowledged),
@@ -115,7 +117,7 @@ fn enforcement(value: &Field) -> Result<molten_core::compute_capacity::Enforceme
     }
 }
 
-fn enforcement_name(value: molten_core::compute_capacity::EnforcementStrength) -> &'static str {
+pub(super) fn enforcement_name(value: molten_core::compute_capacity::EnforcementStrength) -> &'static str {
     match value {
         molten_core::compute_capacity::EnforcementStrength::LogicalFenceOnly => "logical-fence-only",
         molten_core::compute_capacity::EnforcementStrength::BackendAcknowledged => "backend-acknowledged",

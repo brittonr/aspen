@@ -1,3 +1,5 @@
+use super::*;
+
 /// A captured module is inert source, not an ambient filesystem import.
 #[derive(Debug, Clone)]
 pub struct CapturedJobModule {
@@ -35,19 +37,28 @@ pub struct JobGraphOrigin {
     pub port: Option<String>,
 }
 
-fn absent_origin_port() -> Option<String> { None }
+fn absent_origin_port() -> Option<String> {
+    None
+}
 
-const MAX_JOB_AUTHORING_BYTES: usize = 1_048_576;
+pub(super) const MAX_JOB_AUTHORING_BYTES: usize = 1_048_576;
 
-fn captured_source_check(source: &str) -> Result<()> {
+pub(super) fn captured_source_check(source: &str) -> Result<()> {
     ensure_count_at_most(source.len(), MAX_JOB_AUTHORING_BYTES, "captured Nickel source bytes")?;
     // Deliberately conservative restricted route, including comments and strings.
     // No lexical rewriting of imports and no filesystem resolver is enabled.
     if source.contains("import") || source.contains("%{") {
-        return Err(MoltenError::invalid_harness("captured Nickel forbids raw import/interpolation; select explicit modules"));
+        return Err(MoltenError::invalid_harness(
+            "captured Nickel forbids raw import/interpolation; select explicit modules",
+        ));
     }
     Ok(())
 }
 
-include!("inputs/parameters.rs");
-include!("inputs/literal.rs");
+#[path = "inputs/literal.rs"]
+mod literal;
+#[path = "inputs/parameters.rs"]
+mod parameters;
+
+pub(super) use self::literal::job_nickel_literal;
+pub(super) use self::parameters::bound_job_parameters;

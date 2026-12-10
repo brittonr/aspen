@@ -1,3 +1,5 @@
+use super::*;
+
 pub struct LocalRuntimeReadback {
     pub descriptor_ref: String,
     pub activation_ref: String,
@@ -44,7 +46,7 @@ pub fn read_local_logical_runtime(root: &DirectoryRoot) -> Result<LocalRuntimeRe
         .map_err(store_error)?;
     if crate::preserves_rail::required_string_field(&fields[0], "activation descriptor")? != canonical.artifact_ref
         || crate::preserves_rail::required_string_field(&fields[1], "activation destination")?
-            != super::local::destination_identity(root)?
+            != super::super::local::destination_identity(root)?
         || crate::preserves_rail::required_string_field(&fields[2], "activation runtime state")?
             != image.snapshot.snapshot_ref()
         || crate::preserves_rail::required_string_field(&fields[5], "activation effects")?
@@ -63,4 +65,3 @@ pub fn read_local_logical_runtime(root: &DirectoryRoot) -> Result<LocalRuntimeRe
         canonical_image,
     })
 }
-

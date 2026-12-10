@@ -240,4 +240,5 @@ fn authored_two_host_is_core_eligible_and_projected() {
     assert_eq!(state.allocations["agent-a-2"].claims[0].quantity, 40);
 }
 
-include!("overlap.rs");
+#[path = "overlap.rs"]
+mod overlap;

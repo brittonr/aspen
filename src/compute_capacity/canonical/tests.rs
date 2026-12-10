@@ -117,5 +117,5 @@ fn replace(
     crate::preserves_rail::record(label, values)
 }
 
-include!("tests/accepted.rs");
-include!("tests/denials.rs");
+mod accepted;
+mod denials;

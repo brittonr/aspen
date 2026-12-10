@@ -1,12 +1,13 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/world_merge/parts/tests/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/world_merge/parts/tests/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/world_merge/parts/tests/p004/body.rs"));
+use std::collections::BTreeMap;
 
-mod migrations {
-    use super::*;
-    use crate::codec;
+use molten_core::world_commit::RootKind;
+use molten_core::world_commit::WorldCommitRef;
+use molten_core::world_commit::WorldRootRef;
+use molten_core::world_merge::*;
 
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/world_merge/parts/tests/p002/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/world_merge/parts/tests/p003/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/world_merge/parts/tests/p005/body.rs"));
-}
+use super::*;
+
+mod core;
+mod failures;
+mod migrations;
+mod publication;

@@ -1,5 +1,7 @@
 //! Shell provenance tests over `IOValue` artifacts, ledger artifact kinds and Hegel properties.
 
+use super::*;
+
 fn synthetic_ref(kind: &str, label: &str) -> Result<String> {
     Ok(molten_evidence_proof_core::provenance::synthetic_ref(kind, label))
 }
@@ -62,8 +64,10 @@ fn provenance_record_bytes_match_the_rail_encoding() {
     assert_eq!(refs[0], canonical_hash(&synthetic).expect("synthetic ref"));
 }
 
-include!("parts/mod/tests/m000/p000/body.rs");
-include!("parts/mod/tests/m000/p002/body.rs");
-include!("parts/mod/tests/m000/p001/body.rs");
-
+mod binding;
+mod evaluation;
 mod parity;
+mod profiles;
+
+use self::evaluation::Case;
+use self::evaluation::seed;

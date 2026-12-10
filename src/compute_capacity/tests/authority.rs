@@ -1,5 +1,7 @@
 // Admission, authority, supplied observations and store CAS scenarios.
 // r[verify molten.compute_capacity.offers]
+use super::*;
+
 #[test]
 fn supplied_observations_are_bounded_and_not_probes() {
     assert!(SuppliedOffers::new(vec![fixture_offer(); molten_core::compute_capacity::MAX_ITEMS + 1]).is_err());
@@ -31,10 +33,7 @@ fn store_cas_and_shell_denials_precede_backend() {
     let mut service = make_service(store, RecordingBackend::default());
     let revoked = fixture_request("operation-1");
     service.admission.grant.is_revoked = true;
-    assert!(matches!(
-        service.reserve(&revoked).unwrap(),
-        ReserveOutcome::Denied(CapacityIssue::RevokedGrant)
-    ));
+    assert!(matches!(service.reserve(&revoked).unwrap(), ReserveOutcome::Denied(CapacityIssue::RevokedGrant)));
     service.admission.grant.is_revoked = false;
     let expired = fixture_request("operation-1");
     service.time.0 = 100;
@@ -93,10 +92,7 @@ fn admitted_grant_clock_label_and_selected_owner_precede_backend() {
     spoofed.now = 1;
     spoofed.minimum_label_authority = molten_core::fabric_membership::LabelAuthority::Advisory;
     assert_eq!(service.eligibility(&spoofed).unwrap(), Eligibility::Rejected(CapacityIssue::WeakAuthority));
-    assert!(matches!(
-        service.reserve(&spoofed).unwrap(),
-        ReserveOutcome::Denied(CapacityIssue::WeakAuthority)
-    ));
+    assert!(matches!(service.reserve(&spoofed).unwrap(), ReserveOutcome::Denied(CapacityIssue::WeakAuthority)));
     assert_eq!(service.backend.activations, 0);
     let current = service.store.load().unwrap();
     let mut strong = current.clone();
@@ -104,16 +100,10 @@ fn admitted_grant_clock_label_and_selected_owner_precede_backend() {
         molten_core::fabric_membership::LabelAuthority::Authoritative;
     service.store.compare_and_store(&current, &strong).unwrap();
     service.admission.grant.is_revoked = true;
-    assert!(matches!(
-        service.reserve(&spoofed).unwrap(),
-        ReserveOutcome::Denied(CapacityIssue::RevokedGrant)
-    ));
+    assert!(matches!(service.reserve(&spoofed).unwrap(), ReserveOutcome::Denied(CapacityIssue::RevokedGrant)));
     service.admission.grant.is_revoked = false;
     spoofed.grant_ref = format!("blake3:{}", "b".repeat(64));
-    assert!(matches!(
-        service.reserve(&spoofed).unwrap(),
-        ReserveOutcome::Denied(CapacityIssue::InvalidGrant)
-    ));
+    assert!(matches!(service.reserve(&spoofed).unwrap(), ReserveOutcome::Denied(CapacityIssue::InvalidGrant)));
     spoofed.grant_ref = reference();
     service.time.0 = 100;
     assert!(matches!(service.reserve(&spoofed).unwrap(), ReserveOutcome::Denied(CapacityIssue::Stale)));
@@ -134,4 +124,3 @@ fn admitted_grant_clock_label_and_selected_owner_precede_backend() {
     assert_eq!(service.backend.activations, 0);
     assert!(service.store.load().unwrap().allocations.is_empty());
 }
-

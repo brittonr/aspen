@@ -1,4 +1,6 @@
 // Durable reopening and uncertain backend-effect scenarios.
+use super::*;
+
 // r[verify molten.compute_capacity.reservation_authority]
 // r[verify molten.compute_capacity.uncertainty_release]
 // r[verify molten.compute_capacity.durable_reconciliation]
@@ -44,10 +46,7 @@ fn reopen_after_possible_start_requires_explicit_reconciliation() {
         is_active_observed: true,
         ..RecordingBackend::default()
     });
-    assert!(matches!(
-        reopened.reserve(&fixture_request("operation-1")).unwrap(),
-        ReserveOutcome::Uncertain(_)
-    ));
+    assert!(matches!(reopened.reserve(&fixture_request("operation-1")).unwrap(), ReserveOutcome::Uncertain(_)));
     assert_eq!(reopened.backend.activations, 0);
     let acknowledged = reopened.reconcile_activation(&owner()).unwrap();
     assert!(matches!(acknowledged, ReserveOutcome::Reserved(_)));
@@ -73,7 +72,9 @@ impl ComputeStorePort for FailSecondCommit {
     ) -> crate::fabric::FabricPortResult<()> {
         self.writes += 1;
         if self.writes == 2 {
-            return Err(crate::fabric::FabricPortError::uncertain("simulated interruption after possible backend start"));
+            return Err(crate::fabric::FabricPortError::uncertain(
+                "simulated interruption after possible backend start",
+            ));
         }
         self.store.compare_and_store(expected, next)
     }
@@ -98,10 +99,7 @@ fn reopen_after_commit_failure_preserves_intent_and_no_false_success() {
         ..RecordingBackend::default()
     });
     assert!(matches!(reopened.reconcile_activation(&owner()).unwrap(), ReserveOutcome::Reserved(_)));
-    assert!(matches!(
-        reopened.reserve(&fixture_request("operation-1")).unwrap(),
-        ReserveOutcome::Existing(_)
-    ));
+    assert!(matches!(reopened.reserve(&fixture_request("operation-1")).unwrap(), ReserveOutcome::Existing(_)));
     assert_eq!(reopened.backend.activations, 0);
 }
 
@@ -117,27 +115,18 @@ fn reopen_after_ack_and_lost_stop_keeps_charge_until_release_evidence() {
         ..RecordingBackend::default()
     };
     let mut service = make_service(store, backend);
-    assert!(matches!(
-        service.reserve(&fixture_request("operation-1")).unwrap(),
-        ReserveOutcome::Reserved(_)
-    ));
+    assert!(matches!(service.reserve(&fixture_request("operation-1")).unwrap(), ReserveOutcome::Reserved(_)));
     drop(service);
     let store = persistence::Redb::open(&root, "owner-a").unwrap();
     let mut reopened = make_service(store, RecordingBackend {
         is_lost_release_ack: true,
         ..RecordingBackend::default()
     });
-    assert!(matches!(
-        reopened.reserve(&fixture_request("operation-1")).unwrap(),
-        ReserveOutcome::Existing(_)
-    ));
+    assert!(matches!(reopened.reserve(&fixture_request("operation-1")).unwrap(), ReserveOutcome::Existing(_)));
     assert_eq!(reopened.backend.activations, 0);
     let mut stale_owner = owner();
     stale_owner.owner_generation = 0;
-    assert!(matches!(
-        reopened.release(&stale_owner).unwrap(),
-        ReleaseOutcome::Denied(CapacityIssue::WrongOwner)
-    ));
+    assert!(matches!(reopened.release(&stale_owner).unwrap(), ReleaseOutcome::Denied(CapacityIssue::WrongOwner)));
     assert_eq!(reopened.backend.releases, 0);
     assert!(matches!(reopened.release(&owner()).unwrap(), ReleaseOutcome::Uncertain(_)));
     assert_eq!(reopened.backend.releases, 1);
@@ -159,9 +148,5 @@ fn reopen_after_ack_and_lost_stop_keeps_charge_until_release_evidence() {
     let next = after_stop.reserve(&fixture_request("operation-2")).unwrap();
     assert!(matches!(next, ReserveOutcome::Denied(CapacityIssue::InsufficientCapacity)));
     assert!(matches!(after_stop.reconcile_release(&owner()).unwrap(), ReleaseOutcome::Released(_)));
-    assert!(matches!(
-        after_stop.reserve(&fixture_request("operation-2")).unwrap(),
-        ReserveOutcome::Reserved(_)
-    ));
+    assert!(matches!(after_stop.reserve(&fixture_request("operation-2")).unwrap(), ReserveOutcome::Reserved(_)));
 }
-

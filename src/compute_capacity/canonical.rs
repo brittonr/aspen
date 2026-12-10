@@ -112,10 +112,17 @@ fn bounded(values: &[String], name: &str, refs: bool) -> Result<()> {
     Ok(())
 }
 
-include!("canonical/enums.rs");
-include!("canonical/offers.rs");
-include!("canonical/allocations.rs");
-include!("canonical/readbacks.rs");
+mod allocations;
+mod enums;
+mod offers;
+mod readbacks;
+
+pub use self::allocations::allocation;
+pub use self::allocations::parse_allocation;
+pub use self::offers::offer;
+pub use self::offers::parse_offer;
+pub use self::readbacks::parse_readback;
+pub use self::readbacks::readback;
 
 #[cfg(test)]
 mod tests;

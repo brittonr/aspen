@@ -2,6 +2,8 @@
 // r[verify molten.compute_capacity.offers]
 // r[verify molten.compute_capacity.reservation_authority]
 // r[verify molten.compute_capacity.readback]
+use super::*;
+
 #[test]
 fn parser_denies_wrong_label_arity_and_schema() {
     let offer_value = offer(&sample_offer()).unwrap().value;

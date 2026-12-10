@@ -1,9 +1,14 @@
 // Release, reconciliation, lifecycle and advisory operations of the selected owner.
+use super::*;
+
 impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: ComputeAdmissionPort, T: ComputeTimePort>
     Service<S, P, B, A, T>
 {
     // r[impl molten.compute_capacity.uncertainty_release]
-    pub fn release(&mut self, owner: &molten_core::compute_capacity::OwnerInput) -> crate::fabric::FabricPortResult<ReleaseOutcome> {
+    pub fn release(
+        &mut self,
+        owner: &molten_core::compute_capacity::OwnerInput,
+    ) -> crate::fabric::FabricPortResult<ReleaseOutcome> {
         let current = self.store.load()?;
         let Some(allocation) = current.allocations.get(&owner.allocation_id) else {
             return Ok(match current.retired_allocations.iter().find(|row| row.id == owner.allocation_id) {
@@ -35,7 +40,11 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         {
             return Ok(ReleaseOutcome::Denied(molten_core::compute_capacity::CapacityIssue::InsufficientEvidence));
         }
-        let pending = molten_core::compute_capacity::lifecycle(&current, owner, molten_core::compute_capacity::LifecycleEvent::Drain);
+        let pending = molten_core::compute_capacity::lifecycle(
+            &current,
+            owner,
+            molten_core::compute_capacity::LifecycleEvent::Drain,
+        );
         if let Some(issue) = pending.issue {
             return Ok(ReleaseOutcome::Denied(issue));
         }
@@ -55,11 +64,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         let evidence = match self.backend.release(&allocation) {
             Ok(evidence) => evidence,
             Err(error) => {
-                return Ok(ReleaseOutcome::Uncertain(backend_uncertain(
-                    &allocation,
-                    Phase::BackendRelease,
-                    error,
-                )));
+                return Ok(ReleaseOutcome::Uncertain(backend_uncertain(&allocation, Phase::BackendRelease, error)));
             }
         };
         self.reconcile_release_from(&pending.state, owner, &evidence)
@@ -67,7 +72,10 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
 
     /// Query the selected backend owner. Caller-authored evidence never establishes release.
     // r[impl molten.compute_capacity.uncertainty_release]
-    pub fn reconcile_release(&mut self, owner: &molten_core::compute_capacity::OwnerInput) -> crate::fabric::FabricPortResult<ReleaseOutcome> {
+    pub fn reconcile_release(
+        &mut self,
+        owner: &molten_core::compute_capacity::OwnerInput,
+    ) -> crate::fabric::FabricPortResult<ReleaseOutcome> {
         let state = self.store.load()?;
         let Some(allocation) = state.allocations.get(&owner.allocation_id) else {
             return Ok(match state.retired_allocations.iter().find(|row| row.id == owner.allocation_id) {
@@ -82,13 +90,11 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         }
         let evidence = match self.backend.observe_release(allocation) {
             Ok(Some(evidence)) => evidence,
-            Ok(None) => return Ok(ReleaseOutcome::Denied(molten_core::compute_capacity::CapacityIssue::UncertainRelease)),
+            Ok(None) => {
+                return Ok(ReleaseOutcome::Denied(molten_core::compute_capacity::CapacityIssue::UncertainRelease));
+            }
             Err(error) => {
-                return Ok(ReleaseOutcome::Uncertain(backend_uncertain(
-                    allocation,
-                    Phase::BackendRelease,
-                    error,
-                )));
+                return Ok(ReleaseOutcome::Uncertain(backend_uncertain(allocation, Phase::BackendRelease, error)));
             }
         };
         self.reconcile_release_from(&state, owner, &evidence)
@@ -118,11 +124,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
             });
         }
         if outcome.state == *state {
-            let Some(allocation) = state
-                .retired_allocations
-                .iter()
-                .find(|row| row.id == owner.allocation_id)
-            else {
+            let Some(allocation) = state.retired_allocations.iter().find(|row| row.id == owner.allocation_id) else {
                 return Ok(ReleaseOutcome::Uncertain(UncertainOutcome {
                     allocation: state.allocations.get(&owner.allocation_id).cloned(),
                     phase: Phase::BackendRelease,
@@ -142,11 +144,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 port_error: Some(error),
             }));
         }
-        let Some(allocation) = outcome
-            .state
-            .retired_allocations
-            .iter()
-            .find(|row| row.id == owner.allocation_id)
+        let Some(allocation) = outcome.state.retired_allocations.iter().find(|row| row.id == owner.allocation_id)
         else {
             return Ok(ReleaseOutcome::Uncertain(UncertainOutcome {
                 allocation: state.allocations.get(&owner.allocation_id).cloned(),
@@ -161,7 +159,10 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
 
     /// Read-only evidence query from the selected backend; never replay activation on reopen.
     // r[impl molten.compute_capacity.reservation_authority]
-    pub fn reconcile_activation(&mut self, owner: &molten_core::compute_capacity::OwnerInput) -> crate::fabric::FabricPortResult<ReserveOutcome> {
+    pub fn reconcile_activation(
+        &mut self,
+        owner: &molten_core::compute_capacity::OwnerInput,
+    ) -> crate::fabric::FabricPortResult<ReserveOutcome> {
         let state = self.store.load()?;
         let Some(allocation) = state.allocations.get(&owner.allocation_id) else {
             return Ok(ReserveOutcome::Denied(molten_core::compute_capacity::CapacityIssue::WrongOwner));
@@ -171,13 +172,11 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         }
         let evidence = match self.backend.observe_activation(allocation) {
             Ok(Some(evidence)) => evidence,
-            Ok(None) => return Ok(ReserveOutcome::Denied(molten_core::compute_capacity::CapacityIssue::InsufficientEvidence)),
+            Ok(None) => {
+                return Ok(ReserveOutcome::Denied(molten_core::compute_capacity::CapacityIssue::InsufficientEvidence));
+            }
             Err(error) => {
-                return Ok(ReserveOutcome::Uncertain(backend_uncertain(
-                    allocation,
-                    Phase::BackendActivation,
-                    error,
-                )));
+                return Ok(ReserveOutcome::Uncertain(backend_uncertain(allocation, Phase::BackendActivation, error)));
             }
         };
         let outcome = molten_core::compute_capacity::acknowledge_activation(&state, owner, &evidence);
@@ -217,7 +216,9 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         if allocation.status == molten_core::compute_capacity::ReservationStatus::Quarantined {
             return Ok(Ok(EventOutcome {
                 allocation: allocation.clone(),
-                effects: vec![molten_core::compute_capacity::EffectIntent::Reconcile(owner.allocation_id.clone())],
+                effects: vec![molten_core::compute_capacity::EffectIntent::Reconcile(
+                    owner.allocation_id.clone(),
+                )],
             }));
         }
         let outcome = molten_core::compute_capacity::lifecycle(&current, owner, event);
@@ -232,7 +233,10 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     }
 
     /// Advisory check uses the currently durable state; callers still use `reserve` for authority.
-    pub fn eligibility(&self, input: &molten_core::compute_capacity::ReservationInput) -> crate::fabric::FabricPortResult<molten_core::compute_capacity::Eligibility> {
+    pub fn eligibility(
+        &self,
+        input: &molten_core::compute_capacity::ReservationInput,
+    ) -> crate::fabric::FabricPortResult<molten_core::compute_capacity::Eligibility> {
         let current = self.store.load()?;
         let admitted = self.admitted_input(&current, input)?;
         let outcome = molten_core::compute_capacity::eligibility(&current, &admitted);
@@ -244,7 +248,9 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                     .iter()
                     .any(|pool| pool.id == claim.pool_id && pool.authority_id != self.store.selected_authority_id())
             }) {
-                return Ok(molten_core::compute_capacity::Eligibility::Rejected(molten_core::compute_capacity::CapacityIssue::WeakAuthority));
+                return Ok(molten_core::compute_capacity::Eligibility::Rejected(
+                    molten_core::compute_capacity::CapacityIssue::WeakAuthority,
+                ));
             }
         }
         Ok(outcome)

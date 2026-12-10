@@ -6,6 +6,20 @@
 
 #[cfg(test)]
 mod audit;
+mod canonical;
+mod encode;
 mod port;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric/parts/mod/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric/parts/mod/p001/body.rs"));
+#[cfg(test)]
+mod tests;
+
+pub use molten_core::fabric::*;
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "fabric application modules share one typed external capability error vocabulary"
+    )
+)]
+pub use port::*;
+
+pub use self::canonical::*;

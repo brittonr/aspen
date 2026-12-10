@@ -1,5 +1,7 @@
 use super::*;
-include!("reference/interpreter.rs");
+#[path = "reference/interpreter.rs"]
+mod interpreter;
+use self::interpreter::interpret;
 
 #[test]
 fn reference_interpreter_agrees_with_real_execution_and_rejections() {

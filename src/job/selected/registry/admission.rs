@@ -1,11 +1,16 @@
 // r[impl molten.job_dag.selected_sequence]
-fn validate_selected_graph(nodes: &[JobNode], edges: &[JobEdge], roots: &[String]) -> Result<()> {
+use super::*;
+
+pub(in super::super) fn validate_selected_graph(nodes: &[JobNode], edges: &[JobEdge], roots: &[String]) -> Result<()> {
     let mut operations = Vec::with_capacity(nodes.len());
     for node in nodes {
         ensure_count_at_most(node.id.len(), 128, "selected instance identifier bytes")?;
         let (operation, payload) = selected_operation(node)?;
         let signature = simple_record(&node.config, "selected-stage-v2", 3)?;
-        if node.kind != selected_kind(&operation)? || node.stage_artifact_ref.is_some() || required_string(&signature[2], "selected signature")? != selected_stage_signature(&operation)? {
+        if node.kind != selected_kind(&operation)?
+            || node.stage_artifact_ref.is_some()
+            || required_string(&signature[2], "selected signature")? != selected_stage_signature(&operation)?
+        {
             return Err(MoltenError::invalid_harness("selected stage implementation/signature mismatch"));
         }
         let (inputs, outputs) = selected_ports(&operation);
@@ -13,9 +18,13 @@ fn validate_selected_graph(nodes: &[JobNode], edges: &[JobEdge], roots: &[String
             return Err(MoltenError::invalid_harness("selected stage port direction/signature mismatch"));
         }
         if operation == "source-u64" {
-            let items = payload.collect_sequence().ok_or_else(|| MoltenError::invalid_harness("selected source requires u64 sequence"))?;
+            let items = payload
+                .collect_sequence()
+                .ok_or_else(|| MoltenError::invalid_harness("selected source requires u64 sequence"))?;
             ensure_count_at_most(items.len(), MAX_JOB_STAGE_VALUES, "selected source values")?;
-            for item in items.iter() { required_u64_value(&crate::preserves_rail::value_to_iovalue(item), "selected source u64")?; }
+            for item in items.iter() {
+                required_u64_value(&crate::preserves_rail::value_to_iovalue(item), "selected source u64")?;
+            }
         } else if payload != crate::preserves_rail::sequence(Vec::new()) {
             return Err(MoltenError::invalid_harness("selected operation has unsupported parameters"));
         }
@@ -36,7 +45,8 @@ fn validate_selected_graph(nodes: &[JobNode], edges: &[JobEdge], roots: &[String
             return Err(MoltenError::invalid_harness("selected control/data direction mismatch"));
         }
         let schema = if is_control { &control_schema } else { &data_schema };
-        if edge.schema_ref.as_ref() != Some(schema) || edge.partitioning != "single" || edge.materialization != "stream" {
+        if edge.schema_ref.as_ref() != Some(schema) || edge.partitioning != "single" || edge.materialization != "stream"
+        {
             return Err(MoltenError::invalid_harness("incompatible selected schema or edge profile"));
         }
         if !connections.insert((&edge.from_node, &edge.from_port, &edge.to_node, &edge.to_port)) {
@@ -55,19 +65,23 @@ fn validate_selected_graph(nodes: &[JobNode], edges: &[JobEdge], roots: &[String
     }
     let mut unique_roots = OrderedSet::new();
     for root in roots {
-        if !unique_roots.insert(root) { return Err(MoltenError::invalid_harness("duplicate selected output root")); }
+        if !unique_roots.insert(root) {
+            return Err(MoltenError::invalid_harness("duplicate selected output root"));
+        }
     }
     Ok(())
 }
 
-fn validate_selected_port_metadata(value: &Value<IoValue>) -> Result<()> {
+pub(in super::super) fn validate_selected_port_metadata(value: &Value<IoValue>) -> Result<()> {
     for node in record_sequence_values(value, "nodes")? {
         let fields = simple_record(&node, "job-node-v1", 11)?;
         for (index, direction) in [(4, "inputs"), (5, "outputs")] {
             for port in record_sequence_values(&fields[index], direction)? {
                 let declaration = simple_record(&port, "port", 2)?;
                 if declaration[1].collect_simple_record("none", Some(0)).is_none() {
-                    return Err(MoltenError::invalid_harness("selected port schemas are registry-owned; metadata must be none"));
+                    return Err(MoltenError::invalid_harness(
+                        "selected port schemas are registry-owned; metadata must be none",
+                    ));
                 }
             }
         }

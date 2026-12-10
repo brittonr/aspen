@@ -1,4 +1,6 @@
 // Backend reconciliation and lifecycle scenarios.
+use super::*;
+
 // r[verify molten.compute_capacity.uncertainty_release]
 // r[verify molten.compute_capacity.reservation_authority]
 #[test]
@@ -8,10 +10,7 @@ fn backend_observation_is_required_and_exact() {
         is_lost_activation_ack: true,
         ..RecordingBackend::default()
     });
-    assert!(matches!(
-        service.reserve(&fixture_request("operation-1")).unwrap(),
-        ReserveOutcome::Uncertain(_)
-    ));
+    assert!(matches!(service.reserve(&fixture_request("operation-1")).unwrap(), ReserveOutcome::Uncertain(_)));
     service.backend.is_forged_activation_observation = true;
     assert!(matches!(
         service.reconcile_activation(&owner()).unwrap(),
@@ -59,10 +58,7 @@ fn backend_observation_is_required_and_exact() {
 fn lifecycle_persists_quarantine_without_replaying_stop() {
     let (_workspace, root) = store_root("compute-lifecycle-events");
     let mut service = make_service(observed_store(&root), RecordingBackend::default());
-    assert!(matches!(
-        service.reserve(&fixture_request("operation-1")).unwrap(),
-        ReserveOutcome::Reserved(_)
-    ));
+    assert!(matches!(service.reserve(&fixture_request("operation-1")).unwrap(), ReserveOutcome::Reserved(_)));
     let pending = service.event(&owner(), LifecycleEvent::Cancel).unwrap().unwrap();
     assert_eq!(pending.effects, vec![EffectIntent::RequestBackendRelease("operation-1".into())]);
     assert_eq!(pending.allocation.status, ReservationStatus::Quarantined);
@@ -96,10 +92,7 @@ fn definite_no_effect_retires_without_permanent_charge() {
         ReserveOutcome::Denied(CapacityIssue::WrongOwner)
     ));
     service.backend.is_definite_activation_refusal = false;
-    assert!(matches!(
-        service.reserve(&fixture_request("operation-2")).unwrap(),
-        ReserveOutcome::Reserved(_)
-    ));
+    assert!(matches!(service.reserve(&fixture_request("operation-2")).unwrap(), ReserveOutcome::Reserved(_)));
 }
 
 struct RejectFirstCommit {
@@ -168,10 +161,7 @@ fn all_lifecycle_events_keep_durable_charge() {
     ] {
         let (_workspace, root) = store_root(&format!("compute-event-{index}"));
         let mut service = make_service(observed_store(&root), RecordingBackend::default());
-        assert!(matches!(
-            service.reserve(&fixture_request("operation-1")).unwrap(),
-            ReserveOutcome::Reserved(_)
-        ));
+        assert!(matches!(service.reserve(&fixture_request("operation-1")).unwrap(), ReserveOutcome::Reserved(_)));
         let outcome = service.event(&owner(), event).unwrap().unwrap();
         let expected = if is_release_request {
             EffectIntent::RequestBackendRelease("operation-1".into())

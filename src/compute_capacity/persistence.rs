@@ -143,7 +143,9 @@ impl ComputeStorePort for Redb {
 }
 
 // Canonical state encoding is kept separate from the Redb transaction boundary.
-include!("persistence/codec.rs");
+mod codec;
+use self::codec::decode_state;
+use self::codec::encode_state;
 
 fn storage_error(error: impl std::fmt::Display) -> crate::fabric::FabricPortError {
     crate::fabric::FabricPortError::storage(format!("compute store: {error}"))

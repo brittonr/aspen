@@ -1,4 +1,7 @@
 // Capacity readback canonical projection.
+use super::enums::*;
+use super::*;
+
 fn allocation_readback_value(row: &molten_core::compute_capacity::AllocationReadback) -> preserves::IOValue {
     crate::preserves_rail::record("compute-allocation-readback-v1", vec![
         crate::preserves_rail::string(&row.id),

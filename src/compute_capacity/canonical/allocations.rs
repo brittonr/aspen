@@ -1,6 +1,12 @@
 // Allocation canonical projection and validation.
+use super::enums::*;
+use super::*;
+
 fn claim_value(claim: &molten_core::compute_capacity::Claim) -> preserves::IOValue {
-    crate::preserves_rail::record("compute-claim-v1", vec![crate::preserves_rail::string(&claim.pool_id), crate::preserves_rail::u64_value(claim.quantity)])
+    crate::preserves_rail::record("compute-claim-v1", vec![
+        crate::preserves_rail::string(&claim.pool_id),
+        crate::preserves_rail::u64_value(claim.quantity),
+    ])
 }
 
 fn parse_claim(value: &Field) -> Result<molten_core::compute_capacity::Claim> {
@@ -16,14 +22,17 @@ fn validate_allocation(allocation: &molten_core::compute_capacity::Allocation) -
         || allocation.offer_revision == 0
         || allocation.topology_generation == 0
         || allocation.charge_cursor == 0
-        || (allocation.status == molten_core::compute_capacity::ReservationStatus::Active && allocation.activation_backend_ref.is_none())
-        || (allocation.status == molten_core::compute_capacity::ReservationStatus::Intent && allocation.activation_backend_ref.is_some())
+        || (allocation.status == molten_core::compute_capacity::ReservationStatus::Active
+            && allocation.activation_backend_ref.is_none())
+        || (allocation.status == molten_core::compute_capacity::ReservationStatus::Intent
+            && allocation.activation_backend_ref.is_some())
         || allocation.owner_generation == 0
         || allocation.valid_until == 0
         || allocation.id != allocation.operation_id
         || allocation.claims.is_empty()
         || allocation.claims.len() > molten_core::compute_capacity::MAX_ITEMS
-        || (allocation.kind == molten_core::compute_capacity::AllocationKind::ServingDeployment && allocation.serving_allocation_id.is_some())
+        || (allocation.kind == molten_core::compute_capacity::AllocationKind::ServingDeployment
+            && allocation.serving_allocation_id.is_some())
     {
         return Err(invalid("invalid compute allocation schema, generation or claim bound"));
     }

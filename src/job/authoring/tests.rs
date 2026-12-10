@@ -63,7 +63,8 @@ fn captured_rejects_unsupported_values_origins_cycles_and_expansion() {
     assert!(bound_job_parameters(&serde_json::json!("x".repeat(MAX_JOB_AUTHORING_BYTES)), 0, &mut 0).is_err());
 }
 
-include!("live/tests.rs");
+#[path = "live/tests.rs"]
+mod live;
 
 #[test]
 fn captured_origins_and_provenance_bind_exact_inputs_without_granting_authority() {

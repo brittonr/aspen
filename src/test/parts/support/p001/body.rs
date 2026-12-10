@@ -1,8 +1,9 @@
+use super::workspace::*;
 
 #[derive(Clone)]
 pub(crate) struct ChildProcessPlan {
-    diagnostic_path: std::path::PathBuf,
-    logical_root: String,
+    pub(super) diagnostic_path: std::path::PathBuf,
+    pub(super) logical_root: String,
 }
 
 impl ChildProcessPlan {
@@ -85,7 +86,7 @@ impl AsRef<std::ffi::OsStr> for ProcessWorkspace {
 }
 
 pub(crate) struct AdversarialSetup<'a> {
-    workspace: &'a Workspace,
+    pub(super) workspace: &'a Workspace,
 }
 
 impl AdversarialSetup<'_> {
@@ -99,11 +100,7 @@ impl AdversarialSetup<'_> {
         target.write(path, bytes)
     }
 
-    pub(crate) fn remove<R: WorkspaceRoleMarker>(
-        &self,
-        target: &Root<R>,
-        path: &WorkspacePath,
-    ) -> FixtureResult<()> {
+    pub(crate) fn remove<R: WorkspaceRoleMarker>(&self, target: &Root<R>, path: &WorkspacePath) -> FixtureResult<()> {
         ensure_workspace_owns_root(self.workspace, target)?;
         target.dir.remove_file(path.as_path())
     }
@@ -151,10 +148,7 @@ impl AdversarialSetup<'_> {
     }
 }
 
-pub(crate) fn validate_portable_evidence(
-    fields: &[&str],
-    diagnostic_paths: &[&std::path::Path],
-) -> FixtureResult<()> {
+pub(crate) fn validate_portable_evidence(fields: &[&str], diagnostic_paths: &[&std::path::Path]) -> FixtureResult<()> {
     for field in fields {
         for diagnostic_path in diagnostic_paths {
             let rendered = diagnostic_path.to_string_lossy();
@@ -166,7 +160,7 @@ pub(crate) fn validate_portable_evidence(
     Ok(())
 }
 
-fn plan_artifact_export(
+pub(super) fn plan_artifact_export(
     artifact_label: &str,
     source: &str,
     destination: &str,
@@ -179,7 +173,7 @@ fn plan_artifact_export(
     })
 }
 
-fn ensure_workspace_owns_root<R: WorkspaceRoleMarker>(
+pub(super) fn ensure_workspace_owns_root<R: WorkspaceRoleMarker>(
     workspace: &Workspace,
     root: &Root<R>,
 ) -> FixtureResult<()> {
@@ -189,7 +183,7 @@ fn ensure_workspace_owns_root<R: WorkspaceRoleMarker>(
     Ok(())
 }
 
-fn validate_logical_label(label: &str) -> FixtureResult<()> {
+pub(super) fn validate_logical_label(label: &str) -> FixtureResult<()> {
     if label.is_empty() {
         return Err(invalid_input("test workspace logical label cannot be empty"));
     }
@@ -202,7 +196,7 @@ fn validate_logical_label(label: &str) -> FixtureResult<()> {
     Ok(())
 }
 
-fn validate_workspace_path(value: &str) -> FixtureResult<()> {
+pub(super) fn validate_workspace_path(value: &str) -> FixtureResult<()> {
     if value.is_empty() {
         return Err(invalid_input("test workspace path cannot be empty"));
     }
@@ -232,7 +226,7 @@ fn validate_workspace_path(value: &str) -> FixtureResult<()> {
     Ok(())
 }
 
-fn create_parent(dir: &cap_std::fs::Dir, path: &std::path::Path) -> FixtureResult<()> {
+pub(super) fn create_parent(dir: &cap_std::fs::Dir, path: &std::path::Path) -> FixtureResult<()> {
     let Some(parent) = path.parent() else {
         return Ok(());
     };
@@ -242,7 +236,7 @@ fn create_parent(dir: &cap_std::fs::Dir, path: &std::path::Path) -> FixtureResul
     dir.create_dir_all(parent)
 }
 
-fn workspace_identity(logical_label: &str, diagnostic_host_path: &std::path::Path) -> blake3::Hash {
+pub(super) fn workspace_identity(logical_label: &str, diagnostic_host_path: &std::path::Path) -> blake3::Hash {
     let mut hasher = blake3::Hasher::new();
     hasher.update(logical_label.as_bytes());
     hasher.update(&[0]);
@@ -251,17 +245,17 @@ fn workspace_identity(logical_label: &str, diagnostic_host_path: &std::path::Pat
 }
 
 #[cfg(unix)]
-fn diagnostic_host_path(dir: &cap_std::fs::Dir) -> FixtureResult<std::path::PathBuf> {
+pub(super) fn diagnostic_host_path(dir: &cap_std::fs::Dir) -> FixtureResult<std::path::PathBuf> {
     use std::os::fd::AsRawFd;
 
     resolve_descriptor_bridge(std::path::Path::new("/proc/self/fd"), dir.as_raw_fd())
 }
 
-/// A missing or unreadable descriptor bridge is a host capability gap, so it is `Unsupported` like a host
-/// without the bridge; every other I/O failure keeps its class.
+/// A missing or unreadable descriptor bridge is a host capability gap, so it is `Unsupported` like
+/// a host without the bridge; every other I/O failure keeps its class.
 // r[impl molten.testing.descriptor_bridge_unsupported]
 #[cfg(unix)]
-fn resolve_descriptor_bridge(
+pub(super) fn resolve_descriptor_bridge(
     bridge_root: &std::path::Path,
     descriptor: std::os::fd::RawFd,
 ) -> FixtureResult<std::path::PathBuf> {
@@ -274,7 +268,7 @@ fn resolve_descriptor_bridge(
 }
 
 #[cfg(not(unix))]
-fn diagnostic_host_path(_dir: &cap_std::fs::Dir) -> FixtureResult<std::path::PathBuf> {
+pub(super) fn diagnostic_host_path(_dir: &cap_std::fs::Dir) -> FixtureResult<std::path::PathBuf> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
         "test child-process path bridge is not implemented for this host",

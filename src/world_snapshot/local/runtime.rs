@@ -262,7 +262,11 @@ impl LogicalSnapshotRestorePort for LocalLogicalSnapshot {
     }
 }
 
-include!("runtime/readback.rs");
+#[path = "runtime/readback.rs"]
+mod readback;
+
+pub use self::readback::LocalRuntimeReadback;
+pub use self::readback::read_local_logical_runtime;
 
 fn store_error(error: impl std::fmt::Display) -> Failure {
     Failure::invalid_harness(format!("logical runtime Redb store: {error}"))

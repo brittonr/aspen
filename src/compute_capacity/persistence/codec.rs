@@ -1,5 +1,9 @@
 // r[impl molten.compute_capacity.durable_reconciliation]
-fn encode_state(state: &molten_core::compute_capacity::CapacityState) -> crate::fabric::FabricPortResult<Vec<u8>> {
+use super::*;
+
+pub(super) fn encode_state(
+    state: &molten_core::compute_capacity::CapacityState,
+) -> crate::fabric::FabricPortResult<Vec<u8>> {
     if state.offers.len() > molten_core::compute_capacity::MAX_ITEMS
         || state.allocations.len() > molten_core::compute_capacity::MAX_ITEMS
         || state.retired_allocations.len() > molten_core::compute_capacity::MAX_ITEMS
@@ -30,7 +34,7 @@ fn encode_state(state: &molten_core::compute_capacity::CapacityState) -> crate::
             if host != &offer.host_id {
                 return Err(crate::fabric::FabricPortError::malformed("offer map key mismatch"));
             }
-            Ok(super::canonical::offer(offer).map_err(crate::fabric::FabricPortError::from)?.value)
+            Ok(super::super::canonical::offer(offer).map_err(crate::fabric::FabricPortError::from)?.value)
         })
         .collect::<crate::fabric::FabricPortResult<Vec<_>>>()?;
     let allocations = state
@@ -40,7 +44,7 @@ fn encode_state(state: &molten_core::compute_capacity::CapacityState) -> crate::
             if id != &allocation.id {
                 return Err(crate::fabric::FabricPortError::malformed("allocation map key mismatch"));
             }
-            Ok(super::canonical::allocation(allocation).map_err(crate::fabric::FabricPortError::from)?.value)
+            Ok(super::super::canonical::allocation(allocation).map_err(crate::fabric::FabricPortError::from)?.value)
         })
         .collect::<crate::fabric::FabricPortResult<Vec<_>>>()?;
     let retired = state
@@ -52,7 +56,7 @@ fn encode_state(state: &molten_core::compute_capacity::CapacityState) -> crate::
             {
                 return Err(crate::fabric::FabricPortError::malformed("invalid retired allocation"));
             }
-            Ok(super::canonical::allocation(allocation).map_err(crate::fabric::FabricPortError::from)?.value)
+            Ok(super::super::canonical::allocation(allocation).map_err(crate::fabric::FabricPortError::from)?.value)
         })
         .collect::<crate::fabric::FabricPortResult<Vec<_>>>()?;
     let value = crate::preserves_rail::record(STATE_LABEL, vec![
@@ -69,7 +73,9 @@ fn encode_state(state: &molten_core::compute_capacity::CapacityState) -> crate::
     Ok(bytes)
 }
 
-fn decode_state(bytes: &[u8]) -> crate::fabric::FabricPortResult<molten_core::compute_capacity::CapacityState> {
+pub(super) fn decode_state(
+    bytes: &[u8],
+) -> crate::fabric::FabricPortResult<molten_core::compute_capacity::CapacityState> {
     if bytes.len() > MAX_STATE_BYTES {
         return Err(crate::fabric::FabricPortError::malformed("compute state exceeds byte bound"));
     }
@@ -80,14 +86,15 @@ fn decode_state(bytes: &[u8]) -> crate::fabric::FabricPortResult<molten_core::co
     }
     let mut offers = std::collections::BTreeMap::new();
     for item in items(&state_fields[1], molten_core::compute_capacity::MAX_ITEMS)? {
-        let offer = super::canonical::parse_offer(&item).map_err(crate::fabric::FabricPortError::from)?;
+        let offer = super::super::canonical::parse_offer(&item).map_err(crate::fabric::FabricPortError::from)?;
         if offers.insert(offer.host_id.clone(), offer).is_some() {
             return Err(crate::fabric::FabricPortError::malformed("duplicate stored compute offer"));
         }
     }
     let mut allocations = std::collections::BTreeMap::new();
     for item in items(&state_fields[2], molten_core::compute_capacity::MAX_ITEMS)? {
-        let allocation = super::canonical::parse_allocation(&item).map_err(crate::fabric::FabricPortError::from)?;
+        let allocation =
+            super::super::canonical::parse_allocation(&item).map_err(crate::fabric::FabricPortError::from)?;
         if allocations.insert(allocation.id.clone(), allocation).is_some() {
             return Err(crate::fabric::FabricPortError::malformed("duplicate stored compute allocation"));
         }
@@ -99,7 +106,8 @@ fn decode_state(bytes: &[u8]) -> crate::fabric::FabricPortResult<molten_core::co
     let mut retired_allocations = std::collections::VecDeque::new();
     let mut retired_ids = std::collections::BTreeSet::new();
     for item in items(&state_fields[4], molten_core::compute_capacity::MAX_ITEMS)? {
-        let allocation = super::canonical::parse_allocation(&item).map_err(crate::fabric::FabricPortError::from)?;
+        let allocation =
+            super::super::canonical::parse_allocation(&item).map_err(crate::fabric::FabricPortError::from)?;
         if allocation.status != molten_core::compute_capacity::ReservationStatus::Released
             || allocations.contains_key(&allocation.id)
             || !retired_ids.insert(allocation.id.clone())

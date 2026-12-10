@@ -221,7 +221,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     }
 }
 
-include!("shell/reconciliation.rs");
+mod reconciliation;
 
 fn owner_of(allocation: &molten_core::compute_capacity::Allocation) -> molten_core::compute_capacity::OwnerInput {
     molten_core::compute_capacity::OwnerInput {

@@ -1,4 +1,16 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/world_snapshot/tests/local/fixture.rs"));
+use ed25519_dalek::SigningKey;
+use molten_core::world_commit::WorldCommitRef;
+use molten_core::world_snapshot::*;
+
+use super::super::*;
+use crate::node_state::DirectoryRoot;
+use crate::node_state::RelativePath;
+use crate::runtime::RuntimeState;
+use crate::runtime::RuntimeStep;
+use crate::runtime::RuntimeValue;
+
+mod fixture;
+use self::fixture::*;
 
 #[test]
 fn local_logical_runtime_restores_owner_state_and_continues_deterministically() {

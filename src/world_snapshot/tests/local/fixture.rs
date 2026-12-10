@@ -1,30 +1,21 @@
-use ed25519_dalek::SigningKey;
-use molten_core::world_commit::WorldCommitRef;
-use molten_core::world_snapshot::*;
+use super::*;
 
-use super::super::*;
-use crate::node_state::DirectoryRoot;
-use crate::node_state::RelativePath;
-use crate::runtime::RuntimeState;
-use crate::runtime::RuntimeStep;
-use crate::runtime::RuntimeValue;
-
-fn reference(label: &str) -> String {
+pub(super) fn reference(label: &str) -> String {
     crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
 }
 
-struct Fixture {
-    _workspace: crate::test_support::ProcessWorkspace,
-    root: DirectoryRoot,
-    signer: SigningKey,
-    descriptor: SnapshotDescriptor,
-    destination_ref: String,
-    current: LocalCurrentAdmission,
-    image: LogicalRuntimeImage,
+pub(super) struct Fixture {
+    pub(super) _workspace: crate::test_support::ProcessWorkspace,
+    pub(super) root: DirectoryRoot,
+    pub(super) signer: SigningKey,
+    pub(super) descriptor: SnapshotDescriptor,
+    pub(super) destination_ref: String,
+    pub(super) current: LocalCurrentAdmission,
+    pub(super) image: LogicalRuntimeImage,
 }
 
 impl Fixture {
-    fn new(label: &str) -> Self {
+    pub(super) fn new(label: &str) -> Self {
         let workspace = crate::test_support::process_workspace(label).expect("workspace");
         let root = DirectoryRoot::open(&workspace).expect("root");
         root.create_layout().expect("layout");
@@ -110,7 +101,7 @@ impl Fixture {
         fixture
     }
 
-    fn admit(&self, current: &LocalCurrentAdmission, signer: &SigningKey) {
+    pub(super) fn admit(&self, current: &LocalCurrentAdmission, signer: &SigningKey) {
         let descriptor_ref = canonical_snapshot_descriptor(&self.descriptor).expect("descriptor").artifact_ref;
         let grant = sign_local_admission(LocalAdmissionInput {
             signer,
@@ -125,13 +116,13 @@ impl Fixture {
         self.write("storage/world-snapshot/admission.json", &grant);
     }
 
-    fn write(&self, path: &str, bytes: &[u8]) {
+    pub(super) fn write(&self, path: &str, bytes: &[u8]) {
         self.root.write(&RelativePath::parse(path).expect("path"), bytes).expect("write");
     }
-    fn adapter(&self) -> LocalLogicalSnapshot {
+    pub(super) fn adapter(&self) -> LocalLogicalSnapshot {
         LocalLogicalSnapshot::from_root(self.root.clone(), self.signer.verifying_key()).expect("adapter")
     }
-    fn restore(&self) -> crate::error::Result<LocalLogicalRestoreOutcome> {
+    pub(super) fn restore(&self) -> crate::error::Result<LocalLogicalRestoreOutcome> {
         restore_local_logical_snapshot(self.adapter(), &self.descriptor, &self.descriptor.cohort)
     }
 }

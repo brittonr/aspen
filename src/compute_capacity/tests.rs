@@ -238,6 +238,6 @@ fn observed_store(root: &crate::local_store::DurableStoreRoot) -> persistence::R
     store
 }
 
-include!("tests/reopen.rs");
-include!("tests/authority.rs");
-include!("tests/reconciliation.rs");
+mod authority;
+mod reconciliation;
+mod reopen;
