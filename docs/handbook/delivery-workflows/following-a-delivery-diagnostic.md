@@ -48,7 +48,7 @@ There is no external-effect callback in that transaction. A crash after this rec
 
 If a diagnostic receipt file already exists, prefer file inspection over issuing another stateful `check`. This optional command is source-checked, **not executed**. It requires an available `molten` binary and an actual idempotency artifact path; it neither creates that artifact nor inspects coordination-delivery receipts.
 
-Command provenance: [root `test delivery` declaration](../../../src/main/root/parts/command/p000/body.rs), [delivery arguments](../../../src/cli/workflow/delivery/command.rs), and [file-only show handler](../../../src/cli/workflow/delivery/ops.rs).
+Command provenance: [root `test delivery` declaration](../../../src/main/root/command.rs), [delivery arguments](../../../src/cli/workflow/delivery/command.rs), and [file-only show handler](../../../src/cli/workflow/delivery/ops.rs).
 
 ```sh
 molten test delivery show "${DELIVERY_ARTIFACT:?Set an existing idempotency artifact path}"

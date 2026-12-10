@@ -26,13 +26,13 @@ With no subcommand, the root dispatcher prints a greeting. That is not a daemon 
 
 ## Frequently confused nested routes
 
-The [test enum](../../../src/main/root/parts/command/p000/body.rs) declares positional suite input for `test run` and positional report input for `test replay`. Their optional destinations are `--report-out` and `--failure-out`, respectively. The same enum also nests `report`, `gate`, `receipt`, `ledger`, `chain`, `chunk`, `storage`, `artifact`, `schema`, `cache`, `transcript`, `catalog`, and additional workflow/runtime families. Their specific leaf contracts are independent; an output option on one is not inherited by another.
+The [test enum](../../../src/main/root/command.rs) declares positional suite input for `test run` and positional report input for `test replay`. Their optional destinations are `--report-out` and `--failure-out`, respectively. The same enum also nests `report`, `gate`, `receipt`, `ledger`, `chain`, `chunk`, `storage`, `artifact`, `schema`, `cache`, `transcript`, `catalog`, and additional workflow/runtime families. Their specific leaf contracts are independent; an output option on one is not inherited by another.
 
 `node` and `test node` dispatch to the same implementation. `receipts` at the root and `test receipt` use distinct command types from the receipts module. `test raft` remains a control-plane-oriented family; its presence does not imply OpenRaft, general actor-message consensus, or exactly-once delivery.
 
 ## Inspected leaf argument shapes
 
-Provenance for the table is [WorldCommand and argument structs](../../../src/cli/runtime/world.rs), [ClockAction](../../../src/cli/runtime/fabric_time/command.rs), and [root Runtime/Test declarations](../../../src/main/root/parts/command/p000/body.rs).
+Provenance for the table is [WorldCommand and argument structs](../../../src/cli/runtime/world.rs), [ClockAction](../../../src/cli/runtime/fabric_time/command.rs), and [root Runtime/Test declarations](../../../src/main/root/command.rs).
 
 | Route | Required inputs/destinations | Optional or bounded selections |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Suppose an operator has a time event and wants a summary. The table identifies `
 - [Preview-first operator composition](../../technical/world-effects/preview-first-operator-composition.md)
 - [World operator contract](../../world-operator-workflows.md)
 - [Entrypoint aliases](../../../src/main.rs)
-- [Root declarations](../../../src/main/root/parts/command/p000/body.rs)
+- [Root declarations](../../../src/main/root/command.rs)
 - [World output writer](../../../src/cli/runtime/world/output.rs)
 - [Fabric-time artifact planner and reader](../../../src/cli/runtime/fabric_time/ops.rs)
 - [Runtime and CLI examples](../../runtime-reference.md)

@@ -61,5 +61,5 @@ Close the review only when the positive behavior, meaningful negative boundaries
 - [Nominal reference contract](../../nominal-authority-references.md)
 - [Policy and capability composition](../../../src/runtime/admission/mod.rs)
 - [Preflight and denial negative cases](../../../src/harness/tests/suite/screening.rs)
-- [Currentness negative cases](../../../src/authority/parts/mod/tests/m000/p001/body.rs)
+- [Currentness negative cases](../../../src/authority/tests/currentness.rs)
 - [Effect manifest/profile contract](../../effect-manifest-profiles.md)

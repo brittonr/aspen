@@ -12,7 +12,7 @@ The actual CLI prefix is `molten test catalog`, not a top-level `molten catalog`
 
 ## 1. Choose summary inspection before a view
 
-Start with listing when the question is “which artifact records are visible?” Do not request payloads simply to learn a reference. The following block is supported by the [root declaration](../../../src/main/root/parts/command/p000/body.rs), [catalog arguments](../../../src/cli/core/catalog/command.rs), and [list handler](../../../src/cli/core/catalog/ops.rs). Source-checked; not executed.
+Start with listing when the question is “which artifact records are visible?” Do not request payloads simply to learn a reference. The following block is supported by the [root declaration](../../../src/main/root/command.rs), [catalog arguments](../../../src/cli/core/catalog/command.rs), and [list handler](../../../src/cli/core/catalog/ops.rs). Source-checked; not executed.
 
 ```sh
 molten test catalog list --registry "${CATALOG_REGISTRY:?Set an authorized existing registry directory}"
@@ -63,7 +63,7 @@ Stop if the full reference is uncertain, the root is unauthorized, visibility po
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Technical companion: evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
-- [Root CLI declarations](../../../src/main/root/parts/command/p000/body.rs)
+- [Root CLI declarations](../../../src/main/root/command.rs)
 - [Catalog CLI declarations](../../../src/cli/core/catalog/command.rs)
 - [Catalog CLI handlers](../../../src/cli/core/catalog/ops.rs)
 - [Output and receipt file handling](../../../src/cli/core/catalog/io.rs)

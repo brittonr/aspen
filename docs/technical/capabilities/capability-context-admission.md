@@ -44,6 +44,6 @@ A local matching law is not cryptographic authentication. Nominal typing is not 
 - [Authority context representation](../../../crates/molten-capability-authority-core/src/delegation/types.rs)
 - [Authority context encoding](../../../crates/molten-capability-authority-core/src/delegation/records/mod.rs)
 - [Currentness and admission](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs)
-- [Authority `IOValue` shell](../../../src/authority/parts/mod/p000/body.rs)
+- [Authority `IOValue` shell](../../../src/authority/mod.rs)
 - [Nominal wire admission](../../../crates/molten-capability-authority-core/src/delegation/nominal.rs)
 - [Harness preparation](../../../src/harness/runner/driver.rs)

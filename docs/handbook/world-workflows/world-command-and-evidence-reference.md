@@ -6,7 +6,7 @@ Use this page to route a request or artifact to its owner without confusing orch
 
 ## Standalone workflow surface
 
-The [world declaration](../../../src/cli/runtime/world.rs), exposed through [main aliases](../../../src/main.rs) and [top-level registration](../../../src/main/root/parts/command/p000/body.rs), determines the following spellings. Entries are command names and argument references, not executable recipes.
+The [world declaration](../../../src/cli/runtime/world.rs), exposed through [main aliases](../../../src/main.rs) and [top-level registration](../../../src/main/root/command.rs), determines the following spellings. Entries are command names and argument references, not executable recipes.
 
 | Surface | Input and output flags | Standalone meaning |
 | --- | --- | --- |

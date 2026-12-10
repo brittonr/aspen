@@ -23,7 +23,7 @@ The [fixture packager](../../../src/deterministic/replay/core/fixture.rs) embeds
 
 Prerequisite: a repository-compatible `molten` binary is already available. Choose a new, non-existing output directory in `REPLAY_DEMO`; the guard below avoids intentionally reusing an existing path. The writer creates parents and writes files, so it is not an archival no-overwrite API.
 
-Spelling comes from the [parent command declarations](../../../src/main/root/parts/command/p000/body.rs), [replay command declarations](../../../src/cli/test/replayfixture/command.rs), and [shell operations](../../../src/cli/test/replayfixture/ops.rs); directory creation is in [shell I/O](../../../src/cli/test/replayfixture/io.rs). Source-checked example, not executed:
+Spelling comes from the [parent command declarations](../../../src/main/root/command.rs), [replay command declarations](../../../src/cli/test/replayfixture/command.rs), and [shell operations](../../../src/cli/test/replayfixture/ops.rs); directory creation is in [shell I/O](../../../src/cli/test/replayfixture/io.rs). Source-checked example, not executed:
 
 ```sh
 : "${REPLAY_DEMO:?Set a new isolated output directory}"

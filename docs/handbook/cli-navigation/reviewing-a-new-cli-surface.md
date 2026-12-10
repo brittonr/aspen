@@ -59,6 +59,6 @@ Accept the surface only when its user-visible promise matches the traced impleme
 - [Preview-first operator composition](../../technical/world-effects/preview-first-operator-composition.md)
 - [World workflow contract](../../world-operator-workflows.md)
 - [Node-state filesystem authority](../../node-state-filesystem-authority.md)
-- [Root parser and variants](../../../src/main/root/parts/command/p000/body.rs)
+- [Root parser and variants](../../../src/main/root/command.rs)
 - [World CLI and apply boundary](../../../src/cli/runtime/world.rs)
 - [World fixture and denial tests](../../../src/cli/runtime/world/tests.rs)

@@ -16,7 +16,7 @@ Because the request contains multiple operations, select the graph-level `world 
 
 [The entrypoint](../../../src/main.rs) calls `cli_root::run`. Its path alias maps `entrypoint` to `main/root.rs`; `cli_root` re-exports that module. Do not look for a guessed `cli_root.rs` file.
 
-[The root dispatcher](../../../src/main/root.rs) parses `command::Cli`. Its [command module](../../../src/main/root/command.rs) includes two parts: [p000](../../../src/main/root/parts/command/p000/body.rs) declares the parser and enums; [p001](../../../src/main/root/parts/command/p001/body.rs) contains parser tests. The parser name is `molten`, and `Top::World` delegates its nested command type to `crate::cli_world_operator::WorldCommand`.
+[The root dispatcher](../../../src/main/root.rs) parses `command::Cli`. Its [command module](../../../src/main/root/command.rs) includes two parts: [p000](../../../src/main/root/command.rs) declares the parser and enums; [p001](../../../src/main/root/command/tests.rs) contains parser tests. The parser name is `molten`, and `Top::World` delegates its nested command type to `crate::cli_world_operator::WorldCommand`.
 
 The observable boundary here is Clap acceptance. A parser test accepting a request pathname says nothing about that file's existence or admission.
 
@@ -26,7 +26,7 @@ Back in `main.rs`, `cli_world_operator` re-exports `world_operator_port`, whose 
 
 The [world declaration](../../../src/cli/runtime/world.rs) requires `--request` and `--out` for this variant. `--receipt-out` and `--summary-out` are optional. The spelling differs from single-operation variants, which require `--plan-out`. Follow the specific argument struct rather than transferring flags between siblings.
 
-The following source-checked recipe is **not executed**. It assumes `molten` is already available and `CLI_TRACE_OUT` names an existing, fresh, isolated directory whose three destination files do not exist. The guard only checks that the variable is set; review the directory before use. Provenance: [WorldPlanArgs and dispatcher](../../../src/cli/runtime/world.rs), [root parser](../../../src/main/root/parts/command/p000/body.rs), and [output writer](../../../src/cli/runtime/world/output.rs).
+The following source-checked recipe is **not executed**. It assumes `molten` is already available and `CLI_TRACE_OUT` names an existing, fresh, isolated directory whose three destination files do not exist. The guard only checks that the variable is set; review the directory before use. Provenance: [WorldPlanArgs and dispatcher](../../../src/cli/runtime/world.rs), [root parser](../../../src/main/root/command.rs), and [output writer](../../../src/cli/runtime/world/output.rs).
 
 ```sh
 : "${CLI_TRACE_OUT:?Set an existing fresh isolated output directory}"

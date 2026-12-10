@@ -6,7 +6,7 @@ This walkthrough follows the checked-in two-node manifest through the local proc
 
 ## 1. Identify the exact input
 
-The [fixture](../../../tests/fixtures/cluster-harness/two-node.cluster) contains the header `molten.cluster.nodes.v1`, followed by `node:fixture-a` and `node:fixture-b`, in that order. There are no ports, topology links, fault schedules, or authority grants in this file. The [cluster planner](../../../src/parts/cluster/p000/body.rs) retains the node order and derives filesystem components `fixture-a` and `fixture-b` by removing the `node:` prefix.
+The [fixture](../../../tests/fixtures/cluster-harness/two-node.cluster) contains the header `molten.cluster.nodes.v1`, followed by `node:fixture-a` and `node:fixture-b`, in that order. There are no ports, topology links, fault schedules, or authority grants in this file. The [cluster planner](../../../src/cluster/plan.rs) retains the node order and derives filesystem components `fixture-a` and `fixture-b` by removing the `node:` prefix.
 
 The manifest parser checks its header and requires nodes. Planning rejects duplicate identities and unsafe node components. These boundaries matter before interpreting any child receipt: two labels in terminal output are not a substitute for the fixture-bound plan.
 

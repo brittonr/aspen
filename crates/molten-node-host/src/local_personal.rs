@@ -1,29 +1,38 @@
 //! Zero-ceremony single-node personal-vault host profile (`LocalPersonalNode`).
 //!
 //! Provides local-first personal hosts with:
-//! 1. Auto-bootstrapped `0600` user-owned local UCAN trust root persisted
-//!    atomically in the `Secrets` namespace (crash-safe, symlink-refusing,
-//!    strict `0600` mode verification on reopen).
-//! 2. Kernel `SO_PEERCRED` peer-UID verification and short-lived session-scoped
-//!    UCAN credential delegation bound to the exact `fabric-port-descriptor-v1`
-//!    registry contract shared with clustered `node_service_host::installed::Owner`.
-//! 3. Single-node deterministic logical-tick clock persisted atomically in the
-//!    `Ledger` namespace with zero Raft quorum wait (`< 50 ms` cold start).
-//! 4. Clean handoff descriptor (`ClusterUpgradeHandoff`) to upgrade onto
-//!    operator-signed `service-host-trust` without changing port descriptors.
+//! 1. Auto-bootstrapped `0600` user-owned local UCAN trust root persisted atomically in the
+//!    `Secrets` namespace (crash-safe, symlink-refusing, strict `0600` mode verification on
+//!    reopen).
+//! 2. Kernel `SO_PEERCRED` peer-UID verification and short-lived session-scoped UCAN credential
+//!    delegation bound to the exact `fabric-port-descriptor-v1` registry contract shared with
+//!    clustered `node_service_host::installed::Owner`.
+//! 3. Single-node deterministic logical-tick clock persisted atomically in the `Ledger` namespace
+//!    with zero Raft quorum wait (`< 50 ms` cold start).
+//! 4. Clean handoff descriptor (`ClusterUpgradeHandoff`) to upgrade onto operator-signed
+//!    `service-host-trust` without changing port descriptors.
 
 use std::collections::BTreeSet;
 use std::io::Read;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
-use molten_core::fabric::{
-    FabricPortBinding, FabricPortDescriptor, FabricPortRegistry, FabricPortRequirement,
-    build_fabric_port_registry, resolve_fabric_port_binding,
-};
-use molten_core::protocol_oracle::{domain_ref, is_content_ref};
+use molten_core::fabric::FabricPortBinding;
+use molten_core::fabric::FabricPortDescriptor;
+use molten_core::fabric::FabricPortRegistry;
+use molten_core::fabric::FabricPortRequirement;
+use molten_core::fabric::build_fabric_port_registry;
+use molten_core::fabric::resolve_fabric_port_binding;
+use molten_core::protocol_oracle::domain_ref;
+use molten_core::protocol_oracle::is_content_ref;
 
-use crate::error::{Failure, FailureClass, Result};
-use crate::node_state::{DirectoryRoot, FileObservation, RelativePath, Scope};
+use crate::error::Failure;
+use crate::error::FailureClass;
+use crate::error::Result;
+use crate::node_state::DirectoryRoot;
+use crate::node_state::FileObservation;
+use crate::node_state::RelativePath;
+use crate::node_state::Scope;
 
 const TRUST_ROOT_FILE: &str = "local-personal-trust-root.v1";
 const LOGICAL_TICK_FILE: &str = "local-personal-logical-tick.v1";
@@ -236,10 +245,7 @@ impl LocalPersonalNode {
         scopes: &[String],
     ) -> Result<SessionUcanDelegation> {
         let cred = stream.peer_cred().map_err(|error| {
-            Failure::classified(
-                FailureClass::CapabilityUnavailable,
-                format!("SO_PEERCRED lookup failed: {error}"),
-            )
+            Failure::classified(FailureClass::CapabilityUnavailable, format!("SO_PEERCRED lookup failed: {error}"))
         })?;
         self.delegate_for_uid(cred.uid, requirement, scopes)
     }
@@ -388,10 +394,7 @@ fn validate_node_id(node_id: &str) -> Result<()> {
     if node_id.trim().is_empty() || node_id.len() > 128 {
         return Err(Failure::invalid_harness("local personal node_id must be 1..=128 non-blank characters"));
     }
-    if !node_id
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
-    {
+    if !node_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')) {
         return Err(Failure::invalid_harness("local personal node_id contains invalid characters"));
     }
     Ok(())
@@ -442,12 +445,10 @@ fn load_or_bootstrap_trust_root(
             let text = std::str::from_utf8(&raw)
                 .map_err(|_| Failure::invalid_harness("local personal trust root is not UTF-8"))?;
             let mut lines = text.lines();
-            let secret_hex = lines
-                .next()
-                .ok_or_else(|| Failure::invalid_harness("local personal trust root missing secret"))?;
-            let stored_ref = lines
-                .next()
-                .ok_or_else(|| Failure::invalid_harness("local personal trust root missing ref"))?;
+            let secret_hex =
+                lines.next().ok_or_else(|| Failure::invalid_harness("local personal trust root missing secret"))?;
+            let stored_ref =
+                lines.next().ok_or_else(|| Failure::invalid_harness("local personal trust root missing ref"))?;
             if lines.next().is_some() {
                 return Err(Failure::invalid_harness("local personal trust root has unexpected trailing lines"));
             }

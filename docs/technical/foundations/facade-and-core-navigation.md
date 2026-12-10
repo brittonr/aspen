@@ -12,7 +12,7 @@ The root [module declarations](../../../src/lib.rs) explicitly map many internal
 
 ## The compatibility façade
 
-The root library includes a [façade body](../../../src/parts/lib/p000/body.rs) containing `compat_module!`. The macro creates a public module and re-exports the target's public items. Its invocations map `deterministic_replay` to `playback`, `preserves_rail` to `codec`, `runtime` to `engine`, and `chunk_store` to `blocks`, among others.
+The root library includes a [façade body](../../../src/compat.rs) containing `compat_module!`. The macro creates a public module and re-exports the target's public items. Its invocations map `deterministic_replay` to `playback`, `preserves_rail` to `codec`, `runtime` to `engine`, and `chunk_store` to `blocks`, among others.
 
 Thus `molten::deterministic_replay` and the internal root module `playback` lead to the same implementation surface, not competing replay engines. The old-looking domain alias is often exactly what existing source uses. A navigation search that insists API names must equal filenames can accidentally invent a second convention or overlook existing functionality.
 
@@ -47,7 +47,7 @@ This guide describes inspected mappings, not a guarantee that all public aliases
 - [Architecture and layer map](../../architecture.md)
 - [Modularity API inventory and ownership](../../modularity-boundaries.md)
 - [Root module-to-file mappings](../../../src/lib.rs)
-- [Compatibility aliases and core façade](../../../src/parts/lib/p000/body.rs)
+- [Compatibility aliases and core façade](../../../src/compat.rs)
 - [Core modules and prelude exports](../../../crates/molten-core/src/lib.rs)
 - [Chunk-store module entrypoint](../../../src/chunk/store.rs)
 - [Replay include entrypoint](../../../src/deterministic/replay.rs)

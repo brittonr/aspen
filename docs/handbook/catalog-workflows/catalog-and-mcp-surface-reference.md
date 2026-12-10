@@ -12,7 +12,7 @@ This is a source-checked map for selecting a discovery surface and interpreting 
 | MCP-style library | [MCP entry file](../../../src/catalog/mcp.rs), its [dispatch module](../../../src/catalog/dispatch.rs), and the [kernel console](../../../crates/molten-catalog-upgrades-core/src/inventory/console/mod.rs) | Parses Preserves requests, checks a tool allow-list, wraps catalog results |
 | CLI | [Catalog arguments](../../../src/cli/core/catalog/command.rs) and [handlers](../../../src/cli/core/catalog/ops.rs) | Reads files, passes roots, prints values, optionally writes response/receipt files |
 | Export routing | [Library](../../../src/lib.rs) and [main](../../../src/main.rs) | Physical catalog files are also reached through inventory-named module aliases |
-| Root spelling | [Included root declarations](../../../src/main/root/parts/command/p000/body.rs) | Catalog belongs under `molten test catalog` |
+| Root spelling | [Included root declarations](../../../src/main/root/command.rs) | Catalog belongs under `molten test catalog` |
 
 “MCP-style” here means the local Preserves request/response surface inspected in these files. The catalog CLI's `mcp-call` reads a request file and invokes it directly. These sources do not establish an HTTP listener, JSON-RPC transport, remote authentication composition, or compatibility with an external MCP client.
 

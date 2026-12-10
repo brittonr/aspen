@@ -22,7 +22,7 @@ Ask the owner for the capture receipt and the exact immutable commit, together w
 
 ## 3. Inspect identity and profile before closure
 
-Set `WORLD_STATE_ROOT` to the existing reviewed state root and `WORLD_COMMIT_REF` to its exact evidence-backed reference. These guards prevent empty substitutions, not incorrect operator choices. The following command is source-checked and not executed here; provenance is the [commit declaration and loader](../../../src/cli/runtime/worldcommit.rs), [main alias](../../../src/main.rs), and [top-level command registration](../../../src/main/root/parts/command/p000/body.rs).
+Set `WORLD_STATE_ROOT` to the existing reviewed state root and `WORLD_COMMIT_REF` to its exact evidence-backed reference. These guards prevent empty substitutions, not incorrect operator choices. The following command is source-checked and not executed here; provenance is the [commit declaration and loader](../../../src/cli/runtime/worldcommit.rs), [main alias](../../../src/main.rs), and [top-level command registration](../../../src/main/root/command.rs).
 
 ```sh
 molten world-commit inspect \

@@ -24,7 +24,7 @@ Start with the first blocked boundary, not the last command in the desired workf
 
 **Discriminating evidence:** separate local persistence uncertainty from external acknowledgment loss. The [transaction store](../../../src/world_promotion/store/transaction.rs) maps final Redb commit errors to `OutcomeUnknown`; it does not infer non-publication. An external adapter may also have acted before its acknowledgment was lost. Those cases require different observations.
 
-The following source-checked diagnostic commands were not executed here. Their spelling and non-mutating operator behavior are established by the [promotion CLI](../../../src/cli/runtime/worldpromotion.rs), [main aliases](../../../src/main.rs), and [top-level registration](../../../src/main/root/parts/command/p000/body.rs). Supply the existing reviewed state root; do not substitute a fresh empty store.
+The following source-checked diagnostic commands were not executed here. Their spelling and non-mutating operator behavior are established by the [promotion CLI](../../../src/cli/runtime/worldpromotion.rs), [main aliases](../../../src/main.rs), and [top-level registration](../../../src/main/root/command.rs). Supply the existing reviewed state root; do not substitute a fresh empty store.
 
 ```sh
 molten world-promotion outbox-inspect \

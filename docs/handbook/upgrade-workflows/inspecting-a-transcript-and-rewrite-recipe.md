@@ -10,7 +10,7 @@ The [architecture](../../architecture.md) governs canonical identity and admitte
 
 ## 1. Inspect without running or applying
 
-The [root command declaration](../../../src/main/root/parts/command/p000/body.rs), [transcript declaration](../../../src/cli/core/transcript/command.rs), and [rewrite declaration](../../../src/cli/runtime/rewrite/command.rs) establish these spellings. The [show handlers](../../../src/cli/core/transcript/ops.rs) and [rewrite operations](../../../src/cli/runtime/rewrite/ops.rs) read input rather than apply it. Source-checked; not executed:
+The [root command declaration](../../../src/main/root/command.rs), [transcript declaration](../../../src/cli/core/transcript/command.rs), and [rewrite declaration](../../../src/cli/runtime/rewrite/command.rs) establish these spellings. The [show handlers](../../../src/cli/core/transcript/ops.rs) and [rewrite operations](../../../src/cli/runtime/rewrite/ops.rs) read input rather than apply it. Source-checked; not executed:
 
 ```sh
 molten test transcript show "${TRANSCRIPT_FILE:?Set the reviewed transcript path}"
@@ -37,9 +37,9 @@ For a review record, retain the transcript identity, dependencies, handler profi
 
 ## 4. Inspect structural scope before approving a recipe
 
-The [rewrite implementation](../../../src/rewrites/parts/mod/p000/body.rs) supports several query patterns, but its replacement type is specifically `StringValue { from, to }`. Do not describe it as an arbitrary schema transformer or source-code refactoring engine.
+The [rewrite implementation](../../../src/rewrites/preview.rs) supports several query patterns, but its replacement type is specifically `StringValue { from, to }`. Do not describe it as an arbitrary schema transformer or source-code refactoring engine.
 
-The worked [rewrite fixture](../../../src/rewrites/parts/mod/p004/body.rs) starts with `<doc "old" ["old" "keep"]>`, selects string equality for `old`, previews changes, and applies a replacement with `new`. It asserts that the old payload remains available and the new artifact has a different reference. Review changed paths and old/new payload references, not just a textual preview containing the new word.
+The worked [rewrite fixture](../../../src/rewrites/tests/mod.rs) starts with `<doc "old" ["old" "keep"]>`, selects string equality for `old`, previews changes, and applies a replacement with `new`. It asserts that the old payload remains available and the new artifact has a different reference. Review changed paths and old/new payload references, not just a textual preview containing the new word.
 
 Verify roots, dependency inclusion, artifact-kind filters, and hidden references. A visibility-filtered result is not proof that no other dependent exists. Empty diffs produce a denied preview; broadening the scope merely to obtain a pass defeats the review.
 
@@ -47,7 +47,7 @@ Verify roots, dependency inclusion, artifact-kind filters, and hidden references
 
 `apply` recomputes a preview and installs replacement artifacts; it does not consume a previously approved plan file as an immutable execution contract. Preserve the actual applied mapping and reconcile it against what was reviewed.
 
-The [upgrade-plan hook](../../../src/rewrites/parts/mod/p001/body.rs) creates installation tasks and a transcript task, but uses synthetic source-gate evidence. The [CLI](../../../src/cli/runtime/rewrite/ops.rs) also derives local policy, capability, transcript, and migration references. These are source-review limitations, not observed failures. Do not present that path as release admission or as proof that a migration or replay happened. Require independently resolved evidence before a real cutover review.
+The [upgrade-plan hook](../../../src/rewrites/apply.rs) creates installation tasks and a transcript task, but uses synthetic source-gate evidence. The [CLI](../../../src/cli/runtime/rewrite/ops.rs) also derives local policy, capability, transcript, and migration references. These are source-review limitations, not observed failures. Do not present that path as release admission or as proof that a migration or replay happened. Require independently resolved evidence before a real cutover review.
 
 ## Sources
 
@@ -56,5 +56,5 @@ The [upgrade-plan hook](../../../src/rewrites/parts/mod/p001/body.rs) creates in
 - [Migration and rollback theory](../../technical/extensions/upgrade-quarantine-and-migration.md)
 - [Transcript CLI input handling](../../../src/cli/core/transcript/io.rs)
 - [Transcript execution](../../../src/transcripts/runner.rs)
-- [Rewrite preview and types](../../../src/rewrites/parts/mod/p000/body.rs)
-- [Rewrite application and upgrade hook](../../../src/rewrites/parts/mod/p001/body.rs)
+- [Rewrite preview and types](../../../src/rewrites/preview.rs)
+- [Rewrite application and upgrade hook](../../../src/rewrites/apply.rs)

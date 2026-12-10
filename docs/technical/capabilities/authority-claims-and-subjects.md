@@ -45,5 +45,5 @@ Names, network peers, and registry entries grant no claim authority. Canonical h
 - [Local filesystem authority](../../local-filesystem-authority.md)
 - [Claim structures and request construction](../../../crates/molten-capability-authority-core/src/credential/claim/types.rs)
 - [Claim admission, use, and peer diagnostics](../../../crates/molten-capability-authority-core/src/credential/claim/decisions.rs)
-- [Claim `IOValue` shell](../../../src/capability/claim/parts/authority/p000/body.rs)
+- [Claim `IOValue` shell](../../../src/capability/claim/authority.rs)
 - [Underlying capability token admission](../../../crates/molten-capability-authority-core/src/credential/tokens/records.rs)

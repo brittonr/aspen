@@ -8,7 +8,7 @@ Use this page to identify the owner and meaning of a registry field or binding o
 
 `src/lib.rs` declares `objects` through the `artifacts/mod.rs` path; that file includes split implementation bodies. The CLI uses the `molten::artifacts` facade. `src/main.rs` maps `object_port` to `cli/core/artifact.rs` and re-exports it through `cli_artifact`; the root parser places these operations under `test artifact`, not a top-level `artifact` command.
 
-The table gives command suffixes, not runnable recipes. Spelling and arguments come from the [root declaration](../../../src/main/root/parts/command/p000/body.rs), [artifact declaration](../../../src/cli/core/artifact/command.rs), and [operations](../../../src/cli/core/artifact/ops.rs). None was executed for this reference.
+The table gives command suffixes, not runnable recipes. Spelling and arguments come from the [root declaration](../../../src/main/root/command.rs), [artifact declaration](../../../src/cli/core/artifact/command.rs), and [operations](../../../src/cli/core/artifact/ops.rs). None was executed for this reference.
 
 | Suffix after `molten test artifact` | Required subject/options | Result and caveat |
 |---|---|---|

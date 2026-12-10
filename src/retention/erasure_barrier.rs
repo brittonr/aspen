@@ -3,15 +3,17 @@
 //!
 //! Composes with `content_replication` `protected_form` verification and
 //! `retention` remote clearance so forgotten ciphertext digests are:
-//! 1. Immediately refused on sync/replication transfer and envelope verification,
-//!    defeating stale-peer resurrection.
+//! 1. Immediately refused on sync/replication transfer and envelope verification, defeating
+//!    stale-peer resurrection.
 //! 2. Unpinned and cleared cluster-wide via a canonical Preserves clearance plan.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use preserves::IOValue;
 
-use crate::error::{Failure, Result};
+use crate::error::Failure;
+use crate::error::Result;
 
 /// Canonical `protected_form` tag for scope-encrypted Mneme/Molten ciphertext blobs.
 pub const PROTECTED_FORM_ENCRYPTED_SCOPE_ENVELOPE: &str = "EncryptedScopeEnvelope";
@@ -182,10 +184,7 @@ impl ErasureBarrierCoordinator {
                 next_generation,
             )]),
             crate::preserves_rail::record("punctured-slots", vec![crate::preserves_rail::sequence(
-                merged_slots
-                    .iter()
-                    .map(|slot| crate::preserves_rail::u64_value(u64::from(*slot)))
-                    .collect(),
+                merged_slots.iter().map(|slot| crate::preserves_rail::u64_value(u64::from(*slot))).collect(),
             )]),
             crate::preserves_rail::record("erased-ciphertext-digests", vec![crate::preserves_rail::sequence(
                 merged_digests.iter().map(crate::preserves_rail::string).collect(),
@@ -344,8 +343,7 @@ impl ErasureBarrierCoordinator {
                 "cannot record clearance for non-erased digest {ciphertext_digest}"
             )));
         }
-        self.cleared_peer_digests
-            .insert((peer_id.to_owned(), ciphertext_digest.to_owned()));
+        self.cleared_peer_digests.insert((peer_id.to_owned(), ciphertext_digest.to_owned()));
         Ok(())
     }
 
@@ -353,10 +351,9 @@ impl ErasureBarrierCoordinator {
     /// recorded as unpinned and physically cleared.
     pub fn is_plan_cleared(&self, plan: &ErasureClearancePlan) -> bool {
         !plan.unpin_targets.is_empty()
-            && plan
-                .unpin_targets
-                .iter()
-                .all(|target| self.cleared_peer_digests.contains(&(target.peer_id.clone(), target.ciphertext_digest.clone())))
+            && plan.unpin_targets.iter().all(|target| {
+                self.cleared_peer_digests.contains(&(target.peer_id.clone(), target.ciphertext_digest.clone()))
+            })
     }
 }
 

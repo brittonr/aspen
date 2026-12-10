@@ -8,7 +8,7 @@ All entries below are source-checked, not executed verification. Field names in 
 
 ## Diagnostic command surface
 
-The command prefix is `molten test delivery`, declared by the [root command include](../../../src/main/root/parts/command/p000/body.rs) and routed through [main aliases](../../../src/main.rs) to the [delivery declarations](../../../src/cli/workflow/delivery/command.rs). These are reference spellings, not instructions to mutate an incident store.
+The command prefix is `molten test delivery`, declared by the [root command include](../../../src/main/root/command.rs) and routed through [main aliases](../../../src/main.rs) to the [delivery declarations](../../../src/cli/workflow/delivery/command.rs). These are reference spellings, not instructions to mutate an incident store.
 
 | Subcommand | Relevant inputs | Owner and effect |
 |---|---|---|

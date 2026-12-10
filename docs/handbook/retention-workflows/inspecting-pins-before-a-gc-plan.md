@@ -12,7 +12,7 @@ You need the correct existing retention root, a canonical object reference obtai
 
 Inspect by object reference first. The optional object-kind, class, action, and subsystem filters are useful later, but prematurely setting them can hide evidence from a different operation. The explanation implementation collects matching pins, admissions, clearances, imports, plans, applies, executions, audits, receipts, and tombstones. It does not discover every remote dependency or certify a complete world inventory.
 
-This invocation is supported by the [root declaration](../../../src/main/root/parts/command/p000/body.rs), [subcommand declaration](../../../src/cli/workflow/retention/command.rs), [Explain arguments](../../../src/cli/workflow/retention/command/ops.rs), and [handler](../../../src/cli/workflow/retention/ops.rs), routed through [main aliases](../../../src/main.rs) and the [root dispatcher](../../../src/main/root.rs). It is source-checked, not executed. Supply real values; the guards deliberately provide no sample authority references:
+This invocation is supported by the [root declaration](../../../src/main/root/command.rs), [subcommand declaration](../../../src/cli/workflow/retention/command.rs), [Explain arguments](../../../src/cli/workflow/retention/command/ops.rs), and [handler](../../../src/cli/workflow/retention/ops.rs), routed through [main aliases](../../../src/main.rs) and the [root dispatcher](../../../src/main/root.rs). It is source-checked, not executed. Supply real values; the guards deliberately provide no sample authority references:
 
 ```sh
 : "${RETENTION_ROOT:?Set the existing retention root}"

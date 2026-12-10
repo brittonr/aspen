@@ -23,7 +23,7 @@ The question determines the evidence owner. An operation called `verify` is not 
 
 ## 2. Classify by handler, not namespace
 
-Inspect the [root declarations](../../../src/main/root/parts/command/p000/body.rs) and [dispatch](../../../src/main/root.rs). Both `node` and `test node` reach the same node command type and dispatcher. Consequently, `test` is not a general sandbox guarantee. Conversely, the top-level `fabric-time` family contains a fixture runner and report reader rather than a general-purpose daemon controller.
+Inspect the [root declarations](../../../src/main/root/command.rs) and [dispatch](../../../src/main/root.rs). Both `node` and `test node` reach the same node command type and dispatcher. Consequently, `test` is not a general sandbox guarantee. Conversely, the top-level `fabric-time` family contains a fixture runner and report reader rather than a general-purpose daemon controller.
 
 Follow aliases through [main.rs](../../../src/main.rs). At the leaf, identify file reads, file writes, clock or entropy access, transport calls, and state mutation. Separate the pure decision function from the shell supplying observations. The [node-state contract](../../node-state-filesystem-authority.md) explains why an operator-selected state path becomes explicit filesystem authority instead of an incidental output directory.
 

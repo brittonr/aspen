@@ -23,9 +23,9 @@ For unequal references, do not remove `expected_schema_ref` merely to make a rea
 
 ## 3. Inspect identity modes and decision precedence
 
-The [identity implementation](../../../src/schema/parts/identity/p000/body.rs) supports `structural`, `unique`, and `branded-structural`. Identity parsing recomputes normalized shape references and structural fingerprints; mismatches are errors. Branded structural identities require a brand; other modes cannot carry one.
+The [identity implementation](../../../src/schema/identity/artifacts.rs) supports `structural`, `unique`, and `branded-structural`. Identity parsing recomputes normalized shape references and structural fingerprints; mismatches are errors. Branded structural identities require a brand; other modes cannot carry one.
 
-The [decision function](../../../src/schema/parts/identity/p001/body.rs) checks policy denial first, then exact schema equality, directional alias, structural match, branded structural match, migration availability, and finally mismatch. Structural matching requires both modes to be structural. Brand matching requires both branded modes, equal brands, and equal fingerprints. Equal shape does not make two unique schemas interchangeable.
+The [decision function](../../../src/schema/identity/compatibility.rs) checks policy denial first, then exact schema equality, directional alias, structural match, branded structural match, migration availability, and finally mismatch. Structural matching requires both modes to be structural. Brand matching requires both branded modes, equal brands, and equal fingerprints. Equal shape does not make two unique schemas interchangeable.
 
 Capture the decision and inputs, not just a passing receipt. Policy/evidence references in an artifact do not by their presence demonstrate that an external policy authority approved its use.
 
@@ -52,8 +52,8 @@ Use this case to distinguish three results in a review: exact equality needs no 
 - [Handbook](../README.md)
 - [Canonical architecture](../../architecture.md)
 - [Schema Identity and Evolution](../../technical/envelopes/schema-identity-and-evolution.md)
-- [Identity artifacts and fingerprints](../../../src/schema/parts/identity/p000/body.rs)
-- [Compatibility parsing and precedence](../../../src/schema/parts/identity/p001/body.rs)
+- [Identity artifacts and fingerprints](../../../src/schema/identity/artifacts.rs)
+- [Compatibility parsing and precedence](../../../src/schema/identity/compatibility.rs)
 - [Storage compatibility consumer](../../../src/typed/storage/ops/get.rs)
 - [Structural fixture](../../../src/typed/storage/tests/roundtrip.rs)
 - [Unique and alias fixture](../../../src/typed/storage/tests/admission.rs)

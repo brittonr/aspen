@@ -1,8 +1,7 @@
-use crate::retention::erasure_barrier::{
-    EncryptedScopeEnvelope, ErasureBarrierCoordinator, ProtectedForm,
-};
-
 use super::*;
+use crate::retention::erasure_barrier::EncryptedScopeEnvelope;
+use crate::retention::erasure_barrier::ErasureBarrierCoordinator;
+use crate::retention::erasure_barrier::ProtectedForm;
 
 #[test]
 fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection() {
@@ -19,8 +18,8 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
         key_tree_root_ref: digest('9'),
     };
 
-    // 1. Before erasure, reconcile succeeds with ErasureGuardedRetentionPort and
-    //    records the canonical EncryptedScopeEnvelope ref in evidence_refs.
+    // 1. Before erasure, reconcile succeeds with ErasureGuardedRetentionPort and records the canonical
+    //    EncryptedScopeEnvelope ref in evidence_refs.
     let mut coordinator = ErasureBarrierCoordinator::new();
     let (expected_env_ref, _) = envelope.canonical_preserves().expect("canonical envelope");
     {
@@ -30,23 +29,20 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
         let mut guarded = ErasureGuardedRetentionPort::new(&mut effects.retention, &coordinator);
         guarded.register_envelope(envelope.clone());
 
-        let outcome = reconcile(
-            instance,
-            ReconcilePorts {
-                authority: &mut facts.authority,
-                identity: &mut facts.identity,
-                membership: &mut facts.membership,
-                placement: &mut facts.placement,
-                time: &mut facts.clock,
-                resources: &mut facts.resources,
-                content: &mut effects.content,
-                transport: &mut effects.transport,
-                durable: &mut effects.durable,
-                retention: &mut guarded,
-                observations: &mut effects.observations,
-                receipts: &mut effects.receipts,
-            },
-        )
+        let outcome = reconcile(instance, ReconcilePorts {
+            authority: &mut facts.authority,
+            identity: &mut facts.identity,
+            membership: &mut facts.membership,
+            placement: &mut facts.placement,
+            time: &mut facts.clock,
+            resources: &mut facts.resources,
+            content: &mut effects.content,
+            transport: &mut effects.transport,
+            durable: &mut effects.durable,
+            retention: &mut guarded,
+            observations: &mut effects.observations,
+            receipts: &mut effects.receipts,
+        })
         .expect("reconcile admitted before erasure");
         assert_eq!(outcome.receipt.decision, ReceiptDecision::Complete);
         assert!(outcome.receipt.evidence_refs.contains(&expected_env_ref));
@@ -61,9 +57,7 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
 
     // Generation regression must fail closed.
     assert!(
-        coordinator
-            .advance_barrier(scope_id, 1, &[], &[])
-            .is_err(),
+        coordinator.advance_barrier(scope_id, 1, &[], &[]).is_err(),
         "erasure barrier generation regression must fail closed"
     );
 
@@ -75,34 +69,29 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
         let mut guarded = ErasureGuardedRetentionPort::new(&mut effects.retention, &coordinator);
         guarded.register_envelope(envelope.clone());
 
-        let refused = reconcile(
-            instance,
-            ReconcilePorts {
-                authority: &mut facts.authority,
-                identity: &mut facts.identity,
-                membership: &mut facts.membership,
-                placement: &mut facts.placement,
-                time: &mut facts.clock,
-                resources: &mut facts.resources,
-                content: &mut effects.content,
-                transport: &mut effects.transport,
-                durable: &mut effects.durable,
-                retention: &mut guarded,
-                observations: &mut effects.observations,
-                receipts: &mut effects.receipts,
-            },
-        );
+        let refused = reconcile(instance, ReconcilePorts {
+            authority: &mut facts.authority,
+            identity: &mut facts.identity,
+            membership: &mut facts.membership,
+            placement: &mut facts.placement,
+            time: &mut facts.clock,
+            resources: &mut facts.resources,
+            content: &mut effects.content,
+            transport: &mut effects.transport,
+            durable: &mut effects.durable,
+            retention: &mut guarded,
+            observations: &mut effects.observations,
+            receipts: &mut effects.receipts,
+        });
         assert!(refused.is_err(), "forgotten ciphertext must be refused on sync");
         assert_eq!(effects.transport.calls, 0, "erased digest must be blocked before fetch");
         assert!(effects.durable.stored.is_empty());
         assert_eq!(effects.receipts.count, 0);
     }
 
-    // 4. Direct protected_form verification refuses:
-    //    (a) forgotten digest even if relabeled to another scope,
-    //    (b) distinct digest encrypted under punctured slot 42,
-    //    (c) distinct digest with stale generation < 2,
-    //    (d) stripped protected flag on EncryptedScopeEnvelope.
+    // 4. Direct protected_form verification refuses: (a) forgotten digest even if relabeled to another
+    //    scope, (b) distinct digest encrypted under punctured slot 42, (c) distinct digest with stale
+    //    generation < 2, (d) stripped protected flag on EncryptedScopeEnvelope.
     let plan = molten_core::content_replication::plan(&ReconcileInput {
         manifest: manifest.clone(),
         inventory: Inventory {
@@ -216,15 +205,11 @@ fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection(
 
     // 5. Cluster-wide unpin/clearance plan covers every peer and tracks completion.
     let peers = vec!["peer-a".to_string(), "peer-b".to_string(), "peer-c".to_string()];
-    let clearance_plan = coordinator
-        .plan_cluster_unpin(scope_id, &peers, &digest('e'))
-        .expect("cluster unpin plan");
+    let clearance_plan = coordinator.plan_cluster_unpin(scope_id, &peers, &digest('e')).expect("cluster unpin plan");
     assert_eq!(clearance_plan.unpin_targets.len(), 3);
     assert!(!coordinator.is_plan_cleared(&clearance_plan));
     for peer_id in &peers {
-        coordinator
-            .record_peer_unpinned(peer_id, &content_ref)
-            .expect("record unpin");
+        coordinator.record_peer_unpinned(peer_id, &content_ref).expect("record unpin");
     }
     assert!(coordinator.is_plan_cleared(&clearance_plan));
 }

@@ -8,11 +8,11 @@ A logical profile contains eleven Molten-owned components: artifact, schema, dur
 
 An opaque profile retains Molten-owned artifact, schema, runtime-profile, and policy roots, while ChaosControl owns the exact machine descriptor and CPU, memory, device, disk, and backend state. Architecture, CPU features, vCPU topology, runtime ABI, and the remaining cohort facts all participate in compatibility. A machine image that is readable is not necessarily reconstructible under the destination cohort.
 
-The [restore service](../../../src/world_snapshot/parts/service/p000/body.rs) uses separate `restore_logical_snapshot` and `restore_opaque_snapshot` entry points. Each rejects the other profile class. The opaque path checks compatibility and a ChaosControl descriptor observation before restoring. There is no error branch that silently invokes logical restoration when the opaque cohort fails.
+The [restore service](../../../src/world_snapshot/service.rs) uses separate `restore_logical_snapshot` and `restore_opaque_snapshot` entry points. Each rejects the other profile class. The opaque path checks compatibility and a ChaosControl descriptor observation before restoring. There is no error branch that silently invokes logical restoration when the opaque cohort fails.
 
 ## Inventory verification precedes state restoration
 
-Both paths obtain an initial current-admission observation, construct a restore plan, and materialize the complete component inventory. The [validation helpers](../../../src/world_snapshot/parts/service/p001/body.rs) sort components by kind and reject observations with a substituted identity, unavailable content, or unverified identity. Duplicate component kinds also fail. State restoration begins only after the inventory call has completed successfully.
+Both paths obtain an initial current-admission observation, construct a restore plan, and materialize the complete component inventory. The [validation helpers](../../../src/world_snapshot/service/validation.rs) sort components by kind and reject observations with a substituted identity, unavailable content, or unverified identity. Duplicate component kinds also fail. State restoration begins only after the inventory call has completed successfully.
 
 This matters because incremental availability is not equivalent to a complete restore basis. If durable state is present but entropy state is unavailable, restoring the former and improvising the latter would change the execution contract. The implementation instead stops before state restoration when a required component cannot be verified.
 
@@ -44,7 +44,7 @@ Snapshot evidence does not prove workload correctness, future portability, logic
 
 - [World execution snapshot profiles](../../world-execution-snapshots.md)
 - [World replay capsules](../../world-replay-capsules.md)
-- [Restore orchestration](../../../src/world_snapshot/parts/service/p000/body.rs)
-- [Inventory and admission validation](../../../src/world_snapshot/parts/service/p001/body.rs)
+- [Restore orchestration](../../../src/world_snapshot/service.rs)
+- [Inventory and admission validation](../../../src/world_snapshot/service/validation.rs)
 - [Logical snapshot tests](../../../src/world_snapshot/tests/logical.rs)
 - [Technical companion](../README.md)

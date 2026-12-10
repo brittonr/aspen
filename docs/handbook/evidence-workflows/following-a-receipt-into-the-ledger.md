@@ -8,9 +8,9 @@ The fixture and implementation were inspected, not executed for this document. T
 
 ## 1. Identify the exact fixture inputs
 
-Open the [chain fixture](../../../src/evidence/parts/chain/tests/m000/p000/body.rs), specifically `chain_ledger_append_stores_links_indexes_heads_and_receipts`. It creates an isolated root and a scope with `scope = evidence-ledger`, `id = node-a`, and `epoch = epoch-1`.
+Open the [chain fixture](../../../src/evidence/chain/tests/ledger/links.rs), specifically `chain_ledger_append_stores_links_indexes_heads_and_receipts`. It creates an isolated root and a scope with `scope = evidence-ledger`, `id = node-a`, and `epoch = epoch-1`.
 
-The first input is `stored_payload(&root, "payload-a")`. Its [helper](../../../src/evidence/parts/chain/tests/m000/p005/body.rs) constructs a `test-payload` record and imports it through the ledger. This is synthetic test evidence, not a production gate receipt. That distinction matters: the fixture exercises continuity and storage, not the truth of a workload claim.
+The first input is `stored_payload(&root, "payload-a")`. Its [helper](../../../src/evidence/chain/tests/ledger/fixtures.rs) constructs a `test-payload` record and imports it through the ledger. This is synthetic test evidence, not a production gate receipt. That distinction matters: the fixture exercises continuity and storage, not the truth of a workload claim.
 
 **Observable boundary:** the helper returns a payload descriptor containing the imported artifact ref. The payload already exists in the ledger before chain append begins. Merely naming a ref in a link does not materialize its bytes.
 
@@ -55,8 +55,8 @@ A useful handoff records the scope tuple, payload ref, link ref, append receipt 
 - [Handbook](../README.md)
 - [Evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
 - [Proof workflow](../../proof-workflow.md)
-- [Checked-in chain fixture](../../../src/evidence/parts/chain/tests/m000/p000/body.rs)
-- [Fixture payload helper](../../../src/evidence/parts/chain/tests/m000/p005/body.rs)
+- [Checked-in chain fixture](../../../src/evidence/chain/tests/ledger/links.rs)
+- [Fixture payload helper](../../../src/evidence/chain/tests/ledger/fixtures.rs)
 - [Chain append implementation](../../../crates/molten-evidence-proof-core/src/chain/admission/admit.rs)
 - [Ledger chain store](../../../src/evidence/chain.rs)
 - [Ledger import and readback](../../../src/ledger/parts/mod/p000/body.rs)

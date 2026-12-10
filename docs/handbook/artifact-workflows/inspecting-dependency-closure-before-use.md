@@ -20,7 +20,7 @@ The inspected [registry initialization](../../../src/artifacts/core/storage.rs) 
 
 A display name is insufficient. Obtain the exact artifact reference that the consuming request, job, or unit has pinned. If investigating a pointer change, retain both the observed pointer and the prior exact reference; do not repeatedly resolve a moving name during the same unit.
 
-For an approved registry, inspect the artifact record and direct dependency list. Set `REGISTRY` to the existing inspection directory and `ARTIFACT_REF` to the evidence-backed reference; the guards intentionally supply no sample hash. The spelling is supported by the [root command declaration](../../../src/main/root/parts/command/p000/body.rs), [artifact command declaration](../../../src/cli/core/artifact/command.rs), and [view/deps operations](../../../src/cli/core/artifact/ops.rs). Source-checked; not executed:
+For an approved registry, inspect the artifact record and direct dependency list. Set `REGISTRY` to the existing inspection directory and `ARTIFACT_REF` to the evidence-backed reference; the guards intentionally supply no sample hash. The spelling is supported by the [root command declaration](../../../src/main/root/command.rs), [artifact command declaration](../../../src/cli/core/artifact/command.rs), and [view/deps operations](../../../src/cli/core/artifact/ops.rs). Source-checked; not executed:
 
 ```sh
 : "${REGISTRY:?Set the approved existing inspection registry}"

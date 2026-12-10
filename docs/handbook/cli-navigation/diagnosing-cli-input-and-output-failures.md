@@ -8,9 +8,9 @@ This guide is source-checked; its failure cases are source-review cases and exis
 
 ## Symptom: an expected flag or subcommand is rejected
 
-**Discriminating evidence.** Compare the exact nesting with [root declarations](../../../src/main/root/parts/command/p000/body.rs), then resolve the alias through [main.rs](../../../src/main.rs). For example, the [world argument structs](../../../src/cli/runtime/world.rs) require `--out` for `world plan`, but `--plan-out` for single-operation variants. Fabric-time `show` takes a positional path, not a `--report` flag.
+**Discriminating evidence.** Compare the exact nesting with [root declarations](../../../src/main/root/command.rs), then resolve the alias through [main.rs](../../../src/main.rs). For example, the [world argument structs](../../../src/cli/runtime/world.rs) require `--out` for `world plan`, but `--plan-out` for single-operation variants. Fabric-time `show` takes a positional path, not a `--report` flag.
 
-**Safe next action.** Correct only the command shape, retaining the same evidence input. Check the parser's variant and the called handler together. The root [parser tests](../../../src/main/root/parts/command/p001/body.rs) demonstrate acceptance and required arguments, but their made-up pathnames and repeated-character references are parsing fixtures, not runnable operational evidence.
+**Safe next action.** Correct only the command shape, retaining the same evidence input. Check the parser's variant and the called handler together. The root [parser tests](../../../src/main/root/command/tests.rs) demonstrate acceptance and required arguments, but their made-up pathnames and repeated-character references are parsing fixtures, not runnable operational evidence.
 
 **Stop condition.** If the checkout lacks the variant, do not invent an alias or substitute a more powerful verb. Establish the intended source cohort before continuing.
 

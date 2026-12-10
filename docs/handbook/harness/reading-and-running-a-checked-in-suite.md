@@ -24,7 +24,7 @@ This is the first useful observable boundary: malformed input or missing require
 
 Choose `HARNESS_REPORT` as a new file in an isolated review directory. The CLI writer creates parent directories and otherwise uses ordinary file writing, so it can overwrite an existing destination. The guard below helps avoid an accidental overwrite in a single-user review workspace; it is not a concurrent filesystem admission mechanism.
 
-Source-checked, not executed. Command spelling comes from the [root command declaration](../../../src/main/root/parts/command/p000/body.rs); output and failure behavior comes from the [harness CLI](../../../src/cli/test/harness.rs), reached through [main's path aliases](../../../src/main.rs).
+Source-checked, not executed. Command spelling comes from the [root command declaration](../../../src/main/root/command.rs); output and failure behavior comes from the [harness CLI](../../../src/cli/test/harness.rs), reached through [main's path aliases](../../../src/main.rs).
 
 ```sh
 test ! -e "${HARNESS_REPORT:?Set a fresh report file path}" &&

@@ -12,7 +12,7 @@ The [Handbook](../README.md) supplies navigation. The [README coordination UX](.
 
 If someone supplied a report, inspect that report first. Set `COORDINATION_ARTIFACT` to its existing path; do not use a receipt reference as a filesystem path. This command only reads and summarizes the selected artifact.
 
-Spelling is backed by the [root declaration](../../../src/main/root/parts/command/p000/body.rs), [coordination declaration](../../../src/cli/workflow/coordination/command.rs), and [show handler](../../../src/cli/workflow/coordination/ops.rs). Source-checked, not executed:
+Spelling is backed by the [root declaration](../../../src/main/root/command.rs), [coordination declaration](../../../src/cli/workflow/coordination/command.rs), and [show handler](../../../src/cli/workflow/coordination/ops.rs). Source-checked, not executed:
 
 ```sh
 molten test coordination show "${COORDINATION_ARTIFACT:?Set an existing coordination artifact path}"

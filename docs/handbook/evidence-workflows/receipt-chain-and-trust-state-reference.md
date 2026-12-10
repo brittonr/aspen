@@ -45,7 +45,7 @@ The public types and parsing code own these fields. Provenance ref collections a
 
 ## Inspection surface lookup
 
-These are source spellings, not executable recipes. Nesting is declared in the [root command parts](../../../src/main/root/parts/command/p000/body.rs), with module aliases in [main](../../../src/main.rs).
+These are source spellings, not executable recipes. Nesting is declared in the [root command parts](../../../src/main/root/command.rs), with module aliases in [main](../../../src/main.rs).
 
 | Surface | Use | Source owner |
 | --- | --- | --- |

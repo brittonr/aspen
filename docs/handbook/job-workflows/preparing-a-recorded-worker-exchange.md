@@ -22,7 +22,7 @@ These defaults preserve supplied evidence; they do not establish its present val
 
 Set each environment variable below from your actual evidence inventory. `WORKER_REQUEST_OUT` must be a new output file in your isolated workspace; `TARGET_PEER` must match the admission/execution context. The guards detect missing values, not evidence validity. Repeated evidence flags are available when your context needs several refs.
 
-Source-checked, not executed. Command spelling comes from the [root command declaration](../../../src/main/root/parts/command/p000/body.rs), [job subcommands](../../../src/cli/workflow/job/command.rs), and [worker arguments](../../../src/cli/workflow/job/command/worker.rs); [the implementation](../../../src/cli/workflow/job/worker.rs) defines defaults and binding checks.
+Source-checked, not executed. Command spelling comes from the [root command declaration](../../../src/main/root/command.rs), [job subcommands](../../../src/cli/workflow/job/command.rs), and [worker arguments](../../../src/cli/workflow/job/command/worker.rs); [the implementation](../../../src/cli/workflow/job/worker.rs) defines defaults and binding checks.
 
 ```sh
 molten test job worker-request \

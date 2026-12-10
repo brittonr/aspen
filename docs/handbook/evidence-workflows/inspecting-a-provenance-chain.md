@@ -18,7 +18,7 @@ Start a review note with the artifact ref and requested operation/profile. If th
 
 Use the provenance-specific reader, not the operator receipt reader. The latter supports a bounded set of dogfood/operator receipt kinds rather than arbitrary provenance records.
 
-The following block requires you to set `PROVENANCE_FILE`, `ARTIFACT_REF`, `OPERATION`, `PROFILE`, and `EVALUATION_OUT` from actual review inputs. The output path must be fresh; the guard prevents an existing file from being overwritten. Command spelling comes from the inspected [root declaration](../../../src/main/root/parts/command/p000/body.rs), [provenance declaration](../../../src/cli/workflow/provenance/command.rs), and [handler](../../../src/cli/workflow/provenance/ops.rs), reached through [main aliases](../../../src/main.rs). Source-checked; not executed.
+The following block requires you to set `PROVENANCE_FILE`, `ARTIFACT_REF`, `OPERATION`, `PROFILE`, and `EVALUATION_OUT` from actual review inputs. The output path must be fresh; the guard prevents an existing file from being overwritten. Command spelling comes from the inspected [root declaration](../../../src/main/root/command.rs), [provenance declaration](../../../src/cli/workflow/provenance/command.rs), and [handler](../../../src/cli/workflow/provenance/ops.rs), reached through [main aliases](../../../src/main.rs). Source-checked; not executed.
 
 ```sh
 : "${PROVENANCE_FILE:?Set the supplied provenance file}"
@@ -63,5 +63,5 @@ Finish with the exact subject, operation/profile, selected record, receipt decis
 - [README provenance diagnostics](../../../README.md#supply-chain-provenance-diagnostics)
 - [Provenance matching and evaluation](../../../crates/molten-evidence-proof-core/src/provenance/admission.rs)
 - [Build bindings and thresholds](../../../crates/molten-evidence-proof-core/src/provenance/linkage.rs)
-- [Wrong-subject and profile tests](../../../src/provenance/parts/mod/tests/m000/p000/body.rs)
+- [Wrong-subject and profile tests](../../../src/provenance/tests/evaluation.rs)
 - [CLI declaration](../../../src/cli/workflow/provenance/command.rs)

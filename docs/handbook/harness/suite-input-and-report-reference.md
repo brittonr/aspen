@@ -44,7 +44,7 @@ Each observation binds an index, step reference, before-state hash, after-state 
 
 ## Artifact and command ownership
 
-The spellings in this table are source-checked, not executed. They are argument forms, not shell recipes; supply actual files and use fresh destinations. [Root declarations](../../../src/main/root/parts/command/p000/body.rs), [harness CLI](../../../src/cli/test/harness.rs), and [report declarations](../../../src/cli/evidence/report/command.rs) own them.
+The spellings in this table are source-checked, not executed. They are argument forms, not shell recipes; supply actual files and use fresh destinations. [Root declarations](../../../src/main/root/command.rs), [harness CLI](../../../src/cli/test/harness.rs), and [report declarations](../../../src/cli/evidence/report/command.rs) own them.
 
 | Surface | Artifact behavior | Important limit |
 | --- | --- | --- |

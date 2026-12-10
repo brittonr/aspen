@@ -44,7 +44,7 @@ Admission kinds are `policy`, `authority`, `supporting-evidence`, `reference-ind
 
 ## Artifact and command boundaries
 
-Subcommands below are under `molten test retention`, as declared by the [root command](../../../src/main/root/parts/command/p000/body.rs) and [retention command enum](../../../src/cli/workflow/retention/command.rs). Arguments and handlers are linked in Sources. No command in this table was executed for this batch.
+Subcommands below are under `molten test retention`, as declared by the [root command](../../../src/main/root/command.rs) and [retention command enum](../../../src/cli/workflow/retention/command.rs). Arguments and handlers are linked in Sources. No command in this table was executed for this batch.
 
 | Artifact or view | Producer/consumer | Boundary |
 | --- | --- | --- |

@@ -1,12 +1,19 @@
 use std::time::Duration;
 
-use molten_core::fabric::{
-    DeterminismClass, FABRIC_PORT_DESCRIPTOR_SCHEMA, FabricAuthority, FabricPortClass,
-    FabricPortDescriptor, FabricPortRequirement, FabricResource, REQUIRED_FABRIC_NON_CLAIMS,
-    ReplayClass,
-};
-use molten_node_host::local_personal::{LocalPersonalNode, LocalPersonalNodeConfig};
-use molten_node_host::node_state::{DirectoryRoot, NamespaceKind, RelativePath};
+use molten_core::fabric::DeterminismClass;
+use molten_core::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA;
+use molten_core::fabric::FabricAuthority;
+use molten_core::fabric::FabricPortClass;
+use molten_core::fabric::FabricPortDescriptor;
+use molten_core::fabric::FabricPortRequirement;
+use molten_core::fabric::FabricResource;
+use molten_core::fabric::REQUIRED_FABRIC_NON_CLAIMS;
+use molten_core::fabric::ReplayClass;
+use molten_node_host::local_personal::LocalPersonalNode;
+use molten_node_host::local_personal::LocalPersonalNodeConfig;
+use molten_node_host::node_state::DirectoryRoot;
+use molten_node_host::node_state::NamespaceKind;
+use molten_node_host::node_state::RelativePath;
 
 const CONFORMANCE_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const CLUSTER_TRUST_REF: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -95,8 +102,7 @@ fn local_personal_node_bootstraps_0600_root_starts_fast_and_delegates_via_peercr
             .expect("peercred delegation");
         assert_eq!(delegation.bound_uid, node.owner_uid());
         assert_eq!(delegation.binding.key.port_id, "mneme.recall.v1");
-        node.verify_session(&delegation, node.owner_uid())
-            .expect("valid session verifies");
+        node.verify_session(&delegation, node.owner_uid()).expect("valid session verifies");
 
         // Foreign UID refused fail-closed.
         let foreign_uid = node.owner_uid().wrapping_add(1);
@@ -114,15 +120,10 @@ fn local_personal_node_bootstraps_0600_root_starts_fast_and_delegates_via_peercr
     // Wrong profile / version fails closed against fabric-port-descriptor-v1 contract.
     let mut bad_req = mneme_recall_requirement();
     bad_req.expected_profile = "silent-fallback-profile".to_string();
-    assert!(
-        node.delegate_for_uid(node.owner_uid(), &bad_req, &["project:notes".to_string()])
-            .is_err()
-    );
+    assert!(node.delegate_for_uid(node.owner_uid(), &bad_req, &["project:notes".to_string()]).is_err());
 
     // Cluster upgrade handoff preserves exact descriptors and logical tick.
-    let handoff = node
-        .export_cluster_upgrade_handoff(CLUSTER_TRUST_REF)
-        .expect("upgrade handoff");
+    let handoff = node.export_cluster_upgrade_handoff(CLUSTER_TRUST_REF).expect("upgrade handoff");
     assert_eq!(handoff.prior_local_trust_root_ref, node.trust_root_ref());
     assert_eq!(handoff.logical_tick, node.logical_tick());
     assert_eq!(handoff.descriptors.len(), 1);
@@ -182,10 +183,7 @@ fn local_personal_node_crash_recovery_preserves_trust_root_and_monotonic_ticks()
         use cap_std::fs::PermissionsExt;
         let id_dir = temp.open_dir(NamespaceKind::Secrets.as_str()).expect("identity dir");
         id_dir
-            .set_permissions(
-                "local-personal-trust-root.v1",
-                cap_std::fs::Permissions::from_mode(0o644),
-            )
+            .set_permissions("local-personal-trust-root.v1", cap_std::fs::Permissions::from_mode(0o644))
             .expect("loosen mode");
         assert!(
             LocalPersonalNode::open(&root, sample_config()).is_err(),

@@ -76,6 +76,6 @@ A schema-rename migration can produce equal old/new value refs and different sto
 - [Storage declarations](../../../src/typed/storage/core/types.rs)
 - [Storage transaction](../../../src/typed/storage/ops/put.rs)
 - [Payload and index helpers](../../../src/typed/storage/core/payload.rs)
-- [Compatibility decisions](../../../src/schema/parts/identity/p001/body.rs)
+- [Compatibility decisions](../../../src/schema/identity/compatibility.rs)
 - [Archive fields](../../../src/eval/cache/rkyv/manifest.rs)
 - [Archive validation and decisions](../../../src/eval/cache/rkyv/admission.rs)

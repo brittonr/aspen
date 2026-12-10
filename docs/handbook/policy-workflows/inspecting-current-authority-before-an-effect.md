@@ -49,7 +49,7 @@ Then inspect request admission: declared effect/operation, artifact identity, ha
 
 ## 5. Work one negative case before approving release
 
-The checked-in [currentness case](../../../src/authority/parts/mod/tests/m000/p001/body.rs) permits `node-control:status` in scope `node:control`, valid over logical times `[2, 8)`. At time `5`, grant epoch `4` lies between minimum `3` and current `5`, and the supplied current key matches. The test then changes scope, time to `8`, epoch to `2`, key, and delegation revocation independently, expecting distinct denials.
+The checked-in [currentness case](../../../src/authority/tests/currentness.rs) permits `node-control:status` in scope `node:control`, valid over logical times `[2, 8)`. At time `5`, grant epoch `4` lies between minimum `3` and current `5`, and the supplied current key matches. The test then changes scope, time to `8`, epoch to `2`, key, and delegation revocation independently, expecting distinct denials.
 
 Apply that method to the real request: vary one relevant input while retaining the others. Require evidence that a denial stops dispatch, not merely that a receipt contains a failure string. For the harness, the denied-turn branch returns before step application; for another shell, inspect its actual release boundary.
 
@@ -65,8 +65,8 @@ Approval should name the exact integration and input snapshot reviewed. Missing 
 - [Nominal reference contract](../../nominal-authority-references.md)
 - [Stale-authority companion](../../technical/capabilities/revocation-and-stale-authority.md)
 - [Currentness and admission](../../../crates/molten-capability-authority-core/src/delegation/admission/mod.rs)
-- [Authority `IOValue` wrapper](../../../src/authority/parts/mod/p000/body.rs)
+- [Authority `IOValue` wrapper](../../../src/authority/mod.rs)
 - [Capability matching](../../../crates/molten-capability-authority-core/src/delegation/rules.rs)
 - [Token matching rules](../../../crates/molten-capability-authority-core/src/credential/tokens/admission.rs)
-- [Currentness negative cases](../../../src/authority/parts/mod/tests/m000/p001/body.rs)
+- [Currentness negative cases](../../../src/authority/tests/currentness.rs)
 - [Effect profile contract](../../effect-manifest-profiles.md)

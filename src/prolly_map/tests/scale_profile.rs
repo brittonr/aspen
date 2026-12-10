@@ -8,7 +8,8 @@
 use std::time::Instant;
 
 use molten_core::prolly_map::*;
-use molten_node_host::node_state::{DirectoryRoot, NamespaceKind};
+use molten_node_host::node_state::DirectoryRoot;
+use molten_node_host::node_state::NamespaceKind;
 
 use super::super::*;
 
@@ -26,12 +27,7 @@ fn total_block_bytes(snapshot: &MapSnapshot) -> usize {
     snapshot.blocks.iter().map(|block| block.bytes.len()).sum()
 }
 
-fn measure_partitioned(
-    store: &mut LocalProllyBlockStore,
-    profile: &ProllyProfile,
-    label: &str,
-    total_entries: usize,
-) {
+fn measure_partitioned(store: &mut LocalProllyBlockStore, profile: &ProllyProfile, label: &str, total_entries: usize) {
     let shard_cap = usize::try_from(profile.limits.max_entries).expect("max_entries");
     let shard_count = total_entries.div_ceil(shard_cap);
 
@@ -49,9 +45,7 @@ fn measure_partitioned(
     for shard in 0..shard_count {
         let start = shard * shard_cap;
         let end = (start + shard_cap).min(total_entries);
-        let entries = (start..end)
-            .map(|i| make_entry(i, b'a'))
-            .collect::<Vec<_>>();
+        let entries = (start..end).map(|i| make_entry(i, b'a')).collect::<Vec<_>>();
         let built = build_map(profile, &entries).expect("build prolly shard");
         let empty = build_map(profile, &[]).expect("empty map");
         let plan = EditPlan {
@@ -89,12 +83,12 @@ fn measure_partitioned(
     let mid_root = mid_shard_root.expect("mid shard root");
     let mid_snap = mid_shard_snapshot.expect("mid shard snapshot");
 
-    // 2. Single-key edit (in-memory plan_edits + durable publish_prolly_edit, AND
-    //    end-to-end with load_prolly_snapshot from redb).
+    // 2. Single-key edit (in-memory plan_edits + durable publish_prolly_edit, AND end-to-end with
+    //    load_prolly_snapshot from redb).
     let target_entry = make_entry(mid_global_index, b'z');
     let edit_plan_start = Instant::now();
-    let update = plan_edits(profile, &mid_snap, &[MapEdit::Update(target_entry.clone())])
-        .expect("plan single-key edit");
+    let update =
+        plan_edits(profile, &mid_snap, &[MapEdit::Update(target_entry.clone())]).expect("plan single-key edit");
     let edit_plan_elapsed = edit_plan_start.elapsed();
 
     let publish_start = Instant::now();
@@ -102,16 +96,12 @@ fn measure_partitioned(
         root_ref: Some(mid_root.root.root_ref.clone()),
         generation: mid_root.generation,
     };
-    let pub_receipt =
-        publish_prolly_edit(store, &mid_shard_id, &expected, &update).expect("publish edit");
+    let pub_receipt = publish_prolly_edit(store, &mid_shard_id, &expected, &update).expect("publish edit");
     assert_eq!(pub_receipt.status, ProllyPublicationStatus::Applied);
     let publish_elapsed = publish_start.elapsed();
 
     // 3. Cold snapshot reload from redb + point-lookup latency.
-    let updated_root = store
-        .read_root(&mid_shard_id)
-        .expect("read updated root")
-        .expect("updated root");
+    let updated_root = store.read_root(&mid_shard_id).expect("read updated root").expect("updated root");
     let load_start = Instant::now();
     let loaded = load_prolly_snapshot(store, profile, updated_root.root).expect("load snapshot");
     let load_elapsed = load_start.elapsed();
@@ -122,9 +112,7 @@ fn measure_partitioned(
     for sample in 0..POINT_LOOKUP_SAMPLES {
         let idx = shard_start + (sample * 17) % shard_len;
         let key = format!("rec:{idx:08}").into_bytes();
-        let found = point_read(profile, &loaded.snapshot, &key)
-            .expect("point read")
-            .expect("entry present");
+        let found = point_read(profile, &loaded.snapshot, &key).expect("point read").expect("entry present");
         if idx == mid_global_index {
             assert_eq!(found.value, target_entry.value);
         }
@@ -156,10 +144,7 @@ fn prolly_map_scale_baseline_1k_4k_10k_100k() {
     // Explicitly verify the upstream single-map ceiling at 10k entries.
     let over_cap: Vec<SemanticEntry> = (0..10_000).map(|i| make_entry(i, b'a')).collect();
     let cap_err = build_map(&profile, &over_cap).expect_err("single map > 4096 must fail");
-    assert!(
-        cap_err.contains(&ProllyIssue::EntryLimitExceeded),
-        "expected EntryLimitExceeded, got {cap_err:?}"
-    );
+    assert!(cap_err.contains(&ProllyIssue::EntryLimitExceeded), "expected EntryLimitExceeded, got {cap_err:?}");
     eprintln!("PROLLY_NATIVE_MAX_ENTRIES={} (10k_single_map={:?})", profile.limits.max_entries, cap_err);
 
     let temporary = cap_tempfile::tempdir(cap_std::ambient_authority()).expect("tempdir");

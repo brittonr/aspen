@@ -35,7 +35,7 @@ Worker decisions are `pass`, `deny`, and `non-replayable`; worker states are `re
 
 ## CLI lookup
 
-The spelling is source-checked against [root routing](../../../src/main/root/parts/command/p000/body.rs), [job subcommands](../../../src/cli/workflow/job/command.rs), and [worker](../../../src/cli/workflow/job/command/worker.rs)/[ref](../../../src/cli/workflow/job/command/refs.rs) arguments. No commands were executed.
+The spelling is source-checked against [root routing](../../../src/main/root/command.rs), [job subcommands](../../../src/cli/workflow/job/command.rs), and [worker](../../../src/cli/workflow/job/command/worker.rs)/[ref](../../../src/cli/workflow/job/command/refs.rs) arguments. No commands were executed.
 
 | Under `molten test job` | Role | Evidence owner |
 | --- | --- | --- |

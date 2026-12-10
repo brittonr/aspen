@@ -8,7 +8,7 @@ This walkthrough follows the checked-in `local_iroh_publish_fetch_verifies_bundl
 
 ## 1. Identify the exact input
 
-Open the [exchange test](../../../src/iroh/parts/exchange/tests/m000/p000/body.rs), starting at `local_iroh_publish_fetch_verifies_bundle_refs`. Its suite has one native actor, `a`, one grant to assert `ready`, and one assertion operation. The limits record is part of that concrete fixture, not recommended production sizing.
+Open the [exchange test](../../../src/iroh/exchange/tests/cases.rs), starting at `local_iroh_publish_fetch_verifies_bundle_refs`. Its suite has one native actor, `a`, one grant to assert `ready`, and one assertion operation. The limits record is part of that concrete fixture, not recommended production sizing.
 
 The test creates a temporary directory and opens `CapabilityExchangeRoot`. That root is the filesystem capability used by the exchange functions. Keep the distinction between this storage root and a trust root: opening a directory neither authenticates a peer nor authorizes execution of its artifacts.
 
@@ -57,7 +57,7 @@ A useful handoff records the exact fixture, canonical bundle reference, enabled 
 - [Handbook](../README.md)
 - [Architecture: canonical identity and admitted effects](../../architecture.md)
 - [Bounded DAG closure companion](../../technical/replication/bounded-dag-closure-exchange.md)
-- [Concrete local exchange and chain fixtures](../../../src/iroh/parts/exchange/tests/m000/p000/body.rs)
+- [Concrete local exchange and chain fixtures](../../../src/iroh/exchange/tests/cases.rs)
 - [Publish and fetch implementation](../../../src/iroh/parts/exchange/p000/body.rs)
 - [Explicit output helper and include map](../../../src/iroh/exchange.rs)
 - [Governing DAG synchronization contract](../../dag-sync.md)

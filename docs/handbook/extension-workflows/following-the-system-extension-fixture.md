@@ -38,7 +38,7 @@ Next the host checkpoints and uses the resulting checkpoint reference for upgrad
 
 Use a fresh output directory: `write_artifacts` creates directories and writes files, but does not promise exclusive creation or protect earlier evidence from overwriting. Set `EXTENSION_FIXTURE_OUT` to a new location before running this guarded recipe.
 
-Command provenance: [Cargo default binary](../../../Cargo.toml), [main alias](../../../src/main.rs), [root command](../../../src/main/root/parts/command/p000/body.rs), [profile and option declarations](../../../src/cli/runtime/system_extension/command.rs), and [artifact/readback operations](../../../src/cli/runtime/system_extension/ops.rs). Source-checked; not executed here.
+Command provenance: [Cargo default binary](../../../Cargo.toml), [main alias](../../../src/main.rs), [root command](../../../src/main/root/command.rs), [profile and option declarations](../../../src/cli/runtime/system_extension/command.rs), and [artifact/readback operations](../../../src/cli/runtime/system_extension/ops.rs). Source-checked; not executed here.
 
 ```sh
 : "${EXTENSION_FIXTURE_OUT:?Set a fresh output directory}"

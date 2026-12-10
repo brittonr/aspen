@@ -24,7 +24,7 @@ The full graph belongs to `world plan`. Passing this same document to `world che
 
 ## 3. Produce fresh preview artifacts
 
-Choose an existing isolated directory for `WORLD_PREVIEW_DIR`; the CLI uses ordinary file writes, so reused filenames can replace prior evidence. Run from the repository root. This source-checked recipe has not been executed here. Spelling and outputs come from the [world command declaration](../../../src/cli/runtime/world.rs), [top-level registration](../../../src/main/root/parts/command/p000/body.rs), [main aliases](../../../src/main.rs), and [output implementation](../../../src/cli/runtime/world/output.rs).
+Choose an existing isolated directory for `WORLD_PREVIEW_DIR`; the CLI uses ordinary file writes, so reused filenames can replace prior evidence. Run from the repository root. This source-checked recipe has not been executed here. Spelling and outputs come from the [world command declaration](../../../src/cli/runtime/world.rs), [top-level registration](../../../src/main/root/command.rs), [main aliases](../../../src/main.rs), and [output implementation](../../../src/cli/runtime/world/output.rs).
 
 ```sh
 molten world plan \

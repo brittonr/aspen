@@ -51,4 +51,4 @@ If this was only a pointer change, inspect the pointer and reversal evidence. If
 - [Task effects](../../../src/upgrades/runner.rs) and [rollback](../../../crates/molten-catalog-upgrades-core/src/migrations/chores/rewind.rs)
 - [Receipt-backed status](../../../src/upgrades/shelf.rs)
 - [Name-move and irreversible rollback fixtures](../../../src/upgrades/tests/flows.rs)
-- [Rewrite upgrade integration](../../../src/rewrites/parts/mod/p001/body.rs)
+- [Rewrite upgrade integration](../../../src/rewrites/apply.rs)

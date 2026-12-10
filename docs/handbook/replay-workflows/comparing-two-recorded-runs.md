@@ -28,7 +28,7 @@ Do not use `verify` as a substitute for pairwise comparison. [Fixture verificati
 
 Set `EXPECTED_REPLAY` and `ACTUAL_REPLAY` to real retained fixture files and `REPLAY_REVIEW` to a new directory. The guards are local shell safety checks, not admission checks or protection against concurrent writers. The shell writer can overwrite an existing file; use an isolated path and do not share it with another process.
 
-The command prefix is declared in the [parent enum](../../../src/main/root/parts/command/p000/body.rs), wired through [main's aliases](../../../src/main.rs), and specified by the [replay command enum](../../../src/cli/test/replayfixture/command.rs). The [operations](../../../src/cli/test/replayfixture/ops.rs) and [I/O helper](../../../src/cli/test/replayfixture/io.rs) establish artifact/output behavior. Source-checked, not executed:
+The command prefix is declared in the [parent enum](../../../src/main/root/command.rs), wired through [main's aliases](../../../src/main.rs), and specified by the [replay command enum](../../../src/cli/test/replayfixture/command.rs). The [operations](../../../src/cli/test/replayfixture/ops.rs) and [I/O helper](../../../src/cli/test/replayfixture/io.rs) establish artifact/output behavior. Source-checked, not executed:
 
 ```sh
 : "${EXPECTED_REPLAY:?Set the expected fixture path}"

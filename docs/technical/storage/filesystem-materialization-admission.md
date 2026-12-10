@@ -6,13 +6,13 @@ Materialization connects a logical description of files to actual destination mu
 
 `materialization::Path` admits nonempty UTF-8 relative names with normal components, rejecting traversal, absolute names, platform prefixes, backslash aliases, empty components, trailing separators, NULs, and reserved staging names. This is intentionally stricter than merely joining a tar header to a destination string. The planner can reason about a canonical logical namespace without resolving any host path.
 
-`materialization::Policy` records the workflow profile, replacement policy, and finite bounds on members, member bytes, aggregate bytes, and path length. The [plan definitions](../../../src/parts/materialization/p000/body.rs) distinguish member inputs, planned members, and payloads. According to the governing contract, planning validates all members before mutation, rejects duplicate logical paths, sorts by canonical path, and computes a Preserves-based BLAKE3 plan identity.
+`materialization::Policy` records the workflow profile, replacement policy, and finite bounds on members, member bytes, aggregate bytes, and path length. The [plan definitions](../../../src/materialization/plan.rs) distinguish member inputs, planned members, and payloads. According to the governing contract, planning validates all members before mutation, rejects duplicate logical paths, sorts by canonical path, and computes a Preserves-based BLAKE3 plan identity.
 
 That identity binds logical content and policy, not the operator's host directory spelling. Two uses of the same plan may therefore describe identical intended bytes without sharing destination authority. The destination is separately represented by `materialization::Root`, whose acquired directory constrains effects. This is the same broad authority separation as [typed local stores](../../local-filesystem-authority.md), but materialization additionally defines staged publication and its own receipt.
 
 ## Staging links bytes to a plan
 
-In the [stage and commit implementation](../../../src/parts/materialization/p002/body.rs), `stage` first validates the plan, validates payloads against it, computes the staging path, and performs staging. On staging failure it attempts cleanup and preserves cleanup failure in the returned error rather than reporting success.
+In the [stage and commit implementation](../../../src/materialization/root.rs), `stage` first validates the plan, validates payloads against it, computes the staging path, and performs staging. On staging failure it attempts cleanup and preserves cleanup failure in the returned error rather than reporting success.
 
 The successful `materialization::Staged` carries the root's shared identity, the plan ref, and the staging path. Staged files live beneath `.molten-materialize/<plan-hash>/tree` inside the destination capability. The contract requires size and BLAKE3 verification after writing. Staging is therefore not merely a temporary filename convention: it binds observed bytes to a previously admitted plan and to one acquired root.
 
@@ -36,7 +36,7 @@ A different failure occurs if the caller submits the stage to another `materiali
 
 ## Verification and archive review
 
-Suggested verification exercises duplicate paths, reserved staging paths, oversized members, wrong-root stages, stale plans, modified staged bytes, replacement denial, and injected partial-publication failure. The [existing materialization tests](../../../src/parts/materialization/tests/m000/p000/body.rs) include wrong-root, stale-plan, tampered-payload, and replacement scenarios. They are referenced, not reported as run here.
+Suggested verification exercises duplicate paths, reserved staging paths, oversized members, wrong-root stages, stale plans, modified staged bytes, replacement denial, and injected partial-publication failure. The [existing materialization tests](../../../src/materialization/tests/core.rs) include wrong-root, stale-plan, tampered-payload, and replacement scenarios. They are referenced, not reported as run here.
 
 Archive review should follow the shared path and bound policy. The contract permits sorted regular-file writing and bounded streaming verification; it rejects links, devices, directories, traversal, and duplicate entries rather than calling a generic extraction API. Archive verification supplies payloads to the same planner, not a second ambient extraction mechanism.
 
@@ -48,7 +48,7 @@ A passing materialization receipt records the plan, policy, authority kind, orde
 
 - [Filesystem materialization authority](../../filesystem-materialization-authority.md)
 - [Local filesystem authority](../../local-filesystem-authority.md)
-- [Materialization policy and plan definitions](../../../src/parts/materialization/p000/body.rs)
-- [Stage, commit, rollback routing, and receipt construction](../../../src/parts/materialization/p002/body.rs)
-- [Materialization regression scenarios](../../../src/parts/materialization/tests/m000/p000/body.rs)
+- [Materialization policy and plan definitions](../../../src/materialization/plan.rs)
+- [Stage, commit, rollback routing, and receipt construction](../../../src/materialization/root.rs)
+- [Materialization regression scenarios](../../../src/materialization/tests/core.rs)
 - [Technical companion](../README.md)

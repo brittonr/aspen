@@ -58,5 +58,5 @@ Before handoff, record who reviewed the collection, the exact inputs and unresol
 - [Ledger malformed/missing/tamper tests](../../../src/ledger/parts/mod/tests/m000/p000/body.rs)
 - [Provenance evaluation](../../../crates/molten-evidence-proof-core/src/provenance/admission.rs)
 - [Build binding and operation thresholds](../../../crates/molten-evidence-proof-core/src/provenance/linkage.rs)
-- [Chain append fixture](../../../src/evidence/parts/chain/tests/m000/p000/body.rs)
+- [Chain append fixture](../../../src/evidence/chain/tests/ledger/links.rs)
 - [Chain verification and evidence writes](../../../crates/molten-evidence-proof-core/src/chain/inspection/audit.rs)
