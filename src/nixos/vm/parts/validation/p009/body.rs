@@ -1,3 +1,5 @@
+use super::*;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NixosVmAggregateInput<'a> {
     pub topology_ref: &'a str,
@@ -53,7 +55,9 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
         record("manifest", vec![string(input.manifest_ref)]),
         record("required-shards", vec![sequence(input.required_shard_ids.iter().map(string).collect())]),
         record("shards", vec![sequence(shards.iter().map(|shard| string(&shard.shard_ref)).collect())]),
-        record("shard-scopes", vec![sequence(shards.iter().map(|shard| string(&shard.evidence_scope)).collect())]),
+        record("shard-scopes", vec![sequence(
+            shards.iter().map(|shard| string(&shard.evidence_scope)).collect(),
+        )]),
         record("diagnostics", vec![sequence(diagnostics.iter().map(string).collect())]),
         record("caveats", vec![sequence(input.caveats.iter().map(string).collect())]),
         record("checks", vec![sequence(vec![
@@ -72,7 +76,7 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
     })
 }
 
-fn aggregate_diagnostics(
+pub(super) fn aggregate_diagnostics(
     input: &NixosVmAggregateInput<'_>,
     shards: &[ParsedShardRun],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -89,7 +93,10 @@ fn aggregate_diagnostics(
             push_diagnostic(diagnostics, format!("vm-aggregate-denied-shard:{}", shard.shard_id))?;
         }
         if shard.evidence_scope != super::NIXOS_VM_SCOPE_EXECUTABLE_VM {
-            push_diagnostic(diagnostics, format!("vm-aggregate-non-executable-platform-scope:{}", shard.evidence_scope))?;
+            push_diagnostic(
+                diagnostics,
+                format!("vm-aggregate-non-executable-platform-scope:{}", shard.evidence_scope),
+            )?;
         }
         if shard.unavailable {
             push_diagnostic(diagnostics, format!("vm-aggregate-unavailable-shard:{}", shard.shard_id))?;

@@ -1,10 +1,16 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/nixos/parts/vm/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/nixos/parts/vm/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/nixos/parts/vm/p002/body.rs"));
-
+#[path = "vm/checks.rs"]
+mod checks;
+#[path = "vm/faults.rs"]
+mod faults;
+#[path = "vm/records.rs"]
+mod records;
 #[path = "vm/validation.rs"]
 mod validation;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/nixos/parts/vm/p003/body.rs"));
+
+use self::checks::*;
+pub use self::faults::*;
+pub use self::records::*;
+pub use self::validation::*;
 
 #[cfg(test)]
 #[path = "tests.rs"]

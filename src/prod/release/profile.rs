@@ -1,2 +1,7 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/prod/release/parts/profile/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/prod/release/parts/profile/p001/body.rs"));
+#[path = "profile/helpers.rs"]
+mod helpers;
+#[path = "profile/validate.rs"]
+mod validate;
+
+use self::helpers::*;
+pub use self::validate::*;

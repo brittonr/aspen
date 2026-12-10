@@ -1,5 +1,6 @@
+use super::*;
 
-fn validate_kind(kind: &str) -> Result<()> {
+pub(super) fn validate_kind(kind: &str) -> Result<()> {
     validate_non_empty(kind, "artifact kind")?;
     if kind.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
@@ -10,7 +11,7 @@ fn validate_kind(kind: &str) -> Result<()> {
     }
 }
 
-fn validate_pointer_kind(kind: &str) -> Result<()> {
+pub(super) fn validate_pointer_kind(kind: &str) -> Result<()> {
     if matches!(kind, "name" | "alias" | "tag" | "channel") {
         Ok(())
     } else {
@@ -20,7 +21,7 @@ fn validate_pointer_kind(kind: &str) -> Result<()> {
     }
 }
 
-fn validate_non_empty(value: &str, field: &str) -> Result<()> {
+pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
     if value.is_empty() {
         Err(MoltenError::invalid_harness(format!("{field} cannot be empty")))
     } else {
@@ -29,14 +30,14 @@ fn validate_non_empty(value: &str, field: &str) -> Result<()> {
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
-fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
+pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
     validate_non_empty(value_ref, field)?;
     crate::preserves_rail::validate_content_ref(value_ref).map_err(|error| {
         MoltenError::invalid_harness(format!("{field} must be a canonical blake3 content ref: {error}"))
     })
 }
 
-fn validate_refs(refs: &[String], field: &str) -> Result<()> {
+pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
     ensure_count_at_most(refs.len(), MAX_ARTIFACT_REF_LIST, field)?;
     for value_ref in refs {
         validate_ref(value_ref, field)?;
@@ -44,7 +45,7 @@ fn validate_refs(refs: &[String], field: &str) -> Result<()> {
     Ok(())
 }
 
-fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
+pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
     if count > maximum {
         Err(MoltenError::invalid_harness(format!("{label} count {count} exceeds maximum {maximum}")))
     } else {
@@ -52,7 +53,7 @@ fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()>
     }
 }
 
-fn checked_count_sum(left: usize, right: usize, maximum: usize, label: &str) -> Result<usize> {
+pub(super) fn checked_count_sum(left: usize, right: usize, maximum: usize, label: &str) -> Result<usize> {
     let total = left
         .checked_add(right)
         .ok_or_else(|| MoltenError::invalid_harness(format!("{label} count overflow")))?;
@@ -60,13 +61,18 @@ fn checked_count_sum(left: usize, right: usize, maximum: usize, label: &str) -> 
     Ok(total)
 }
 
-fn push_bounded<T>(values: &mut impl crate::bounded::VecSink<T>, value: T, maximum: usize, label: &str) -> Result<()> {
+pub(super) fn push_bounded<T>(
+    values: &mut impl crate::bounded::VecSink<T>,
+    value: T,
+    maximum: usize,
+    label: &str,
+) -> Result<()> {
     checked_count_sum(values.item_count(), 1, maximum, label)?;
     values.push_item(value);
     Ok(())
 }
 
-fn extend_cloned_bounded<T: Clone>(
+pub(super) fn extend_cloned_bounded<T: Clone>(
     values: &mut impl crate::bounded::VecSink<T>,
     incoming: &[T],
     maximum: usize,
@@ -78,7 +84,7 @@ fn extend_cloned_bounded<T: Clone>(
     Ok(())
 }
 
-fn extend_bounded<T>(
+pub(super) fn extend_bounded<T>(
     values: &mut impl crate::bounded::VecSink<T>,
     incoming: Vec<T>,
     maximum: usize,
@@ -92,6 +98,6 @@ fn extend_bounded<T>(
     Ok(())
 }
 
-fn index_error(error: impl std::fmt::Display) -> MoltenError {
+pub(super) fn index_error(error: impl std::fmt::Display) -> MoltenError {
     MoltenError::invalid_harness(format!("artifact registry redb index error: {error}"))
 }

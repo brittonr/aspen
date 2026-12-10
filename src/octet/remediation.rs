@@ -1,5 +1,17 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/remediation/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/remediation/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/remediation/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/remediation/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/remediation/p004/body.rs"));
+#[path = "remediation/metrics.rs"]
+mod metrics;
+#[path = "remediation/plan.rs"]
+mod plan;
+#[path = "remediation/surfaces.rs"]
+mod surfaces;
+#[path = "remediation/types.rs"]
+mod types;
+
+use self::metrics::*;
+use self::plan::*;
+use self::surfaces::*;
+pub use self::types::*;
+
+#[cfg(test)]
+#[path = "remediation/tests.rs"]
+mod tests;

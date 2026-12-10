@@ -1,3 +1,11 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/prod/parts/soak/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/prod/parts/soak/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/prod/parts/soak/p002/body.rs"));
+#[path = "soak/checks.rs"]
+mod checks;
+#[path = "soak/types.rs"]
+mod types;
+
+pub use self::checks::*;
+pub use self::types::*;
+
+#[cfg(test)]
+#[path = "soak/tests.rs"]
+mod tests;

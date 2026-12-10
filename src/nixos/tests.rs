@@ -120,5 +120,7 @@ fn vm_network_control_probe_records_supported_and_unavailable_backends() {
     assert!(unavailable_text.contains("no-network-control-backend"));
 }
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/nixos/shardtests.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/nixos/shardaggtests.rs"));
+#[path = "shardaggtests.rs"]
+mod shardaggtests;
+#[path = "shardtests.rs"]
+mod shardtests;

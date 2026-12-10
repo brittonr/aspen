@@ -1,3 +1,5 @@
+use super::*;
+
 /// Inputs to a VM shard run. Every field is an observed artifact, never a claimed outcome.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NixosVmShardRunInput<'a> {
@@ -30,19 +32,19 @@ pub struct NixosVmShardRunReceipt {
     pub value: IoValue,
 }
 
-struct ShardFacts<'a> {
-    validation: &'a NixosVmEvidence,
-    package_ref: &'a str,
-    observations: &'a [NodeObservation],
-    transport_refs: &'a [String],
-    child_refs: &'a [String],
-    diagnostics: &'a [String],
-    decision: &'a str,
-    evidence_scope: &'a str,
+pub(super) struct ShardFacts<'a> {
+    pub(super) validation: &'a NixosVmEvidence,
+    pub(super) package_ref: &'a str,
+    pub(super) observations: &'a [NodeObservation],
+    pub(super) transport_refs: &'a [String],
+    pub(super) child_refs: &'a [String],
+    pub(super) diagnostics: &'a [String],
+    pub(super) decision: &'a str,
+    pub(super) evidence_scope: &'a str,
 }
 
 /// Field labels of the derived `shard-run.v2` layout, after the schema string.
-const SHARD_RUN_FIELD_LABELS: [&str; SHARD_RUN_ARITY - 1] = [
+pub(super) const SHARD_RUN_FIELD_LABELS: [&str; SHARD_RUN_ARITY - 1] = [
     "decision",
     "validation",
     "shard",
@@ -127,7 +129,7 @@ pub fn evaluate_vm_shard_run(input: &NixosVmShardRunInput<'_>) -> Result<NixosVm
     })
 }
 
-fn shard_input_diagnostics(
+pub(super) fn shard_input_diagnostics(
     input: &NixosVmShardRunInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<()> {
@@ -143,7 +145,7 @@ fn shard_input_diagnostics(
     Ok(())
 }
 
-fn shard_run_value(input: &NixosVmShardRunInput<'_>, facts: &ShardFacts<'_>) -> Result<(IoValue, String)> {
+pub(super) fn shard_run_value(input: &NixosVmShardRunInput<'_>, facts: &ShardFacts<'_>) -> Result<(IoValue, String)> {
     let mut fields = vec![
         string(super::NIXOS_VM_SHARD_RUN_SCHEMA),
         record("decision", vec![string(facts.decision)]),
@@ -153,7 +155,9 @@ fn shard_run_value(input: &NixosVmShardRunInput<'_>, facts: &ShardFacts<'_>) -> 
         record("topology", vec![string(&facts.validation.topology_ref)]),
         record("package", vec![string(facts.package_ref)]),
         record("evidence-scope", vec![string(facts.evidence_scope)]),
-        record("node-evidence", vec![sequence(facts.validation.node_evidence_refs.iter().map(string).collect())]),
+        record("node-evidence", vec![sequence(
+            facts.validation.node_evidence_refs.iter().map(string).collect(),
+        )]),
         record("node-observations", vec![sequence(facts.observations.iter().map(observation_value).collect())]),
         record("transport", vec![sequence(facts.transport_refs.iter().map(string).collect())]),
         record("children", vec![sequence(facts.child_refs.iter().map(string).collect())]),
@@ -173,15 +177,15 @@ fn shard_run_value(input: &NixosVmShardRunInput<'_>, facts: &ShardFacts<'_>) -> 
     Ok((record("nixos-vm-shard-run-v1", fields), derivation_ref))
 }
 
-struct ShardCheckFacts<'a> {
-    evidence_scope: &'a str,
-    unavailable: bool,
-    observation_count: usize,
-    transport_count: usize,
+pub(super) struct ShardCheckFacts<'a> {
+    pub(super) evidence_scope: &'a str,
+    pub(super) unavailable: bool,
+    pub(super) observation_count: usize,
+    pub(super) transport_count: usize,
 }
 
 /// Checks recomputable from the shard's own fields, so the aggregate can verify them.
-fn shard_checks_value(facts: &ShardCheckFacts<'_>) -> IoValue {
+pub(super) fn shard_checks_value(facts: &ShardCheckFacts<'_>) -> IoValue {
     let is_executable = facts.evidence_scope == super::NIXOS_VM_SCOPE_EXECUTABLE_VM;
     let is_transport_bound = facts.observation_count < 2 || facts.transport_count == CROSS_NODE_TRANSPORT_RECEIPTS;
     record("checks", vec![sequence(vec![
@@ -194,11 +198,11 @@ fn shard_checks_value(facts: &ShardCheckFacts<'_>) -> IoValue {
 }
 
 /// Canonical ref binding every shard field except the derivation ref itself.
-fn shard_derivation_ref(fields: &[IoValue]) -> Result<String> {
+pub(super) fn shard_derivation_ref(fields: &[IoValue]) -> Result<String> {
     crate::preserves_rail::canonical_hash(&record("nixos-vm-shard-derivation-v1", vec![sequence(fields.to_vec())]))
 }
 
-fn observation_value(observation: &NodeObservation) -> IoValue {
+pub(super) fn observation_value(observation: &NodeObservation) -> IoValue {
     record("node-observation", vec![
         string(&observation.node),
         string(&observation.node_id),

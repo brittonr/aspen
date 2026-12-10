@@ -1,29 +1,31 @@
+use super::*;
+
 // VM shard and aggregate tests over receipts from real in-process node lifecycles.
 // Local wrappers shadow both glob-imported `record`/`sequence`/`string` helpers.
-fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
+pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     crate::preserves_rail::record(label, fields)
 }
 
-fn sequence(values: Vec<IoValue>) -> IoValue {
+pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
     crate::preserves_rail::sequence(values)
 }
 
-fn string(value: impl AsRef<str>) -> IoValue {
+pub(super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::preserves_rail::string(value)
 }
 
-const SHARD_NODES: [&str; 2] = ["node_a", "node_b"];
+pub(super) const SHARD_NODES: [&str; 2] = ["node_a", "node_b"];
 
 /// One node's evidence plus the canonical receipts its in-process lifecycle actually emitted.
-struct ObservedNode {
-    _root: crate::test_support::ProcessWorkspace,
-    node_id: String,
-    evidence: IoValue,
-    receipts: Vec<IoValue>,
-    loop_receipt: IoValue,
+pub(super) struct ObservedNode {
+    pub(super) _root: crate::test_support::ProcessWorkspace,
+    pub(super) node_id: String,
+    pub(super) evidence: IoValue,
+    pub(super) receipts: Vec<IoValue>,
+    pub(super) loop_receipt: IoValue,
 }
 
-fn observed_node(node: &str) -> ObservedNode {
+pub(super) fn observed_node(node: &str) -> ObservedNode {
     let root = crate::test_support::process_workspace(&format!("nixos-vm-shard-{node}")).expect("node workspace");
     let node_id = format!("node:{node}");
     let init = crate::node_daemon::init_local(&crate::node_daemon::InitInput {
@@ -63,7 +65,7 @@ fn observed_node(node: &str) -> ObservedNode {
 }
 
 /// Node evidence naming `lifecycle` = [startup, health, control loop, heartbeat] receipts.
-fn observed_evidence(node: &str, identity_ref: Option<&str>, lifecycle: &[&IoValue; 4]) -> IoValue {
+pub(super) fn observed_evidence(node: &str, identity_ref: Option<&str>, lifecycle: &[&IoValue; 4]) -> IoValue {
     let refs = lifecycle.map(|value| canonical_hash(value).expect("lifecycle ref"));
     node_evidence_value(&NixosVmNodeEvidenceInput {
         node,
@@ -79,7 +81,7 @@ fn observed_evidence(node: &str, identity_ref: Option<&str>, lifecycle: &[&IoVal
     .expect("node evidence")
 }
 
-fn shard_topology() -> IoValue {
+pub(super) fn shard_topology() -> IoValue {
     topology_value(&NixosVmTopologyInput {
         nodes: &SHARD_NODES.map(str::to_string),
         package_ref: "store:/nix/store/example-molten",
@@ -91,7 +93,12 @@ fn shard_topology() -> IoValue {
     .expect("topology")
 }
 
-fn shard_test_run(topology: &IoValue, node_evidence: &[IoValue], child_refs: &[String], decision: &str) -> IoValue {
+pub(super) fn shard_test_run(
+    topology: &IoValue,
+    node_evidence: &[IoValue],
+    child_refs: &[String],
+    decision: &str,
+) -> IoValue {
     let node_refs = node_evidence.iter().map(|value| canonical_hash(value).expect("node ref")).collect::<Vec<_>>();
     test_run_value(&NixosVmTestRunInput {
         decision,
@@ -109,7 +116,7 @@ fn shard_test_run(topology: &IoValue, node_evidence: &[IoValue], child_refs: &[S
 }
 
 /// Live send receipt shape (`node-control-live-send-receipt-v1`, 13 fields) from `from` to `to`.
-fn live_send_receipt(from: &str, to: &str, envelope_ref: &str, decision: &str) -> IoValue {
+pub(super) fn live_send_receipt(from: &str, to: &str, envelope_ref: &str, decision: &str) -> IoValue {
     record("node-control-live-send-receipt-v1", vec![
         string(NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
@@ -128,7 +135,7 @@ fn live_send_receipt(from: &str, to: &str, envelope_ref: &str, decision: &str) -
 }
 
 /// Live receive transport receipt shape (`node-control-live-transport-receipt-v1`, 11 fields).
-fn live_receive_receipt(node: &str, envelope_ref: &str, decision: &str) -> IoValue {
+pub(super) fn live_receive_receipt(node: &str, envelope_ref: &str, decision: &str) -> IoValue {
     record("node-control-live-transport-receipt-v1", vec![
         string(NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
         record("operation", vec![string("receive")]),
@@ -144,17 +151,17 @@ fn live_receive_receipt(node: &str, envelope_ref: &str, decision: &str) -> IoVal
     ])
 }
 
-struct ShardCase {
-    nodes: Vec<ObservedNode>,
-    topology: IoValue,
-    node_evidence: Vec<IoValue>,
-    node_receipts: Vec<IoValue>,
-    transport: Vec<IoValue>,
-    children: Vec<IoValue>,
-    test_run: IoValue,
+pub(super) struct ShardCase {
+    pub(super) nodes: Vec<ObservedNode>,
+    pub(super) topology: IoValue,
+    pub(super) node_evidence: Vec<IoValue>,
+    pub(super) node_receipts: Vec<IoValue>,
+    pub(super) transport: Vec<IoValue>,
+    pub(super) children: Vec<IoValue>,
+    pub(super) test_run: IoValue,
 }
 
-fn observed_shard_case() -> ShardCase {
+pub(super) fn observed_shard_case() -> ShardCase {
     let nodes = SHARD_NODES.map(observed_node).into_iter().collect::<Vec<_>>();
     let topology = shard_topology();
     let node_evidence = nodes.iter().map(|node| node.evidence.clone()).collect::<Vec<_>>();
@@ -178,7 +185,11 @@ fn observed_shard_case() -> ShardCase {
     }
 }
 
-fn shard_input<'a>(case: &'a ShardCase, logs: &'a [String], caveats: &'a [String]) -> NixosVmShardRunInput<'a> {
+pub(super) fn shard_input<'a>(
+    case: &'a ShardCase,
+    logs: &'a [String],
+    caveats: &'a [String],
+) -> NixosVmShardRunInput<'a> {
     NixosVmShardRunInput {
         shard_id: "nixos-vm-multinode",
         topology_value: &case.topology,
@@ -194,20 +205,20 @@ fn shard_input<'a>(case: &'a ShardCase, logs: &'a [String], caveats: &'a [String
     }
 }
 
-fn shard_logs() -> Vec<String> {
+pub(super) fn shard_logs() -> Vec<String> {
     vec![local_ref("vm-log")]
 }
 
-fn shard_caveats() -> Vec<String> {
+pub(super) fn shard_caveats() -> Vec<String> {
     vec!["VM shard evidence is platform-scoped".to_string()]
 }
 
-fn has(diagnostics: &[String], expected: &str) -> bool {
+pub(super) fn has(diagnostics: &[String], expected: &str) -> bool {
     diagnostics.iter().any(|item| item.starts_with(expected))
 }
 
 #[test]
-fn vm_shard_run_derives_pass_from_observed_node_receipts() {
+pub(super) fn vm_shard_run_derives_pass_from_observed_node_receipts() {
     // r[verify molten.evidence_gates.vm_shard_derived_decision_only]
     // r[verify molten.testing.nixos_vm_multinode.sharded_checks]
     // r[verify molten.testing.vm_shard_scope.synthetic_metadata_boundary]
@@ -227,12 +238,17 @@ fn vm_shard_run_derives_pass_from_observed_node_receipts() {
 }
 
 /// The startup, health, control-loop and heartbeat receipts a node's lifecycle emitted.
-fn lifecycle(node: &ObservedNode) -> [&IoValue; 4] {
-    [&node.receipts[1], &node.receipts[2], &node.receipts[3], &node.receipts[4]]
+pub(super) fn lifecycle(node: &ObservedNode) -> [&IoValue; 4] {
+    [
+        &node.receipts[1],
+        &node.receipts[2],
+        &node.receipts[3],
+        &node.receipts[4],
+    ]
 }
 
 #[test]
-fn vm_shard_run_binds_each_node_identity_to_its_startup() {
+pub(super) fn vm_shard_run_binds_each_node_identity_to_its_startup() {
     // r[verify molten.evidence_gates.vm_shard_derived_decision_only]
     let mut case = observed_shard_case();
     let (logs, caveats) = (shard_logs(), shard_caveats());
@@ -253,16 +269,26 @@ fn vm_shard_run_binds_each_node_identity_to_its_startup() {
 }
 
 #[test]
-fn vm_shard_run_denies_one_node_counted_as_two() {
+pub(super) fn vm_shard_run_denies_one_node_counted_as_two() {
     // r[verify molten.evidence_gates.vm_shard_derived_decision_only]
     let mut case = observed_shard_case();
     let (logs, caveats) = (shard_logs(), shard_caveats());
     let node_a = &case.nodes[0];
     let identity = canonical_hash(&node_a.receipts[0]).expect("identity ref");
-    let lifecycle = [&node_a.receipts[1], &node_a.receipts[2], &node_a.receipts[3], &node_a.receipts[4]];
+    let lifecycle = [
+        &node_a.receipts[1],
+        &node_a.receipts[2],
+        &node_a.receipts[3],
+        &node_a.receipts[4],
+    ];
     case.node_evidence[1] = observed_evidence("node_b", Some(&identity), &lifecycle);
     case.node_receipts = node_a.receipts.clone();
-    case.test_run = shard_test_run(&case.topology, &case.node_evidence, &[canonical_hash(&case.children[0]).expect("child")], "pass");
+    case.test_run = shard_test_run(
+        &case.topology,
+        &case.node_evidence,
+        &[canonical_hash(&case.children[0]).expect("child")],
+        "pass",
+    );
     let shard = evaluate_vm_shard_run(&shard_input(&case, &logs, &caveats)).expect("VM shard");
     assert_eq!(shard.decision, "deny", "one node's receipts under two names must not pass");
     assert_eq!(shard.evidence_scope, NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY);

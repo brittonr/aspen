@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn evaluate_octet_gate(input: &OctetGateInput) -> Result<OctetGateEvaluation> {
     let workspace = capture_workspace();
@@ -73,7 +74,7 @@ pub fn evaluate_octet_gate(input: &OctetGateInput) -> Result<OctetGateEvaluation
     })
 }
 
-fn push_initial_checks(
+pub(super) fn push_initial_checks(
     input: &OctetGateInput,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -91,7 +92,7 @@ fn push_initial_checks(
     }
 }
 
-fn read_required_inputs(
+pub(super) fn read_required_inputs(
     artifacts_dir: &Path,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -110,7 +111,7 @@ fn read_required_inputs(
     }
 }
 
-fn derive_evidence(input: EvidenceInput<'_>) -> Result<DerivedEvidence> {
+pub(super) fn derive_evidence(input: EvidenceInput<'_>) -> Result<DerivedEvidence> {
     let structured_findings = input
         .status
         .zip(input.status_file)
@@ -136,7 +137,7 @@ fn derive_evidence(input: EvidenceInput<'_>) -> Result<DerivedEvidence> {
     })
 }
 
-fn push_outcome_checks(
+pub(super) fn push_outcome_checks(
     facts: OutcomeFacts<'_>,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -195,7 +196,7 @@ pub fn synthetic_clean_octet_gate_receipt_for_tests() -> Result<IoValue> {
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
-fn synthetic_clean_octet_gate_receipt_with_refs(
+pub(super) fn synthetic_clean_octet_gate_receipt_with_refs(
     object_corpus_ref: &str,
     fingerprint_ref: &str,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
@@ -229,14 +230,14 @@ fn synthetic_clean_octet_gate_receipt_with_refs(
     }))
 }
 
-const UNQUALIFIED_FIXTURE_GATE_LABEL: &str = "octet-gate-fixture-v1";
-const UNQUALIFIED_FIXTURE_GATE_SCHEMA: &str = "molten.octet.gate-fixture.v1";
+pub(super) const UNQUALIFIED_FIXTURE_GATE_LABEL: &str = "octet-gate-fixture-v1";
+pub(super) const UNQUALIFIED_FIXTURE_GATE_SCHEMA: &str = "molten.octet.gate-fixture.v1";
 
 /// Stand-in for a source gate where no authenticated Octet output exists (local dogfood).
 ///
-/// It is deliberately not an `octet-gate-receipt-v1`: every Octet validator and source-gate consumer
-/// rejects it. Only explicit crate-internal fixture compositions bind it, and their receipts record the
-/// strict Octet source-gate check as failed.
+/// It is deliberately not an `octet-gate-receipt-v1`: every Octet validator and source-gate
+/// consumer rejects it. Only explicit crate-internal fixture compositions bind it, and their
+/// receipts record the strict Octet source-gate check as failed.
 // r[impl molten.octet_source_gate_receipt_validation.spec.unqualified_fixture_denied]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnqualifiedFixtureGate {
@@ -279,6 +280,3 @@ impl UnqualifiedFixtureGate {
         &self.validation_ref
     }
 }
-
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/octet/parts/gate/p002/operations.rs"));
-

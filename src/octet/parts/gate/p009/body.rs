@@ -1,5 +1,6 @@
+use super::*;
 
-fn finding_counts(status: Option<&StatusArtifact>, lint_counts: &OrderedMap<String, u64>) -> FindingCounts {
+pub(super) fn finding_counts(status: Option<&StatusArtifact>, lint_counts: &OrderedMap<String, u64>) -> FindingCounts {
     let mut counts = FindingCounts::default();
     if let Some(status) = status {
         counts.total = status.total_findings;
@@ -12,7 +13,7 @@ fn finding_counts(status: Option<&StatusArtifact>, lint_counts: &OrderedMap<Stri
     counts
 }
 
-fn counts_value(counts: &FindingCounts) -> IoValue {
+pub(super) fn counts_value(counts: &FindingCounts) -> IoValue {
     record("counts", vec![
         record("findings", vec![u64_value(counts.total)]),
         record("warnings", vec![u64_value(counts.warnings)]),
@@ -23,24 +24,24 @@ fn counts_value(counts: &FindingCounts) -> IoValue {
     ])
 }
 
-fn checks_value(checks: &[Check]) -> IoValue {
+pub(super) fn checks_value(checks: &[Check]) -> IoValue {
     record("checks", vec![sequence(
         checks.iter().map(|check| record("check", vec![string(check.name), string(check.status)])).collect(),
     )])
 }
 
-fn optional_ref(value: Option<&str>) -> IoValue {
+pub(super) fn optional_ref(value: Option<&str>) -> IoValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
 }
 
-fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
+pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
     if actual <= maximum {
         return Ok(());
     }
     Err(MoltenError::invalid_harness(format!("{label} count {actual} exceeds bound {maximum}")))
 }
 
-fn insert_bounded<K: Ord, V>(
+pub(super) fn insert_bounded<K: Ord, V>(
     values: &mut OrderedMap<K, V>,
     key: K,
     value: V,
@@ -58,7 +59,10 @@ fn insert_bounded<K: Ord, V>(
     Ok(())
 }
 
-fn push_finding_bounded(values: &mut impl crate::bounded::VecSink<FindingEntry>, value: FindingEntry) -> bool {
+pub(super) fn push_finding_bounded(
+    values: &mut impl crate::bounded::VecSink<FindingEntry>,
+    value: FindingEntry,
+) -> bool {
     if values.item_count() >= MAX_OCTET_FINDING_ENTRIES {
         return false;
     }
@@ -66,7 +70,7 @@ fn push_finding_bounded(values: &mut impl crate::bounded::VecSink<FindingEntry>,
     true
 }
 
-fn push_token_bounded(
+pub(super) fn push_token_bounded(
     values: &mut impl crate::bounded::VecSink<String>,
     value: String,
 ) -> std::result::Result<(), String> {
@@ -77,26 +81,25 @@ fn push_token_bounded(
     Ok(())
 }
 
-fn push_check(checks: &mut impl crate::bounded::VecSink<Check>, name: &'static str, pass: bool) {
+pub(super) fn push_check(checks: &mut impl crate::bounded::VecSink<Check>, name: &'static str, pass: bool) {
     checks.push_item(Check {
         name,
         status: if pass { "pass" } else { "fail" },
     });
 }
 
-fn push_diagnostic(diagnostics: &mut impl crate::bounded::VecSink<String>, diagnostic: String) {
+pub(super) fn push_diagnostic(diagnostics: &mut impl crate::bounded::VecSink<String>, diagnostic: String) {
     if diagnostics.item_count() < MAX_DIAGNOSTICS {
         diagnostics.push_item(diagnostic);
     }
 }
 
-fn bytes_ref(bytes: &[u8]) -> String {
+pub(super) fn bytes_ref(bytes: &[u8]) -> String {
     content_ref_from_bytes(bytes)
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.scoped_aliases]
-fn b3_ref_from_bytes(bytes: &[u8]) -> Result<String> {
+pub(super) fn b3_ref_from_bytes(bytes: &[u8]) -> Result<String> {
     let reference = content_ref_from_bytes(bytes);
     Ok(format!("b3:{}", content_ref_hex(&reference)?))
 }
-

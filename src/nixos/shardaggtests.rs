@@ -1,3 +1,9 @@
+use super::shardtests::record;
+use super::shardtests::sequence;
+use super::shardtests::string;
+use super::shardtests::*;
+use super::*;
+
 // VM shard transport, child-decision and aggregate admission tests (fixtures in shardtests.rs).
 
 #[test]
@@ -12,7 +18,10 @@ fn vm_shard_run_requires_live_cross_node_transport() {
         (Vec::new(), "vm-shard-cross-node-transport-unobserved"),
         (vec![live_receive_receipt(&node_b, &envelope, "pass")], "vm-shard-cross-node-transport-unobserved"),
         (
-            vec![live_send_receipt(&node_b, &node_b, &envelope, "pass"), live_receive_receipt(&node_b, &envelope, "pass")],
+            vec![
+                live_send_receipt(&node_b, &node_b, &envelope, "pass"),
+                live_receive_receipt(&node_b, &envelope, "pass"),
+            ],
             "vm-shard-transport-loopback:node:node_b",
         ),
         (
@@ -23,7 +32,10 @@ fn vm_shard_run_requires_live_cross_node_transport() {
             "vm-shard-transport-envelope-mismatch",
         ),
         (
-            vec![live_send_receipt(&node_a, &node_b, &envelope, "deny"), live_receive_receipt(&node_b, &envelope, "pass")],
+            vec![
+                live_send_receipt(&node_a, &node_b, &envelope, "deny"),
+                live_receive_receipt(&node_b, &envelope, "pass"),
+            ],
             "vm-shard-transport-send-not-pass",
         ),
         (
@@ -34,7 +46,10 @@ fn vm_shard_run_requires_live_cross_node_transport() {
             "vm-shard-transport-sender-unobserved:peer:external",
         ),
         (
-            vec![live_send_receipt(&node_a, &node_b, &envelope, "pass"), parse_text("<dry-run \"apply\">").expect("text")],
+            vec![
+                live_send_receipt(&node_a, &node_b, &envelope, "pass"),
+                parse_text("<dry-run \"apply\">").expect("text"),
+            ],
             "vm-shard-transport-receipt-not-canonical:",
         ),
     ];
