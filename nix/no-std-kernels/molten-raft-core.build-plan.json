@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
+  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-raft-core#0.1.0"
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
-    "molten-raft-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-raft-core#0.1.0"
+    "molten-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+    "molten-raft-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0"
   },
-  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "bca413b1656836eef1ac05a1265bf88a5e7d1ec37b8edfccbed82a4732b07b58",
+  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
+  "inputsHash": "3845f34cd340b04bb619805867e1652cce9525be23fdec7f7145ce95256a2069",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
@@ -244,7 +244,7 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -309,7 +309,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-raft-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0": {
       "crateName": "molten-raft-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -321,7 +321,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         }
       ],

@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
+  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-resources-core#0.1.0"
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
-    "molten-resources-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-resources-core#0.1.0"
+    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+    "molten-resources-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0"
   },
-  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "4a4e8a2195a6a0a7f64fa6d402a806f41da0d9d8795af3ee698cdfd9cade4c6a",
+  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
+  "inputsHash": "5274c36c9875a1966f735d7965fbf8d69fae0bb04e0f0e6044fac27f33eea2ce",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -40,7 +40,7 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-resources-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0": {
       "crateName": "molten-resources-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -52,7 +52,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],

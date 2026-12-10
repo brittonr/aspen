@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
+  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0"
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-dataspace-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
-    "molten-runtime-admission-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0"
+    "molten-dataspace-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+    "molten-runtime-admission-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0"
   },
-  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "45183603c1959664455b517af24ccf298b023a4e6bc318058bac32e676f05639",
+  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
+  "inputsHash": "3600506aafe868d8b39a79f9b009f8758890ee42dea74078b2cb9d1938956dea",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0": {
       "crateName": "molten-dataspace-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -24,11 +24,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
           "externCrateName": "molten_runtime_admission_core"
         },
         {
@@ -49,7 +49,7 @@
       "description": "no_std runtime dataspace, turn, predicate, envelope, and spine kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -78,7 +78,7 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",
       "version": "0.1.0",
       "edition": "2024",

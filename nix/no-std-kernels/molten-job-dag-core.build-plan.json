@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
+  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0"
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-job-dag-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0"
+    "molten-job-dag-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "77b4d128bd7213c3cedb26d79186151097adf87a65f5576572f80c913566ae8b",
+  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
+  "inputsHash": "913964a397a2107217294e5112c97a394b225f27341e5966b5f96be42814e086",
   "crates": {
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0": {
       "crateName": "molten-job-dag-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -23,7 +23,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -40,7 +40,7 @@
       "description": "no_std job DAG model, validation, topological planning, routing, and remote-execution admission kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",

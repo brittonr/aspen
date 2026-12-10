@@ -207,6 +207,7 @@ pub(super) async fn scan_events(
                     transport_receipt_refs.push(received.transport_receipt_ref);
                 }
             }
+            _ => diagnostics.push("live Iroh serve listener observed unrecognized gossip event".to_string()),
         }
         if !transport_receipt_refs.is_empty() {
             break;

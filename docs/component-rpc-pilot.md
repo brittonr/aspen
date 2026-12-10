@@ -1,29 +1,44 @@
-# Component RPC pilot
+# Component RPC pilot (Retired)
 
-## Scope and exact cohorts
+> **Status: Retired (Wasmtime 33 wRPC pilot removed).**
+>
+> The Wasmtime 33.0.0 wRPC hello-world pilot (`component-rpc` and `component-rpc-telemetry`
+> Cargo features, `src/componentrpc/`, `src/cli/runtime/pilots/componentrpc.rs`,
+> `tests/componentrpc.rs`, `config/component-rpc/`, and the `wasmtime-rpc`,
+> `wasmtime-wasi-rpc`, `wrpc-runtime-wasmtime`, and `wrpc-transport` dependencies) has been
+> retired and removed from the active Aspen workspace so the repository builds a single
+> Wasmtime 49.0.5 + Cranelift stack.
+>
+> - **Fail-closed denial**: Requesting `--features component-rpc` fails explicitly in Cargo,
+>   and selecting any retired Wasmtime 33 pilot profile identifier
+>   (`molten.component-rpc.hello.v1`, `molten-wrpc-wasmtime33-unary-sync-v1`, or
+>   `molten-wrpc-wasmtime33-otel-tracing-v1`) fails closed in
+>   `molten_wasm_policy_core::component::retired::reject_rpc_profile` and
+>   `molten_wasm_policy_core::component::profile::validate_runtime` with zero silent fallback.
+> - **Preserved historical evidence**: Archived pilot records under
+>   `.cairn/archive/2026-11-18-pilot-wrpc-component-transport/` remain untouched and scoped
+>   strictly to their loopback fixtures.
+> - **Transferred invariants for any successor Wasmtime 49 profile**: Any future versioned
+>   component RPC profile on Wasmtime 49 MUST preserve Mantle materialization, dual
+>   wire/Preserves identity retention, admitted fabric transport, full Basalt/UCAN authority,
+>   explicitly declared call shapes, canonical replayable transcripts, diagnostic-only
+>   redacted telemetry, a pure deterministic functional core, and explicit non-claims.
+> - **Canonical profile identity note**: `wasm_component::r#ref` (`molten_wasm_policy_core::component::profile::r#ref`)
+>   has been upgraded to compute domain-separated BLAKE3 over canonical packed Preserves
+>   bytes (`molten.wasm-component-profile-ref.v2`) rather than Rust `Debug` text.
 
-`component-rpc` is opt-in. Defaults and existing dataspace, node-control, job,
-service and local component protocols are unchanged. The only RPC is
-`wrpc-examples:hello/handler.hello: func() -> string`.
+## Historical scope and archived cohorts
 
-The selected upstream is [wRPC v0.15.0](https://github.com/bytecodealliance/wrpc/tree/aa01409ed38bf7a978570ff567c4475376925df6):
-`wrpc-runtime-wasmtime` 0.29.0, `wrpc-transport` 0.28.4 and isolated Wasmtime
-33.0.0. This runtime must never receive shared Wasmtime 49.0.5 engines, stores,
-components or handles. Streams, futures, implicit cancellation and transport
-extensions are rejected. See `config/component-rpc/profile.ncl` and the two
-explicit Basalt policy sources in that directory.
+The historical `component-rpc` pilot was opt-in. Defaults and existing dataspace,
+node-control, job, service and local component protocols were unchanged. The only archived
+RPC was `wrpc-examples:hello/handler.hello: func() -> string`.
 
-Wasmtime 33 stays isolated behind the optional `component-rpc` feature rather than
-moving to the manifest-selected Wasmtime 49 cohort. No `wrpc-runtime-wasmtime`
-release targets Wasmtime 49 (0.30 uses 38, 0.31 uses 45). wRPC `main` used 49 only
-between 2026-10-06 and 2026-10-23 (wRPC 0.17–0.18), where the runtime crate is the
-renamed `wrpc-wasmtime` and transport and value encoding changed incompatibly, and
-the admitted Mantle bundle declares this exact host cohort, so a migration needs a
-new Mantle producer build that Molten may not substitute locally. The default
-workspace and both release plans therefore carry only Wasmtime 49;
-`checks.governance-pins` rejects a second Wasmtime version in `build-plan.json` or
-`release-policy-build-plan.json` and any second-cohort dependency that is not
-optional or is enabled by a feature other than `component-rpc`.
+The archived upstream was [wRPC v0.15.0](https://github.com/bytecodealliance/wrpc/tree/aa01409ed38bf7a978570ff567c4475376925df6):
+`wrpc-runtime-wasmtime` 0.29.0, `wrpc-transport` 0.28.4 and isolated Wasmtime 33.0.0.
+No `wrpc-runtime-wasmtime` release targeted Wasmtime 49, so the cohort has been retired
+completely rather than kept alongside Wasmtime 49.0.5. The retired configuration directory
+(`config/component-rpc/`) and runtime implementation (`src/componentrpc/`) are no longer
+present in the active tree; the historical record below is retained for traceability.
 
 Mantle owns guest compilation, bindings, WAC composition, WASI virtualization
 and all production artifact bytes. Molten contains no guest-build command.

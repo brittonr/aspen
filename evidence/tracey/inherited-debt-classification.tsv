@@ -223,12 +223,15 @@ specification	source_area	class	requirement_id
 .cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.versioned_extension.admitted
 .cairn/specs/collaboration-scope/spec.md	collaboration_scope	accepted-implementation-unestablished	molten.collaboration_scope.versioned_extension.fabric-denied
 .cairn/specs/committed-change-stream/spec.md	observations	accepted-implementation-unestablished	molten.observations.tests
+.cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.async_scope
 .cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.authority
+.cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.bridge
 .cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.functional_core
 .cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.materialization
+.cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.nonclaims
+.cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.telemetry
 .cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.transcript
 .cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.transport
-.cairn/specs/component-rpc-pilot/spec.md	component_rpc	accepted-implementation-unestablished	molten.component_rpc.validation
 .cairn/specs/compute-capacity/spec.md	compute_capacity	accepted-implementation-unestablished	molten.compute_capacity.fixtures
 .cairn/specs/confidentiality/spec.md	operator_gateway	accepted-implementation-unestablished	molten.operator_gateway.visibility_retention
 .cairn/specs/confidentiality/spec.md	secrets	accepted-implementation-unestablished	molten.secrets.catalog_redaction

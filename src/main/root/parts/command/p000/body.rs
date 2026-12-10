@@ -53,11 +53,6 @@ pub(super) enum Top {
         #[command(subcommand)]
         command: crate::cli_pilots::spacewasm::Command,
     },
-    #[cfg(feature = "component-rpc")]
-    ComponentRpc {
-        #[command(subcommand)]
-        command: crate::cli_pilots::componentrpc::Command,
-    },
     Peer {
         #[command(subcommand)]
         command: crate::cli_peer::Command,

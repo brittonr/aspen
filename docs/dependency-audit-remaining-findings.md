@@ -45,18 +45,26 @@ accepting a package without its license text would make the retained notice
 bytes a false claim. Closing these classes needs either upstream evidence or a
 new reviewed acceptance rule with its own requirement, owner and expiry.
 
-## The pilot's Wasmtime cohort
+## The pilot's Wasmtime cohort (Retired)
 
-The archived component-RPC pilot pins `wasmtime`/`wasmtime-wasi` 33.0.0 with wRPC
-`aa01409e` and `wrpc-runtime-wasmtime` 0.29.0. Advisories against those versions
-are patched only in later cohorts (36+, 45+). The cohort is reachable solely
-through the non-default `component-rpc` feature, so the default release closure
-this audit scans does not include it.
+The archived Wasmtime 33.0.0 `component-rpc` / `component-rpc-telemetry` pilot
+(`wasmtime-rpc`, `wasmtime-wasi-rpc`, `wrpc-runtime-wasmtime`, `wrpc-transport`,
+`src/componentrpc/`, `tests/componentrpc.rs`, `config/component-rpc/`) has been retired
+and removed from the workspace. `Cargo.lock` now carries a single Wasmtime 49.0.5 +
+Cranelift 0.136.5 stack with zero Wasmtime 33 packages; requesting `--features component-rpc`
+fails explicitly in Cargo, and selecting any retired Wasmtime 33 profile identifier fails
+closed in `molten-wasm-policy-core`. Historical evidence remains untouched under
+`.cairn/archive/2026-11-18-pilot-wrpc-component-transport/`.
 
-Moving the cohort is a new qualification, not a version bump: the pilot's WIT
-world, transport framing, host callbacks and archived evidence all bind 33.0.0.
-The cohort therefore keeps its advisories recorded rather than excepted, and the
-pilot stays experimental until it is retired or re-qualified by its own change.
+In the same Phase 1 deduplication pass, the unused `iroh-docs 0.101.0` dependency (and its
+duplicate `redb 3.1.3` transitive edge) was removed from `Cargo.toml`, and `iroh` was
+upgraded from `1.1.0` to `1.5.0` alongside `iroh-blobs 0.105.0`, `iroh-gossip 0.102.0`,
+`iroh-metrics 1.0.3`, `iroh-relay 1.6.0`, and `n0-dns-resolver 0.1.2` (dropping
+`hickory-resolver`, keeping `rustls 0.23.46 >= 0.23.46`, and avoiding the affected
+`iroh-relay 1.4.2` window; `iroh-gossip 0.103.0` awaits `choregraph-nickel` relaxing its
+exact `serde = "=1.0.228"` pin). Remaining `redb` 2.6.3 (`verified-logic` in Basalt) and
+`redb` 3.1.3 (`durable-authority-state-redb`) edges await their tracked upstream 4.x
+upgrades.
 
 ## Upstream ownership
 

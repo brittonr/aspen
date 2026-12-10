@@ -159,3 +159,31 @@ fn canonical_profile_ref_hashes_packed_preserves_deterministically_and_ignores_d
     });
     assert_ne!(crate::component::profile::r#ref(&changed_slicing), actual_ref);
 }
+
+// r[verify molten.component_rpc.profile]
+// r[verify molten.component_rpc.validation]
+#[test]
+fn retired_wasmtime33_rpc_profiles_are_denied_fail_closed() {
+    for retired in crate::component::retired::RPC_PROFILES {
+        let err = crate::component::retired::reject_rpc_profile(retired)
+            .expect_err("retired Wasmtime 33 component-rpc profile must fail closed");
+        assert!(
+            err.blockers.iter().any(|blocker| blocker.contains(retired) && blocker.contains("retired")),
+            "expected explicit retirement denial for {retired}, got {:?}",
+            err.blockers
+        );
+
+        let mut profile = super::support::component_profile();
+        profile.profile_id = (*retired).to_string();
+        let runtime_err = crate::component::profile::validate_runtime(&profile)
+            .expect_err("validate_runtime must reject retired Wasmtime 33 component-rpc profile");
+        assert!(
+            runtime_err.blockers.iter().any(|blocker| blocker.contains(retired) && blocker.contains("retired")),
+            "expected explicit retirement blocker from validate_runtime for {retired}, got {:?}",
+            runtime_err.blockers
+        );
+    }
+
+    // Active Wasmtime 49 component profile IDs are unaffected by the retired-profile guard.
+    assert!(crate::component::retired::reject_rpc_profile(crate::component::profile::COMPONENT_PROFILE_ID).is_ok());
+}

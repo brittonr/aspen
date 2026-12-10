@@ -296,7 +296,9 @@ pub fn validate_runtime(profile: &super::model::RuntimeProfile) -> super::model:
     let is_base_profile = profile.profile_id == COMPONENT_PROFILE_ID;
     let is_time_sliced_profile = profile.profile_id == TIME_SLICED_PROFILE_ID;
     let is_effect_profile = profile.profile_id == HOST_PROFILE_ID;
-    if !is_base_profile && !is_time_sliced_profile && !is_effect_profile {
+    if let Err(denial) = super::retired::reject_rpc_profile(&profile.profile_id) {
+        blockers.extend(denial.blockers);
+    } else if !is_base_profile && !is_time_sliced_profile && !is_effect_profile {
         blockers.push(alloc::format!("component profile id {} is not admitted", profile.profile_id));
     }
     validate_slicing(profile, is_time_sliced_profile, &mut blockers);

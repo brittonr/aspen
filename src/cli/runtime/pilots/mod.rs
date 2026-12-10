@@ -1,9 +1,6 @@
 #[cfg(feature = "spacewasm-pilot")]
 #[path = "spacewasm.rs"]
 pub(crate) mod spacewasm;
-#[cfg(feature = "component-rpc")]
-#[path = "componentrpc.rs"]
-pub(crate) mod componentrpc;
 
 type Outcome<T> = molten::error::Result<T>;
 
@@ -18,11 +15,4 @@ fn failure(error: String) -> molten::error::Failure {
 fn emit(value: &preserves::IOValue) -> Outcome<()> {
     println!("{}", molten::preserves_rail::to_text(value)?);
     Ok(())
-}
-
-#[cfg(feature = "component-rpc")]
-fn run_async<T>(future: impl std::future::Future<Output = Result<T, String>>) -> Outcome<T> {
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()
-        .map_err(molten::error::Failure::from)?;
-    runtime.block_on(future).map_err(failure)
 }

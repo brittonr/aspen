@@ -115,6 +115,22 @@ let corrections | Corrections = {
       requirement_id = "molten.testing.chaoscontrol_smr_validation",
       reason = "accepted when add-chaoscontrol-consensus-conformance was archived; it requires the positive and negative test suite itself, so the fault and guest-bundle tests carry compiled verify markers, but no compiled source carries an impl marker for it",
     },
+    {
+      requirement_id = "molten.component_rpc.async_scope",
+      reason = "Wasmtime 33 component-rpc pilot was retired in defragment-monolith-deps-and-build-rail; requirement transfers to any future versioned Wasmtime 49 component RPC profile",
+    },
+    {
+      requirement_id = "molten.component_rpc.bridge",
+      reason = "Wasmtime 33 component-rpc pilot was retired in defragment-monolith-deps-and-build-rail; requirement transfers to any future versioned Wasmtime 49 component RPC profile",
+    },
+    {
+      requirement_id = "molten.component_rpc.nonclaims",
+      reason = "Wasmtime 33 component-rpc pilot was retired in defragment-monolith-deps-and-build-rail; requirement transfers to any future versioned Wasmtime 49 component RPC profile",
+    },
+    {
+      requirement_id = "molten.component_rpc.telemetry",
+      reason = "Wasmtime 33 component-rpc-telemetry pilot was retired in defragment-monolith-deps-and-build-rail; requirement transfers to any future versioned Wasmtime 49 component RPC profile",
+    },
   ],
   non_claims = [
     "original-manifests-rewritten",

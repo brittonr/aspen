@@ -1,0 +1,172 @@
+{
+  "schema": "molten.defragment-active-change-handoff-ledger.v1",
+  "recorded_date": "2026-12-10",
+  "ledger_base_revision": "71eb332449d377ebcc991259ad7c6d30ea9b2528",
+  "owning_change": "defragment-monolith-deps-and-build-rail",
+  "policy": {
+    "ancestry_does_not_complete_upstream_work": true,
+    "phase2_move_precondition": "No Phase 2 vertical-crate extraction or parts/**/body.rs unwinding move may relocate any subtree below without updating this ledger's move_status and assigning an explicit post-move rerun of the change's outstanding verification rail.",
+    "non_claims": [
+      "recording this handoff ledger does not complete or archive any listed upstream change",
+      "git ancestry or rebase over origin/molten does not satisfy an open verification rail",
+      "listed post-C2 crate destinations are planned targets from design.md Decision 1 until Phase 2 moves execute"
+    ]
+  },
+  "active_changes": [
+    {
+      "change_id": "recover-single-member-disk-loss",
+      "cairn_path": ".cairn/changes/recover-single-member-disk-loss",
+      "active_owner": "aspen-consensus-reliability-maintainers (parent validation/archive owner)",
+      "exact_base_revision": "449a40a1c0b2dbba5fba9e2b87e1d9605e5b0532",
+      "move_status": "pre-move-recorded",
+      "outstanding_rail": [
+        "Phase 1: anix build -L .#checks.x86_64-linux.production-raft-model (not finished on 2026-12-02 integration; inherited-tracey-debt and consensus-fastpath-model-parity passed)",
+        "Phase 5: Repository-wide validation, review, Cairn sync, and archive (parent)"
+      ],
+      "paths_touched": [
+        {
+          "old_path": "crates/molten-raft-core/src/",
+          "planned_new_path": "crates/molten-raft-core/src/ (in-place Tier-1 no_std kernel; unchanged by Phase 2 shell split)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "src/fabric_consistency/raft/",
+          "planned_new_path": "crates/molten-raft-shell/src/raft/",
+          "touches_root_src": true
+        },
+        {
+          "old_path": "src/reliability/service/",
+          "planned_new_path": "crates/molten-raft-shell/src/reliability/service/",
+          "touches_root_src": true
+        },
+        {
+          "old_path": "src/collaborationscope/native/runtime/config/startup.rs",
+          "planned_new_path": "crates/molten-raft-shell/src/collaboration_scope/native/runtime/config/startup.rs",
+          "touches_root_src": true
+        },
+        {
+          "old_path": "src/capability_qualification/products/control_plane/replica/",
+          "planned_new_path": "crates/molten-harness/src/capability_qualification/products/control_plane/replica/",
+          "touches_root_src": true
+        },
+        {
+          "old_path": "verification/tla/AspenRaftDiskLoss*.{tla,cfg}",
+          "planned_new_path": "verification/tla/ (unchanged by Phase 2 shell split)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "docs/{raft-tla.md,distributed-system-fabric.md,nixos-service-module.md}",
+          "planned_new_path": "docs/ (unchanged location; update cross-referenced Rust paths after Phase 2 move)",
+          "touches_root_src": false
+        }
+      ],
+      "post_move_rerun_owner": "defragment-monolith-deps-and-build-rail Phase 2 raft-shell extractor + parent consensus-reliability closeout owner",
+      "post_move_required_checks": [
+        "cargo test -p molten-raft-core",
+        "cargo nextest run --profile ci -p molten-raft-shell (post-move) / fabric_consistency::raft::durability, fabric_consistency::raft::canonical, harness::diskloss",
+        "nix build .#checks.x86_64-linux.production-raft-model",
+        "nix build .#checks.x86_64-linux.inherited-tracey-debt"
+      ]
+    },
+    {
+      "change_id": "check-raft-models-with-warpspec",
+      "cairn_path": ".cairn/changes/check-raft-models-with-warpspec",
+      "active_owner": "aspen-consensus-formal-verification-maintainers (parent validation/archive owner)",
+      "exact_base_revision": "d0986ff503a470e0c6cf22c27222d46728c1000d",
+      "move_status": "pre-move-recorded",
+      "outstanding_rail": [
+        "Phase 1/2/3/4 tasks.md checkboxes: close out final TLC 2.19 vs warpspec CPU cross-check accounting and docs/raft-tla.md final tables (Spark CPU results recorded 2026-12-03, campaign check built in 1,966s on aspen1)",
+        "Phase 5: Repository-wide validation, review, Cairn sync, and archive (parent)"
+      ],
+      "paths_touched": [
+        {
+          "old_path": "verification/tla/AspenRaft.tla",
+          "planned_new_path": "verification/tla/AspenRaft.tla (no Rust move; untouched by Phase 2 shell split)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "verification/tla/AspenRaftDiskLoss.tla",
+          "planned_new_path": "verification/tla/AspenRaftDiskLoss.tla (no Rust move; untouched by Phase 2 shell split)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "verification/tla/AspenRaftDiskLoss*.cfg",
+          "planned_new_path": "verification/tla/ (no Rust move)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "verification/tla/raft-campaign*.mjs",
+          "planned_new_path": "verification/tla/ (no Rust move)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "docs/raft-tla.md",
+          "planned_new_path": "docs/raft-tla.md (no move)",
+          "touches_root_src": false
+        }
+      ],
+      "post_move_rerun_owner": "aspen-consensus-formal-verification-maintainers (parent closeout owner; verify production-raft-model check remains wired cleanly after Phase 3 nix/checks/ modularization)",
+      "post_move_required_checks": [
+        "node --test verification/tla/raft-campaign.test.mjs",
+        "nix build .#checks.x86_64-linux.production-raft-model",
+        "nix run .#cairn-validate-strict"
+      ]
+    },
+    {
+      "change_id": "add-live-disk-loss-campaign",
+      "cairn_path": ".cairn/changes/add-live-disk-loss-campaign",
+      "active_owner": "aspen-consensus-reliability-maintainers (parent live-cohort & archive owner)",
+      "exact_base_revision": "40e8601004ca6cda68ec3e981990f3ad81e57f95",
+      "move_status": "pre-move-recorded",
+      "outstanding_rail": [
+        "Phase 5: Repository-wide validation, live cohort disk-loss run on molten-vm-a1-1, review, Cairn sync, and archive (parent)",
+        "Follow-up handed to separate change verify-production-evidence-content for bundle content verification across production evidence classes"
+      ],
+      "paths_touched": [
+        {
+          "old_path": "crates/molten-reliability-model-core/src/{fault.rs,tests/fault.rs}",
+          "planned_new_path": "crates/molten-reliability-model-core/src/ (in-place Tier-1 no_std kernel; unchanged by Phase 2 shell split)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "crates/molten-coordination-core/src/roster/",
+          "planned_new_path": "crates/molten-coordination-core/src/roster/ (in-place Tier-1 no_std kernel; unchanged by Phase 2 shell split)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "src/reliability/",
+          "planned_new_path": "crates/molten-raft-shell/src/reliability/",
+          "touches_root_src": true
+        },
+        {
+          "old_path": "tests/parts/cliharness/{p031,p032}/body.rs",
+          "planned_new_path": "tests/cliharness/ (Phase 2 parts/**/body.rs unwind) and crates/molten-harness/src/",
+          "touches_root_src": true
+        },
+        {
+          "old_path": "config/live-reliability/",
+          "planned_new_path": "config/live-reliability/ (unchanged)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "config/consensus-production-admission/",
+          "planned_new_path": "config/consensus-production-admission/ (unchanged)",
+          "touches_root_src": false
+        },
+        {
+          "old_path": "flake.nix (live-reliability-profiles check)",
+          "planned_new_path": "nix/checks/policy-and-docs.nix or nix/checks/vm-tests.nix (Phase 3 flake modularization)",
+          "touches_root_src": false
+        }
+      ],
+      "post_move_rerun_owner": "defragment-monolith-deps-and-build-rail Phase 2 raft-shell/harness extractor + parent live-cohort owner (molten-vm-a1-1)",
+      "post_move_required_checks": [
+        "cargo test -p molten-reliability-model-core disk_loss",
+        "cargo test -p molten-coordination-core single_member_disk_loss",
+        "cargo nextest run --profile ci -- disklosstests disklossbindtests live_reliability:: routetests",
+        "nix build .#checks.x86_64-linux.{consensus-production-admission-policy,live-reliability-profiles,inherited-tracey-debt}",
+        "live cohort disk-loss campaign on molten-vm-a1-1 (parent)"
+      ]
+    }
+  ]
+}

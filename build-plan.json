@@ -1,64 +1,66 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
+  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-capability-authority-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-catalog-upgrades-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-composition-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-coordination-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-evidence-proof-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-fastpath-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-node-host#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-protocol-session-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-raft-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-reliability-model-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-resources-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-retention-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-service-fsm-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0",
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-capability-authority-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-node-host#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-runtime#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-reliability-model-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-wasm-policy-core#0.1.0",
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0",
-    "molten-capability-authority-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-capability-authority-core#0.1.0",
-    "molten-catalog-upgrades-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-catalog-upgrades-core#0.1.0",
-    "molten-composition-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-composition-core#0.1.0",
-    "molten-coordination-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-coordination-core#0.1.0",
-    "molten-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
-    "molten-dataspace-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0",
-    "molten-evidence-proof-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-evidence-proof-core#0.1.0",
-    "molten-fastpath-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-fastpath-core#0.1.0",
-    "molten-job-dag-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0",
-    "molten-node-host": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-node-host#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
-    "molten-protocol-session-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-protocol-session-core#0.1.0",
-    "molten-raft-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-raft-core#0.1.0",
-    "molten-release-policy": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0",
-    "molten-reliability-model-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-reliability-model-core#0.1.0",
-    "molten-resources-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-resources-core#0.1.0",
-    "molten-retention-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-retention-core#0.1.0",
-    "molten-runtime-admission-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0",
-    "molten-service-fsm-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-service-fsm-core#0.1.0",
-    "molten-wasm-policy-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0",
-    "vm-cohort-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
+    "molten": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
+    "molten-capability-authority-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-capability-authority-core#0.1.0",
+    "molten-catalog-upgrades-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0",
+    "molten-composition-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0",
+    "molten-coordination-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
+    "molten-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+    "molten-dataspace-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
+    "molten-evidence-proof-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0",
+    "molten-fastpath-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0",
+    "molten-job-dag-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0",
+    "molten-node-host": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-node-host#0.1.0",
+    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+    "molten-protocol-session-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0",
+    "molten-raft-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0",
+    "molten-raft-runtime": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-runtime#0.1.0",
+    "molten-release-policy": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0",
+    "molten-reliability-model-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-reliability-model-core#0.1.0",
+    "molten-resources-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0",
+    "molten-retention-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
+    "molten-runtime-admission-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
+    "molten-service-fsm-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0",
+    "molten-wasm-policy-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-wasm-policy-core#0.1.0",
+    "vm-cohort-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "f2842395d2a83f2e40f3d67d36367a38df66e56edf7a536b7d1ce8a3bb37872a",
+  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
+  "inputsHash": "d0d27ee3a92f5661cc33041737639875bd5f431a8949df48c3a0740223362f72",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -765,7 +767,7 @@
           "externCrateName": "fs2"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -812,7 +814,7 @@
           "externCrateName": "fs2"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -1996,7 +1998,7 @@
       "license": "AGPL-3.0-or-later",
       "repository": "rad:zqhtZvsteJhxCJE96dMAZSZ9y1PX"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell#molten@0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0": {
       "crateName": "molten",
       "version": "0.1.0",
       "edition": "2024",
@@ -2022,7 +2024,7 @@
           "externCrateName": "artifact_binding_core"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bao-tree@0.16.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bao-tree@0.17.0",
           "externCrateName": "bao_tree"
         },
         {
@@ -2086,19 +2088,15 @@
           "externCrateName": "hex"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
           "externCrateName": "iroh"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-blobs@0.103.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-blobs@0.105.0",
           "externCrateName": "iroh_blobs"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-docs@0.101.0",
-          "externCrateName": "iroh_docs"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-gossip@0.101.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-gossip@0.102.0",
           "externCrateName": "iroh_gossip"
         },
         {
@@ -2110,79 +2108,79 @@
           "externCrateName": "mantle_wasm_consumer_verifier"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-capability-authority-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-capability-authority-core#0.1.0",
           "externCrateName": "molten_capability_authority_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-catalog-upgrades-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0",
           "externCrateName": "molten_catalog_upgrades_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-composition-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0",
           "externCrateName": "molten_composition_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-coordination-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
           "externCrateName": "molten_coordination_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
           "externCrateName": "molten_dataspace_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-evidence-proof-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0",
           "externCrateName": "molten_evidence_proof_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-fastpath-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0",
           "externCrateName": "molten_fastpath_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0",
           "externCrateName": "molten_job_dag_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-node-host#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-node-host#0.1.0",
           "externCrateName": "molten_node_host"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-protocol-session-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0",
           "externCrateName": "molten_protocol_session_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-raft-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0",
           "externCrateName": "molten_raft_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-reliability-model-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-reliability-model-core#0.1.0",
           "externCrateName": "molten_reliability_model_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-resources-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0",
           "externCrateName": "molten_resources_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-retention-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
           "externCrateName": "molten_retention_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
           "externCrateName": "molten_runtime_admission_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-service-fsm-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0",
           "externCrateName": "molten_service_fsm_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-wasm-policy-core#0.1.0",
           "externCrateName": "molten_wasm_policy_core"
         },
         {
@@ -2390,7 +2388,7 @@
       "description": "Aspen: a Rust runtime for distributed systems with explicit authority, bounded effects, and deterministic replay",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-capability-authority-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-capability-authority-core#0.1.0": {
       "crateName": "molten-capability-authority-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2402,11 +2400,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2429,7 +2427,7 @@
       "description": "no_std capability tokens, claim authority, authority currentness and revocation, and effect envelopes for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-catalog-upgrades-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0": {
       "crateName": "molten-catalog-upgrades-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2441,19 +2439,19 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-evidence-proof-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0",
           "externCrateName": "molten_evidence_proof_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-protocol-session-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0",
           "externCrateName": "molten_protocol_session_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-retention-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
           "externCrateName": "molten_retention_core"
         }
       ],
@@ -2476,7 +2474,7 @@
       "description": "no_std catalog query, upgrade planning, plugin admission, secret policy, and peer bootstrap kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-composition-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0": {
       "crateName": "molten-composition-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2506,7 +2504,7 @@
       "description": "no_std service recovery composition vocabulary and property evaluation for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-coordination-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0": {
       "crateName": "molten-coordination-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2518,7 +2516,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2541,7 +2539,7 @@
       "description": "no_std coordination primitives, fencing tokens, lease time, and control-registry transitions for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2623,7 +2621,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0": {
       "crateName": "molten-dataspace-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2635,11 +2633,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
           "externCrateName": "molten_runtime_admission_core"
         },
         {
@@ -2666,7 +2664,7 @@
       "description": "no_std runtime dataspace, turn, predicate, envelope, and spine kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-evidence-proof-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0": {
       "crateName": "molten-evidence-proof-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2678,7 +2676,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2701,7 +2699,7 @@
       "description": "no_std evidence chains, signed receipts, provenance, proof composition, traceability and drift kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-fastpath-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0": {
       "crateName": "molten-fastpath-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2733,7 +2731,7 @@
       "description": "no_std bounded consensus fast-path design model for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-job-dag-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0": {
       "crateName": "molten-job-dag-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2745,7 +2743,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2768,7 +2766,7 @@
       "description": "no_std job DAG model, validation, topological planning, routing, and remote-execution admission kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-node-host#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-node-host#0.1.0": {
       "crateName": "molten-node-host",
       "version": "0.1.0",
       "edition": "2024",
@@ -2790,23 +2788,23 @@
           "externCrateName": "cap_std"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-catalog-upgrades-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0",
           "externCrateName": "molten_catalog_upgrades_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
           "externCrateName": "molten_dataspace_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-retention-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
           "externCrateName": "molten_retention_core"
         }
       ],
@@ -2833,7 +2831,7 @@
       "description": "Capability-rooted node host boundary for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2868,7 +2866,7 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-protocol-session-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0": {
       "crateName": "molten-protocol-session-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2880,7 +2878,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2903,7 +2901,7 @@
       "description": "no_std protocol session projection, endpoint transitions, and sans-I/O protocol core for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-raft-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0": {
       "crateName": "molten-raft-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2915,7 +2913,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         }
       ],
@@ -2942,7 +2940,74 @@
       "description": "no_std replicated Raft state machine, transitions, and effect plans for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-runtime#0.1.0": {
+      "crateName": "molten-raft-runtime",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-raft-runtime"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
+          "externCrateName": "iroh"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
+          "externCrateName": "molten_coordination_core"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0",
+          "externCrateName": "molten_raft_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
+          "externCrateName": "tokio"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Reusable Iroh + Redb replicated Raft runtime around molten-raft-core and molten-coordination-core",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0": {
       "crateName": "molten-release-policy",
       "version": "0.1.0",
       "edition": "2024",
@@ -2958,7 +3023,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
@@ -2986,7 +3051,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-reliability-model-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-reliability-model-core#0.1.0": {
       "crateName": "molten-reliability-model-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3029,7 +3094,7 @@
       "description": "no_std register workload, history, and fault-profile models for Aspen live reliability",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-resources-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0": {
       "crateName": "molten-resources-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3041,7 +3106,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -3064,7 +3129,7 @@
       "description": "no_std resource records, admission, watch, placement, reconcile, and backpressure kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-retention-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0": {
       "crateName": "molten-retention-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3076,7 +3141,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -3099,7 +3164,7 @@
       "description": "no_std retention, custody, pin, and GC planning kernel for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-runtime-admission-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3129,7 +3194,7 @@
       "description": "no_std runtime capability and deny-rule admission for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-service-fsm-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0": {
       "crateName": "molten-service-fsm-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3141,11 +3206,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-dataspace-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
           "externCrateName": "molten_dataspace_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -3168,7 +3233,7 @@
       "description": "no_std service record, worker runtime, supervision, node service FSM, node profile and lifecycle kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-wasm-policy-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-wasm-policy-core#0.1.0": {
       "crateName": "molten-wasm-policy-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3182,6 +3247,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
           "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
@@ -3211,7 +3280,7 @@
       "description": "no_std Wasm component admission, profile, and optimization policy for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/vendor/vm-cohort/crates/vm-cohort-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/vendor/vm-cohort/crates/vm-cohort-core#0.1.0": {
       "crateName": "vm-cohort-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -4032,10 +4101,7 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [
-        "default",
-        "std"
-      ],
+      "features": [],
       "dependencies": [],
       "buildDependencies": [],
       "procMacro": false,
@@ -4085,53 +4151,6 @@
       "description": "simple canvas for drawing lines and styled text and emitting to the terminal",
       "license": "Apache-2.0/MIT",
       "repository": "https://github.com/lalrpop/ascii-canvas"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#async-channel@2.5.0": {
-      "crateName": "async-channel",
-      "version": "2.5.0",
-      "edition": "2021",
-      "sha256": "924ed96dd52d1b75e9c1a3e6275715fd320f5f9439fb5a4a11fa51f4221158d2",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "default",
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#concurrent-queue@2.5.0",
-          "externCrateName": "concurrent_queue"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#event-listener-strategy@0.5.4",
-          "externCrateName": "event_listener_strategy"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-core@0.3.32",
-          "externCrateName": "futures_core"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#pin-project-lite@0.2.17",
-          "externCrateName": "pin_project_lite"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Stjepan Glavina <stjepang@gmail.com>"
-      ],
-      "description": "Async multi-producer multi-consumer channel",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/smol-rs/async-channel"
     },
     "registry+https://github.com/rust-lang/crates.io-index#async-trait@0.1.89": {
       "crateName": "async-trait",
@@ -4201,67 +4220,6 @@
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/smol-rs/atomic-waker"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#attohttpc@0.30.1": {
-      "crateName": "attohttpc",
-      "version": "0.30.1",
-      "edition": "2021",
-      "sha256": "16e2cdb6d5ed835199484bb92bb8b3edd526effe995c61732580439c1a67e2e9",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
-          "externCrateName": "base64"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#http@1.4.1",
-          "externCrateName": "http"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#log@0.4.30",
-          "externCrateName": "log"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#url@2.5.8",
-          "externCrateName": "url"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "crateTests": [
-        {
-          "name": "test_invalid_certs",
-          "path": "tests/test_invalid_certs.rs",
-          "requiredFeatures": [
-            "tls-native"
-          ]
-        },
-        {
-          "name": "test_multipart",
-          "path": "tests/test_multipart.rs",
-          "requiredFeatures": [
-            "multipart-form"
-          ]
-        }
-      ],
-      "links": null,
-      "authors": [
-        "Simon Bernier St-Pierre <git.sbstp.ca@gmail.com>"
-      ],
-      "description": "Small and lightweight HTTP client",
-      "homepage": "https://github.com/sbstp/attohttpc",
-      "license": "MPL-2.0",
-      "repository": "https://github.com/sbstp/attohttpc"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#atty@0.2.14": {
       "crateName": "atty",
       "version": "0.2.14",
@@ -4273,7 +4231,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -4413,7 +4371,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -4491,11 +4449,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/backtrace-rs"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#bao-tree@0.16.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#bao-tree@0.17.0": {
       "crateName": "bao-tree",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "edition": "2021",
-      "sha256": "06384416b1825e6e04fde63262fda2dc408f5b64c02d04e0d8b70ae72c17a52b",
+      "sha256": "50d0e17303b78c9bb240014f3f401ecae5c0460438ace49a171e5f97e3ae57ba",
       "source": {
         "type": "crates-io"
       },
@@ -4566,7 +4524,7 @@
       "authors": [
         "Rüdiger Klaehn <rklaehn@protonmail.com>"
       ],
-      "description": "BLAKE3 verfiied streaming with custom chunk groups and range set queries",
+      "description": "BLAKE3 verified streaming with custom chunk groups and range set queries",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/bao-tree"
     },
@@ -5756,7 +5714,7 @@
           "externCrateName": "jobserver"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -6633,42 +6591,6 @@
       "license": "MIT",
       "repository": "https://github.com/ParkMyCar/compact_str"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#concurrent-queue@2.5.0": {
-      "crateName": "concurrent-queue",
-      "version": "2.5.0",
-      "edition": "2021",
-      "sha256": "4ca0197aee26d1ae37445ee532fefce43251d24cc7c166799f4d46817f1d3973",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crossbeam-utils@0.8.21",
-          "externCrateName": "crossbeam_utils"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Stjepan Glavina <stjepang@gmail.com>",
-        "Taiki Endo <te316e89@gmail.com>",
-        "John Nunley <dev@notgull.net>"
-      ],
-      "description": "Concurrent multi-producer multi-consumer queue",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/smol-rs/concurrent-queue"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#const-oid@0.10.2": {
       "crateName": "const-oid",
       "version": "0.10.2",
@@ -7225,7 +7147,7 @@
           "externCrateName": "regalloc2"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
           "externCrateName": "rustc_hash"
         },
         {
@@ -7543,30 +7465,6 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/srijs/rust-crc32fast"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#critical-section@1.2.0": {
-      "crateName": "critical-section",
-      "version": "1.2.0",
-      "edition": "2018",
-      "sha256": "790eea4361631c5e7d22598ecd5723ff611904e3344ce8720784c93e3d83d40b",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "description": "Cross-platform critical section",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/rust-embedded/critical-section"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#crossbeam-channel@0.5.15": {
       "crateName": "crossbeam-channel",
       "version": "0.5.15",
@@ -7647,7 +7545,6 @@
       },
       "features": [
         "alloc",
-        "default",
         "std"
       ],
       "dependencies": [
@@ -8474,7 +8371,7 @@
           "externCrateName": "data_encoding"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@1.0.109",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@2.0.117",
           "externCrateName": "syn"
         }
       ],
@@ -8733,7 +8630,6 @@
       "features": [
         "add",
         "add_assign",
-        "as_ref",
         "debug",
         "default",
         "deref",
@@ -8797,7 +8693,6 @@
       "features": [
         "add",
         "add_assign",
-        "as_ref",
         "debug",
         "default",
         "deref",
@@ -9268,7 +9163,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -9750,7 +9645,6 @@
         "type": "crates-io"
       },
       "features": [
-        "default",
         "std",
         "use_std"
       ],
@@ -10037,7 +9931,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -10088,88 +9982,6 @@
       "homepage": "https://github.com/lunacookies/etcetera",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/lunacookies/etcetera"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#event-listener-strategy@0.5.4": {
-      "crateName": "event-listener-strategy",
-      "version": "0.5.4",
-      "edition": "2021",
-      "sha256": "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#event-listener@5.4.1",
-          "externCrateName": "event_listener"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#pin-project-lite@0.2.17",
-          "externCrateName": "pin_project_lite"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "John Nunley <dev@notgull.net>"
-      ],
-      "description": "Block or poll on event_listener easily",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/smol-rs/event-listener-strategy"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#event-listener@5.4.1": {
-      "crateName": "event-listener",
-      "version": "5.4.1",
-      "edition": "2021",
-      "sha256": "e13b66accf52311f30a0db42147dadea9850cb48cd070028831ae5f5d4b856ab",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "parking",
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#concurrent-queue@2.5.0",
-          "externCrateName": "concurrent_queue"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#parking@2.2.1",
-          "externCrateName": "parking"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#pin-project-lite@0.2.17",
-          "externCrateName": "pin_project_lite"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Stjepan Glavina <stjepang@gmail.com>",
-        "John Nunley <dev@notgull.net>"
-      ],
-      "description": "Notify async tasks or threads",
-      "license": "Apache-2.0 OR MIT",
-      "repository": "https://github.com/smol-rs/event-listener"
     },
     "registry+https://github.com/rust-lang/crates.io-index#fastbloom@0.17.0": {
       "crateName": "fastbloom",
@@ -10311,7 +10123,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -10622,7 +10434,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -10732,58 +10544,6 @@
       "homepage": "https://rust-lang.github.io/futures-rs",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/futures-rs"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#futures-concurrency@7.7.1": {
-      "crateName": "futures-concurrency",
-      "version": "7.7.1",
-      "edition": "2021",
-      "sha256": "175cd8cca9e1d45b87f18ffa75088f2099e3c4fe5e2f83e42de112560bea8ea6",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "alloc",
-        "default",
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#fixedbitset@0.5.7",
-          "externCrateName": "fixedbitset"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-core@0.3.32",
-          "externCrateName": "futures_core"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-lite@2.6.1",
-          "externCrateName": "futures_lite"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#pin-project@1.1.13",
-          "externCrateName": "pin_project"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#smallvec@1.15.1",
-          "externCrateName": "smallvec"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Yoshua Wuyts <yoshuawuyts@gmail.com>"
-      ],
-      "description": "Structured concurrency operations for async Rust",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/yoshuawuyts/futures-concurrency"
     },
     "registry+https://github.com/rust-lang/crates.io-index#futures-core@0.3.32": {
       "crateName": "futures-core",
@@ -11227,7 +10987,7 @@
           "externCrateName": "debugid"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
           "externCrateName": "rustc_hash"
         },
         {
@@ -11486,7 +11246,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -11524,7 +11284,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -11563,7 +11323,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -11773,9 +11533,7 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [
-        "stream"
-      ],
+      "features": [],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#atomic-waker@1.1.2",
@@ -12318,293 +12076,6 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/KokaKiwi/rust-hex"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#hickory-net@0.26.2": {
-      "crateName": "hickory-net",
-      "version": "0.26.2",
-      "edition": "2021",
-      "sha256": "084e7bd6a377435d568f652153e571b50970d7ccc1d1eeec0519f834632287e1",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "__https",
-        "__tls",
-        "https-ring",
-        "tls-ring",
-        "tokio"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#async-trait@0.1.89",
-          "externCrateName": "async_trait"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bytes@1.11.1",
-          "externCrateName": "bytes"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cfg-if@1.0.4",
-          "externCrateName": "cfg_if"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#data-encoding@2.11.0",
-          "externCrateName": "data_encoding"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-channel@0.3.32",
-          "externCrateName": "futures_channel"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-io@0.3.32",
-          "externCrateName": "futures_io"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-util@0.3.32",
-          "externCrateName": "futures_util"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#h2@0.4.16",
-          "externCrateName": "h2"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hickory-proto@0.26.2",
-          "externCrateName": "hickory_proto"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#http@1.4.1",
-          "externCrateName": "http"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#idna@1.1.0",
-          "externCrateName": "idna"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ipnet@2.12.0",
-          "externCrateName": "ipnet"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand@0.10.1",
-          "externCrateName": "rand"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustls@0.23.46",
-          "externCrateName": "rustls"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#thiserror@2.0.18",
-          "externCrateName": "thiserror"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tinyvec@1.11.0",
-          "externCrateName": "tinyvec"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
-          "externCrateName": "tokio"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio-rustls@0.26.4",
-          "externCrateName": "tokio_rustls"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
-          "externCrateName": "tracing"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#url@2.5.8",
-          "externCrateName": "url"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "The contributors to Hickory DNS"
-      ],
-      "description": "hickory-net is a safe and secure low-level DNS library. This is the foundational DNS protocol library used by the other higher-level Hickory DNS crates. ",
-      "homepage": "https://hickory-dns.org/",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/hickory-dns/hickory-dns"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#hickory-proto@0.26.2": {
-      "crateName": "hickory-proto",
-      "version": "0.26.2",
-      "edition": "2021",
-      "sha256": "7e2da0694c15b44c6f68a6b05e0233617008c54080e31d6eb848d858a9c5b38d",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "access-control",
-        "std"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#data-encoding@2.11.0",
-          "externCrateName": "data_encoding"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#idna@1.1.0",
-          "externCrateName": "idna"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ipnet@2.12.0",
-          "externCrateName": "ipnet"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#once_cell@1.21.4",
-          "externCrateName": "once_cell"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#prefix-trie@0.8.4",
-          "externCrateName": "prefix_trie"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand@0.10.1",
-          "externCrateName": "rand"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#thiserror@2.0.18",
-          "externCrateName": "thiserror"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tinyvec@1.11.0",
-          "externCrateName": "tinyvec"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
-          "externCrateName": "tracing"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#url@2.5.8",
-          "externCrateName": "url"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "The contributors to Hickory DNS"
-      ],
-      "description": "hickory-proto is a safe and secure low-level DNS library. This is the foundational DNS protocol library used by the other higher-level Hickory DNS crates. ",
-      "homepage": "https://hickory-dns.org/",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/hickory-dns/hickory-dns"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#hickory-resolver@0.26.2": {
-      "crateName": "hickory-resolver",
-      "version": "0.26.2",
-      "edition": "2021",
-      "sha256": "0e4f9f4603319422d482738f3f6fe5aac03157fdbfed1cd85a3ff45adb09072f",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "__https",
-        "__tls",
-        "default",
-        "https-ring",
-        "system-config",
-        "tokio"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cfg-if@1.0.4",
-          "externCrateName": "cfg_if"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-util@0.3.32",
-          "externCrateName": "futures_util"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hickory-net@0.26.2",
-          "externCrateName": "hickory_net"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hickory-proto@0.26.2",
-          "externCrateName": "hickory_proto"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ipnet@2.12.0",
-          "externCrateName": "ipnet"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#moka@0.12.15",
-          "externCrateName": "moka"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#once_cell@1.21.4",
-          "externCrateName": "once_cell"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#parking_lot@0.12.5",
-          "externCrateName": "parking_lot"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand@0.10.1",
-          "externCrateName": "rand"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#resolv-conf@0.7.6",
-          "externCrateName": "resolv_conf"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustls@0.23.46",
-          "externCrateName": "rustls"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#smallvec@1.15.1",
-          "externCrateName": "smallvec"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#thiserror@2.0.18",
-          "externCrateName": "thiserror"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
-          "externCrateName": "tokio"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio-rustls@0.26.4",
-          "externCrateName": "tokio_rustls"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
-          "externCrateName": "tracing"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "The contributors to Hickory DNS"
-      ],
-      "description": "hickory-resolver is a safe and secure DNS stub resolver library intended to be a high-level library for DNS record resolution. ",
-      "homepage": "https://hickory-dns.org/",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/hickory-dns/hickory-dns"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#hkdf@0.12.4": {
       "crateName": "hkdf",
       "version": "0.12.4",
@@ -12902,6 +12373,7 @@
       },
       "features": [
         "http1",
+        "http2",
         "tls12"
       ],
       "dependencies": [
@@ -13000,7 +12472,7 @@
           "externCrateName": "ipnet"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -13824,18 +13296,17 @@
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/hsivonen/idna_adapter"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#igd-next@0.17.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#igd-next@0.18.0": {
       "crateName": "igd-next",
-      "version": "0.17.0",
+      "version": "0.18.0",
       "edition": "2021",
-      "sha256": "bac9a3c8278f43b4cd8463380f4a25653ac843e5b177e1d3eaf849cc9ba10d4d",
+      "sha256": "c71312255fdc5364bff7eec0adf68146bc4e72aba85075261af40d234c11be99",
       "source": {
         "type": "crates-io"
       },
       "features": [
         "aio_tokio",
         "bytes",
-        "default",
         "futures",
         "http",
         "http-body-util",
@@ -13844,10 +13315,6 @@
         "tokio"
       ],
       "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#attohttpc@0.30.1",
-          "externCrateName": "attohttpc"
-        },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#bytes@1.11.1",
           "externCrateName": "bytes"
@@ -13881,12 +13348,20 @@
           "externCrateName": "rand"
         },
         {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#thiserror@2.0.18",
+          "externCrateName": "thiserror"
+        },
+        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
           "externCrateName": "tokio"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#url@2.5.8",
           "externCrateName": "url"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#xml-rs@0.8.28",
+          "externCrateName": "xml"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#xmltree@0.10.3",
@@ -14409,15 +13884,9 @@
       },
       "features": [
         "default",
-        "serde",
         "std"
       ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
-          "externCrateName": "serde"
-        }
-      ],
+      "dependencies": [],
       "buildDependencies": [],
       "procMacro": false,
       "build": null,
@@ -14435,11 +13904,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/krisprice/ipnet"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.1.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.6.0": {
       "crateName": "iroh-base",
-      "version": "1.1.0",
+      "version": "1.6.0",
       "edition": "2024",
-      "sha256": "3ccf4cde68a02ef03c0095ab2c031c6adfe508f3bc8e7c258558a027ebe64a8e",
+      "sha256": "0129286688a3e9430d7c57fd7e9804e02132b1cb4df3d28f70c465aaf569b5a6",
       "source": {
         "type": "crates-io"
       },
@@ -14470,7 +13939,7 @@
           "externCrateName": "ed25519_dalek"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -14480,6 +13949,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
           "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
+          "externCrateName": "tracing"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#url@2.5.8",
@@ -14507,11 +13980,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/iroh"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh-blobs@0.103.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#iroh-blobs@0.105.0": {
       "crateName": "iroh-blobs",
-      "version": "0.103.0",
+      "version": "0.105.0",
       "edition": "2021",
-      "sha256": "5be50b0e2d0a9ba65cee4e0dfb708b3704e02ad12bd4c14c6307e94245943126",
+      "sha256": "b9ef502f80b48a0d87bc6b4212a9140ecc2915e2683cb3f2606b9241fec4349a",
       "source": {
         "type": "crates-io"
       },
@@ -14523,11 +13996,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#arrayvec@0.7.6",
-          "externCrateName": "arrayvec"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bao-tree@0.16.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bao-tree@0.17.0",
           "externCrateName": "bao_tree"
         },
         {
@@ -14559,11 +14028,11 @@
           "externCrateName": "hex"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
           "externCrateName": "iroh"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.6.0",
           "externCrateName": "iroh_base"
         },
         {
@@ -14571,7 +14040,7 @@
           "externCrateName": "iroh_io"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.3",
           "externCrateName": "iroh_metrics"
         },
         {
@@ -14579,15 +14048,19 @@
           "externCrateName": "iroh_tickets"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-util@0.6.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-util@0.7.0",
           "externCrateName": "iroh_util"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#irpc@0.17.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#irpc@1.0.0",
           "externCrateName": "irpc"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
+          "externCrateName": "libc"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -14599,7 +14072,7 @@
           "externCrateName": "nested_enum_utils"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.6.0",
           "externCrateName": "noq"
         },
         {
@@ -14670,11 +14143,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/iroh-blobs"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh-dns@1.1.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#iroh-dns@1.6.0": {
       "crateName": "iroh-dns",
-      "version": "1.1.0",
+      "version": "1.6.0",
       "edition": "2024",
-      "sha256": "9a41224eb0140a5c519935d4073fc6b236d174080be401f9bf7da126b2ee3aa4",
+      "sha256": "2f8e73718589963ca7b990c12607742b3c49898acd76daa2a0d601e492c575ab",
       "source": {
         "type": "crates-io"
       },
@@ -14692,15 +14165,15 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hickory-resolver@0.26.2",
-          "externCrateName": "hickory_resolver"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.6.0",
           "externCrateName": "iroh_base"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-dns-resolver@0.1.2",
+          "externCrateName": "n0_dns_resolver"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -14720,7 +14193,7 @@
           "externCrateName": "rustls"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#simple-dns@0.12.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#simple-dns@0.13.1",
           "externCrateName": "simple_dns"
         },
         {
@@ -14762,174 +14235,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/iroh"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh-docs@0.101.0": {
-      "crateName": "iroh-docs",
-      "version": "0.101.0",
-      "edition": "2021",
-      "sha256": "8fd1bd5e39d0321a3c4a2bcef9650476c076e2df41a0e84577eca23d6de6c8ab",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "default",
-        "fs-store",
-        "metrics",
-        "redb-v2-migration",
-        "rpc"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.104",
-          "externCrateName": "anyhow"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#async-channel@2.5.0",
-          "externCrateName": "async_channel"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
-          "externCrateName": "blake3"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bytes@1.11.1",
-          "externCrateName": "bytes"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#derive_more@2.1.1",
-          "externCrateName": "derive_more"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-buffered@0.2.13",
-          "externCrateName": "futures_buffered"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hex@0.4.3",
-          "externCrateName": "hex"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.1.0",
-          "externCrateName": "iroh"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-blobs@0.103.0",
-          "externCrateName": "iroh_blobs"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-gossip@0.101.0",
-          "externCrateName": "iroh_gossip"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.1",
-          "externCrateName": "iroh_metrics"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-tickets@1.0.0",
-          "externCrateName": "iroh_tickets"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#irpc@0.17.0",
-          "externCrateName": "irpc"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
-          "externCrateName": "n0_error"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-future@0.3.2",
-          "externCrateName": "n0_future"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.2.0",
-          "externCrateName": "noq"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num_enum@0.7.6",
-          "externCrateName": "num_enum"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#postcard@1.1.3",
-          "externCrateName": "postcard"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand@0.10.1",
-          "externCrateName": "rand"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@3.1.3",
-          "externCrateName": "redb_v3"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
-          "externCrateName": "redb"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#self_cell@1.2.2",
-          "externCrateName": "self_cell"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
-          "externCrateName": "serde"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde-error@0.1.3",
-          "externCrateName": "serde_error"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#strum@0.28.0",
-          "externCrateName": "strum"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
-          "externCrateName": "tempfile"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#thiserror@2.0.18",
-          "externCrateName": "thiserror"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
-          "externCrateName": "tokio"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio-stream@0.1.18",
-          "externCrateName": "tokio_stream"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio-util@0.7.18",
-          "externCrateName": "tokio_util"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
-          "externCrateName": "tracing"
-        }
-      ],
-      "buildDependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cfg_aliases@0.2.2",
-          "externCrateName": "cfg_aliases"
-        }
-      ],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "n0 team"
-      ],
-      "description": "Iroh sync",
-      "license": "MIT/Apache-2.0",
-      "repository": "https://github.com/n0-computer/iroh-docs"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh-gossip@0.101.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#iroh-gossip@0.102.0": {
       "crateName": "iroh-gossip",
-      "version": "0.101.0",
+      "version": "0.102.0",
       "edition": "2021",
-      "sha256": "4e1dc4b05f73e7a1b9e83b531eb63c3fd671b0af3aeb13b59c546dd7ca747515",
+      "sha256": "f78267c0d936a3f51b8aa24419a7a267e42d1800ac99315f48045f2540c57922",
       "source": {
         "type": "crates-io"
       },
@@ -14956,10 +14266,6 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-concurrency@7.7.1",
-          "externCrateName": "futures_concurrency"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#hex@0.4.3",
           "externCrateName": "hex"
         },
@@ -14968,15 +14274,15 @@
           "externCrateName": "indexmap"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
           "externCrateName": "iroh"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.6.0",
           "externCrateName": "iroh_base"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.3",
           "externCrateName": "iroh_metrics"
         },
         {
@@ -14984,7 +14290,7 @@
           "externCrateName": "irpc"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -14998,6 +14304,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand@0.10.1",
           "externCrateName": "rand"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
+          "externCrateName": "rustc_hash"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
@@ -15027,6 +14337,20 @@
       ],
       "crateBin": [],
       "crateTests": [
+        {
+          "name": "e2e",
+          "path": "tests/e2e.rs",
+          "requiredFeatures": [
+            "net"
+          ]
+        },
+        {
+          "name": "paper",
+          "path": "tests/paper.rs",
+          "requiredFeatures": [
+            "test-utils"
+          ]
+        },
         {
           "name": "sim",
           "path": "tests/sim.rs",
@@ -15142,11 +14466,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/iroh-metrics"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.1": {
+    "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.3": {
       "crateName": "iroh-metrics",
-      "version": "1.0.1",
+      "version": "1.0.3",
       "edition": "2024",
-      "sha256": "291065721ad7c477b972e581bbc528df031dc8eb5e39fe1ff3300ae5dfb157ef",
+      "sha256": "e136dab0f56d67ae1e8e4de75f84e271b6b2ccf0cdbed1be79936783247c1590",
       "source": {
         "type": "crates-io"
       },
@@ -15164,7 +14488,7 @@
           "externCrateName": "itoa"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -15202,11 +14526,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/iroh-metrics"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh-relay@1.1.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#iroh-relay@1.6.0": {
       "crateName": "iroh-relay",
-      "version": "1.1.0",
+      "version": "1.6.0",
       "edition": "2024",
-      "sha256": "1b5f6f07e2c9b0c4bc82e2864be09f4aea4320165d5316e668616dbc822f428a",
+      "sha256": "4fe759bdaf2395995b4ae7411c8a6cd2e80cf52da9bb346cccc743228593d0f6",
       "source": {
         "type": "crates-io"
       },
@@ -15232,10 +14556,6 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hickory-resolver@0.26.2",
-          "externCrateName": "hickory_resolver"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#http@1.4.1",
           "externCrateName": "http"
         },
@@ -15252,23 +14572,19 @@
           "externCrateName": "hyper_util"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.6.0",
           "externCrateName": "iroh_base"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-dns@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-dns@1.6.0",
           "externCrateName": "iroh_dns"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.1",
-          "externCrateName": "iroh_metrics"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#lru@0.18.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#lru@0.19.2",
           "externCrateName": "lru"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -15276,16 +14592,20 @@
           "externCrateName": "n0_future"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.6.0",
           "externCrateName": "noq"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-proto@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-proto@1.6.0",
           "externCrateName": "noq_proto"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#num_enum@0.7.6",
           "externCrateName": "num_enum"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#percent-encoding@2.3.2",
+          "externCrateName": "percent_encoding"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#pin-project@1.1.13",
@@ -15394,11 +14714,11 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.6.0",
           "externCrateName": "iroh_base"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -15428,11 +14748,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/iroh-tickets"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh-util@0.6.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#iroh-util@0.7.0": {
       "crateName": "iroh-util",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "edition": "2024",
-      "sha256": "20e41eb982f15230c55f0a70a74a514360e1f565b07861924fd0e8db172b3d00",
+      "sha256": "889d5cc9da2eaac9f63657237c491db17d1fe9fffdc7c0f2f0e04c49d5d45053",
       "source": {
         "type": "crates-io"
       },
@@ -15443,11 +14763,11 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
           "externCrateName": "iroh"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -15480,11 +14800,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/iroh-util"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#iroh@1.1.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0": {
       "crateName": "iroh",
-      "version": "1.1.0",
+      "version": "1.5.0",
       "edition": "2024",
-      "sha256": "329552fad4e46b5ccb4439d5635216f6289eec2c46f3fde4bc732d762694b9e5",
+      "sha256": "40ac5d8330439176254581b6db4bc6f1d947d7cc741fda4e04b96d758addf1db",
       "source": {
         "type": "crates-io"
       },
@@ -15529,10 +14849,6 @@
           "externCrateName": "futures_util"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hickory-resolver@0.26.2",
-          "externCrateName": "hickory_resolver"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#http@1.4.1",
           "externCrateName": "http"
         },
@@ -15541,23 +14857,23 @@
           "externCrateName": "ipnet"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-base@1.6.0",
           "externCrateName": "iroh_base"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-dns@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-dns@1.6.0",
           "externCrateName": "iroh_dns"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.3",
           "externCrateName": "iroh_metrics"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-relay@1.1.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-relay@1.6.0",
           "externCrateName": "iroh_relay"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -15569,19 +14885,19 @@
           "externCrateName": "n0_watcher"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netwatch@0.19.3",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netwatch@0.20.3",
           "externCrateName": "netwatch"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.6.0",
           "externCrateName": "noq"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-proto@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-proto@1.6.0",
           "externCrateName": "noq_proto"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-udp@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-udp@1.6.0",
           "externCrateName": "noq_udp"
         },
         {
@@ -15597,7 +14913,7 @@
           "externCrateName": "portable_atomic"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#portmapper@0.19.3",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#portmapper@0.20.3",
           "externCrateName": "portmapper"
         },
         {
@@ -15609,7 +14925,7 @@
           "externCrateName": "reqwest"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
           "externCrateName": "rustc_hash"
         },
         {
@@ -15717,6 +15033,46 @@
       "license": "Apache-2.0/MIT",
       "repository": "https://github.com/n0-computer/irpc"
     },
+    "registry+https://github.com/rust-lang/crates.io-index#irpc-derive@1.0.0": {
+      "crateName": "irpc-derive",
+      "version": "1.0.0",
+      "edition": "2024",
+      "sha256": "9c29e19b1a86c662125cdaa33860723dc966c4f50cad207d21ea64b4a14b51aa",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#proc-macro2@1.0.106",
+          "externCrateName": "proc_macro2"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#quote@1.0.45",
+          "externCrateName": "quote"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#syn@3.0.4",
+          "externCrateName": "syn"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": true,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "proc-macro"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "Rüdiger Klaehn <rklaehn@protonmail.com>"
+      ],
+      "description": "Macros for irpc",
+      "license": "Apache-2.0/MIT",
+      "repository": "https://github.com/n0-computer/irpc"
+    },
     "registry+https://github.com/rust-lang/crates.io-index#irpc@0.17.0": {
       "crateName": "irpc",
       "version": "0.17.0",
@@ -15727,17 +15083,10 @@
       },
       "features": [
         "derive",
-        "noq_endpoint_setup",
-        "rpc",
         "spans",
-        "stream",
-        "varint-util"
+        "stream"
       ],
       "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-buffered@0.2.13",
-          "externCrateName": "futures_buffered"
-        },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-util@0.3.32",
           "externCrateName": "futures_util"
@@ -15747,7 +15096,7 @@
           "externCrateName": "irpc_derive"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -15755,7 +15104,83 @@
           "externCrateName": "n0_future"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
+          "externCrateName": "tokio"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio-util@0.7.18",
+          "externCrateName": "tokio_util"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
+          "externCrateName": "tracing"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "cdylib",
+        "rlib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "Rüdiger Klaehn <rklaehn@protonmail.com>",
+        "n0 team"
+      ],
+      "description": "A streaming rpc system based on quic",
+      "license": "Apache-2.0/MIT",
+      "repository": "https://github.com/n0-computer/irpc"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#irpc@1.0.0": {
+      "crateName": "irpc",
+      "version": "1.0.0",
+      "edition": "2024",
+      "sha256": "fecfcc2a6db86a2a0c1d8138fd58cd83e882e9923cb9e4faf5962ffa2b5a6f7e",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "derive",
+        "noq_endpoint_setup",
+        "rpc",
+        "stream",
+        "varint-util"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#derive_more@2.1.1",
+          "externCrateName": "derive_more"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-buffered@0.2.13",
+          "externCrateName": "futures_buffered"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-util@0.3.32",
+          "externCrateName": "futures_util"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#irpc-derive@1.0.0",
+          "externCrateName": "irpc_derive"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
+          "externCrateName": "n0_error"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-future@0.3.2",
+          "externCrateName": "n0_future"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq@1.6.0",
           "externCrateName": "noq"
         },
         {
@@ -15798,9 +15223,20 @@
       "libName": null,
       "libCrateTypes": [
         "cdylib",
-        "rlib"
+        "lib"
       ],
       "crateBin": [],
+      "crateTests": [
+        {
+          "name": "span_propagator",
+          "path": "tests/span_propagator.rs",
+          "requiredFeatures": [
+            "noq_endpoint_setup",
+            "derive",
+            "tracing-subscriber-03"
+          ]
+        }
+      ],
       "links": null,
       "authors": [
         "Rüdiger Klaehn <rklaehn@protonmail.com>",
@@ -16130,7 +15566,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -16618,11 +16054,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/bluk/leb128fmt"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186": {
+    "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191": {
       "crateName": "libc",
-      "version": "0.2.186",
+      "version": "0.2.191",
       "edition": "2021",
-      "sha256": "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66",
+      "sha256": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
       "source": {
         "type": "crates-io"
       },
@@ -16642,9 +16078,6 @@
       ],
       "crateBin": [],
       "links": null,
-      "authors": [
-        "The Rust Project Developers"
-      ],
       "description": "Raw FFI bindings to platform libraries like libc.",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/libc"
@@ -17089,6 +16522,42 @@
       "version": "0.18.0",
       "edition": "2015",
       "sha256": "8a860605968fce16869fd239cf4237a82f3ac470723415db603b0e8b6c8d4fb9",
+      "source": {
+        "type": "crates-io"
+      },
+      "features": [
+        "default",
+        "hashbrown"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hashbrown@0.17.1",
+          "externCrateName": "hashbrown"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "Jerome Froelich <jeromefroelic@hotmail.com>"
+      ],
+      "description": "A LRU cache implementation",
+      "homepage": "https://github.com/jeromefroe/lru-rs",
+      "license": "MIT",
+      "repository": "https://github.com/jeromefroe/lru-rs.git"
+    },
+    "registry+https://github.com/rust-lang/crates.io-index#lru@0.19.2": {
+      "crateName": "lru",
+      "version": "0.19.2",
+      "edition": "2024",
+      "sha256": "d4e2a1b977b42ee8b53a2a4adbd1183431c493f1d1960b7ccd893e2f0b9407ba",
       "source": {
         "type": "crates-io"
       },
@@ -17754,7 +17223,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -17782,54 +17251,73 @@
       "license": "MIT",
       "repository": "https://github.com/tokio-rs/mio"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#moka@0.12.15": {
-      "crateName": "moka",
-      "version": "0.12.15",
-      "edition": "2021",
-      "sha256": "957228ad12042ee839f93c8f257b62b4c0ab5eaae1d4fa60de53b27c9d7c5046",
+    "registry+https://github.com/rust-lang/crates.io-index#n0-dns-resolver@0.1.2": {
+      "crateName": "n0-dns-resolver",
+      "version": "0.1.2",
+      "edition": "2024",
+      "sha256": "bab01a5201f728edcdbd7cd33120f0e71367d34025074396b836f8a76080c33a",
       "source": {
         "type": "crates-io"
       },
       "features": [
-        "default",
-        "sync"
+        "tls-ring",
+        "transport-https",
+        "transport-https-http1",
+        "transport-https-http2",
+        "transport-tls"
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crossbeam-channel@0.5.15",
-          "externCrateName": "crossbeam_channel"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#derive_more@2.1.1",
+          "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crossbeam-epoch@0.9.20",
-          "externCrateName": "crossbeam_epoch"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#lru@0.18.0",
+          "externCrateName": "lru"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crossbeam-utils@0.8.21",
-          "externCrateName": "crossbeam_utils"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
+          "externCrateName": "n0_error"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#equivalent@1.0.2",
-          "externCrateName": "equivalent"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-future@0.3.2",
+          "externCrateName": "n0_future"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#parking_lot@0.12.5",
-          "externCrateName": "parking_lot"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rand@0.10.1",
+          "externCrateName": "rand"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#portable-atomic@1.13.1",
-          "externCrateName": "portable_atomic"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#reqwest@0.13.4",
+          "externCrateName": "reqwest"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#smallvec@1.15.1",
-          "externCrateName": "smallvec"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
+          "externCrateName": "rustc_hash"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tagptr@0.2.0",
-          "externCrateName": "tagptr"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustls@0.23.46",
+          "externCrateName": "rustls"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#uuid@1.23.1",
-          "externCrateName": "uuid"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#simple-dns@0.13.1",
+          "externCrateName": "simple_dns"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
+          "externCrateName": "tokio"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio-rustls@0.26.4",
+          "externCrateName": "tokio_rustls"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
+          "externCrateName": "tracing"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#webpki-roots@1.0.10",
+          "externCrateName": "webpki_roots"
         }
       ],
       "buildDependencies": [],
@@ -17842,15 +17330,18 @@
       ],
       "crateBin": [],
       "links": null,
-      "description": "A fast and concurrent cache library inspired by Java Caffeine",
-      "license": "(MIT OR Apache-2.0) AND Apache-2.0",
-      "repository": "https://github.com/moka-rs/moka"
+      "authors": [
+        "n0 team"
+      ],
+      "description": "A small async DNS stub resolver built on simple-dns, used by iroh.",
+      "license": "MIT OR Apache-2.0",
+      "repository": "https://github.com/n0-computer/iroh"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#n0-error-macros@1.0.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#n0-error-macros@1.0.3": {
       "crateName": "n0-error-macros",
-      "version": "1.0.0",
+      "version": "1.0.3",
       "edition": "2021",
-      "sha256": "e2acd8b070213b0299282f884b4beba4e7b52d624fdcd504a3ad3665390c11e1",
+      "sha256": "6217fd5f567ce1e53f324744c14fab04899861e397539c5f3cc08bd7c1dcd2de",
       "source": {
         "type": "crates-io"
       },
@@ -17887,11 +17378,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/n0-error"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3": {
       "crateName": "n0-error",
-      "version": "1.0.0",
+      "version": "1.0.3",
       "edition": "2024",
-      "sha256": "c37e81176a83a77d2514528b91bdafc70ef88aab428f0e1b91aebb8d99888895",
+      "sha256": "96c2215d16de3a55894583a539e6b151fb45236c3a6da45a18a40af73dc00636",
       "source": {
         "type": "crates-io"
       },
@@ -17905,7 +17396,7 @@
           "externCrateName": "anyhow"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error-macros@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error-macros@1.0.3",
           "externCrateName": "n0_error_macros"
         },
         {
@@ -17939,9 +17430,7 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [
-        "serde"
-      ],
+      "features": [],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#derive_more@2.1.1",
@@ -18010,7 +17499,7 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -18080,11 +17569,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/nested-enum-utils"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#netdev@0.46.3": {
+    "registry+https://github.com/rust-lang/crates.io-index#netdev@0.48.1": {
       "crateName": "netdev",
-      "version": "0.46.3",
+      "version": "0.48.1",
       "edition": "2024",
-      "sha256": "c3c52c2584961c68f5a6e3356797344061f818c93b8acc9cd6d7e284795e563e",
+      "sha256": "f5d2d03a8549713c9017d647eeb25c7e472c3fdb5ee35da3c2060c1b604b8ae8",
       "source": {
         "type": "crates-io"
       },
@@ -18100,7 +17589,7 @@
           "externCrateName": "ipnet"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -18137,39 +17626,6 @@
       "license": "MIT",
       "repository": "https://github.com/shellrow/netdev"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-core@0.8.1": {
-      "crateName": "netlink-packet-core",
-      "version": "0.8.1",
-      "edition": "2021",
-      "sha256": "3463cbb78394cb0141e2c926b93fc2197e473394b761986eca3b9da2c63ae0f4",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#paste@1.0.15",
-          "externCrateName": "paste"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Corentin Henry <corentinhenry@gmail.com>"
-      ],
-      "description": "netlink packet types",
-      "homepage": "https://github.com/rust-netlink/netlink-packet-core",
-      "license": "MIT",
-      "repository": "https://github.com/rust-netlink/netlink-packet-core"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-core@0.9.0": {
       "crateName": "netlink-packet-core",
       "version": "0.9.0",
@@ -18198,51 +17654,6 @@
       "license": "MIT",
       "repository": "https://github.com/rust-netlink/netlink-packet-core"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-route@0.31.0": {
-      "crateName": "netlink-packet-route",
-      "version": "0.31.0",
-      "edition": "2021",
-      "sha256": "e2288fcb784eb3defd5fb16f4c4160d5f477de192eac730f43e1d11c24d9a007",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bitflags@2.11.1",
-          "externCrateName": "bitflags"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
-          "externCrateName": "libc"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#log@0.4.30",
-          "externCrateName": "log"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-core@0.8.1",
-          "externCrateName": "netlink_packet_core"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Corentin Henry <corentinhenry@gmail.com>"
-      ],
-      "description": "netlink packet types",
-      "homepage": "https://github.com/rust-netlink/netlink-packet-route",
-      "license": "MIT",
-      "repository": "https://github.com/rust-netlink/netlink-packet-route"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-route@0.33.0": {
       "crateName": "netlink-packet-route",
       "version": "0.33.0",
@@ -18258,7 +17669,7 @@
           "externCrateName": "bitflags"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -18292,11 +17703,11 @@
       "license": "MIT",
       "repository": "https://github.com/rust-netlink/netlink-packet-route"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#netlink-proto@0.12.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#netlink-proto@0.13.0": {
       "crateName": "netlink-proto",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "edition": "2021",
-      "sha256": "b65d130ee111430e47eed7896ea43ca693c387f097dd97376bffafbf25812128",
+      "sha256": "97e03ae6247c6cdb499e8f14e98c72b83954d85822b687056e3a21150b438f2b",
       "source": {
         "type": "crates-io"
       },
@@ -18310,19 +17721,23 @@
           "externCrateName": "bytes"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures@0.3.32",
-          "externCrateName": "futures"
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-channel@0.3.32",
+          "externCrateName": "futures_channel"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-util@0.3.32",
+          "externCrateName": "futures_util"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#log@0.4.30",
           "externCrateName": "log"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-core@0.8.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-core@0.9.0",
           "externCrateName": "netlink_packet_core"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-sys@0.8.8",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-sys@0.9.0",
           "externCrateName": "netlink_sys"
         },
         {
@@ -18348,11 +17763,11 @@
       "license": "MIT",
       "repository": "https://github.com/rust-netlink/netlink-proto"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#netlink-sys@0.8.8": {
+    "registry+https://github.com/rust-lang/crates.io-index#netlink-sys@0.9.0": {
       "crateName": "netlink-sys",
-      "version": "0.8.8",
+      "version": "0.9.0",
       "edition": "2021",
-      "sha256": "cd6c30ed10fa69cc491d491b85cc971f6bdeb8e7367b7cde2ee6cc878d583fae",
+      "sha256": "c99d38e00b420df49e940fe0826e667c3dad82ac68eb4c2bbf754c1c14a83a10",
       "source": {
         "type": "crates-io"
       },
@@ -18372,7 +17787,7 @@
           "externCrateName": "futures_util"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -18402,54 +17817,11 @@
       "license": "MIT",
       "repository": "https://github.com/rust-netlink/netlink-sys"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#netlink-sys@0.9.0": {
-      "crateName": "netlink-sys",
-      "version": "0.9.0",
-      "edition": "2021",
-      "sha256": "c99d38e00b420df49e940fe0826e667c3dad82ac68eb4c2bbf754c1c14a83a10",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "default"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bytes@1.11.1",
-          "externCrateName": "bytes"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
-          "externCrateName": "libc"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#log@0.4.30",
-          "externCrateName": "log"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Corentin Henry <corentinhenry@gmail.com>"
-      ],
-      "description": "netlink sockets, with optional integration with tokio",
-      "homepage": "https://github.com/rust-netlink/netlink-sys",
-      "license": "MIT",
-      "repository": "https://github.com/rust-netlink/netlink-sys"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#netwatch@0.19.3": {
+    "registry+https://github.com/rust-lang/crates.io-index#netwatch@0.20.3": {
       "crateName": "netwatch",
-      "version": "0.19.3",
+      "version": "0.20.3",
       "edition": "2024",
-      "sha256": "39da9cad5f23aa43401f09497d3b280e51b5feba115d9ffbf38ca35d6ff95e96",
+      "sha256": "e3e277344dc7e07c1e91ed254bf5cbc944feb2ab523caa9a7067de21ac6a0c18",
       "source": {
         "type": "crates-io"
       },
@@ -18472,11 +17844,11 @@
           "externCrateName": "ipnet"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -18488,27 +17860,27 @@
           "externCrateName": "n0_watcher"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netdev@0.46.3",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netdev@0.48.1",
           "externCrateName": "netdev"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-core@0.8.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-core@0.9.0",
           "externCrateName": "netlink_packet_core"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-route@0.31.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-packet-route@0.33.0",
           "externCrateName": "netlink_packet_route"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-proto@0.12.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-proto@0.13.0",
           "externCrateName": "netlink_proto"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-sys@0.8.8",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netlink-sys@0.9.0",
           "externCrateName": "netlink_sys"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-udp@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-udp@1.6.0",
           "externCrateName": "noq_udp"
         },
         {
@@ -18518,10 +17890,6 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#socket2@0.6.3",
           "externCrateName": "socket2"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#time@0.3.47",
-          "externCrateName": "time"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
@@ -18747,7 +18115,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -18773,11 +18141,11 @@
       "license": "MIT",
       "repository": "https://github.com/nix-rust/nix"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#noq-proto@1.2.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#noq-proto@1.6.0": {
       "crateName": "noq-proto",
-      "version": "1.2.0",
+      "version": "1.6.0",
       "edition": "2024",
-      "sha256": "9a46813e306c29c4f86357b6ffa39a8e1c97bb274b9a296a19a56d62e4111225",
+      "sha256": "caa60875afd25ee7507525f76707a88aa2c2d05a0da0bd06f53d82317847450a",
       "source": {
         "type": "crates-io"
       },
@@ -18830,7 +18198,7 @@
           "externCrateName": "ring"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
           "externCrateName": "rustc_hash"
         },
         {
@@ -18844,10 +18212,6 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#slab@0.4.12",
           "externCrateName": "slab"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#sorted-index-buffer@0.2.1",
-          "externCrateName": "sorted_index_buffer"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#thiserror@2.0.18",
@@ -18876,11 +18240,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/noq"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#noq-udp@1.2.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#noq-udp@1.6.0": {
       "crateName": "noq-udp",
-      "version": "1.2.0",
+      "version": "1.6.0",
       "edition": "2024",
-      "sha256": "b56d621ed2c1773b5356ab39cc68c819f8d0103f7493d8661c4a5f5f8ea55f40",
+      "sha256": "347908018c1d53a09dc2ba512d74414e030f45c791467b69dae6b1aead2160dc",
       "source": {
         "type": "crates-io"
       },
@@ -18892,7 +18256,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -18923,11 +18287,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/n0-computer/noq"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#noq@1.2.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#noq@1.6.0": {
       "crateName": "noq",
-      "version": "1.2.0",
+      "version": "1.6.0",
       "edition": "2024",
-      "sha256": "f1e6c57353d26be91a242f0ec96073066c4481a03f6be874daafb18902394515",
+      "sha256": "916613ad7057fd36e8a120f720b61c72e3680b78e7be614c09a89149129833b6",
       "source": {
         "type": "crates-io"
       },
@@ -18952,11 +18316,11 @@
           "externCrateName": "derive_more"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-proto@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-proto@1.6.0",
           "externCrateName": "proto"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-udp@1.2.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#noq-udp@1.6.0",
           "externCrateName": "udp"
         },
         {
@@ -18964,7 +18328,7 @@
           "externCrateName": "pin_project_lite"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
           "externCrateName": "rustc_hash"
         },
         {
@@ -19599,22 +18963,11 @@
       },
       "features": [
         "alloc",
-        "critical-section",
         "default",
-        "portable-atomic",
         "race",
         "std"
       ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#critical-section@1.2.0",
-          "externCrateName": "critical_section"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#portable-atomic@1.13.1",
-          "externCrateName": "portable_atomic"
-        }
-      ],
+      "dependencies": [],
       "buildDependencies": [],
       "procMacro": false,
       "build": null,
@@ -20082,7 +19435,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -20768,20 +20121,16 @@
       "license": "Apache-2.0 OR MIT",
       "repository": "https://github.com/taiki-e/portable-atomic"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#portmapper@0.19.3": {
+    "registry+https://github.com/rust-lang/crates.io-index#portmapper@0.20.3": {
       "crateName": "portmapper",
-      "version": "0.19.3",
+      "version": "0.20.3",
       "edition": "2024",
-      "sha256": "ca97242f016e090a25330613bc2382aab65eb22f9149dbe84d8f8e711d49a530",
+      "sha256": "22ed50a148a024a1a11b0e3162ac9ddb5fd540fa43f6cc67ec21fb698dbb154a",
       "source": {
         "type": "crates-io"
       },
       "features": [],
       "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
-          "externCrateName": "base64"
-        },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#bytes@1.11.1",
           "externCrateName": "bytes"
@@ -20795,19 +20144,19 @@
           "externCrateName": "hyper_util"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#igd-next@0.17.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#igd-next@0.18.0",
           "externCrateName": "igd_next"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh-metrics@1.0.3",
           "externCrateName": "iroh_metrics"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.0",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-error@1.0.3",
           "externCrateName": "n0_error"
         },
         {
@@ -20815,7 +20164,7 @@
           "externCrateName": "n0_future"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netwatch@0.19.3",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#netwatch@0.20.3",
           "externCrateName": "netwatch"
         },
         {
@@ -20839,20 +20188,12 @@
           "externCrateName": "socket2"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#time@0.3.47",
-          "externCrateName": "time"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
           "externCrateName": "tokio"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio-util@0.7.18",
           "externCrateName": "tokio_util"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tower-layer@0.3.3",
-          "externCrateName": "tower_layer"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
@@ -20891,7 +20232,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -21135,47 +20476,6 @@
       "description": "A library intending to be a base dependency to expose a precomputed hash",
       "license": "MIT",
       "repository": "https://github.com/emilio/precomputed-hash"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#prefix-trie@0.8.4": {
-      "crateName": "prefix-trie",
-      "version": "0.8.4",
-      "edition": "2021",
-      "sha256": "4cf6e3177f0684016a5c209b00882e15f8bdd3f3bb48f0491df10cd102d0c6e7",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "default",
-        "ipnet"
-      ],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#either@1.16.0",
-          "externCrateName": "either"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ipnet@2.12.0",
-          "externCrateName": "ipnet"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-traits@0.2.19",
-          "externCrateName": "num_traits"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "description": "Prefix trie (tree) datastructure (both a set and a map) that provides exact and longest-prefix matches.",
-      "homepage": "https://github.com/tiborschneider/prefix-trie",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/tiborschneider/prefix-trie"
     },
     "registry+https://github.com/rust-lang/crates.io-index#preserves-schema@6.0.0-rc.10": {
       "crateName": "preserves-schema",
@@ -21938,7 +21238,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -22446,7 +21746,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -22612,7 +21912,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -22671,7 +21971,7 @@
           "externCrateName": "log"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
           "externCrateName": "rustc_hash"
         },
         {
@@ -22887,6 +22187,7 @@
       "features": [
         "__rustls",
         "__tls",
+        "http2",
         "rustls-no-provider",
         "stream"
       ],
@@ -22906,6 +22207,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#futures-util@0.3.32",
           "externCrateName": "futures_util"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#h2@0.4.16",
+          "externCrateName": "h2"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#http@1.4.1",
@@ -23004,33 +22309,6 @@
       "description": "higher level HTTP client library",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/seanmonstar/reqwest"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#resolv-conf@0.7.6": {
-      "crateName": "resolv-conf",
-      "version": "0.7.6",
-      "edition": "2021",
-      "sha256": "1e061d1b48cb8d38042de4ae0a7a6401009d6143dc80d2e2d6f31f0bdd6470c7",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [
-        "system"
-      ],
-      "dependencies": [],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "description": "The resolv.conf file parser",
-      "homepage": "https://github.com/hickory-dns/resolv-conf",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/hickory-dns/resolv-conf"
     },
     "registry+https://github.com/rust-lang/crates.io-index#rfc6979@0.4.0": {
       "crateName": "rfc6979",
@@ -23226,11 +22504,11 @@
       "license": "MIT/Apache-2.0",
       "repository": "https://github.com/rust-lang/rustc-demangle"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2": {
+    "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4": {
       "crateName": "rustc-hash",
-      "version": "2.1.2",
+      "version": "2.1.4",
       "edition": "2021",
-      "sha256": "94300abf3f1ae2e2b8ffb7b58043de3d399c73fa6f4b73826402a5c457614dbe",
+      "sha256": "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336",
       "source": {
         "type": "crates-io"
       },
@@ -23998,7 +23276,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -24081,38 +23359,6 @@
       "description": "Parser and evaluator for Cargo's flavor of Semantic Versioning",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/dtolnay/semver"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#serde-error@0.1.3": {
-      "crateName": "serde-error",
-      "version": "0.1.3",
-      "edition": "2018",
-      "sha256": "342110fb7a5d801060c885da03bf91bfa7c7ca936deafcc64bb6706375605d47",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
-          "externCrateName": "serde"
-        }
-      ],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Léo Gaspard <leo@gaspard.io>"
-      ],
-      "description": "Serde (de)serializer for Error types",
-      "license": "MIT",
-      "repository": "https://github.com/Ekleog/serde-error"
     },
     "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228": {
       "crateName": "serde",
@@ -25013,7 +24259,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -25058,7 +24304,7 @@
           "externCrateName": "errno"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -25095,7 +24341,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -25308,11 +24554,11 @@
       "license": "MIT",
       "repository": "https://github.com/nwtnni/simple-counter"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#simple-dns@0.12.0": {
+    "registry+https://github.com/rust-lang/crates.io-index#simple-dns@0.13.1": {
       "crateName": "simple-dns",
-      "version": "0.12.0",
+      "version": "0.13.1",
       "edition": "2021",
-      "sha256": "2b6f884fa9a8d48101774bfbd3aeb81e968dd22cffd19a372da69f183db22c1a",
+      "sha256": "8aea2b78df6bbe38fb98d2c8140ada65fb63a314246a0c38626140dd21c69ff7",
       "source": {
         "type": "crates-io"
       },
@@ -25503,7 +24749,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#heck@0.4.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#heck@0.5.0",
           "externCrateName": "heck"
         },
         {
@@ -25587,7 +24833,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -25609,34 +24855,6 @@
       "homepage": "https://github.com/rust-lang/socket2",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/socket2"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#sorted-index-buffer@0.2.1": {
-      "crateName": "sorted-index-buffer",
-      "version": "0.2.1",
-      "edition": "2021",
-      "sha256": "ea06cc588e43c632923a55450401b8f25e628131571d4e1baea1bdfdb2b5ed06",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "rklaehn <rklaehn@protonmail.com>",
-        "n0 team"
-      ],
-      "description": "array based sorted map with u64 keys",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/n0-computer/iroh"
     },
     "registry+https://github.com/rust-lang/crates.io-index#spez@0.1.2": {
       "crateName": "spez",
@@ -26014,7 +25232,7 @@
           "externCrateName": "rand"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
           "externCrateName": "rustc_hash"
         },
         {
@@ -26220,7 +25438,7 @@
           "externCrateName": "pretty"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.2",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustc-hash@2.1.4",
           "externCrateName": "rustc_hash"
         },
         {
@@ -26863,6 +26081,7 @@
         "clone-impls",
         "default",
         "derive",
+        "full",
         "parsing",
         "printing",
         "proc-macro"
@@ -27125,33 +26344,6 @@
       "license": "MIT",
       "repository": "https://github.com/mystor/synstructure"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#tagptr@0.2.0": {
-      "crateName": "tagptr",
-      "version": "0.2.0",
-      "edition": "2018",
-      "sha256": "7b2093cf4c8eb1e67749a6762251bc9cd836b6fc171623bd0a9d324d37af2417",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Oliver Giersch"
-      ],
-      "description": "Strongly typed atomic and non-atomic tagged pointers",
-      "license": "MIT/Apache-2.0",
-      "repository": "https://github.com/oliver-giersch/tagptr.git"
-    },
     "registry+https://github.com/rust-lang/crates.io-index#tai64@4.1.0": {
       "crateName": "tai64",
       "version": "4.1.0",
@@ -27201,7 +26393,7 @@
           "externCrateName": "filetime"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -27724,7 +26916,6 @@
       },
       "features": [
         "alloc",
-        "default",
         "std"
       ],
       "dependencies": [
@@ -27942,7 +27133,6 @@
         "type": "crates-io"
       },
       "features": [
-        "early-data",
         "logging",
         "ring",
         "tls12"
@@ -28262,7 +27452,7 @@
           "externCrateName": "bytes"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -31002,7 +30192,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -31110,7 +30300,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -31568,7 +30758,7 @@
           "externCrateName": "ittapi"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -31919,7 +31109,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],

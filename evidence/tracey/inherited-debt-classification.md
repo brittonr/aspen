@@ -46,11 +46,11 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 12 | `.cairn/specs/fabric-time-scheduling/spec.md` |
 | 12 | `.cairn/specs/wasm-component-runtime/spec.md` |
 | 10 | `.cairn/specs/wasm-component-performance/spec.md` |
+| 9 | `.cairn/specs/component-rpc-pilot/spec.md` |
 | 9 | `.cairn/specs/node-replication-pilot/spec.md` |
 | 7 | `.cairn/specs/content-replication/spec.md` |
 | 6 | `.cairn/specs/artifact-auth-adoption/spec.md` |
 | 6 | `.cairn/specs/batch-orchestration-adoption/spec.md` |
-| 6 | `.cairn/specs/component-rpc-pilot/spec.md` |
 | 6 | `.cairn/specs/system-extension-runtime/spec.md` |
 | 6 | `.cairn/specs/wasm-import-admission/spec.md` |
 | 5 | `.cairn/specs/dev-function-profiling/spec.md` |
@@ -153,6 +153,7 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 11 | `release` |
 | 11 | `wasm_performance` |
 | 10 | `external_live_pilot_soak` |
+| 9 | `component_rpc` |
 | 9 | `eventual_surface` |
 | 9 | `fabric_time` |
 | 9 | `node_replication_pilot` |
@@ -171,7 +172,6 @@ All remaining rows use `accepted-implementation-unestablished`. The report does 
 | 6 | `artifact_auth_adoption` |
 | 6 | `batch_orchestration` |
 | 6 | `claim_authority` |
-| 6 | `component_rpc` |
 | 6 | `consensus_engine_traits` |
 | 6 | `node` |
 | 6 | `operator_dogfood_release_evidence_bundle` |

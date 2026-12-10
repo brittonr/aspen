@@ -11,7 +11,6 @@
 "crates/molten-core/src/world_operator/planning/order.rs".unbounded_collection_growth = 1
 "crates/molten-core/src/world_snapshot/mod.rs".unbounded_collection_growth = 1
 "crates/molten-core/src/world_state_oracle/mod.rs".unbounded_collection_growth = 1
-"src/componentrpc/shell/runtime.rs".explicit_defaults = 1
 "src/fabric/audit.rs".unbounded_collection_growth = 1
 "src/fabric_consistency/fastpath/tests/shell.rs".unbounded_collection_growth = 1
 "tests/devfunctionprofilingboundary.rs".no_unwrap = 1

@@ -50,15 +50,6 @@ path = "src/lib.rs"
 [features]
 chaoscontrol-conformance = ["dep:chaoscontrol-smr", "dep:data-encoding", "dep:sha2"]
 doltlite-oracle = []
-component-rpc = [
-  "dep:anyhow",
-  "dep:bytes",
-  "dep:wasmtime-rpc",
-  "dep:wasmtime-wasi-rpc",
-  "dep:wrpc-runtime-wasmtime",
-  "dep:wrpc-transport",
-]
-component-rpc-telemetry = ["component-rpc"]
 executable-extents = [
   "dep:data-encoding",
   "dep:executable-extent-conformance",
@@ -123,16 +114,14 @@ path = "tests/job_dag_construction/main.rs"
 required-features = ["job-dag-construction"]
 
 [dependencies]
-anyhow = { version = "1", optional = true }
 art = { version = "=1.0.0", optional = true }
 artifact-auth-core = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
 artifact-auth-ed25519 = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
 artifact-binding-core = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
-bao-tree = "0.16.0"
+bao-tree = "0.17.0"
 basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.1.0" }
 blake3 = "1"
 bounded-exec = { git = "https://github.com/OnixResearch/bounded-exec.git", rev = "29dac88ecded94457572db3fdfaaaab95fa91525", version = "0.1.0" }
-bytes = { version = "1", optional = true }
 durable-file-publication = { git = "https://seed.radicle.garden/z3tAR4For7qw8ZirkJzoDw1VNDDLM.git", rev = "8e05e74e24b45f752d77145c4455385daaf6d6ab", version = "0.1.0" }
 choregraph-history = { git = "https://github.com/OnixResearch/choregraph.git", rev = "318d4932d743fe4a583691efb54c070e351b0c1b", version = "0.1.0" }
 choregraph-nickel = { git = "https://github.com/OnixResearch/choregraph.git", rev = "318d4932d743fe4a583691efb54c070e351b0c1b", version = "0.1.0", optional = true }
@@ -176,10 +165,9 @@ molten-runtime-admission-core = { path = "crates/molten-runtime-admission-core" 
 molten-service-fsm-core = { path = "crates/molten-service-fsm-core" }
 molten-wasm-policy-core = { path = "crates/molten-wasm-policy-core" }
 clap = { version = "4", features = ["derive", "env"] }
-iroh = "1.1.0"
-iroh-blobs = "0.103.0"
-iroh-docs = "0.101.0"
-iroh-gossip = "0.101.0"
+iroh = "1.5.0"
+iroh-blobs = "0.105.0"
+iroh-gossip = "0.102.0"
 kamacite-core = { git = "https://github.com/OnixResearch/kamacite.git", rev = "d76fe4abe543724d8fc0ac4b362187caf2e27622", version = "0.1.0" }
 n0-future = "0.3.2"
 # `preserves::Writer::write_int` names `num_bigint::BigInt`; already in the lock through `preserves`.
@@ -215,11 +203,7 @@ vm-cohort-core = { path = "vendor/vm-cohort/crates/vm-cohort-core", version = "0
 wasmparser = "0.240"
 wasmtime = "49.0.5"
 wasmtime-wasi = "49"
-wasmtime-rpc = { package = "wasmtime", version = "=33.0.0", default-features = false, features = ["async", "component-model", "cranelift", "runtime", "std"], optional = true }
-wasmtime-wasi-rpc = { package = "wasmtime-wasi", version = "=33.0.0", default-features = false, optional = true }
 wit-bindgen = "0.46"
-wrpc-runtime-wasmtime = { git = "https://github.com/bytecodealliance/wrpc", rev = "aa01409ed38bf7a978570ff567c4475376925df6", default-features = false, optional = true }
-wrpc-transport = { git = "https://github.com/bytecodealliance/wrpc", rev = "aa01409ed38bf7a978570ff567c4475376925df6", default-features = false, optional = true }
 zstd = "0.13"
 
 [dev-dependencies]

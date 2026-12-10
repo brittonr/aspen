@@ -28,8 +28,6 @@
 let
   isolatedFeatures = [
     "chaoscontrol-conformance"
-    "component-rpc"
-    "component-rpc-telemetry"
     "content-store-object-storage"
     "doltlite-oracle"
     "executable-extents"

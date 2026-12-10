@@ -4,8 +4,6 @@ pub(in crate::capability_qualification) fn features() -> crate::error::Result<Ve
     let cohort = [
         ("chaoscontrol-conformance", cfg!(feature = "chaoscontrol-conformance")),
         ("doltlite-oracle", cfg!(feature = "doltlite-oracle")),
-        ("component-rpc", cfg!(feature = "component-rpc")),
-        ("component-rpc-telemetry", cfg!(feature = "component-rpc-telemetry")),
         ("executable-extents", cfg!(feature = "executable-extents")),
         ("job-dag-construction", cfg!(feature = "job-dag-construction")),
         ("marble-object-store", cfg!(feature = "marble-object-store")),

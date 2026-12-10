@@ -77,8 +77,6 @@ pub(crate) fn run() -> molten::error::Result<()> {
         Some(command::Top::Federation { command }) => crate::cli_federation::run(command),
         #[cfg(feature = "spacewasm-pilot")]
         Some(command::Top::Spacewasm { command }) => crate::cli_pilots::spacewasm::run(command),
-        #[cfg(feature = "component-rpc")]
-        Some(command::Top::ComponentRpc { command }) => crate::cli_pilots::componentrpc::run(command),
         Some(command::Top::Peer { command }) => crate::cli_peer::run(command),
         Some(command::Top::Runtime { command }) => run_runtime_command(command),
         Some(command::Top::FabricTime { command }) => crate::cli_fabric_time::run_command(command),

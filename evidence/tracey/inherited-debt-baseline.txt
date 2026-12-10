@@ -290,12 +290,15 @@ molten.collaboration_scope.validation.complete
 molten.collaboration_scope.validation.overclaim
 molten.collaboration_scope.versioned_extension.admitted
 molten.collaboration_scope.versioned_extension.fabric-denied
+molten.component_rpc.async_scope
 molten.component_rpc.authority
+molten.component_rpc.bridge
 molten.component_rpc.functional_core
 molten.component_rpc.materialization
+molten.component_rpc.nonclaims
+molten.component_rpc.telemetry
 molten.component_rpc.transcript
 molten.component_rpc.transport
-molten.component_rpc.validation
 molten.compute_capacity.fixtures
 molten.consensus.cairn_receipts
 molten.consensus.canonical_log_applications

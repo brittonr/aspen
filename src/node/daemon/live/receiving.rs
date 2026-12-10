@@ -28,6 +28,7 @@ pub(super) fn receive_control_live_ingress_event_with_root(
         iroh_gossip::api::Event::NeighborUp(_)
         | iroh_gossip::api::Event::NeighborDown(_)
         | iroh_gossip::api::Event::Lagged => Ok(None),
+        _ => Ok(None),
     }
 }
 

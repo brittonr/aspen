@@ -19,7 +19,7 @@ unwrap_used = "deny"
 
 [dependencies]
 blake3 = "1"
-iroh = "1.1.0"
+iroh = "1.5.0"
 molten-coordination-core = { path = "../molten-coordination-core" }
 molten-preserves-core = { path = "../molten-preserves-core" }
 molten-raft-core = { path = "../molten-raft-core" }

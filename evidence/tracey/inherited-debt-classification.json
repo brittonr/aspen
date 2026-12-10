@@ -1,11 +1,11 @@
 {
   "baseline": {
-    "blake3": "b86b1dfca24b2f185a0311e2d2e3f64e10267992443609e6b0922e572e596741",
-    "entries": 2468,
+    "blake3": "1b1bd6f6cd948a6c036617819f87c06c6522dc08350ccc8bfed61f84598f7054",
+    "entries": 2471,
     "path": "evidence/tracey/inherited-debt-baseline.txt"
   },
   "classes": {
-    "accepted_implementation_unestablished": 2468,
+    "accepted_implementation_unestablished": 2471,
     "implemented_missing_marker": 0,
     "obsolete_or_invalid": 0,
     "renamed_or_replaced": 0
@@ -30,12 +30,12 @@
     }
   ],
   "inventory": {
-    "blake3": "9ae9c85e344c2c3eab487e3b74bfc9ceca8e168c8dde09ed315bc0a05489d693",
-    "entries": 2468,
+    "blake3": "95a989bb9024d34060400bf5cfd7e10f4fb7022df90fd4556c87fe916ba243e1",
+    "entries": 2471,
     "path": "evidence/tracey/inherited-debt-classification.tsv",
     "source_area_groups": 202,
     "specification_groups": 81,
-    "summary_blake3": "fcbfba3d061a1efcf4c6556c7a5a04fb6e2620bbbbe6d04092ff61166bc94079",
+    "summary_blake3": "ac075e0dda94a22b4d6d643a71533c4f3b628fe21949f1545a5f6663ee3b4a3a",
     "summary_path": "evidence/tracey/inherited-debt-classification.md"
   },
   "non_claims": [

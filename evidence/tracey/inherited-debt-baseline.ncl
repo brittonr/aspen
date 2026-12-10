@@ -43,13 +43,13 @@ let metadata | BaselineMetadata = {
   # `referenced`: accepted requirements named by any marker (any verb, any scanned root).
   # `covered`: accepted requirements with compiled `impl` and `verify` markers (code-backed coverage).
   requirements = 3273,
-  referenced = 1300,
-  covered = 805,
-  uncovered = 2468,
+  referenced = 1291,
+  covered = 802,
+  uncovered = 2471,
   dangling = 0,
   uncompiled_marker_files = 0,
   uncovered_list = "evidence/tracey/inherited-debt-baseline.txt",
-  uncovered_list_blake3 = "b86b1dfca24b2f185a0311e2d2e3f64e10267992443609e6b0922e572e596741",
+  uncovered_list_blake3 = "1b1bd6f6cd948a6c036617819f87c06c6522dc08350ccc8bfed61f84598f7054",
   scanner = "tools/tracey/inherited_debt_guard.rs",
   # Accepted-inventory change, separate from the coverage-rule change: the 2026-11-13 observation counted 3,057
   # accepted requirements. By base revision bfb7a7f, 78 more accepted requirements had been synced into
@@ -164,6 +164,14 @@ let metadata | BaselineMetadata = {
   # accepted `molten.consensus.live_raft_static_voter_counts` (3,273). It carries compiled `impl` and
   # `verify` markers, so referenced rose to 1,300, covered rose to 805, and the 2,468-entry baseline is
   # unchanged.
+  # Phase 1 of `defragment-monolith-deps-and-build-rail` retired the Wasmtime 33 `component-rpc` /
+  # `component-rpc-telemetry` pilot (`src/componentrpc/`, `tests/componentrpc.rs`), replacing it with a
+  # fail-closed retired-profile guard and unit test in `molten-wasm-policy-core` covering
+  # `molten.component_rpc.profile` and `molten.component_rpc.validation` (removing `validation` from
+  # debt), while returning the four retired pilot invariants (`async_scope`, `bridge`, `nonclaims`,
+  # `telemetry`) to debt (`returned_to_debt` in `2026-11-26-code-backed-coverage-corrections.ncl`) until
+  # a successor versioned Wasmtime 49 component RPC profile implements them: referenced 1,291, covered
+  # 802, uncovered 2,471.
   previous_observation = {
     observed_date = "2026-11-13",
     revision = "9842cc6453a00ed943a866549bb4307c8502d575",

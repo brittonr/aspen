@@ -573,8 +573,9 @@ or release an unobserved listener reservation or consumed registered request.
 Iroh is the first remote substrate:
 
 - `iroh-gossip` for envelope-sized messages,
-- `iroh-blobs` for large immutable payloads,
-- `iroh-docs` for replicated mutable document/state surfaces.
+- `iroh-blobs` for large immutable payloads.
+
+(The unused `iroh-docs` dependency was removed from `Cargo.toml` during Phase 1 dependency deduplication; mutable replicated state is modeled through Molten's own Raft/dataspace/world-head rails rather than `iroh-docs`.)
 
 Remote transport does not define semantics. Semantics come from envelope content, dataspace state, choreography endpoint state, consensus state, and policy/evidence gates. Nodes resolve persistent endpoint identity through canonical `<node-identity-v1 "molten.node.identity.v1" ...>` records and `<node-identity-receipt-v1 "molten.node.identity-receipt.v1" ...>` startup receipts that name key source class, endpoint id, backend refs, policies, drift/rotation decisions, and bootstrap/replay refs without exposing private key material; stable identity grants no capability by itself. Peer bootstrap then exchanges canonical `<peer-handshake-v1 "molten.peer.handshake.v1" ...>` records with identity refs, endpoint ids, feature vectors, resource limits, requested joins, and scoped capability offers. Negotiation emits `<peer-agreement-v1 "molten.peer.agreement.v1" ...>` plus `<peer-bootstrap-receipt-v1 "molten.peer.bootstrap-receipt.v1" ...>` evidence, selects the highest mutually admitted features, denies unsafe security downgrades unless policy allows them, and gates gossip/docs/remote-sync/protocol/job joins through explicit admitted capabilities; Iroh transport identity alone is not authority. The first federated pull-sync model keeps sync receiver-driven: peers can publish signed `<federation-announcement-v1 "molten.federation.announcement.v1" ...>` and `<federation-inventory-v1 "molten.federation.inventory.v1" ...>` hints, but receivers compute missing sets, verify local fixture signatures and content hashes, apply delegate/capability checks plus local resource/rate policies, and only then import artifacts with `<federation-receipt-v1 "molten.federation.receipt.v1" ...>` evidence. Chunk manifest announcements pull through the verified content-addressed chunk-store/Iroh path, and sync outcomes can be reflected as local federation status/import/denial dataspace assertions. Federation is not global Raft, a global dataspace, or push-import authority.
 
@@ -784,8 +785,9 @@ not evidence of a remote peer's knowledge.
 provisioning and the readiness verifier used by OnixOS. `federation` exposes the actual
 two-process pull fixture and offline detached verification. `world_witness` binds world-head
 finalization to a fresh signed external highest-state query from the separately published
-release-channel index provider. `spacewasm` and `component-rpc` are optional features with
-their own runtime cohorts; neither is default or production-admitted.
+release-channel index provider. `spacewasm` is an optional feature with its own
+runtime cohort and is neither default nor production-admitted; the earlier Wasmtime 33
+`component-rpc` pilot has been retired and removed from the workspace.
 
 ## Roadmap Cairn changes
 

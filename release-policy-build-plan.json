@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/aspen-swarm/wt/aspen-fp-shell",
+  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
   "roots": [
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0"
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-core": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
-    "molten-release-policy": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0"
+    "molten-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+    "molten-release-policy": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0"
   },
-  "cargoLockHash": "d5250e0f4783bc9846164276b6a6809866c2fc961f9018fb1a6e6de8c64c2b4a",
-  "inputsHash": "f6bbbe84aa64cfbe7159ea50cfde166516dc36119bc98d91926af04f68f5bdc1",
+  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
+  "inputsHash": "10f5436e44b71f89cfc463a866d15793598612ee83e60ec226fe12409ede5ed2",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -790,7 +790,7 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -866,7 +866,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-release-policy#0.1.0": {
+    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0": {
       "crateName": "molten-release-policy",
       "version": "0.1.0",
       "edition": "2024",
@@ -882,7 +882,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "path+file:///home/brittonr/aspen-swarm/wt/aspen-fp-shell/crates/molten-core#0.1.0",
+          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
@@ -1336,7 +1336,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -3375,7 +3375,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -3733,7 +3733,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -3771,7 +3771,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -3807,7 +3807,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -3986,34 +3986,6 @@
       "description": "A Rust port of Google's SwissTable hash map",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/hashbrown"
-    },
-    "registry+https://github.com/rust-lang/crates.io-index#heck@0.4.1": {
-      "crateName": "heck",
-      "version": "0.4.1",
-      "edition": "2018",
-      "sha256": "95505c38b4572b2d910cecb0281560f54b440a19336cbbcb27bf6ce6adc6f5a8",
-      "source": {
-        "type": "crates-io"
-      },
-      "features": [],
-      "dependencies": [],
-      "buildDependencies": [],
-      "procMacro": false,
-      "build": null,
-      "libPath": null,
-      "libName": null,
-      "libCrateTypes": [
-        "lib"
-      ],
-      "crateBin": [],
-      "links": null,
-      "authors": [
-        "Without Boats <woboats@gmail.com>"
-      ],
-      "description": "heck is a case conversion library.",
-      "homepage": "https://github.com/withoutboats/heck",
-      "license": "MIT OR Apache-2.0",
-      "repository": "https://github.com/withoutboats/heck"
     },
     "registry+https://github.com/rust-lang/crates.io-index#heck@0.5.0": {
       "crateName": "heck",
@@ -5047,11 +5019,11 @@
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang-nursery/lazy-static.rs"
     },
-    "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186": {
+    "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191": {
       "crateName": "libc",
-      "version": "0.2.186",
+      "version": "0.2.191",
       "edition": "2021",
-      "sha256": "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66",
+      "sha256": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
       "source": {
         "type": "crates-io"
       },
@@ -5070,9 +5042,6 @@
       ],
       "crateBin": [],
       "links": null,
-      "authors": [
-        "The Rust Project Developers"
-      ],
       "description": "Raw FFI bindings to platform libraries like libc.",
       "license": "MIT OR Apache-2.0",
       "repository": "https://github.com/rust-lang/libc"
@@ -5558,7 +5527,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -6073,7 +6042,7 @@
           "externCrateName": "cfg_if"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -6532,7 +6501,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -6777,7 +6746,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -7970,7 +7939,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -8015,7 +7984,7 @@
           "externCrateName": "errno"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         }
       ],
@@ -8052,7 +8021,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.186",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191",
           "externCrateName": "libc"
         },
         {
@@ -8197,7 +8166,7 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#heck@0.4.1",
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#heck@0.5.0",
           "externCrateName": "heck"
         },
         {
