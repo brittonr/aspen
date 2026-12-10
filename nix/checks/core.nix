@@ -451,10 +451,10 @@ in
         planted="$TMPDIR/planted"
         mkdir -p "$planted/src/octet/parts/gate/p002" "$planted/src/rewrites" "$planted/tests"
         cp "$src/src/octet/parts/gate/p002/body.rs" "$planted/src/octet/parts/gate/p002/body.rs"
-        printf '%s\n' 'fn t() { molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests(); }' \
+        printf '%s\n' 'fn t() { molten::quality::synthetic_clean_octet_gate_receipt_for_tests(); }' \
           > "$planted/tests/allowed.rs"
         bash "$guard" "$planted"
-        printf '%s\n' 'fn planted() { crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests(); }' \
+        printf '%s\n' 'fn planted() { crate::quality::synthetic_clean_octet_gate_receipt_for_tests(); }' \
           > "$planted/src/rewrites/planted.rs"
         if bash "$guard" "$planted"; then
           echo "test-fixture caller guard missed a planted non-test caller" >&2

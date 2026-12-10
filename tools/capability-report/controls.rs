@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use super::{artifacts, model::*, report};
 
 fn reference(label: &str) -> String {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::string(label)).expect("test ref")
+    molten::codec::canonical_hash(&molten::codec::string(label)).expect("test ref")
 }
 
 fn subject() -> Subject {
@@ -77,7 +77,7 @@ pub fn run() -> Result<(), String> {
     let second = report::build(&matrix, &mapping, &input, &BTreeMap::from([("fixture".into(), vec![negative, positive])]))?;
     let canonical = |value: &Report| -> Result<Vec<u8>, String> {
         let json = serde_json::to_value(value).map_err(|error| error.to_string())?;
-        molten::preserves_rail::canonical_bytes(&molten::live_reliability::checker::canonical_value(&json)?).map_err(|error| error.to_string())
+        molten::codec::canonical_bytes(&molten::live_reliability::checker::canonical_value(&json)?).map_err(|error| error.to_string())
     };
     if canonical(&first)? != canonical(&second)? { return Err("canonical ordering depends on evidence input order".into()); }
     artifact_controls()?;
@@ -95,8 +95,8 @@ fn artifact_controls() -> Result<(), String> {
     std::fs::write(guard.path().join(&evidence.artifact_path), br#"{"schema":"molten.capability-evidence.v1","decision":"pass"}"#).map_err(|error| error.to_string())?;
     if inspect(&evidence).validated { return Err("generic authored JSON success accepted".into()); }
     let suite = molten::capability_qualification::fixture(molten::capability_qualification::Scenario::GrantedSend).map_err(|error| error.to_string())?;
-    let run = molten::harness::run_suite_value(&suite).map_err(|error| error.to_string())?;
-    let text = molten::preserves_rail::to_text(&run.report_value).map_err(|error| error.to_string())?;
+    let run = molten::testbed::run_suite_value(&suite).map_err(|error| error.to_string())?;
+    let text = molten::codec::to_text(&run.report_value).map_err(|error| error.to_string())?;
     std::fs::write(guard.path().join(&evidence.artifact_path), text).map_err(|error| error.to_string())?;
     evidence.artifact_ref = run.report_ref;
     let raw = inspect(&evidence);
@@ -105,9 +105,9 @@ fn artifact_controls() -> Result<(), String> {
     if inspect(&evidence).validated { return Err("placeholder accepted".into()); }
     evidence.artifact_ref = reference("wrong actual hash");
     if inspect(&evidence).validated { return Err("tampered artifact identity accepted".into()); }
-    let failure = molten::harness::failure_value("execute", &molten::error::Failure::invalid_harness("failure control"), vec![]);
-    std::fs::write(guard.path().join(&evidence.artifact_path), molten::preserves_rail::to_text(&failure).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
-    evidence.artifact_ref = molten::preserves_rail::canonical_hash(&failure).map_err(|error| error.to_string())?;
+    let failure = molten::testbed::failure_value("execute", &molten::failures::Failure::invalid_harness("failure control"), vec![]);
+    std::fs::write(guard.path().join(&evidence.artifact_path), molten::codec::to_text(&failure).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    evidence.artifact_ref = molten::codec::canonical_hash(&failure).map_err(|error| error.to_string())?;
     if inspect(&evidence).native_decision != "fail" { return Err("canonical failure suppressed".into()); }
     Ok(())
 }

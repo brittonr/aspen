@@ -38,13 +38,13 @@ pub fn inspect(evidence: &Evidence, root: &Path, subject: &Subject, source: Opti
         Ok(text) => text,
         Err(_) => { result.diagnostics.push("missing or unreadable artifact".into()); return result; }
     };
-    let value = match molten::preserves_rail::parse_text(&text) {
+    let value = match molten::codec::parse_text(&text) {
         Ok(value) => value,
         Err(_) => {
             result.diagnostics.push("not native Preserves; caller-authored JSON success, logs and JUnit are not runtime proof".into()); return result;
         }
     };
-    if molten::preserves_rail::canonical_hash(&value).ok().as_ref() != Some(&evidence.artifact_ref) {
+    if molten::codec::canonical_hash(&value).ok().as_ref() != Some(&evidence.artifact_ref) {
         result.diagnostics.push("canonical artifact reference mismatch".into()); return result;
     }
     if let Some(source) = source {
@@ -65,12 +65,12 @@ pub fn inspect(evidence: &Evidence, root: &Path, subject: &Subject, source: Opti
     } else {
         result.diagnostics.push("independently selected signed source output unavailable or validation denied".into());
     }
-    if let Ok(failure) = molten::harness::parse_failure(&value)
+    if let Ok(failure) = molten::testbed::parse_failure(&value)
         .or_else(|_| molten::capability_qualification::failure(&value)) {
         result.validated = true; result.native_decision = "fail".into(); result.canonical_decision = "fail".into();
         result.diagnostics.push(format!("canonical failure retained: phase={} kind={} message={}", failure.phase, failure.kind, failure.message));
         result.diagnostics.push("raw failure attribution is caller-declared, not exact-build attested".into());
-    } else if molten::harness::validate_report_value(&value).is_ok() {
+    } else if molten::testbed::validate_report_value(&value).is_ok() {
         result.validated = true; result.native_decision = "pass".into(); result.canonical_decision = "pass".into();
         result.diagnostics.push("native report valid but lacks producer-owned exact source/build/closure/features/profile/adapters/platform/environment/family binding".into());
     } else {

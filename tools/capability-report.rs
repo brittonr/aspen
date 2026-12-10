@@ -69,7 +69,7 @@ fn run() -> Result<(), String> {
     let result = report::build(&matrix, &mapping, &input, &observations)?;
     let json = serde_json::to_value(&result).map_err(|error| error.to_string())?;
     let canonical = molten::live_reliability::checker::canonical_value(&json)?;
-    let report_ref = molten::preserves_rail::canonical_hash(&canonical).map_err(|error| error.to_string())?;
+    let report_ref = molten::codec::canonical_hash(&canonical).map_err(|error| error.to_string())?;
     let markdown = report::markdown(&result, &report_ref);
     if let Some(path) = markdown_out { write_file(&path, markdown.as_bytes())?; }
     if let Some(path) = json_out {
@@ -78,7 +78,7 @@ fn run() -> Result<(), String> {
         write_file(&path, &bytes)?;
     }
     if let Some(path) = canonical_out {
-        write_file(&path, &molten::preserves_rail::canonical_bytes(&canonical).map_err(|error| error.to_string())?)?;
+        write_file(&path, &molten::codec::canonical_bytes(&canonical).map_err(|error| error.to_string())?)?;
     }
     print!("{markdown}");
     Ok(())
