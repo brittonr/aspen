@@ -1,3 +1,24 @@
+#[path = "tests/core/admission.rs"]
+mod admit;
+#[path = "tests/compact/compaction.rs"]
+mod compact;
+#[path = "tests/compact/paged.rs"]
+mod paging;
+#[path = "tests/core/uncertainty.rs"]
+mod pending;
+#[path = "tests/compact/rebuildtests.rs"]
+mod restore;
+#[path = "tests/core/selfvote.rs"]
+mod selfvote;
+#[path = "tests/core/snapshots.rs"]
+mod snapshots;
+#[path = "tests/core/suffix.rs"]
+mod tail;
+
+use self::admit::*;
+use self::compact::*;
+use self::pending::*;
+use self::selfvote::*;
 use super::*;
 
 const TERM: u64 = 1;
@@ -226,11 +247,3 @@ fn entry(index: u64, label: &str) -> ReplicatedEntry {
         command_schema_ref: super::tests::test_ref("durable-command-schema"),
     }
 }
-
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/admission.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/snapshots.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/uncertainty.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/suffix.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/compaction.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/paged.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/durability/rebuildtests.rs"));

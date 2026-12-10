@@ -1,6 +1,16 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/canonical/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/canonical/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/canonical/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/canonical/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/canonical/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/canonical/p005/body.rs"));
+mod bundles;
+#[path = "canonical/differential.rs"]
+mod compare;
+mod difftypes;
+mod encoding;
+mod records;
+#[path = "canonical/protocol.rs"]
+mod wire;
+
+pub use self::bundles::*;
+pub use self::compare::*;
+pub use self::difftypes::*;
+use self::encoding::*;
+pub use self::records::*;
+pub use self::wire::*;
+use super::*;

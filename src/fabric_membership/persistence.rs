@@ -4,6 +4,13 @@ use redb::ReadableDatabase;
 use redb::ReadableTable;
 
 mod codec;
+#[path = "persistence/memory.rs"]
+mod inmem;
+mod protocol;
+mod store;
+
+pub use self::inmem::*;
+use self::protocol::*;
 
 const ASSIGNMENTS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("fabric-assignments-v1");
 const ROLES: redb::TableDefinition<&str, &str> = redb::TableDefinition::new("fabric-assignment-role-slots-v1");
@@ -153,7 +160,3 @@ impl Redb {
         Ok(resolved)
     }
 }
-
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_membership/persistence/parts/redb/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_membership/persistence/parts/memory/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_membership/persistence/parts/protocol/body.rs"));

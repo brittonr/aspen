@@ -1,3 +1,5 @@
+use super::*;
+
 fn canonical_execution_workload() -> LiveWorkload {
     let request = crate::preserves_rail::content_ref_from_bytes(b"execution-request-a");
     LiveWorkload::new(vec![LiveWorkloadStep {

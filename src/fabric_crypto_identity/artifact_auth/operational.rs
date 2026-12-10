@@ -1,8 +1,7 @@
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_crypto_identity/artifact_auth/parts/operational/p000/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_crypto_identity/artifact_auth/parts/operational/p001/body.rs"
-));
+mod checks;
+#[path = "operational/receipt.rs"]
+mod record;
+
+use self::checks::*;
+pub use self::record::*;
+use super::*;

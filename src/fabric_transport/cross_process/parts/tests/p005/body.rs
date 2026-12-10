@@ -1,3 +1,5 @@
+use super::*;
+
 // Explicit-address cohort helpers: listeners and clients whose keys and addresses come from an
 // admitted cohort input instead of the deterministic test peers, plus their bind admission tests.
 
@@ -8,7 +10,7 @@ pub(crate) async fn listener_bound(
     admitted_peers: std::collections::BTreeMap<String, AdmittedPeer>,
 ) -> crate::error::Result<Listener> {
     Listener::bind(ListenerInput {
-        profile: profile(),
+        profile: test_profile(),
         protocol: protocol(),
         capability,
         bind_addr,
@@ -31,7 +33,7 @@ pub(crate) fn derived_endpoint(
     public_endpoint_identity: &str,
     address: std::net::SocketAddr,
 ) -> crate::error::Result<Endpoint> {
-    let profile = profile();
+    let profile = test_profile();
     let protocol = protocol();
     let locator = iroh::TransportAddr::Ip(address);
     crate::fabric_transport::cross_process::endpoint(&profile.profile, &protocol, &EndpointDescriptorBindings {
@@ -61,7 +63,7 @@ pub(crate) fn client_input_with(
     bind_addr: std::net::SocketAddr,
 ) -> ClientInput {
     ClientInput {
-        profile: profile(),
+        profile: test_profile(),
         protocol: protocol(),
         capability,
         bind_addr,
@@ -81,13 +83,13 @@ pub(crate) fn admitted_peer_with(capability: &EndpointCapability) -> AdmittedPee
     }
 }
 
-fn unicast(ip: [u8; 4], port: u16) -> std::net::SocketAddr {
+pub(super) fn unicast(ip: [u8; 4], port: u16) -> std::net::SocketAddr {
     std::net::SocketAddr::from((ip, port))
 }
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn default_capability_stays_loopback_only() {
+pub(super) fn default_capability_stays_loopback_only() {
     let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF);
     assert!(capability.permits_listener_bind(unicast([127, 0, 0, 1], 0)));
     assert!(capability.permits_client_bind(unicast([127, 0, 0, 1], 0)));
@@ -97,7 +99,7 @@ fn default_capability_stays_loopback_only() {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn unicast_capability_admits_only_its_own_ip_and_fixed_listener_port() {
+pub(super) fn unicast_capability_admits_only_its_own_ip_and_fixed_listener_port() {
     let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF)
         .with_unicast_bind(std::net::IpAddr::from([10, 0, 0, 2]))
         .expect("admitted unicast bind");
@@ -112,7 +114,7 @@ fn unicast_capability_admits_only_its_own_ip_and_fixed_listener_port() {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn unicast_bind_admission_denies_ambient_and_scoped_addresses() {
+pub(super) fn unicast_bind_admission_denies_ambient_and_scoped_addresses() {
     for ip in [
         std::net::IpAddr::from([0, 0, 0, 0]),
         std::net::IpAddr::from([127, 0, 0, 1]),
@@ -134,7 +136,7 @@ fn unicast_bind_admission_denies_ambient_and_scoped_addresses() {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[tokio::test]
-async fn unadmitted_unicast_listener_and_client_deny_before_binding() {
+pub(super) async fn unadmitted_unicast_listener_and_client_deny_before_binding() {
     let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF);
     let peers = std::collections::BTreeMap::from([("node-b".to_string(), admitted_peer_with(&capability))]);
     let denied = listener_bound(capability.clone(), unicast([10, 0, 0, 2], 7_400), peers).await;
@@ -146,7 +148,7 @@ async fn unadmitted_unicast_listener_and_client_deny_before_binding() {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[tokio::test]
-async fn unicast_capability_denies_a_different_unicast_ip_at_bind() {
+pub(super) async fn unicast_capability_denies_a_different_unicast_ip_at_bind() {
     let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF)
         .with_unicast_bind(std::net::IpAddr::from([10, 0, 0, 2]))
         .expect("admitted unicast bind");
@@ -159,7 +161,7 @@ async fn unicast_capability_denies_a_different_unicast_ip_at_bind() {
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[test]
-fn client_endpoint_recognizes_only_inputs_bound_to_its_address_and_capability() {
+pub(super) fn client_endpoint_recognizes_only_inputs_bound_to_its_address_and_capability() {
     let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF);
     let (address, _claim) = fixed_client_addr();
     let client = ClientEndpoint::new(address, capability.clone()).expect("client endpoint");
@@ -174,11 +176,12 @@ fn client_endpoint_recognizes_only_inputs_bound_to_its_address_and_capability() 
 
 // r[verify molten.testing.chaoscontrol_smr_profile]
 #[tokio::test]
-async fn derived_endpoint_matches_the_bound_listener_handoff() {
+pub(super) async fn derived_endpoint_matches_the_bound_listener_handoff() {
     let capability = capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF);
     let (address, _claim) = fixed_client_addr();
-    let listener =
-        listener_bound(capability.clone(), address, Default::default()).await.expect("explicit-address listener");
+    let listener = listener_bound(capability.clone(), address, Default::default())
+        .await
+        .expect("explicit-address listener");
     let derived = derived_endpoint(&capability.public_endpoint_identity(), address).expect("derived endpoint");
     assert_eq!(listener.handoff(), &derived);
     let elsewhere = std::net::SocketAddr::from(([127, 0, 0, 1], address.port().wrapping_add(1).max(1)));
@@ -186,19 +189,23 @@ async fn derived_endpoint_matches_the_bound_listener_handoff() {
     assert_ne!(listener.handoff().descriptor_ref, moved.descriptor_ref);
 }
 
-fn admission_at(address: std::net::SocketAddr) -> UnicastBindAdmission {
+pub(super) fn admission_at(address: std::net::SocketAddr) -> UnicastBindAdmission {
     UnicastBindAdmission {
         bind_addr: address,
         admission_ref: LOCATOR_COHORT_REF.to_string(),
     }
 }
 
-fn admitted(byte: u8, capability_ref: &str, address: std::net::SocketAddr) -> crate::error::Result<EndpointCapability> {
+pub(super) fn admitted(
+    byte: u8,
+    capability_ref: &str,
+    address: std::net::SocketAddr,
+) -> crate::error::Result<EndpointCapability> {
     capability(byte, capability_ref).with_admitted_unicast_bind(&admission_at(address))
 }
 
 /// This host's routed non-loopback IPv4 source address, discovered without sending a packet.
-fn routed_unicast_ip() -> Option<std::net::IpAddr> {
+pub(super) fn routed_unicast_ip() -> Option<std::net::IpAddr> {
     let socket = std::net::UdpSocket::bind((std::net::Ipv4Addr::UNSPECIFIED, 0)).ok()?;
     socket.connect((std::net::Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
     let ip = socket.local_addr().ok()?.ip();
@@ -209,7 +216,7 @@ fn routed_unicast_ip() -> Option<std::net::IpAddr> {
 // Deterministic on every host: no socket binds, so the admitted address need not exist locally.
 // r[verify molten.fabric_transport.live_service_unicast_bind]
 #[test]
-fn admitted_unicast_bind_permits_exactly_its_socket_and_records_its_admission() {
+pub(super) fn admitted_unicast_bind_permits_exactly_its_socket_and_records_its_admission() {
     let address = unicast([192, 0, 2, 10], 7_400);
     let capability = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, address).expect("admitted");
     assert!(capability.permits_listener_bind(address));
@@ -229,7 +236,7 @@ fn admitted_unicast_bind_permits_exactly_its_socket_and_records_its_admission() 
 // r[verify molten.fabric_transport.live_service_unicast_bind]
 #[tokio::test]
 #[ignore = "binds a routed non-loopback IPv4 address; the build sandbox has only loopback"]
-async fn admitted_unicast_bind_binds_serves_and_records_its_admission() {
+pub(super) async fn admitted_unicast_bind_binds_serves_and_records_its_admission() {
     let ip = routed_unicast_ip().expect("a routed non-loopback IPv4 address on this host");
     let port = std::net::UdpSocket::bind((ip, 0)).and_then(|socket| socket.local_addr()).expect("free port").port();
     let address = std::net::SocketAddr::new(ip, port);
@@ -252,7 +259,7 @@ async fn admitted_unicast_bind_binds_serves_and_records_its_admission() {
 
 // r[verify molten.fabric_transport.live_service_unicast_bind]
 #[tokio::test]
-async fn unicast_admission_denies_every_unadmitted_bind_before_binding() {
+pub(super) async fn unicast_admission_denies_every_unadmitted_bind_before_binding() {
     let address = unicast([10, 0, 0, 2], 7_400);
     let capability = admitted(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF, address).expect("admitted");
     assert_eq!(capability.bind_evidence(unicast([127, 0, 0, 1], 7_400)).class, BindClass::Loopback);
@@ -284,6 +291,7 @@ async fn unicast_admission_denies_every_unadmitted_bind_before_binding() {
     assert!(!unscoped.permits_client_bind("[2001:db8::7%2]:0".parse().unwrap()), "scoped client bind");
     let mut unreferenced = admission_at(address);
     unreferenced.admission_ref = "not-a-reference".into();
-    let unreferenced = self::capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF).with_admitted_unicast_bind(&unreferenced);
+    let unreferenced =
+        self::capability(LISTENER_SECRET_BYTE, LISTENER_CAPABILITY_REF).with_admitted_unicast_bind(&unreferenced);
     assert!(unreferenced.is_err());
 }

@@ -1,6 +1,17 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/canonical/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/canonical/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/canonical/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/canonical/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/canonical/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/canonical/p005/body.rs"));
+#[path = "canonical/readback.rs"]
+mod decode;
+mod events;
+#[path = "canonical/runnable.rs"]
+mod keys;
+mod parse;
+#[path = "canonical/entropy.rs"]
+mod random;
+mod records;
+
+pub use self::decode::*;
+pub use self::events::*;
+pub use self::keys::*;
+use self::parse::*;
+pub use self::random::*;
+pub use self::records::*;
+use super::*;

@@ -4,6 +4,8 @@
 // ChaosControl supplies the kernel. A verified manifest is identity data only: it is not guest
 // execution, campaign qualification or production trust.
 
+use super::*;
+
 pub const GUEST_PROFILE: &str = "chaoscontrol-three-guest-raft-v1";
 pub const GUEST_CLOSURE_SCHEMA: &str = "molten.chaoscontrol-guest-closure.v1";
 pub const GUEST_KERNEL_SCHEMA: &str = "molten.chaoscontrol-guest-kernel.v1";

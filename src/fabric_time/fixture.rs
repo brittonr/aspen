@@ -1,5 +1,15 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/fixture/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/fixture/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/fixture/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/fixture/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/fixture/p004/body.rs"));
+#[path = "fixture/scenarios.rs"]
+mod cases;
+#[path = "fixture/entropy.rs"]
+mod draws;
+#[path = "fixture/retention.rs"]
+mod eviction;
+mod helpers;
+mod runner;
+
+use self::cases::*;
+pub(super) use self::draws::*;
+pub(super) use self::eviction::*;
+use self::helpers::*;
+pub use self::runner::*;
+use super::*;

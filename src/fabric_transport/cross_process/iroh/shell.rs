@@ -1,35 +1,28 @@
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/parts/shell/p000/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/parts/shell/p001/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/parts/shell/p004/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/parts/shell/p002/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/parts/shell/p005/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/parts/shell/p003/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/parts/shell/p006/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/parts/shell/p007/body.rs"
-));
+#[path = "shell/core/bind.rs"]
+mod addr;
+#[path = "shell/wire/validation.rs"]
+mod checks;
+#[path = "shell/core/client.rs"]
+mod dial;
+#[path = "shell/wire/framing.rs"]
+mod framing;
+#[path = "shell/wire/session.rs"]
+mod io;
+#[path = "shell/core/listener.rs"]
+mod listener;
+#[path = "shell/wire/exchange.rs"]
+mod peer;
+#[path = "shell/core/types.rs"]
+mod types;
+
+pub use self::addr::*;
+pub use self::checks::*;
+pub use self::dial::*;
+pub use self::framing::*;
+pub(crate) use self::io::*;
+pub use self::peer::*;
+pub use self::types::*;
+use super::super::*;
 
 #[path = "direct.rs"]
 pub mod direct;

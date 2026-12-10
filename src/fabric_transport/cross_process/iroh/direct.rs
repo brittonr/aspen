@@ -4,10 +4,21 @@ use crate::fabric_transport::ProtectedSocketService;
 
 #[path = "direct/evidence.rs"]
 mod evidence;
+#[path = "direct/listener.rs"]
+mod listener;
+#[path = "direct/operation.rs"]
+mod operation;
+#[path = "direct/outbound.rs"]
+mod outbound;
 #[path = "direct/pump.rs"]
 mod pump;
+#[path = "direct/endpoint.rs"]
+mod socket;
 use evidence::*;
+use operation::*;
+pub use outbound::*;
 use pump::*;
+pub(super) use socket::*;
 
 #[derive(Debug)]
 pub struct Config {
@@ -75,20 +86,3 @@ pub struct Outbound {
     pub request: DirectStreamRequest,
     pub clock: fn() -> std::time::Instant,
 }
-
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/direct/parts/listener/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/direct/parts/outbound/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/direct/parts/operation/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/iroh/direct/parts/endpoint/body.rs"
-));

@@ -1,3 +1,9 @@
+#[path = "observation.rs"]
+mod digest;
+#[path = "helpers.rs"]
+mod helpers;
+
+use self::helpers::*;
 use super::*;
 
 const TRAILING_SENTINEL_BYTE: u8 = 0xff;
@@ -275,6 +281,3 @@ fn recovery_rejects_malformed_pages_on_encode_and_decode() {
     };
     assert!(replica_message(&normal).is_err(), "term zero remains forbidden for normal Raft");
 }
-
-include!("helpers.rs");
-include!("observation.rs");

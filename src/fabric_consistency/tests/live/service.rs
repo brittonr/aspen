@@ -1,2 +1,13 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/tests/parts/live_service/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/tests/parts/live_service/p001/body.rs"));
+#[path = "service/cases.rs"]
+mod cases;
+#[path = "service/fixtures.rs"]
+mod fixtures;
+#[path = "service/helpers.rs"]
+mod helpers;
+
+use self::cases::*;
+use self::fixtures::*;
+use self::helpers::*;
+use super::raft::*;
+use super::*;
+use crate::system_extension::SystemExtensionExecutor;

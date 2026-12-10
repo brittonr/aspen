@@ -1,10 +1,48 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p006/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p007/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p008/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_simulation/parts/composition/p009/body.rs"));
+#[path = "composition/protocol/differential.rs"]
+mod compare;
+#[path = "composition/world/execution.rs"]
+mod execution;
+#[path = "composition/protocol/helpers.rs"]
+mod helpers;
+#[path = "composition/protocol/trace.rs"]
+mod journal;
+#[path = "composition/protocol/verdict.rs"]
+mod outcome;
+#[path = "composition/world/router.rs"]
+mod router;
+#[path = "composition/world/runner.rs"]
+mod runner;
+#[path = "composition/protocol/oracle.rs"]
+mod spec;
+#[path = "composition/world/manifest.rs"]
+mod topology;
+#[path = "composition/world/types.rs"]
+mod types;
+
+use self::compare::*;
+use self::execution::*;
+use self::helpers::*;
+use self::journal::*;
+pub use self::outcome::*;
+pub use self::runner::*;
+pub use self::spec::*;
+pub use self::topology::*;
+pub use self::types::*;
+use super::*;
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the simulation shell implements the application-owned typed effect-port boundary"
+    )
+)]
+use crate::fabric::FabricPortError;
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "the simulation shell implements the application-owned typed effect-port boundary"
+    )
+)]
+use crate::fabric::FabricPortResult;
+use crate::system_extension::FabricEffectPort;

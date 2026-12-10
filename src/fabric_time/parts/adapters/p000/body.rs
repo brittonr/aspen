@@ -1,33 +1,20 @@
-// r[impl molten.modularity.fabric_boundary.adapters]
-use std::io::Read;
+use super::*;
 
-use super::CryptographicEntropySource;
-use super::TimerClockAdapter;
-#[cfg_attr(molten_nightly, allow(
-    tigerstyle::non_trait_imports,
-    reason = "time mechanisms implement the application-owned typed port contracts"
-))]
-use crate::fabric::FabricPortError;
-#[cfg_attr(molten_nightly, allow(
-    tigerstyle::non_trait_imports,
-    reason = "time mechanisms implement the application-owned typed port contracts"
-))]
-use crate::fabric::FabricPortResult;
-
-const NANOS_PER_SECOND: u64 = 1_000_000_000;
-const LIVE_CONFORMANCE_DELAY_NANOS: u64 = 2_000_000;
-const LIVE_CONFORMANCE_TIMEOUT_MILLIS: u64 = 250;
-const LIVE_WAIT_SLICE_MICROS: u64 = 250;
-const CANCELLATION_TIMER_SEQUENCE: u64 = 2;
-const OS_ENTROPY_PATH: &str = "/dev/urandom";
-const CONFORMANCE_CAPABILITY_REF: &str = "blake3:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
-const NANOS_PER_MILLISECOND: u64 = 1_000_000;
-const PROCESS_SUPERVISION_PROFILE_ID: &str = "molten.fabric-time.process-supervision";
+pub(super) const NANOS_PER_SECOND: u64 = 1_000_000_000;
+pub(super) const LIVE_CONFORMANCE_DELAY_NANOS: u64 = 2_000_000;
+pub(super) const LIVE_CONFORMANCE_TIMEOUT_MILLIS: u64 = 250;
+pub(super) const LIVE_WAIT_SLICE_MICROS: u64 = 250;
+pub(super) const CANCELLATION_TIMER_SEQUENCE: u64 = 2;
+pub(super) const OS_ENTROPY_PATH: &str = "/dev/urandom";
+pub(super) const CONFORMANCE_CAPABILITY_REF: &str =
+    "blake3:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+pub(super) const NANOS_PER_MILLISECOND: u64 = 1_000_000;
+pub(super) const PROCESS_SUPERVISION_PROFILE_ID: &str = "molten.fabric-time.process-supervision";
 /// The longest child-process supervision deadline the live supervision clock admits: one hour.
-const PROCESS_SUPERVISION_MAX_TICKS: u64 = 3_600 * NANOS_PER_SECOND;
+pub(super) const PROCESS_SUPERVISION_MAX_TICKS: u64 = 3_600 * NANOS_PER_SECOND;
 /// Supervision polls one monotonic deadline at a time and admits no timers, runnables, or entropy
 /// of its own.
-const PROCESS_SUPERVISION_UNIT_BOUND: u64 = 1;
+pub(super) const PROCESS_SUPERVISION_UNIT_BOUND: u64 = 1;
 
 #[derive(Debug)]
 pub struct LiveClockAdapter {
@@ -39,15 +26,16 @@ pub struct LiveClockAdapter {
 }
 
 impl LiveClockAdapter {
-    #[cfg_attr(molten_nightly, allow(
-        tigerstyle::ambient_clock,
-        reason = "LiveClockAdapter is the documented live monotonic clock capability; it anchors its origin at the host monotonic clock once, and every other reader goes through the TimerClockAdapter port"
-    ))]
+    #[cfg_attr(
+        molten_nightly,
+        allow(
+            tigerstyle::ambient_clock,
+            reason = "LiveClockAdapter is the documented live monotonic clock capability; it anchors its origin at the host monotonic clock once, and every other reader goes through the TimerClockAdapter port"
+        )
+    )]
     pub fn new(profile: &super::AdmittedTimeProfile, wall_uncertainty_nanos: u64) -> crate::error::Result<Self> {
         if profile.kind != super::TimeProfileKind::Live {
-            return Err(crate::error::Failure::invalid_harness(
-                "live clock requires an admitted live time profile",
-            ));
+            return Err(crate::error::Failure::invalid_harness("live clock requires an admitted live time profile"));
         }
         if wall_uncertainty_nanos > profile.max_uncertainty_ticks {
             return Err(crate::error::Failure::invalid_harness(format!(
@@ -65,10 +53,13 @@ impl LiveClockAdapter {
     }
 
     // r[impl molten.fabric_time.live_sim_parity]
-    #[cfg_attr(molten_nightly, allow(
-        tigerstyle::ambient_clock,
-        reason = "LiveClockAdapter is the documented live wall-clock capability; observe_wall is the single place that reads the host wall clock and returns it as a canonical uncertainty-bounded observation"
-    ))]
+    #[cfg_attr(
+        molten_nightly,
+        allow(
+            tigerstyle::ambient_clock,
+            reason = "LiveClockAdapter is the documented live wall-clock capability; observe_wall is the single place that reads the host wall clock and returns it as a canonical uncertainty-bounded observation"
+        )
+    )]
     pub fn observe_wall(&mut self) -> crate::error::Result<super::WallClockObservation> {
         let duration = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|error| {
             crate::error::Failure::invalid_harness(format!("system clock predates Unix epoch: {error}"))
@@ -218,11 +209,11 @@ fn process_supervision_profile() -> super::TimeProfileDescriptor {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VirtualClockAdapter {
-    profile_ref: String,
-    virtual_ticks: u64,
-    logical_position: u64,
-    wall_base_nanos: u64,
-    wall_offset_nanos: i128,
-    observation_sequence: u64,
-    wall_uncertainty_nanos: u64,
+    pub(super) profile_ref: String,
+    pub(super) virtual_ticks: u64,
+    pub(super) logical_position: u64,
+    pub(super) wall_base_nanos: u64,
+    pub(super) wall_offset_nanos: i128,
+    pub(super) observation_sequence: u64,
+    pub(super) wall_uncertainty_nanos: u64,
 }

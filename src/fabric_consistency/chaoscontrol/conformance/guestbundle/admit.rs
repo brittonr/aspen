@@ -1,15 +1,17 @@
+use super::*;
+
 // Textual part of `guestbundle`: the ordered admission pipeline. Identity, trust and consumer
 // checks run before any retained observation is interpreted.
 
-fn decode<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, ImportIssue> {
+pub(super) fn decode<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, ImportIssue> {
     super::admission::decode_bounded(text.as_bytes(), MAX_GUEST_MEMBER_BYTES)
 }
 
-fn member<'a>(inputs: &'a GuestInputs, role: &str) -> Result<&'a str, ImportIssue> {
+pub(super) fn member<'a>(inputs: &'a GuestInputs, role: &str) -> Result<&'a str, ImportIssue> {
     inputs.members.get(role).map(String::as_str).ok_or(ImportIssue::Artifact)
 }
 
-struct Identified {
+pub(super) struct Identified {
     bundle: GuestExecutionBundle,
     sources: Vec<chaoscontrol_smr::observation::guest::GuestSource>,
     plan: chaoscontrol_smr::SmrWorkloadPlan,
@@ -20,7 +22,7 @@ struct Identified {
 
 /// Signatures under the policy's key, the bundle's claims and profiles, the trust record, the
 /// declared-source binding to the expected closure, and the declared and re-measured artifacts.
-fn identify(expected: &ExpectedGuestExecution, inputs: &GuestInputs) -> Result<Identified, ImportIssue> {
+pub(super) fn identify(expected: &ExpectedGuestExecution, inputs: &GuestInputs) -> Result<Identified, ImportIssue> {
     let (plan, profile_ref) = policy(expected)?;
     let key = sshsig::public_key(&expected.campaign_public_key)?;
     sshsig::verify(&key, SIGNATURE_NAMESPACE, inputs.trust.as_bytes(), &inputs.trust_signature)?;
@@ -56,7 +58,7 @@ fn identify(expected: &ExpectedGuestExecution, inputs: &GuestInputs) -> Result<I
 
 /// The bundle carries exactly the guest-execution class, its one claim and the producer's full
 /// non-claim set; a missing non-claim is a promotion.
-fn claims(bundle: &GuestExecutionBundle) -> Result<(), ImportIssue> {
+pub(super) fn claims(bundle: &GuestExecutionBundle) -> Result<(), ImportIssue> {
     if bundle.schema != BUNDLE_SCHEMA {
         return Err(ImportIssue::Schema);
     }
@@ -75,7 +77,7 @@ fn claims(bundle: &GuestExecutionBundle) -> Result<(), ImportIssue> {
     Ok(())
 }
 
-fn admit(expected: &ExpectedGuestExecution, inputs: &GuestInputs) -> Result<Admitted, ImportIssue> {
+pub(super) fn admit(expected: &ExpectedGuestExecution, inputs: &GuestInputs) -> Result<Admitted, ImportIssue> {
     let identified = identify(expected, inputs)?;
     let config: RunConfig = decode(member(inputs, "run-config")?)?;
     let records: Vec<chaoscontrol_smr::observation::ProtocolObservation> = decode(member(inputs, "observations")?)?;
@@ -121,7 +123,7 @@ fn admit(expected: &ExpectedGuestExecution, inputs: &GuestInputs) -> Result<Admi
 /// The producer's guest history, recomputed, must reproduce every signed ref; Molten's own chain
 /// rules must reach the same verdict; and the verdict must be the expected one.
 // r[impl molten.consensus.chaoscontrol_safety]
-fn history(
+pub(super) fn history(
     expected: &ExpectedGuestExecution,
     identified: &Identified,
     retained: &RetainedRun,

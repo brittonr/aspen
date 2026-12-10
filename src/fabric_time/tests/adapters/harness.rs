@@ -1,6 +1,8 @@
+use super::*;
+
 // Owning command and receiving-boundary harness.
-struct Harness {
-    owner: std::sync::Mutex<SchedulerRuntime<Effects>>,
+pub(super) struct Harness {
+    pub(super) owner: std::sync::Mutex<SchedulerRuntime<Effects>>,
     worker: Option<std::thread::JoinHandle<()>>,
     control: std::sync::mpsc::SyncSender<ReceiverInput>,
     received: std::sync::mpsc::Receiver<ReceiverOutput>,
@@ -8,7 +10,7 @@ struct Harness {
     checkpoint: std::cell::Cell<u64>,
 }
 impl Harness {
-    fn new(profile: &AdmittedTimeProfile, generation: u64, keys: &[RunnableKey]) -> Self {
+    pub(super) fn new(profile: &AdmittedTimeProfile, generation: u64, keys: &[RunnableKey]) -> Self {
         // Commands consume each delivery before any control wake. A checkpoint
         // and its post-unpark confirmation may coexist, so input needs two slots.
         let (control, input) = std::sync::mpsc::sync_channel(2);
@@ -50,36 +52,38 @@ impl Harness {
             checkpoint: std::cell::Cell::new(0),
         }
     }
-    fn register(&self, key: &RunnableKey) {
+    pub(super) fn register(&self, key: &RunnableKey) {
         if let Some(worker) = &self.worker {
             let mut owner = self.owner.lock().expect("registration lock");
-            let ConcreteEffects::Live(port) = &mut owner.effects_mut().concrete else { unreachable!() };
+            let ConcreteEffects::Live(port) = &mut owner.effects_mut().concrete else {
+                unreachable!()
+            };
             port.register(key.clone(), worker.thread().clone()).expect("register fresh occurrence");
         }
     }
-    fn unregister(&self, key: &RunnableKey) {
+    pub(super) fn unregister(&self, key: &RunnableKey) {
         let mut owner = self.owner.lock().expect("registration lock");
         if let ConcreteEffects::Live(port) = &mut owner.effects_mut().concrete {
             assert!(port.unregister(key));
         }
     }
-    fn snapshot(&self) -> Snapshot {
+    pub(super) fn snapshot(&self) -> Snapshot {
         let owner = self.owner.lock().expect("owner lock");
         (owner.state().clone(), owner.capacity_state().clone())
     }
-    fn command(&self, command: SchedulerCommand) -> Result<SchedulerAction, SchedulerRuntimeError> {
+    pub(super) fn command(&self, command: SchedulerCommand) -> Result<SchedulerAction, SchedulerRuntimeError> {
         let result = self.owner.lock().expect("owner lock").command(command);
         if !matches!(result, Ok(SchedulerAction::Woken | SchedulerAction::Yielded)) {
             self.no_delivery();
         }
         result
     }
-    fn choose(&self, key: &RunnableKey) -> Result<SchedulerChoice, SchedulerRuntimeError> {
+    pub(super) fn choose(&self, key: &RunnableKey) -> Result<SchedulerChoice, SchedulerRuntimeError> {
         let result = self.owner.lock().expect("owner lock").choose(Some(key));
         self.no_delivery();
         result
     }
-    fn receive_boundary(&self) -> DeliveryBoundary {
+    pub(super) fn receive_boundary(&self) -> DeliveryBoundary {
         let boundary = if self.worker.is_some() {
             // No control unpark/checkpoint precedes this observation: actual
             // progress must come from the real ThreadSchedulerWakeAdapter path.
@@ -103,7 +107,7 @@ impl Harness {
         self.consumed.set(boundary.sequence);
         boundary
     }
-    fn consume(&self, key: &RunnableKey) {
+    pub(super) fn consume(&self, key: &RunnableKey) {
         let boundary = self.receive_boundary();
         assert!(
             boundary_is_committed(&boundary, key),
@@ -112,7 +116,7 @@ impl Harness {
         assert_eq!(boundary.snapshot, self.snapshot());
         self.no_delivery();
     }
-    fn no_delivery(&self) {
+    pub(super) fn no_delivery(&self) {
         {
             let mut owner = self.owner.lock().expect("effect boundary lock");
             let effects = owner.effects_mut();
@@ -145,20 +149,29 @@ impl Harness {
             }
         }
     }
-    fn arm_fence_probe(&self) {
+    pub(super) fn arm_fence_probe(&self) {
         if self.worker.is_some() {
             self.control.send(ReceiverInput::FenceProbe(1)).expect("arm actual-unpark probe");
         }
     }
-    fn assert_no_fence_wake(&self) {
+    pub(super) fn assert_no_fence_wake(&self) {
         if let Some(worker) = &self.worker {
-            assert!(matches!(self.received.recv_timeout(std::time::Duration::from_millis(25)), Err(std::sync::mpsc::RecvTimeoutError::Timeout)), "rejected delivery unparked the actual worker");
+            assert!(
+                matches!(
+                    self.received.recv_timeout(std::time::Duration::from_millis(25)),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                ),
+                "rejected delivery unparked the actual worker"
+            );
             // Only this explicit control wake may release the armed mailbox.
             worker.thread().unpark();
-            assert!(matches!(self.received.recv_timeout(WAKE_TIMEOUT).expect("control releases probe"), ReceiverOutput::FenceProbe(1)));
+            assert!(matches!(
+                self.received.recv_timeout(WAKE_TIMEOUT).expect("control releases probe"),
+                ReceiverOutput::FenceProbe(1)
+            ));
         }
     }
-    fn wake(&self, key: &RunnableKey, priority: i32) {
+    pub(super) fn wake(&self, key: &RunnableKey, priority: i32) {
         assert_eq!(
             self.command(SchedulerCommand::Wake {
                 key: key.clone(),
@@ -169,7 +182,7 @@ impl Harness {
         );
         self.consume(key);
     }
-    fn usage(&self, active: u64, ready: u64) {
+    pub(super) fn usage(&self, active: u64, ready: u64) {
         let snapshot = self.snapshot();
         assert_eq!((snapshot.1.runnable_usage, snapshot.1.queue_usage), (active, ready));
     }

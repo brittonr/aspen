@@ -1,20 +1,8 @@
-// r[impl molten.modularity.fabric_boundary.adapters]
-
 use super::*;
-#[cfg_attr(molten_nightly, allow(
-    tigerstyle::non_trait_imports,
-    reason = "transport mechanisms implement the application-owned typed port contract"
-))]
-use crate::fabric::FabricPortError;
-#[cfg_attr(molten_nightly, allow(
-    tigerstyle::non_trait_imports,
-    reason = "transport mechanisms implement the application-owned typed port contract"
-))]
-use crate::fabric::FabricPortResult;
 
-const LIVE_LOOPBACK_TIMEOUT_SECONDS: u64 = 10;
-const IROH_CLOSE_CODE: u8 = 0;
-const IROH_CLOSE_REASON: &[u8] = b"fabric-transport-loopback-complete";
+pub(super) const LIVE_LOOPBACK_TIMEOUT_SECONDS: u64 = 10;
+pub(super) const IROH_CLOSE_CODE: u8 = 0;
+pub(super) const IROH_CLOSE_REASON: &[u8] = b"fabric-transport-loopback-complete";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SimulatedFault {
@@ -74,12 +62,8 @@ impl DeterministicAdapter {
             Some(SimulatedFault::RemoteRefusal) => {
                 self.fail_for_command(command, TransportFailureClass::RemoteRefusal, true)
             }
-            Some(SimulatedFault::Partition) => {
-                self.fail_for_command(command, TransportFailureClass::Partition, false)
-            }
-            Some(SimulatedFault::Timeout) => {
-                self.fail_for_command(command, TransportFailureClass::Timeout, false)
-            }
+            Some(SimulatedFault::Partition) => self.fail_for_command(command, TransportFailureClass::Partition, false),
+            Some(SimulatedFault::Timeout) => self.fail_for_command(command, TransportFailureClass::Timeout, false),
             Some(SimulatedFault::DisconnectAfterSubmission) => {
                 let _submitted = self.execute(command)?;
                 let session_id = command_session_id(command).cloned().ok_or_else(|| {
@@ -127,10 +111,7 @@ impl DeterministicAdapter {
         self.execute(&command)
     }
 
-    fn apply_transition(
-        &mut self,
-        transition: TransportTransition,
-    ) -> crate::error::Result<Transition> {
+    fn apply_transition(&mut self, transition: TransportTransition) -> crate::error::Result<Transition> {
         let canonical = crate::fabric_transport::transition(&self.profile, transition)?;
         self.state = canonical.state.clone();
         self.latest_evidence_ref = Some(canonical.transition_ref.clone());
@@ -150,9 +131,9 @@ impl TransportCommandShell for DeterministicAdapter {
 
 #[derive(Debug)]
 pub struct IrohAdapter {
-    profile: Profile,
-    state: TransportState,
-    latest_evidence_ref: Option<String>,
+    pub(super) profile: Profile,
+    pub(super) state: TransportState,
+    pub(super) latest_evidence_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

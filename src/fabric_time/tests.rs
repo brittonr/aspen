@@ -1,9 +1,14 @@
+#[path = "tests/capacity.rs"]
+mod alloc;
+mod deadlines;
 mod entropyevidence;
+mod fixtures;
+mod properties;
 mod replay;
+mod scheduler;
 #[path = "tests/adapters/mod.rs"]
 mod scheduler_adapters;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/tests/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/tests/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/tests/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/tests/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_time/parts/tests/p004/body.rs"));
+
+use self::alloc::*;
+pub(crate) use self::fixtures::*;
+use super::*;

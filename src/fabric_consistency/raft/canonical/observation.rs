@@ -1,10 +1,12 @@
+use super::*;
+
 /// The recovery corpus identity a replica reports for its own state.
-fn observation_ref(state: &ReplicaState) -> crate::error::Result<String> {
+pub(super) fn observation_ref(state: &ReplicaState) -> crate::error::Result<String> {
     canonical::recovery_corpus_ref(state.current_term, state.commit_index, &state.log, state.snapshot.as_ref())
 }
 
 #[test]
-fn recovery_observation_binds_durable_corpus_not_transient_state() {
+pub(super) fn recovery_observation_binds_durable_corpus_not_transient_state() {
     let mut state = super::tests::committed_leader();
     let original = observation_ref(&state).expect("observation");
     state.active_election_timer_ref = super::tests::test_ref("different-recovery-timer");

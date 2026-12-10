@@ -1,5 +1,12 @@
 //! Versioned canonical Preserves storage projection for the existing assignment owner.
 
+mod encoding;
+#[path = "codec/reconciliation.rs"]
+mod settle;
+
+pub(super) use self::encoding::*;
+pub(super) use self::settle::*;
+
 type Value = preserves::IOValue;
 const MAX_RECORD_BYTES: usize = 4 * 1024 * 1024;
 const ASSIGNMENT_RECORD: &str = "fabric-role-assignment-state-v1";
@@ -258,9 +265,3 @@ impl AssignmentRecord {
         }
     }
 }
-
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_membership/persistence/parts/codec/body.rs"));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_membership/persistence/parts/reconciliation/body.rs"
-));

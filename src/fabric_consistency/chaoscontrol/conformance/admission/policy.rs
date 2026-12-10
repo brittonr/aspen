@@ -1,16 +1,24 @@
+use super::*;
+
 // Independently provisioned cohort-policy admission.
 
-pub(super) fn policy(expected: &super::ExpectedCohort) -> Result<chaoscontrol_smr::SmrWorkloadPlan, super::ImportIssue> {
+pub(in super::super) fn policy(
+    expected: &super::ExpectedCohort,
+) -> Result<chaoscontrol_smr::SmrWorkloadPlan, super::ImportIssue> {
     super::bounds::encoded(expected, super::MAX_EXPECTED_BYTES)?;
-    if expected.schema != super::EXPECTED_SCHEMA || expected.producer_revision != super::super::PRODUCER_REVISION {
+    if expected.schema != super::EXPECTED_SCHEMA || expected.producer_revision != super::super::super::PRODUCER_REVISION
+    {
         return Err(super::ImportIssue::Schema);
     }
     // This source-side importer has no attestation rail. An execution identity,
     // self-declared class or accepted semantic comparison cannot supply one.
-    if expected.evidence_class != chaoscontrol_smr::observation::guest::EvidenceClass::Instrumentation || expected.claim != "bounded-instrumentation" {
+    if expected.evidence_class != chaoscontrol_smr::observation::guest::EvidenceClass::Instrumentation
+        || expected.claim != "bounded-instrumentation"
+    {
         return Err(super::ImportIssue::Claim);
     }
-    chaoscontrol_smr::observation::guest::validate_claim(expected.evidence_class, &expected.claim).map_err(|_| super::ImportIssue::Claim)?;
+    chaoscontrol_smr::observation::guest::validate_claim(expected.evidence_class, &expected.claim)
+        .map_err(|_| super::ImportIssue::Claim)?;
     for value in [
         &expected.group_ref,
         &expected.boundary_ref,
@@ -31,7 +39,7 @@ pub(super) fn policy(expected: &super::ExpectedCohort) -> Result<chaoscontrol_sm
     Ok(plan)
 }
 
-fn profile_limits(expected: &super::ExpectedCohort) -> Result<(), super::ImportIssue> {
+pub(super) fn profile_limits(expected: &super::ExpectedCohort) -> Result<(), super::ImportIssue> {
     let p = &expected.protocol;
     let w = &expected.workload.bounds;
     let operation_count = u64::try_from(expected.operations.len()).map_err(|_| super::ImportIssue::Bounds)?;
@@ -58,7 +66,7 @@ fn profile_limits(expected: &super::ExpectedCohort) -> Result<(), super::ImportI
     Ok(())
 }
 
-fn operations(expected: &super::ExpectedCohort) -> Result<(), super::ImportIssue> {
+pub(super) fn operations(expected: &super::ExpectedCohort) -> Result<(), super::ImportIssue> {
     let w = &expected.workload.bounds;
     let mut operations = std::collections::BTreeSet::new();
     let mut logicals = std::collections::BTreeSet::new();
@@ -95,7 +103,7 @@ fn operations(expected: &super::ExpectedCohort) -> Result<(), super::ImportIssue
     Ok(())
 }
 
-fn sources(expected: &super::ExpectedCohort) -> Result<(), super::ImportIssue> {
+pub(super) fn sources(expected: &super::ExpectedCohort) -> Result<(), super::ImportIssue> {
     let operation_count = u64::try_from(expected.operations.len()).map_err(|_| super::ImportIssue::Bounds)?;
     let p = &expected.protocol;
     let mut faults = std::collections::BTreeSet::new();

@@ -1,9 +1,22 @@
-include!("admission/tests/policy.rs");
-include!("admission/tests/observations.rs");
-include!("admission/tests/history.rs");
-include!("admission/tests/fixtures.rs");
-include!("admission/tests/retention.rs");
-include!("admission/tests/negative.rs");
+#[path = "admission/tests/fixtures.rs"]
+mod fixtures;
+#[path = "admission/tests/history.rs"]
+mod history;
+#[path = "admission/tests/negative.rs"]
+mod negative;
+#[path = "admission/tests/observations.rs"]
+mod observations;
+#[path = "admission/tests/policy.rs"]
+mod policy;
+#[path = "admission/tests/retention.rs"]
+mod retention;
+
+use self::fixtures::*;
+use self::history::*;
+use self::observations::*;
+use self::policy::*;
+use self::retention::*;
+use super::*;
 
 #[test]
 fn instrumentation_import_has_canonical_packed_identity_not_execution_authority() {

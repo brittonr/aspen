@@ -1,11 +1,13 @@
-fn id(label: &str) -> String {
+use super::*;
+
+pub(super) fn id(label: &str) -> String {
     crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("consumer-control-id", vec![
         crate::preserves_rail::string(label),
     ]))
     .unwrap()
 }
 
-fn fixture() -> (super::ExpectedCohort, super::Bundle) {
+pub(super) fn fixture() -> (super::ExpectedCohort, super::Bundle) {
     let expected = expected();
     let plan = chaoscontrol_smr::admit_profile(&expected.workload).unwrap();
     let observations = observations(&expected, &plan);
@@ -14,11 +16,23 @@ fn fixture() -> (super::ExpectedCohort, super::Bundle) {
     (expected, bundle)
 }
 
-fn bundle(expected: &super::ExpectedCohort, observations: Vec<super::super::wire::BoundObservation>,
-    retained: FixtureHistory) -> super::Bundle
-{
-    let FixtureHistory { drains, cohort, history, observations_ref, stabilization, liveness,
-        oracle, receipt, execution_ref, source_ref } = retained;
+pub(super) fn bundle(
+    expected: &super::ExpectedCohort,
+    observations: Vec<super::super::super::wire::BoundObservation>,
+    retained: FixtureHistory,
+) -> super::Bundle {
+    let FixtureHistory {
+        drains,
+        cohort,
+        history,
+        observations_ref,
+        stabilization,
+        liveness,
+        oracle,
+        receipt,
+        execution_ref,
+        source_ref,
+    } = retained;
     let proposals = expected
         .operations
         .iter()

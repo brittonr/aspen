@@ -1,15 +1,22 @@
-fn observations(expected: &super::ExpectedCohort, plan: &chaoscontrol_smr::SmrWorkloadPlan)
-    -> Vec<super::super::wire::BoundObservation>
-{
+use super::*;
+
+pub(super) fn observations(
+    expected: &super::ExpectedCohort,
+    plan: &chaoscontrol_smr::SmrWorkloadPlan,
+) -> Vec<super::super::super::wire::BoundObservation> {
     let capacity = expected.protocol.participants.len().checked_mul(expected.operations.len()).unwrap();
     let mut observations = Vec::with_capacity(capacity);
     for participant in &expected.protocol.participants {
         let mut prior = plan.genesis_digest.clone();
         for operation in &expected.operations {
-            let next =
-                chaoscontrol_smr::chain_transition(&plan.profile_ref, operation.command_index, &prior, &operation.command_bytes)
-                    .unwrap();
-            let observation = super::super::super::ChaosControlChainObservation {
+            let next = chaoscontrol_smr::chain_transition(
+                &plan.profile_ref,
+                operation.command_index,
+                &prior,
+                &operation.command_bytes,
+            )
+            .unwrap();
+            let observation = super::super::super::super::ChaosControlChainObservation {
                 chaoscontrol_profile_ref: plan.profile_ref.clone(),
                 group_ref: expected.group_ref.clone(),
                 replica_ref: participant.participant_ref.clone(),
@@ -24,10 +31,10 @@ fn observations(expected: &super::ExpectedCohort, plan: &chaoscontrol_smr::SmrWo
                 application_receipt_ref: id(&format!("apply-{}-{}", participant.guest_id, operation.command_index)),
             };
             observations.push(
-                super::super::wire::project(
+                super::super::super::wire::project(
                     &expected.protocol,
                     plan,
-                    &super::super::wire::ProjectionContext {
+                    &super::super::super::wire::ProjectionContext {
                         group_ref: expected.group_ref.clone(),
                         source_sequence: operation.command_index,
                         boundary_ref: operation.boundary_ref.clone(),

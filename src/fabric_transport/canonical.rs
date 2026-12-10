@@ -1,2 +1,7 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_transport/parts/canonical/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_transport/parts/canonical/p001/body.rs"));
+mod encoding;
+mod records;
+
+use self::encoding::*;
+pub use self::records::*;
+use super::*;
+use crate::system_extension::SystemExtensionExecutor;

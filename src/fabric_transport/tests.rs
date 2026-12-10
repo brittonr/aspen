@@ -1,3 +1,8 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_transport/parts/tests/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_transport/parts/tests/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_transport/parts/tests/p002/body.rs"));
+mod fixtures;
+#[path = "tests/direct.rs"]
+mod lan;
+#[path = "tests/effect.rs"]
+mod routing;
+
+use self::fixtures::*;
+use super::*;

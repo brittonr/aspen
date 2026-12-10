@@ -1,5 +1,15 @@
+mod capacity;
+#[path = "harness.rs"]
+mod driver;
+mod fencing;
+#[path = "receiver.rs"]
+mod loopbox;
+mod retention;
+
 use preserves::ValueImpl;
 
+use self::driver::*;
+use self::loopbox::*;
 use super::*;
 
 const SINGLE_SLOT: u64 = 1;
@@ -133,10 +143,3 @@ fn boundary_is_committed(boundary: &DeliveryBoundary, key: &RunnableKey) -> bool
         && u64::try_from(active).ok() == Some(capacity.runnable_usage)
         && u64::try_from(ready).ok() == Some(capacity.queue_usage)
 }
-
-include!("receiver.rs");
-include!("harness.rs");
-
-include!("capacity.rs");
-include!("fencing.rs");
-include!("retention.rs");

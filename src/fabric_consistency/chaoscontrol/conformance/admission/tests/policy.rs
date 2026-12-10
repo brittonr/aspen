@@ -1,4 +1,6 @@
-fn workload() -> chaoscontrol_smr::SmrWorkloadProfile {
+use super::*;
+
+pub(super) fn workload() -> chaoscontrol_smr::SmrWorkloadProfile {
     chaoscontrol_smr::SmrWorkloadProfile {
         schema: chaoscontrol_smr::PROFILE_SCHEMA.into(),
         profile_id: "consumer-instrumentation-control".into(),
@@ -24,7 +26,7 @@ fn workload() -> chaoscontrol_smr::SmrWorkloadProfile {
     }
 }
 
-fn protocol(adapter_ref: &str) -> chaoscontrol_smr::observation::ProtocolProfile {
+pub(super) fn protocol(adapter_ref: &str) -> chaoscontrol_smr::observation::ProtocolProfile {
     chaoscontrol_smr::observation::ProtocolProfile {
         schema: chaoscontrol_smr::observation::PROFILE_SCHEMA.into(),
         protocol_ref: id("protocol"),
@@ -54,7 +56,7 @@ fn protocol(adapter_ref: &str) -> chaoscontrol_smr::observation::ProtocolProfile
     }
 }
 
-fn operations() -> Vec<super::ExpectedOperation> {
+pub(super) fn operations() -> Vec<super::ExpectedOperation> {
     (1..=2)
         .map(|index| {
             let command =
@@ -76,7 +78,7 @@ fn operations() -> Vec<super::ExpectedOperation> {
         .collect()
 }
 
-fn expected() -> super::ExpectedCohort {
+pub(super) fn expected() -> super::ExpectedCohort {
     let workload = workload();
     let adapter_ref = id("adapter");
     let protocol = protocol(&adapter_ref);
@@ -94,7 +96,7 @@ fn expected() -> super::ExpectedCohort {
         .collect();
     super::ExpectedCohort {
         schema: super::EXPECTED_SCHEMA.into(),
-        producer_revision: super::super::PRODUCER_REVISION.into(),
+        producer_revision: super::super::super::PRODUCER_REVISION.into(),
         workload,
         protocol,
         group_ref: id("group"),

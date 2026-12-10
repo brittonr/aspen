@@ -1,10 +1,19 @@
+use super::*;
+
 /// Build candidate summaries using the public producer functions, with the
 /// expected consumer verdict supplied explicitly by each control, not by import.
-fn retain(expected: &super::ExpectedCohort, b: &mut super::Bundle, verdict: chaoscontrol_smr::observation::OracleVerdict, diagnostics: &[&str]) {
+pub(super) fn retain(
+    expected: &super::ExpectedCohort,
+    b: &mut super::Bundle,
+    verdict: chaoscontrol_smr::observation::OracleVerdict,
+    diagnostics: &[&str],
+) {
     let plan = chaoscontrol_smr::admit_profile(&expected.workload).unwrap();
     let records: Vec<_> = b.observations.iter().map(|o| o.envelope.clone()).collect();
     let chains: Vec<_> = b.observations.iter().map(|o| o.apply.chain.clone()).collect();
-    b.cohort = chaoscontrol_smr::observation::assemble_cohort(&expected.protocol, &expected.boundary_ref, &records, &b.drains).unwrap();
+    b.cohort =
+        chaoscontrol_smr::observation::assemble_cohort(&expected.protocol, &expected.boundary_ref, &records, &b.drains)
+            .unwrap();
     b.history = chaoscontrol_smr::validate_history(&plan, &chains).unwrap();
     b.history_ref = chaoscontrol_smr::history_report_ref(&b.history).unwrap();
     b.observations_ref = chaoscontrol_smr::observations_ref(&chains).unwrap();
@@ -42,7 +51,7 @@ fn retain(expected: &super::ExpectedCohort, b: &mut super::Bundle, verdict: chao
     .unwrap();
 }
 
-fn attach_replay(expected: &super::ExpectedCohort, b: &mut super::Bundle, is_mismatch: bool) {
+pub(super) fn attach_replay(expected: &super::ExpectedCohort, b: &mut super::Bundle, is_mismatch: bool) {
     let original = chaoscontrol_smr::SemanticRun {
         operation_ids: expected.operations.iter().map(|o| o.operation_ref.clone()).collect(),
         proposal_outcomes: b.proposals.clone(),
@@ -64,7 +73,9 @@ fn attach_replay(expected: &super::ExpectedCohort, b: &mut super::Bundle, is_mis
         comparison,
     });
     if is_mismatch {
-        retain(expected, b, chaoscontrol_smr::observation::OracleVerdict::NotEvaluated, &["semantic-replay-mismatch"]);
+        retain(expected, b, chaoscontrol_smr::observation::OracleVerdict::NotEvaluated, &[
+            "semantic-replay-mismatch",
+        ]);
     } else {
         retain(expected, b, chaoscontrol_smr::observation::OracleVerdict::Pass, &[]);
     }

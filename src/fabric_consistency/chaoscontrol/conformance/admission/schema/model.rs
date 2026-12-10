@@ -1,3 +1,5 @@
+use super::*;
+
 pub const EXPECTED_SCHEMA: &str = "molten.chaoscontrol-expected-cohort.v1";
 pub const BUNDLE_SCHEMA: &str = "molten.chaoscontrol-conformance-bundle.v1";
 pub const RECEIPT_RECORD_LABEL: &str = "external-chaoscontrol-conformance-receipt-v1";
@@ -163,7 +165,8 @@ pub enum ImportIssue {
     Receipt,
     /// Guest execution: a bundle or trust signature does not verify under the supplied key.
     Signature,
-    /// Guest execution: the trust record is not the supplied disposable experimental campaign trust.
+    /// Guest execution: the trust record is not the supplied disposable experimental campaign
+    /// trust.
     Trust,
     /// Guest execution: a retained artifact differs from its declaration or execution identity.
     Artifact,

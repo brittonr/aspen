@@ -1,5 +1,9 @@
+use super::*;
 
-fn run_entropy_conformance(profile: &super::AdmittedTimeProfile, generation: u64) -> crate::error::Result<bool> {
+pub(super) fn run_entropy_conformance(
+    profile: &super::AdmittedTimeProfile,
+    generation: u64,
+) -> crate::error::Result<bool> {
     let (mode, seed) = match profile.kind {
         super::TimeProfileKind::Live => (super::EntropyMode::ProductionCryptographic, None),
         super::TimeProfileKind::DeterministicSimulation => (super::EntropyMode::DeterministicSimulation, Some(1)),
@@ -186,16 +190,16 @@ pub fn evaluate_deadline_with_fault(
         .map_err(|error| core_error("evaluate faulted deadline", error))
 }
 
-struct TimerRequestInput<'a> {
-    profile: &'a super::AdmittedTimeProfile,
-    service_id: &'a str,
-    generation: u64,
-    domain: super::TimeDomain,
-    deadline_ticks: u64,
-    sequence: u64,
+pub(super) struct TimerRequestInput<'a> {
+    pub(super) profile: &'a super::AdmittedTimeProfile,
+    pub(super) service_id: &'a str,
+    pub(super) generation: u64,
+    pub(super) domain: super::TimeDomain,
+    pub(super) deadline_ticks: u64,
+    pub(super) sequence: u64,
 }
 
-fn conformance_timer_request(input: TimerRequestInput<'_>) -> super::TimerScheduleRequest {
+pub(super) fn conformance_timer_request(input: TimerRequestInput<'_>) -> super::TimerScheduleRequest {
     let TimerRequestInput {
         profile,
         service_id,
@@ -222,7 +226,7 @@ fn conformance_timer_request(input: TimerRequestInput<'_>) -> super::TimerSchedu
     }
 }
 
-fn duration_to_u64_nanos(duration: std::time::Duration) -> crate::error::Result<u64> {
+pub(super) fn duration_to_u64_nanos(duration: std::time::Duration) -> crate::error::Result<u64> {
     let seconds = duration
         .as_secs()
         .checked_mul(NANOS_PER_SECOND)
@@ -232,6 +236,6 @@ fn duration_to_u64_nanos(duration: std::time::Duration) -> crate::error::Result<
         .ok_or_else(|| crate::error::Failure::invalid_harness("duration nanoseconds overflow"))
 }
 
-fn core_error(label: &str, error: impl std::fmt::Debug) -> crate::error::Failure {
+pub(super) fn core_error(label: &str, error: impl std::fmt::Debug) -> crate::error::Failure {
     crate::error::Failure::invalid_harness(format!("{label}: {error:?}"))
 }

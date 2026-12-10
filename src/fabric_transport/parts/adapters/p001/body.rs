@@ -1,11 +1,10 @@
+use super::*;
 
 impl IrohAdapter {
     // r[impl molten.fabric_transport.live_sim_parity]
     pub fn new(profile: Profile) -> crate::error::Result<Self> {
         if profile.profile.adapter_kind != TransportAdapterKind::IrohLive {
-            return Err(crate::error::Failure::invalid_harness(
-                "Iroh transport adapter requires an iroh-live profile",
-            ));
+            return Err(crate::error::Failure::invalid_harness("Iroh transport adapter requires an iroh-live profile"));
         }
         Ok(Self {
             profile,
@@ -32,10 +31,7 @@ impl IrohAdapter {
         self.apply_transition(transition)
     }
 
-    fn apply_transition(
-        &mut self,
-        transition: TransportTransition,
-    ) -> crate::error::Result<Transition> {
+    fn apply_transition(&mut self, transition: TransportTransition) -> crate::error::Result<Transition> {
         let canonical = crate::fabric_transport::transition(&self.profile, transition)?;
         self.state = canonical.state.clone();
         self.latest_evidence_ref = Some(canonical.transition_ref.clone());
@@ -72,9 +68,7 @@ impl IrohAdapter {
         };
         let submitted = self.execute(&send)?;
         if submitted.decision != TransportTransitionDecision::Applied {
-            return Err(crate::error::Failure::invalid_harness(
-                "live Iroh frame was backpressured before adapter I/O",
-            ));
+            return Err(crate::error::Failure::invalid_harness("live Iroh frame was backpressured before adapter I/O"));
         }
 
         let network = run_iroh_loopback(alpn, payload, self.profile.profile.limits.max_frame_bytes).await;
@@ -128,7 +122,7 @@ impl TransportCommandShell for IrohAdapter {
     }
 }
 
-async fn run_iroh_loopback(
+pub(super) async fn run_iroh_loopback(
     alpn: &str,
     payload: &[u8],
     max_frame_bytes: u64,
@@ -163,9 +157,9 @@ async fn run_iroh_loopback(
     }
     .await;
 
-    let server_result = server_task.await.map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh server task failed: {error}"))
-    })?;
+    let server_result = server_task
+        .await
+        .map_err(|error| crate::error::Failure::invalid_harness(format!("live Iroh server task failed: {error}")))?;
     client.close().await;
     server.close().await;
     let echoed = client_result?;
@@ -176,7 +170,7 @@ async fn run_iroh_loopback(
     Ok((echoed, remote_transport_identity_ref))
 }
 
-async fn bind_loopback_endpoint(
+pub(super) async fn bind_loopback_endpoint(
     lookup: &iroh::address_lookup::memory::MemoryLookup,
     alpn_bytes: &[u8],
 ) -> crate::error::Result<iroh::Endpoint> {
@@ -193,7 +187,7 @@ async fn bind_loopback_endpoint(
 /// and waits for the peer to close. Framing is the cross-process shell's: an over-bound or zero
 /// length is refused before allocation, and a short or trailing payload is refused.
 // r[impl molten.fabric_transport.flow_control]
-async fn echo_one_stream(
+pub(super) async fn echo_one_stream(
     server_endpoint: iroh::Endpoint,
     timeout: std::time::Duration,
     max_frame_bytes: u64,
@@ -224,14 +218,14 @@ async fn echo_one_stream(
 }
 
 /// Name the loopback phase on a shared frame-helper failure, keeping its failure class.
-fn in_loopback_phase(phase: &str, failure: crate::error::Failure) -> crate::error::Failure {
+pub(super) fn in_loopback_phase(phase: &str, failure: crate::error::Failure) -> crate::error::Failure {
     if let crate::error::Failure::InvalidHarness(message) = &failure {
         return crate::error::Failure::invalid_harness(format!("live loopback {phase}: {message}"));
     }
     failure
 }
 
-fn command_session_id(command: &TransportCommand) -> Option<&ScopedTransportId> {
+pub(super) fn command_session_id(command: &TransportCommand) -> Option<&ScopedTransportId> {
     match command {
         TransportCommand::OpenSession { session_id, .. }
         | TransportCommand::OpenStream { session_id, .. }
@@ -255,14 +249,14 @@ fn command_session_id(command: &TransportCommand) -> Option<&ScopedTransportId> 
     }
 }
 
-fn blake3_ref(bytes: &[u8]) -> String {
+pub(super) fn blake3_ref(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
 
-fn iroh_error(error: impl std::fmt::Display) -> crate::error::Failure {
+pub(super) fn iroh_error(error: impl std::fmt::Display) -> crate::error::Failure {
     crate::error::Failure::invalid_harness(format!("live Iroh transport failed: {error}"))
 }
 
-fn adapter_validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::error::Failure {
+pub(super) fn adapter_validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::error::Failure {
     crate::error::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
 }

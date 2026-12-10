@@ -1,6 +1,13 @@
+#[path = "pump/lifecycle.rs"]
+mod lifecycle;
+#[path = "pump/wire.rs"]
+mod wire;
+
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncWriteExt;
 
+pub(super) use self::lifecycle::*;
+pub(super) use self::wire::*;
 use super::*;
 
 const DATA: u8 = 1;
@@ -283,6 +290,3 @@ impl Transfer {
         Ok(())
     }
 }
-
-include!("pump/parts/wire/body.rs");
-include!("pump/parts/lifecycle/body.rs");

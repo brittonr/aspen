@@ -1,8 +1,8 @@
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/parts/canonical/p000/body.rs"
-));
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/fabric_transport/cross_process/parts/canonical/p001/body.rs"
-));
+mod encoding;
+mod records;
+
+use preserves::ValueImpl;
+
+use self::encoding::*;
+pub use self::records::*;
+use super::super::*;

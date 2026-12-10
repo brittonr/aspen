@@ -12,6 +12,8 @@ pub use super::admission::ImportIssue;
 mod chain;
 #[path = "identity.rs"]
 mod identity;
+#[path = "admit.rs"]
+mod intake;
 #[path = "format/model.rs"]
 mod model;
 #[path = "observer.rs"]
@@ -110,7 +112,8 @@ fn policy(expected: &ExpectedGuestExecution) -> Result<(chaoscontrol_smr::SmrWor
     Ok((plan, profile_ref))
 }
 
-include!("admit.rs");
+use self::intake::*;
+use super::admission;
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

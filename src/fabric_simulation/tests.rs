@@ -1,3 +1,9 @@
+mod causal;
+#[path = "tests/differential.rs"]
+mod compare;
+#[path = "tests/protocol.rs"]
+mod wire;
+
 use super::*;
 
 const EXPECTED_REFERENCE_SERVICES: usize = 3;
@@ -169,8 +175,6 @@ fn malformed_run_decision_and_missing_adapter_fail_closed() {
     assert!(world_error.to_string().contains("MissingPortClass(DurableState)"));
 }
 
-include!("tests/causal.rs");
-
 // r[verify molten.fabric_simulation.manifest_admission_before_host_creation]
 #[test]
 fn reference_world_preflights_node_bound_before_host_creation() {
@@ -244,6 +248,3 @@ fn reference_world_records_exactly_max_choices_and_denies_one_past() {
         .expect_err("one choice past the max-choices bound denies the run");
     assert!(error.to_string().contains("ChoiceBoundExceeded"), "unexpected max-choices denial: {error}");
 }
-include!("tests/differential.rs");
-
-include!("tests/protocol.rs");

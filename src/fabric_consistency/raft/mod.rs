@@ -2,7 +2,6 @@
 //! and live services around the pure `molten-raft-core` kernel, which owns the replica state,
 //! the transition function, its effect plans, start admission, and envelope shape validation.
 
-#[path = "parts/admission/mod.rs"]
 mod admission;
 mod application;
 mod canonical;
@@ -14,7 +13,6 @@ mod executor;
 mod iroh;
 mod kernel;
 mod ports;
-#[path = "parts/recovery/mod.rs"]
 mod recovery;
 mod service;
 pub mod source;

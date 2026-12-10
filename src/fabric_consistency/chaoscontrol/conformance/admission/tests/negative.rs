@@ -1,5 +1,7 @@
+use super::*;
+
 #[test]
-fn selected_fault_cannot_be_promoted_by_a_shaped_effect_reference() {
+pub(super) fn selected_fault_cannot_be_promoted_by_a_shaped_effect_reference() {
     let (mut e, mut b) = fixture();
     e.faults.push(super::ExpectedFault {
         action_id: "drop-control".into(),
@@ -41,10 +43,16 @@ fn selected_fault_cannot_be_promoted_by_a_shaped_effect_reference() {
 }
 
 #[test]
-fn decoding_is_bounded_closed_and_discards_parser_payloads() {
+pub(super) fn decoding_is_bounded_closed_and_discards_parser_payloads() {
     let (e, b) = fixture();
-    assert_eq!(super::expected_json(&vec![b' '; usize::try_from(super::MAX_EXPECTED_BYTES).unwrap() + 1]).unwrap_err(), super::ImportIssue::Bounds);
-    assert_eq!(super::import_json(&e, &vec![b' '; usize::try_from(super::MAX_BUNDLE_BYTES).unwrap() + 1]).unwrap_err(), super::ImportIssue::Bounds);
+    assert_eq!(
+        super::expected_json(&vec![b' '; usize::try_from(super::MAX_EXPECTED_BYTES).unwrap() + 1]).unwrap_err(),
+        super::ImportIssue::Bounds
+    );
+    assert_eq!(
+        super::import_json(&e, &vec![b' '; usize::try_from(super::MAX_BUNDLE_BYTES).unwrap() + 1]).unwrap_err(),
+        super::ImportIssue::Bounds
+    );
     let mut policy = serde_json::to_value(&e).unwrap();
     policy["candidate_override"] = true.into();
     assert_eq!(super::expected_json(&serde_json::to_vec(&policy).unwrap()).unwrap_err(), super::ImportIssue::Decode);
@@ -57,10 +65,14 @@ fn decoding_is_bounded_closed_and_discards_parser_payloads() {
         super::ImportIssue::Decode
     );
     let nested = format!("{}0{}", "[".repeat(34), "]".repeat(34));
-    assert_eq!(super::bounds::decode::<serde_json::Value>(nested.as_bytes(), 1_024).unwrap_err(), super::ImportIssue::Decode);
+    assert_eq!(
+        super::bounds::decode::<serde_json::Value>(nested.as_bytes(), 1_024).unwrap_err(),
+        super::ImportIssue::Decode
+    );
     let collection = format!("[{}0]", "0,".repeat(65_536));
     assert_eq!(
-        super::bounds::decode::<serde_json::Value>(collection.as_bytes(), u64::try_from(collection.len()).unwrap()).unwrap_err(),
+        super::bounds::decode::<serde_json::Value>(collection.as_bytes(), u64::try_from(collection.len()).unwrap())
+            .unwrap_err(),
         super::ImportIssue::Decode
     );
     let mut raw = serde_json::to_vec(&b).unwrap();
@@ -69,7 +81,7 @@ fn decoding_is_bounded_closed_and_discards_parser_payloads() {
 }
 
 #[test]
-fn exact_duplicate_chain_facts_do_not_hide_a_second_application() {
+pub(super) fn exact_duplicate_chain_facts_do_not_hide_a_second_application() {
     let (e, mut b) = fixture();
     let mut duplicate = b.observations[0].clone();
     duplicate.apply.chain.event_sequence = 2;
@@ -95,7 +107,7 @@ fn exact_duplicate_chain_facts_do_not_hide_a_second_application() {
 }
 
 #[test]
-fn exhausted_liveness_horizon_is_not_rewritten_as_success() {
+pub(super) fn exhausted_liveness_horizon_is_not_rewritten_as_success() {
     let (e, mut b) = fixture();
     b.stabilization.as_mut().unwrap().committed_before = 1;
     retain(&e, &mut b, chaoscontrol_smr::observation::OracleVerdict::Fail, &["bounded-liveness-failure"]);
@@ -106,7 +118,7 @@ fn exhausted_liveness_horizon_is_not_rewritten_as_success() {
 }
 
 #[test]
-fn expected_policy_requires_canonical_operations_commands_and_distinct_sources() {
+pub(super) fn expected_policy_requires_canonical_operations_commands_and_distinct_sources() {
     let (e, _) = fixture();
     for mutate in [
         |p: &mut super::ExpectedCohort| p.operations[0].operation_ref = id("arbitrary-shaped-operation"),
@@ -125,7 +137,7 @@ fn expected_policy_requires_canonical_operations_commands_and_distinct_sources()
 }
 
 #[test]
-fn packed_command_preflight_bounds_depth_and_tokens_before_tree_decode() {
+pub(super) fn packed_command_preflight_bounds_depth_and_tokens_before_tree_decode() {
     let nested = |depth: usize| {
         let mut bytes = vec![u8::from(preserves::packed::constants::Tag::Sequence); depth];
         bytes.push(u8::from(preserves::packed::constants::Tag::True));

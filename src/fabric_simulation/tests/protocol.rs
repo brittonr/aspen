@@ -1,9 +1,13 @@
+use super::*;
+
 const GENERATED_PROTOCOL_ORACLE_PROFILE: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/config/protocol-oracle/generated/profile.json"));
 
 fn canonical_iovalue(value: &molten_core::protocol_oracle::CanonicalValue) -> preserves::IOValue {
     match value {
-        molten_core::protocol_oracle::CanonicalValue::Integer(integer) => crate::preserves_rail::u64_value(u64::try_from(*integer).expect("unsigned")),
+        molten_core::protocol_oracle::CanonicalValue::Integer(integer) => {
+            crate::preserves_rail::u64_value(u64::try_from(*integer).expect("unsigned"))
+        }
         molten_core::protocol_oracle::CanonicalValue::String(text) => crate::preserves_rail::string(text),
         molten_core::protocol_oracle::CanonicalValue::Symbol(name) => preserves::IOValue::symbol(name.clone()),
         molten_core::protocol_oracle::CanonicalValue::Bytes(_) => panic!("projections carry no byte strings"),
@@ -11,7 +15,9 @@ fn canonical_iovalue(value: &molten_core::protocol_oracle::CanonicalValue) -> pr
             preserves::IOValue::symbol(label.clone()),
             fields.iter().map(canonical_iovalue).collect(),
         ),
-        molten_core::protocol_oracle::CanonicalValue::Sequence(items) => crate::preserves_rail::sequence(items.iter().map(canonical_iovalue).collect()),
+        molten_core::protocol_oracle::CanonicalValue::Sequence(items) => {
+            crate::preserves_rail::sequence(items.iter().map(canonical_iovalue).collect())
+        }
     }
 }
 
@@ -130,7 +136,8 @@ fn the_generated_profile_is_admitted_and_a_drifted_profile_is_refused() {
         serde_json::from_str::<serde_json::Value>(GENERATED_PROTOCOL_ORACLE_PROFILE).expect("profile JSON");
     document["oracle_ref"] = serde_json::Value::String(blake3_ref(b"another oracle"));
     assert!(parse_protocol_oracle_profile(&document.to_string()).is_err());
-    let mut unknown = serde_json::from_str::<serde_json::Value>(GENERATED_PROTOCOL_ORACLE_PROFILE).expect("profile JSON");
+    let mut unknown =
+        serde_json::from_str::<serde_json::Value>(GENERATED_PROTOCOL_ORACLE_PROFILE).expect("profile JSON");
     unknown["debug_payload"] = serde_json::Value::Bool(true);
     assert!(parse_protocol_oracle_profile(&unknown.to_string()).is_err());
 }
@@ -139,7 +146,8 @@ fn the_generated_profile_is_admitted_and_a_drifted_profile_is_refused() {
 #[test]
 fn novelty_guidance_scores_only_protocol_state_no_earlier_seed_reached() {
     let manifest = reference_world_manifest().expect("reference manifest");
-    let scores = explore_reference_seeds(&manifest, &[DEFAULT_REFERENCE_SEED, DEFAULT_REFERENCE_SEED]).expect("explore");
+    let scores =
+        explore_reference_seeds(&manifest, &[DEFAULT_REFERENCE_SEED, DEFAULT_REFERENCE_SEED]).expect("explore");
     assert!(scores[0].score.new > 0);
     assert_eq!(scores[1].score.new, 0, "a repeated schedule reaches nothing new");
     assert_eq!(scores[1].score.repeated, scores[0].score.new);

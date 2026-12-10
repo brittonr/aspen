@@ -1,5 +1,7 @@
+use super::*;
+
 // Receiving-worker protocol: traffic alone is not a concrete adapter wake.
-enum ReceiverInput {
+pub(super) enum ReceiverInput {
     Delivery(Box<DeliveryBoundary>),
     Checkpoint(u64),
     FenceProbe(u64),
@@ -7,13 +9,13 @@ enum ReceiverInput {
     Stop,
 }
 #[derive(Debug)]
-enum ReceiverOutput {
+pub(super) enum ReceiverOutput {
     Delivery(Box<DeliveryBoundary>),
     Checkpoint { sequence: u64, deliveries: u64 },
     FenceProbe(u64),
 }
 
-fn receive_worker(
+pub(super) fn receive_worker(
     input: std::sync::mpsc::Receiver<ReceiverInput>,
     sender: std::sync::mpsc::SyncSender<ReceiverOutput>,
 ) {

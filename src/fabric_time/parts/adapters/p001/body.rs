@@ -1,3 +1,4 @@
+use super::*;
 
 impl VirtualClockAdapter {
     pub fn new(
@@ -54,8 +55,8 @@ impl VirtualClockAdapter {
             .checked_add(i128::from(self.virtual_ticks))
             .and_then(|value| value.checked_add(self.wall_offset_nanos))
             .ok_or_else(|| crate::error::Failure::invalid_harness("virtual wall clock overflow"))?;
-        let unix_nanos = u64::try_from(base)
-            .map_err(|_| crate::error::Failure::invalid_harness("virtual wall clock underflow"))?;
+        let unix_nanos =
+            u64::try_from(base).map_err(|_| crate::error::Failure::invalid_harness("virtual wall clock underflow"))?;
         Ok(super::WallClockObservation {
             profile_ref: self.profile_ref.clone(),
             unix_nanos,
@@ -192,4 +193,3 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
         entropy_bound_rejected: is_entropy_bound_rejected,
     })
 }
-

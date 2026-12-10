@@ -1,7 +1,8 @@
+use super::*;
 
 // r[verify molten.fabric_consistency.production_admission_consumers]
 #[test]
-fn start_and_recovery_plans_carry_the_production_denial_receipt() {
+pub(super) fn start_and_recovery_plans_carry_the_production_denial_receipt() {
     let decision = production_admission_decision().expect("production decision");
     assert!(!decision.is_admitted());
     let text = decision.diagnostics.join(";");
@@ -33,7 +34,7 @@ fn start_and_recovery_plans_carry_the_production_denial_receipt() {
 
 // r[verify molten.fabric_consistency.production_admission_consumers]
 #[test]
-fn nonproduction_consumers_accept_only_the_bound_production_denial() {
+pub(super) fn nonproduction_consumers_accept_only_the_bound_production_denial() {
     let denial = production_admission_decision().expect("production decision").receipt_ref;
     assert!(is_production_denial(false, &denial).expect("bound denial"));
     assert!(!is_production_denial(true, &denial).expect("promoted claim"));
@@ -44,7 +45,7 @@ fn nonproduction_consumers_accept_only_the_bound_production_denial() {
 
 // r[verify molten.fabric_consistency.production_admission_consumers]
 #[test]
-fn a_pinned_admission_binds_start_and_recovered_plans_and_nothing_else() {
+pub(super) fn a_pinned_admission_binds_start_and_recovered_plans_and_nothing_else() {
     let pinned = super::source::tests::fixtures::pinned();
     let group = active_group();
     let mut plan = plan_live_replica_start(ReplicaStartInput {

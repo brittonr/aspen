@@ -1,4 +1,10 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/parts/tests/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/parts/tests/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/parts/tests/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_consistency/raft/parts/tests/p003/body.rs"));
+mod elections;
+mod fivevoter;
+mod fixtures;
+#[path = "parts/tests/p002/body.rs"]
+mod nonprod;
+
+pub(crate) use self::elections::*;
+pub(crate) use self::fivevoter::*;
+pub(crate) use self::fixtures::*;
+use super::*;

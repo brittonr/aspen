@@ -1,5 +1,12 @@
-include!("policy.rs");
-include!("facts.rs");
+#[path = "facts.rs"]
+mod facts;
+#[path = "policy.rs"]
+mod policy;
+
+pub(super) use self::facts::Facts;
+pub(super) use self::facts::facts;
+pub(super) use self::policy::policy;
+use super::*;
 
 fn reference(value: &str) -> Result<(), super::ImportIssue> {
     crate::preserves_rail::validate_content_ref(value).map_err(|_| super::ImportIssue::Identity)
