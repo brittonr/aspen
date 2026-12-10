@@ -1,6 +1,23 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cluster_harness/parts/runner/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cluster_harness/parts/runner/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cluster_harness/parts/runner/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cluster_harness/parts/runner/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cluster_harness/parts/runner/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cluster_harness/parts/runner/p005/body.rs"));
+use super::canonical::*;
+
+mod capture;
+mod entry;
+mod files;
+mod finalize;
+mod observe;
+mod process;
+
+use self::capture::*;
+#[cfg(test)]
+pub(super) use self::entry::MAX_RUN_INDEX_BYTES;
+#[cfg(test)]
+pub(super) use self::entry::MAX_RUN_INDEX_ENTRIES;
+#[cfg(test)]
+pub(super) use self::entry::RUN_INDEX_HEADER;
+pub use self::entry::*;
+use self::files::*;
+use self::finalize::*;
+#[cfg(test)]
+pub(super) use self::observe::parse_run_index;
+use self::observe::*;
+pub use self::process::*;

@@ -1,0 +1,31 @@
+use super::*;
+
+mod core;
+mod locator;
+
+type AtomicCounter = std::sync::atomic::AtomicU64;
+type AtomicOrdering = std::sync::atomic::Ordering;
+
+fn create_dir_all(path: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(path)
+}
+
+fn remove_dir_all(path: &std::path::Path) -> std::io::Result<()> {
+    std::fs::remove_dir_all(path)
+}
+
+fn ref_for(label: &str) -> String {
+    canonical_hash(&record("federation-test-ref", vec![string(label)])).expect("test ref")
+}
+
+fn temp_dir(name: &str) -> std::path::PathBuf {
+    crate::test_support::cleanup_stale_molten_temp_dirs();
+    static TEMP_DIR_COUNTER: AtomicCounter = AtomicCounter::new(0);
+    let nonce = TEMP_DIR_COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("molten-{name}-{}-{nonce}", std::process::id()));
+    if dir.exists() {
+        remove_dir_all(&dir).expect("remove stale temp dir");
+    }
+    create_dir_all(&dir).expect("create temp dir");
+    dir
+}

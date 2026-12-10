@@ -1,3 +1,4 @@
+use super::*;
 
 // The structural scan is the kernel walker (`molten_preserves_core::inspect`) driven over `IOValue`
 // nodes by `scan_bridge`: an explicit stack of open containers in preorder, the first match, the
@@ -49,12 +50,4 @@ pub fn find_structural_content_ref(value: &IoValue, target_ref: &str) -> Result<
 
 pub fn contains_structural_content_ref(value: &IoValue, target_ref: &str) -> Result<bool> {
     Ok(find_structural_content_ref(value, target_ref)?.is_some())
-}
-
-#[cfg(test)]
-mod tests {
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/preserves/parts/rail/tests/m000/p000/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/preserves/parts/rail/tests/m000/p001/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/preserves/parts/rail/tests/m000/p002/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/preserves/parts/rail/tests/m000/p003/body.rs"));
 }

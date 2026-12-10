@@ -3,6 +3,7 @@
 //! This adapter adds no mailbox, authority store or semantic journal. Operator admission
 //! binds the exact preview before Local mutates; native callback state is the semantic commit.
 
+mod bridge;
 mod native;
 mod timers;
 
@@ -12,6 +13,8 @@ mod tests;
 use molten_core::coordination_delivery::*;
 pub use native::Commit;
 
+use self::bridge::*;
+use super::ports;
 use crate::coordination_delivery::DeliveryCommitPort;
 use crate::fabric_time::TimerClockAdapter;
 use crate::node_service_hosting::AuthorityPort;
@@ -39,7 +42,3 @@ pub enum Acknowledgement {
     /// Read from Local; the terminal service was not called a second time.
     AlreadyAcknowledged { state_ref: String, delivery_id: String },
 }
-
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/delivery/parts/bridge/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/delivery/parts/bridge/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/delivery/parts/bridge/p002/body.rs"));

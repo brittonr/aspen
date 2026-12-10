@@ -1,7 +1,7 @@
-include!("tests/producerfiles.rs");
-
+mod producerfiles;
 mod trees;
 
+use self::producerfiles::PRODUCER_FILES;
 use super::*;
 
 fn measure_for_test(

@@ -1,4 +1,6 @@
-const MAX_SCAN_ENTRIES: usize = 100_000;
+use super::*;
+
+pub(super) const MAX_SCAN_ENTRIES: usize = 100_000;
 const _: () = assert!(MAX_SCAN_ENTRIES > 0);
 
 pub type CapabilityLedgerRoot = crate::local_store::LedgerStoreRoot;
@@ -123,8 +125,7 @@ pub fn read_artifact_bounded_with_root(
     use cap_std::fs::OpenOptionsExt;
 
     let filename = filename_for_ref(artifact_ref)?;
-    let directory = root.root().try_clone_dir()?.open_dir_nofollow("content")
-        .map_err(crate::error::Failure::from)?;
+    let directory = root.root().try_clone_dir()?.open_dir_nofollow("content").map_err(crate::error::Failure::from)?;
     let mut options = cap_std::fs::OpenOptions::new();
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
     #[cfg(unix)]
@@ -134,7 +135,8 @@ pub fn read_artifact_bounded_with_root(
     if !metadata.is_file() || metadata.len() > maximum_bytes {
         return Err(crate::error::Failure::invalid_harness("ledger artifact is not a bounded regular file"));
     }
-    let limit = maximum_bytes.checked_add(1)
+    let limit = maximum_bytes
+        .checked_add(1)
         .ok_or_else(|| crate::error::Failure::invalid_harness("ledger read bound overflow"))?;
     let capacity = usize::try_from(metadata.len())
         .map_err(|_| crate::error::Failure::invalid_harness("ledger artifact size exceeds host size"))?;
@@ -240,19 +242,19 @@ fn action_for(is_dry_run: bool) -> &'static str {
 }
 
 #[derive(Clone, Copy)]
-struct ReviewInput<'a> {
-    root: &'a std::path::Path,
-    source: GcInput<'a>,
-    action: &'a str,
-    requester_ref: &'a str,
+pub(super) struct ReviewInput<'a> {
+    pub(super) root: &'a std::path::Path,
+    pub(super) source: GcInput<'a>,
+    pub(super) action: &'a str,
+    pub(super) requester_ref: &'a str,
 }
 
 #[derive(Default)]
-struct Review {
-    admission_diagnostics: Vec<String>,
-    execution_diagnostics: Vec<String>,
-    admission_refs: Vec<String>,
-    retention_receipt_refs: Vec<String>,
-    execution_gate_refs: Vec<String>,
-    denied_refs: Vec<String>,
+pub(super) struct Review {
+    pub(super) admission_diagnostics: Vec<String>,
+    pub(super) execution_diagnostics: Vec<String>,
+    pub(super) admission_refs: Vec<String>,
+    pub(super) retention_receipt_refs: Vec<String>,
+    pub(super) execution_gate_refs: Vec<String>,
+    pub(super) denied_refs: Vec<String>,
 }

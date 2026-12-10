@@ -1,7 +1,19 @@
 use molten_core::addressable_actor::*;
 
+use super::Apply;
+use super::Configuration;
+use super::Consumer;
+use super::Fence;
+use super::Open;
+use super::binding;
+use super::effects;
+use super::invalid;
+use super::port_error;
+use super::prepare;
 use crate::addressable_actor::ActorCommitPort;
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/native/parts/service/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/native/parts/service/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/native/parts/service/p002/body.rs"));
+mod commit;
+mod runner;
+mod support;
+
+use self::support::*;

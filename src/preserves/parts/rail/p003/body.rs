@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn strict_canonical_decode_with_ref(
     bytes: &[u8],
@@ -49,7 +50,7 @@ pub use molten_preserves_core::view::ReplayClass;
 pub use molten_preserves_core::view::SchemaId;
 pub use molten_preserves_core::view::StableId;
 
-type ViewError = molten_preserves_core::view::ViewError;
+pub(super) type ViewError = molten_preserves_core::view::ViewError;
 
 pub fn validate_stable_id(value: &str, label: &str) -> Result<()> {
     Ok(molten_preserves_core::view::validate_stable_id(value, label)?)
@@ -103,10 +104,11 @@ pub fn simple_record_fields<'a>(
 }
 
 pub fn required_string_field(value: &Value<IoValue>, field: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.to_string())
-        .ok_or_else(|| MoltenError::from(ViewError::ExpectedString { field: field.to_owned() }))
+    value.as_string().map(|value| value.to_string()).ok_or_else(|| {
+        MoltenError::from(ViewError::ExpectedString {
+            field: field.to_owned(),
+        })
+    })
 }
 
 pub fn required_content_ref(value: &Value<IoValue>, field: &str) -> Result<ContentRef> {
@@ -125,8 +127,9 @@ pub fn required_content_ref_string(value: &Value<IoValue>, field: &str) -> Resul
     Ok(required_content_ref(value, field)?.into_string())
 }
 
-/// Decodes the single canonical `Option<ContentRef>` encoding: `<none>` or `<some "blake3:...">`. A bare string is a
-/// second encoding of `Some` and is rejected so one logical value has one canonical identity.
+/// Decodes the single canonical `Option<ContentRef>` encoding: `<none>` or `<some "blake3:...">`. A
+/// bare string is a second encoding of `Some` and is rejected so one logical value has one
+/// canonical identity.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 pub fn optional_content_ref(value: &Value<IoValue>, field: &str) -> Result<Option<ContentRef>> {
     identity_bridge::decode_optional_ref(&value_to_iovalue(value)).map_err(|issue| {

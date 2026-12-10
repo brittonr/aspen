@@ -1,3 +1,4 @@
+use super::*;
 
 pub const PLUGIN_HOSTCALL_RECEIPT_BOUNDARY_SCHEMA: BoundarySchemaSpec = BoundarySchemaSpec {
     family: "plugin-hostcall-receipt",
@@ -76,20 +77,17 @@ pub fn validate_boundary_claimed_schema_ref(spec: &BoundarySchemaSpec, claimed_r
     )))
 }
 
-fn boundary_field_contract_value(field: &BoundaryFieldSpec) -> IoValue {
+pub(super) fn boundary_field_contract_value(field: &BoundaryFieldSpec) -> IoValue {
     record("field", vec![
         record("label", vec![string(field.label)]),
         record("kind", vec![string(boundary_field_kind_name(field.kind))]),
         record("constraints", vec![sequence(
-            boundary_field_constraints(field.kind)
-                .iter()
-                .map(|constraint| string(*constraint))
-                .collect(),
+            boundary_field_constraints(field.kind).iter().map(|constraint| string(*constraint)).collect(),
         )]),
     ])
 }
 
-fn boundary_field_kind_name(kind: BoundaryFieldKind) -> &'static str {
+pub(super) fn boundary_field_kind_name(kind: BoundaryFieldKind) -> &'static str {
     match kind {
         BoundaryFieldKind::SchemaId => "schema-id",
         BoundaryFieldKind::AnyRecord => "any-record",
@@ -118,7 +116,7 @@ fn boundary_field_kind_name(kind: BoundaryFieldKind) -> &'static str {
     }
 }
 
-fn boundary_field_constraints(kind: BoundaryFieldKind) -> &'static [&'static str] {
+pub(super) fn boundary_field_constraints(kind: BoundaryFieldKind) -> &'static [&'static str] {
     match kind {
         BoundaryFieldKind::SchemaId => &["schema-id", "exact-current-schema"],
         BoundaryFieldKind::AnyRecord => &["record", "arity-one", "embedded-record"],
@@ -128,7 +126,12 @@ fn boundary_field_constraints(kind: BoundaryFieldKind) -> &'static [&'static str
         BoundaryFieldKind::ConformanceRecord => &["record", "positive-negative-property-refs"],
         BoundaryFieldKind::DecisionRecord => &["record", "string", "decision-pass-or-deny"],
         BoundaryFieldKind::FileRefsRecord => &["record", "sequence", "file-ref-items"],
-        BoundaryFieldKind::HostcallDescriptorsRecord => &["record", "sequence", "unique-operation-descriptor", "typed-embedded-record"],
+        BoundaryFieldKind::HostcallDescriptorsRecord => &[
+            "record",
+            "sequence",
+            "unique-operation-descriptor",
+            "typed-embedded-record",
+        ],
         BoundaryFieldKind::NonEmptyRefSequenceRecord => &["record", "sequence", "content-ref-items", "non-empty"],
         BoundaryFieldKind::NonEmptyStringRecord => &["record", "string", "non-empty"],
         BoundaryFieldKind::ObjectRecord => &["record", "object-ref-and-kind"],
@@ -223,7 +226,7 @@ pub fn boundary_report_value(report: &BoundaryReport) -> IoValue {
     ])
 }
 
-fn boundary_typed_value_ref(spec: &BoundarySchemaSpec, decoded_value_ref: &str) -> Result<ContentRef> {
+pub(super) fn boundary_typed_value_ref(spec: &BoundarySchemaSpec, decoded_value_ref: &str) -> Result<ContentRef> {
     canonical_content_ref(&record("preserves-boundary-typed-codec-v1", vec![
         record("family", vec![string(spec.family)]),
         record("schema-ref", vec![string(boundary_schema_ref(spec)?.as_str())]),
@@ -233,7 +236,7 @@ fn boundary_typed_value_ref(spec: &BoundarySchemaSpec, decoded_value_ref: &str) 
 
 // r[impl molten.preserves_boundary_field_contracts.field_contracts]
 // r[impl molten.preserves_boundary_field_contracts.field_contract_denials]
-fn validate_boundary_field(
+pub(super) fn validate_boundary_field(
     value: &Value<IoValue>,
     field_spec: &BoundaryFieldSpec,
     spec: &BoundarySchemaSpec,
@@ -248,37 +251,62 @@ fn validate_boundary_field(
         BoundaryFieldKind::AnySequenceRecord => validate_any_sequence_record(value, field_spec.label, spec, schema_ref),
         BoundaryFieldKind::ChainRecord => validate_chain_boundary_record(value, field_spec, spec, schema_ref),
         BoundaryFieldKind::ChecksRecord => validate_checks_boundary_record(value, field_spec, spec, schema_ref),
-        BoundaryFieldKind::ConformanceRecord => validate_conformance_boundary_record(value, field_spec, spec, schema_ref),
+        BoundaryFieldKind::ConformanceRecord => {
+            validate_conformance_boundary_record(value, field_spec, spec, schema_ref)
+        }
         BoundaryFieldKind::DecisionRecord => validate_decision_record(value, field_spec.label, spec, schema_ref),
         BoundaryFieldKind::FileRefsRecord => validate_file_refs_boundary_record(value, field_spec, spec, schema_ref),
-        BoundaryFieldKind::HostcallDescriptorsRecord => validate_hostcall_descriptors_boundary_record(
-            value,
-            field_spec,
-            spec,
-            schema_ref,
-        ),
-        BoundaryFieldKind::NonEmptyRefSequenceRecord => {
-            validate_ref_sequence_record_with_contract(RefSequenceContractInput { value, label: field_spec.label, spec, schema_ref, require_non_empty: true, require_unique: false })
+        BoundaryFieldKind::HostcallDescriptorsRecord => {
+            validate_hostcall_descriptors_boundary_record(value, field_spec, spec, schema_ref)
         }
-        BoundaryFieldKind::NonEmptyStringRecord => validate_non_empty_string_record(value, field_spec.label, spec, schema_ref),
+        BoundaryFieldKind::NonEmptyRefSequenceRecord => {
+            validate_ref_sequence_record_with_contract(RefSequenceContractInput {
+                value,
+                label: field_spec.label,
+                spec,
+                schema_ref,
+                require_non_empty: true,
+                require_unique: false,
+            })
+        }
+        BoundaryFieldKind::NonEmptyStringRecord => {
+            validate_non_empty_string_record(value, field_spec.label, spec, schema_ref)
+        }
         BoundaryFieldKind::ObjectRecord => validate_object_boundary_record(value, field_spec, spec, schema_ref),
-        BoundaryFieldKind::OptionalRefRecord => validate_optional_ref_boundary_record(value, field_spec, spec, schema_ref),
-        BoundaryFieldKind::RefAndStringRecord => validate_ref_and_string_boundary_record(value, field_spec, spec, schema_ref),
+        BoundaryFieldKind::OptionalRefRecord => {
+            validate_optional_ref_boundary_record(value, field_spec, spec, schema_ref)
+        }
+        BoundaryFieldKind::RefAndStringRecord => {
+            validate_ref_and_string_boundary_record(value, field_spec, spec, schema_ref)
+        }
         BoundaryFieldKind::RefRecord => validate_ref_record(value, field_spec.label, spec, schema_ref),
         BoundaryFieldKind::RefSequenceRecord => validate_ref_sequence_record(value, field_spec.label, spec, schema_ref),
         BoundaryFieldKind::StableIdRecord => validate_stable_id_record(value, field_spec.label, spec, schema_ref),
-        BoundaryFieldKind::StringAndRefRecord => validate_string_and_ref_boundary_record(value, field_spec, spec, schema_ref),
-        BoundaryFieldKind::StringRecord => validate_string_record(value, field_spec.label, spec, schema_ref),
-        BoundaryFieldKind::StringSequenceRecord => validate_string_sequence_record(value, field_spec.label, spec, schema_ref),
-        BoundaryFieldKind::UniqueRefSequenceRecord => {
-            validate_ref_sequence_record_with_contract(RefSequenceContractInput { value, label: field_spec.label, spec, schema_ref, require_non_empty: false, require_unique: true })
+        BoundaryFieldKind::StringAndRefRecord => {
+            validate_string_and_ref_boundary_record(value, field_spec, spec, schema_ref)
         }
-        BoundaryFieldKind::UniqueStringSequenceRecord => validate_unique_string_sequence_record(value, field_spec.label, spec, schema_ref),
+        BoundaryFieldKind::StringRecord => validate_string_record(value, field_spec.label, spec, schema_ref),
+        BoundaryFieldKind::StringSequenceRecord => {
+            validate_string_sequence_record(value, field_spec.label, spec, schema_ref)
+        }
+        BoundaryFieldKind::UniqueRefSequenceRecord => {
+            validate_ref_sequence_record_with_contract(RefSequenceContractInput {
+                value,
+                label: field_spec.label,
+                spec,
+                schema_ref,
+                require_non_empty: false,
+                require_unique: true,
+            })
+        }
+        BoundaryFieldKind::UniqueStringSequenceRecord => {
+            validate_unique_string_sequence_record(value, field_spec.label, spec, schema_ref)
+        }
         BoundaryFieldKind::TwoRefsRecord => validate_two_refs_boundary_record(value, field_spec, spec, schema_ref),
         BoundaryFieldKind::U64Record => validate_u64_record(value, field_spec.label, spec, schema_ref),
     }
 }
 
-const FIELD_ARITY_ONE: usize = 1;
-const FIELD_ARITY_TWO: usize = 2;
-const FIELD_ARITY_THREE: usize = 3;
+pub(super) const FIELD_ARITY_ONE: usize = 1;
+pub(super) const FIELD_ARITY_TWO: usize = 2;
+pub(super) const FIELD_ARITY_THREE: usize = 3;

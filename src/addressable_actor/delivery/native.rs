@@ -1,6 +1,10 @@
+mod codec;
 #[cfg(test)]
 mod tests;
 
+use self::codec::*;
+use super::invalid;
+use super::problem;
 use crate::system_extension::NativeHostJournal;
 
 const MAX_VALUE_BYTES: u64 = 262_144;
@@ -235,5 +239,3 @@ impl Commit {
         Ok(())
     }
 }
-
-include!("native/parts/codec/body.rs");

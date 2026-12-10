@@ -1,4 +1,10 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/effects/parts/mod/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/effects/parts/mod/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/effects/parts/mod/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/effects/parts/mod/p003/body.rs"));
+mod admission;
+mod codec;
+mod types;
+
+pub use self::admission::*;
+pub use self::codec::*;
+pub use self::types::*;
+
+#[cfg(test)]
+mod tests;

@@ -1,2 +1,12 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/parts/service/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/parts/service/p001/body.rs"));
+use molten_core::addressable_actor::*;
+
+use super::*;
+
+mod apply;
+mod reconcile;
+
+pub use self::apply::*;
+use self::reconcile::*;
+
+const MAX_ACTOR_STATUS_EVENTS: usize = 64;
+const UNKNOWN_EFFECT_OPERATION_PREFIX: &str = "unknown-effect:";

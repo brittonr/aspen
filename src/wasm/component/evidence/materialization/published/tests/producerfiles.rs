@@ -1,4 +1,4 @@
-const PRODUCER_FILES: &[(&str, &[u8])] = &[
+pub(super) const PRODUCER_FILES: &[(&str, &[u8])] = &[
     (
         "artifacts/compiled-core.wasm",
         include_bytes!(concat!(

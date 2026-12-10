@@ -1,5 +1,6 @@
+use super::*;
 
-fn record_execution(
+pub(super) fn record_execution(
     input: ReviewInput<'_>,
     entry: &Entry,
     retention_class: &str,
@@ -43,11 +44,11 @@ fn record_execution(
     Ok(true)
 }
 
-fn decision_for(denied_refs: &[String]) -> &'static str {
+pub(super) fn decision_for(denied_refs: &[String]) -> &'static str {
     if denied_refs.is_empty() { "pass" } else { "deny" }
 }
 
-fn remove_entries(
+pub(super) fn remove_entries(
     root: &std::path::Path,
     candidates: &[Entry],
     is_dry_run: bool,
@@ -58,23 +59,22 @@ fn remove_entries(
         for entry in candidates {
             push_bounded(&mut removed_refs, entry.artifact_ref.clone(), MAX_SCAN_ENTRIES, "ledger removed refs")?;
             if !is_dry_run {
-                std::fs::remove_file(content_path(root, &entry.artifact_ref)?)
-                    .map_err(crate::error::Failure::from)?;
+                std::fs::remove_file(content_path(root, &entry.artifact_ref)?).map_err(crate::error::Failure::from)?;
             }
         }
     }
     Ok(removed_refs)
 }
 
-struct OutcomeInput<'a> {
-    is_dry_run: bool,
-    decision: &'a str,
-    removed_refs: &'a [String],
-    evidence_summary: preserves::IOValue,
-    review: &'a Review,
+pub(super) struct OutcomeInput<'a> {
+    pub(super) is_dry_run: bool,
+    pub(super) decision: &'a str,
+    pub(super) removed_refs: &'a [String],
+    pub(super) evidence_summary: preserves::IOValue,
+    pub(super) review: &'a Review,
 }
 
-fn outcome_value(input: OutcomeInput<'_>) -> preserves::IOValue {
+pub(super) fn outcome_value(input: OutcomeInput<'_>) -> preserves::IOValue {
     crate::preserves_rail::record("ledger-gc-receipt-v1", vec![
         crate::preserves_rail::string(crate::preserves_rail::EVIDENCE_LEDGER_GC_RECEIPT_SCHEMA),
         crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
@@ -177,7 +177,7 @@ fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
     fallback_ref
 }
 
-fn retention_class(artifact_kind: &str) -> &'static str {
+pub(super) fn retention_class(artifact_kind: &str) -> &'static str {
     if artifact_kind.contains("secret") || artifact_kind.contains("encrypted") || artifact_kind.contains("redaction") {
         crate::retention::CLASS_PRIVATE_SECRET_REF
     } else if artifact_kind.contains("cache") {
@@ -189,43 +189,40 @@ fn retention_class(artifact_kind: &str) -> &'static str {
     }
 }
 
-const ARTIFACT_KIND_RECORDS: &[(&str, &str)] = include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/ledger/parts/mod/artifacts/p000/body.rs"
-));
-
 pub fn artifact_kind(value: &preserves::IOValue) -> &'static str {
-    for &(record_label, kind) in ARTIFACT_KIND_RECORDS {
-        if value.collect_simple_record(record_label, None).is_some() {
-            return kind;
+    for table in ARTIFACT_KIND_TABLES {
+        for &(record_label, kind) in *table {
+            if value.collect_simple_record(record_label, None).is_some() {
+                return kind;
+            }
         }
     }
     "artifact"
 }
 
-fn ensure_dirs_with_root(root: &CapabilityLedgerRoot) -> crate::error::Result<()> {
+pub(super) fn ensure_dirs_with_root(root: &CapabilityLedgerRoot) -> crate::error::Result<()> {
     root.root().create_dir_all(&crate::local_store::Locator::parse("content")?)?;
     root.root().create_dir_all(&crate::local_store::Locator::parse("pins")?)
 }
 
-fn content_store_path(artifact_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn content_store_path(artifact_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
     crate::local_store::Locator::parse("content")?.join(&filename_for_ref(artifact_ref)?)
 }
 
-fn ensure_dirs(root: &std::path::Path) -> crate::error::Result<()> {
+pub(super) fn ensure_dirs(root: &std::path::Path) -> crate::error::Result<()> {
     std::fs::create_dir_all(root.join("content")).map_err(crate::error::Failure::from)?;
     std::fs::create_dir_all(root.join("pins")).map_err(crate::error::Failure::from)
 }
 
-fn content_path(root: &std::path::Path, artifact_ref: &str) -> crate::error::Result<std::path::PathBuf> {
+pub(super) fn content_path(root: &std::path::Path, artifact_ref: &str) -> crate::error::Result<std::path::PathBuf> {
     Ok(root.join("content").join(filename_for_ref(artifact_ref)?))
 }
 
-fn pin_path(root: &std::path::Path, artifact_ref: &str) -> crate::error::Result<std::path::PathBuf> {
+pub(super) fn pin_path(root: &std::path::Path, artifact_ref: &str) -> crate::error::Result<std::path::PathBuf> {
     Ok(root.join("pins").join(filename_for_ref(artifact_ref)?))
 }
 
-fn push_bounded<T>(
+pub(super) fn push_bounded<T>(
     values: &mut impl crate::bounded::VecSink<T>,
     value: T,
     maximum: usize,
@@ -236,15 +233,13 @@ fn push_bounded<T>(
         .checked_add(1)
         .ok_or_else(|| crate::error::Failure::invalid_harness(format!("{label} count overflow")))?;
     if total > maximum {
-        return Err(crate::error::Failure::invalid_harness(format!(
-            "{label} count {total} exceeds bound {maximum}"
-        )));
+        return Err(crate::error::Failure::invalid_harness(format!("{label} count {total} exceeds bound {maximum}")));
     }
     values.push_item(value);
     Ok(())
 }
 
-fn filename_for_ref(artifact_ref: &str) -> crate::error::Result<String> {
+pub(super) fn filename_for_ref(artifact_ref: &str) -> crate::error::Result<String> {
     let hex = crate::preserves_rail::content_ref_hex(artifact_ref).map_err(|error| {
         crate::error::Failure::invalid_harness(format!("unsupported ledger artifact ref {artifact_ref}: {error}"))
     })?;
@@ -252,7 +247,7 @@ fn filename_for_ref(artifact_ref: &str) -> crate::error::Result<String> {
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.filename_readback]
-fn ref_from_filename(filename: &str) -> Option<String> {
+pub(super) fn ref_from_filename(filename: &str) -> Option<String> {
     let hex = filename.strip_prefix("blake3_").and_then(|value| value.strip_suffix(".bin"))?;
     crate::preserves_rail::content_ref_from_hex(hex).ok()
 }

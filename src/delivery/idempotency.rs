@@ -1,9 +1,26 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p007/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p008/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p006/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/delivery/parts/idempotency/p004/body.rs"));
+use redb::ReadableDatabase;
+use redb::ReadableTable;
+
+#[path = "idempotency/check.rs"]
+mod check;
+#[path = "idempotency/codec.rs"]
+mod codec;
+#[path = "idempotency/decisions.rs"]
+mod decisions;
+#[path = "idempotency/model.rs"]
+mod model;
+#[path = "idempotency/publication.rs"]
+mod publication;
+#[path = "idempotency/store.rs"]
+mod store;
+
+pub use self::check::*;
+pub use self::codec::*;
+use self::decisions::*;
+pub use self::model::*;
+pub use self::publication::*;
+use self::store::*;
+
+#[cfg(test)]
+#[path = "idempotency/tests/mod.rs"]
+mod tests;

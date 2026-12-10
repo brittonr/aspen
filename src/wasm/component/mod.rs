@@ -7,7 +7,6 @@ mod migration;
 mod model;
 mod profile;
 pub(crate) mod runtime;
-#[path = "parts/slicing/p000/body.rs"]
 mod slicing;
 
 pub use admission::ArtifactFacts;

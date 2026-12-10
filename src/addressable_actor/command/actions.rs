@@ -1,3 +1,16 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/command/actions/parts/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/command/actions/parts/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/addressable_actor/command/actions/parts/p002/body.rs"));
+use molten_core::addressable_actor::*;
+use molten_core::coordination_delivery::*;
+
+use super::Session;
+use super::invalid;
+use super::problem;
+use crate::addressable_actor::native::SigningPort;
+
+mod execute;
+mod helpers;
+mod requests;
+
+pub(super) use self::execute::execute;
+use self::execute::state;
+use self::helpers::*;
+use self::requests::*;

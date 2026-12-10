@@ -1,9 +1,10 @@
+use super::*;
 pub const HASH_ALGORITHM: &str = molten_preserves_core::identity::HASH_ALGORITHM;
 
 // r[impl molten.runtime_spine.canonical_content_refs.shape]
 // r[impl molten.runtime_spine.canonical_content_refs.negative_tests]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ContentRef(String);
+pub struct ContentRef(pub(super) String);
 
 impl ContentRef {
     pub fn parse(value: impl AsRef<str>) -> Result<Self> {
@@ -65,18 +66,14 @@ impl From<molten_preserves_core::identity::ContentRef> for ContentRef {
 
 impl serde::Serialize for ContentRef {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
+    where S: serde::Serializer {
         serializer.serialize_str(self.as_str())
     }
 }
 
 impl<'de> serde::Deserialize<'de> for ContentRef {
     fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
+    where D: serde::Deserializer<'de> {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         Self::parse(value).map_err(serde::de::Error::custom)
     }
@@ -122,7 +119,8 @@ pub fn packed_from_iovalue(value: &IoValue) -> Result<molten_preserves_core::mod
     value_bridge::packed_from_iovalue(value)
 }
 
-/// The `IOValue` of a kernel `PackedValue`, for shells that hand a kernel result to `IOValue` callers.
+/// The `IOValue` of a kernel `PackedValue`, for shells that hand a kernel result to `IOValue`
+/// callers.
 pub fn iovalue_from_packed(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
     value_bridge::iovalue_from_packed(value)
 }
@@ -149,6 +147,6 @@ pub fn strict_canonical_decode(bytes: &[u8]) -> Result<StrictCanonicalDecode> {
 /// Keeps the established failure classes through the kernel's shared `StrictDecodeError`: bytes no
 /// Preserves reader accepts are `Preserves` errors; parseable bytes that are not the canonical
 /// encoding of their value, or exceed a limit, are denials.
-fn strict_decode_failure(error: molten_preserves_core::reader::failure::DecodeError) -> MoltenError {
+pub(super) fn strict_decode_failure(error: molten_preserves_core::reader::failure::DecodeError) -> MoltenError {
     MoltenError::from_kernel(molten_preserves_core::reader::failure::StrictDecodeError(error))
 }

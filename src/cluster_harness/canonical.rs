@@ -1,2 +1,5 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cluster_harness/parts/canonical/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cluster_harness/parts/canonical/p001/body.rs"));
+mod builders;
+mod parent;
+
+pub use self::builders::*;
+pub use self::parent::*;
