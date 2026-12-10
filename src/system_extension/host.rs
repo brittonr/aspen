@@ -1,5 +1,19 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/parts/host/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/parts/host/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/parts/host/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/parts/host/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/parts/host/p004/body.rs"));
+use super::*;
+
+mod effects;
+mod lifecycle;
+mod recovery;
+mod types;
+
+use self::effects::effect_request_count;
+use self::recovery::collect_artifacts;
+use self::recovery::validation_error;
+pub use self::types::ActivationArtifacts;
+pub use self::types::DispatchResult;
+pub use self::types::Dispatcher;
+pub use self::types::Evidence;
+pub use self::types::FabricEffectPort;
+pub use self::types::GenerationReplacementArtifacts;
+pub use self::types::RecoveredState;
+pub use self::types::SystemExtensionExecutor;
+use self::types::*;

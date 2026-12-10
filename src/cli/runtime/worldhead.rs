@@ -14,5 +14,13 @@
 )]
 
 use std::path::Path;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli/runtime/parts/worldhead/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli/runtime/parts/worldhead/p001/body.rs"));
+
+#[path = "worldhead/advance.rs"]
+mod advance;
+#[path = "worldhead/ops.rs"]
+mod ops;
+
+use self::advance::*;
+pub(crate) use self::ops::WorldHeadCommand;
+pub(crate) use self::ops::run_world_head_command;
+use self::ops::*;

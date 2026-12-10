@@ -1,9 +1,60 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/adapters/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/adapters/p001/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/adapters/p002/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/adapters/p003/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/adapters/p004/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/adapters/p005/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/adapters/p006/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/adapters/p007/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/capability.rs"));
+// r[impl molten.modularity.fabric_boundary.adapters]
+
+use redb::ReadableDatabase;
+use redb::ReadableTable;
+
+use super::*;
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "durability mechanisms implement the application-owned typed port contract"
+    )
+)]
+use crate::fabric::FabricPortError;
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::non_trait_imports,
+        reason = "durability mechanisms implement the application-owned typed port contract"
+    )
+)]
+use crate::fabric::FabricPortResult;
+
+#[path = "parts/adapters/codec/driver.rs"]
+mod driver;
+#[path = "parts/adapters/codec/logcodec.rs"]
+mod logcodec;
+#[path = "parts/adapters/redb/persist.rs"]
+mod persist;
+#[path = "parts/adapters/codec/publish.rs"]
+mod publish;
+#[path = "parts/adapters/redb/reconcile.rs"]
+mod reconcile;
+#[path = "parts/adapters/redb/reopen.rs"]
+mod reopen;
+#[path = "parts/adapters/codec/simulated.rs"]
+mod simulated;
+#[path = "parts/adapters/redb/storage.rs"]
+mod storage;
+#[path = "parts/adapters/redb/types.rs"]
+mod types;
+#[path = "parts/adapters/codec/wire.rs"]
+mod wire;
+
+use self::logcodec::*;
+use self::persist::*;
+pub use self::publish::PublicationIoFactory;
+pub use self::publish::PublicationSource;
+use self::publish::*;
+pub use self::reconcile::DatabaseSource;
+pub use self::reconcile::ReconciliationReference;
+pub use self::reconcile::RedbBackendFactory;
+pub use self::reconcile::ReopenFailure;
+use self::reconcile::*;
+use self::simulated::*;
+pub use self::types::RedbDurableStateAdapter;
+pub use self::types::SimulatedDurableStateAdapter;
+pub use self::types::SimulatedFault;
+use self::types::*;
+use self::wire::*;

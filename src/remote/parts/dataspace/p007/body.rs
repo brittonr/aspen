@@ -1,3 +1,5 @@
+use super::*;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClosedRemoteSession {
     pub session_ref: String,
@@ -27,14 +29,11 @@ pub fn close_remote_session(
     let mut retracted_assertion_refs = Vec::new();
     let mut retraction_events = Vec::new();
     if session.state == RemoteSessionState::Open {
-        let owned: Vec<crate::runtime::RuntimeAssertion> = before
-            .assertions
-            .iter()
-            .filter(|assertion| assertion.actor == owner)
-            .cloned()
-            .collect();
+        let owned: Vec<crate::runtime::RuntimeAssertion> =
+            before.assertions.iter().filter(|assertion| assertion.actor == owner).cloned().collect();
         ensure_count_at_most(owned.len(), MAX_SESSION_RETRACTIONS, "session retraction values")?;
-        retracted_assertion_refs = owned.iter().map(crate::runtime::RuntimeAssertion::assertion_ref).collect::<Vec<_>>();
+        retracted_assertion_refs =
+            owned.iter().map(crate::runtime::RuntimeAssertion::assertion_ref).collect::<Vec<_>>();
         for assertion in owned {
             extend_bounded(
                 &mut retraction_events,

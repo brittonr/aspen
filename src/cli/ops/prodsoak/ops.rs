@@ -1,46 +1,33 @@
+use super::command::soak;
+
 type Command = super::command::Command;
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::error::Result<T>;
 
+#[path = "readiness.rs"]
 mod readiness;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
-        command @ Command::EvidenceExport { .. } => evidence_export(command),
-        command @ Command::Durability { .. } => durability(command),
-        command @ Command::FaultCase { .. } => fault_case(command),
-        command @ Command::ResourceEnvelope { .. } => resource_envelope(command),
-        command @ Command::FaultMatrix { .. } => fault_matrix(command),
-        command @ Command::RunReceipt { .. } => run_receipt(command),
-        command @ Command::DeploymentProfile { .. }
-        | command @ Command::BackupRestoreDrill { .. }
-        | command @ Command::UpgradeRollbackDrill { .. }
-        | command @ Command::ObservabilitySlo { .. }
-        | command @ Command::RunbookCheck { .. }
-        | command @ Command::ThreatModel { .. }
-        | command @ Command::SecurityDrill { .. }
-        | command @ Command::RedactionAudit { .. }
-        | command @ Command::SupplyChainReview { .. }
-        | command @ Command::BoundaryNegativeSuite { .. }
-        | command @ Command::IncidentResponseDrill { .. }
-        | command @ Command::SecurityReadinessReport { .. }
-        | command @ Command::PilotDecision { .. }
-        | command @ Command::ReleaseCandidateGate { .. } => readiness(command),
+        Command::EvidenceExport(args) => evidence_export(*args),
+        Command::Durability(args) => durability(*args),
+        Command::FaultCase(args) => fault_case(*args),
+        Command::ResourceEnvelope(args) => resource_envelope(*args),
+        Command::FaultMatrix(args) => fault_matrix(*args),
+        Command::RunReceipt(args) => run_receipt(*args),
         Command::Show { artifact } => show(artifact),
+        other => readiness::run(other),
     }
 }
 
-fn evidence_export(command: Command) -> Outcome<()> {
-    let Command::EvidenceExport {
+fn evidence_export(args: soak::EvidenceExportArgs) -> Outcome<()> {
+    let soak::EvidenceExportArgs {
         node,
         node_evidence,
         artifacts,
         logs,
         out,
-    } = command
-    else {
-        return Err(wrong_handler("evidence-export"));
-    };
+    } = args;
     let node_evidence_ref = super::io::preserves_file_ref(&node_evidence)?;
     let artifact_refs = super::io::preserves_file_refs(&artifacts)?;
     let log_refs = super::io::raw_file_refs(&logs)?;
@@ -54,8 +41,8 @@ fn evidence_export(command: Command) -> Outcome<()> {
     emit_value(out.as_ref(), &value, &format!("prod-soak evidence-export ref={reference} node={node}"))
 }
 
-fn durability(command: Command) -> Outcome<()> {
-    let Command::Durability {
+fn durability(args: soak::DurabilityArgs) -> Outcome<()> {
+    let soak::DurabilityArgs {
         scenario,
         queued_control_refs,
         recovery_refs,
@@ -66,10 +53,7 @@ fn durability(command: Command) -> Outcome<()> {
         diagnostics,
         caveats,
         out,
-    } = command
-    else {
-        return Err(wrong_handler("durability"));
-    };
+    } = args;
     let value = molten::prod_soak::durability_value(&molten::prod_soak::DurabilityInput {
         decision: &decision,
         scenario: &scenario,
@@ -89,8 +73,8 @@ fn durability(command: Command) -> Outcome<()> {
     )
 }
 
-fn fault_case(command: Command) -> Outcome<()> {
-    let Command::FaultCase {
+fn fault_case(args: soak::FaultCaseArgs) -> Outcome<()> {
+    let soak::FaultCaseArgs {
         scenario,
         fault_kind,
         injection,
@@ -102,10 +86,7 @@ fn fault_case(command: Command) -> Outcome<()> {
         diagnostics,
         caveats,
         out,
-    } = command
-    else {
-        return Err(wrong_handler("fault-case"));
-    };
+    } = args;
     let value = molten::prod_soak::fault_case_value(&molten::prod_soak::FaultCaseInput {
         decision: &decision,
         scenario: &scenario,
@@ -126,8 +107,8 @@ fn fault_case(command: Command) -> Outcome<()> {
     )
 }
 
-fn resource_envelope(command: Command) -> Outcome<()> {
-    let Command::ResourceEnvelope {
+fn resource_envelope(args: soak::ResourceEnvelopeArgs) -> Outcome<()> {
+    let soak::ResourceEnvelopeArgs {
         scenario,
         queue_depth,
         max_queue_depth,
@@ -145,10 +126,7 @@ fn resource_envelope(command: Command) -> Outcome<()> {
         diagnostics,
         caveats,
         out,
-    } = command
-    else {
-        return Err(wrong_handler("resource-envelope"));
-    };
+    } = args;
     let value = molten::prod_soak::resource_envelope_value(&molten::prod_soak::ResourceEnvelopeInput {
         decision: &decision,
         scenario: &scenario,
@@ -177,8 +155,8 @@ fn resource_envelope(command: Command) -> Outcome<()> {
     )
 }
 
-fn fault_matrix(command: Command) -> Outcome<()> {
-    let Command::FaultMatrix {
+fn fault_matrix(args: soak::FaultMatrixArgs) -> Outcome<()> {
+    let soak::FaultMatrixArgs {
         scenario,
         fault_cases,
         fault_kinds,
@@ -186,10 +164,7 @@ fn fault_matrix(command: Command) -> Outcome<()> {
         diagnostics,
         caveats,
         out,
-    } = command
-    else {
-        return Err(wrong_handler("fault-matrix"));
-    };
+    } = args;
     let fault_case_refs = super::io::preserves_file_refs(&fault_cases)?;
     let value = molten::prod_soak::fault_matrix_value(&molten::prod_soak::FaultMatrixInput {
         decision: &decision,
@@ -207,8 +182,8 @@ fn fault_matrix(command: Command) -> Outcome<()> {
     )
 }
 
-fn run_receipt(command: Command) -> Outcome<()> {
-    let Command::RunReceipt {
+fn run_receipt(args: soak::RunReceiptArgs) -> Outcome<()> {
+    let soak::RunReceiptArgs {
         topology,
         node_evidence,
         scenario,
@@ -228,10 +203,7 @@ fn run_receipt(command: Command) -> Outcome<()> {
         logs,
         caveats,
         out,
-    } = command
-    else {
-        return Err(wrong_handler("run"));
-    };
+    } = args;
     let topology_ref = super::io::preserves_file_ref(&topology)?;
     let node_evidence_refs = super::io::preserves_file_refs(&node_evidence)?;
     let evidence_export_refs = super::io::preserves_file_refs(&evidence_exports)?;
@@ -262,10 +234,6 @@ fn run_receipt(command: Command) -> Outcome<()> {
         &value,
         &format!("prod-soak run ref={reference} decision={decision} scenario={scenario}"),
     )
-}
-
-fn readiness(command: Command) -> Outcome<()> {
-    readiness::run(command)
 }
 
 fn emit_value(out: Option<&FilePath>, value: &preserves::IOValue, summary: &str) -> Outcome<()> {

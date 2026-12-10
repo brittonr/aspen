@@ -1,2 +1,7 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli/ops/parts/cluster/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli/ops/parts/cluster/p001/body.rs"));
+mod helpers;
+mod ops;
+
+use self::helpers::*;
+pub(crate) use self::ops::Command;
+use self::ops::RUNNING_STATUS;
+pub(crate) use self::ops::run;

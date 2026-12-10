@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn apply_delivered_envelope(state: &mut RuntimeState, envelope: &Envelope) -> Result<Vec<RuntimeEvent>> {
     validate_envelope_identity(envelope)?;
@@ -169,16 +170,14 @@ pub fn delivery_log_with_idempotency_receipts(
     })
 }
 
-fn validate_replay_idempotency_receipt(receipt: &crate::delivery_idempotency::Receipt) -> Result<()> {
+pub(super) fn validate_replay_idempotency_receipt(receipt: &crate::delivery_idempotency::Receipt) -> Result<()> {
     match receipt.decision.as_str() {
         "first" => Ok(()),
         "duplicate" if receipt.prior_receipt_ref.is_some() => Ok(()),
         "duplicate" => Err(MoltenError::invalid_harness(
             "remote delivery log duplicate idempotency receipt missing prior receipt",
         )),
-        _ => Err(MoltenError::invalid_harness(
-            "remote delivery log idempotency receipt is not replay-admissible",
-        )),
+        _ => Err(MoltenError::invalid_harness("remote delivery log idempotency receipt is not replay-admissible")),
     }
 }
 
@@ -294,6 +293,6 @@ pub fn remote_actor_id(envelope: &Envelope) -> String {
     remote_actor_id_parts(&envelope.from_peer, &envelope.from_actor)
 }
 
-fn remote_actor_id_parts(peer: &str, actor: &str) -> String {
+pub(super) fn remote_actor_id_parts(peer: &str, actor: &str) -> String {
     format!("{peer}/{actor}")
 }

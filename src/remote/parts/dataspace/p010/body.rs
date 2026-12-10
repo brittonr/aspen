@@ -1,3 +1,5 @@
+use super::*;
+
 // The reference introduction rule.
 //
 // A message must not embed a reference the peer has not been introduced to.
@@ -14,17 +16,9 @@ pub struct IntroducedReferences {
 impl IntroducedReferences {
     /// Derive the introduced set from the session bootstrap references and the
     /// session's live assertions.
-    pub fn derive(
-        state: &crate::runtime::RuntimeState,
-        session_owner: &str,
-        bootstrap_references: &[String],
-    ) -> Self {
+    pub fn derive(state: &crate::runtime::RuntimeState, session_owner: &str, bootstrap_references: &[String]) -> Self {
         let mut references: std::collections::BTreeSet<String> = bootstrap_references.iter().cloned().collect();
-        for assertion in state
-            .live_assertions()
-            .iter()
-            .filter(|assertion| assertion.actor == session_owner)
-        {
+        for assertion in state.live_assertions().iter().filter(|assertion| assertion.actor == session_owner) {
             for reference in references_in_value(&assertion.value) {
                 references.insert(reference);
             }
@@ -39,11 +33,7 @@ impl IntroducedReferences {
 
     /// The carried references the peer does not know yet.
     pub fn unknown(&self, references: &[String]) -> Vec<String> {
-        references
-            .iter()
-            .filter(|reference| !self.references.contains(*reference))
-            .cloned()
-            .collect()
+        references.iter().filter(|reference| !self.references.contains(*reference)).cloned().collect()
     }
 
     /// The known references, in a stable order.
@@ -85,7 +75,6 @@ pub fn references_in_text(text: &str) -> Vec<String> {
     references.into_iter().collect()
 }
 
-
 /// Inventory content-bearing fields, not the envelope's schema/identity hashes.
 /// Known carriers are decoded by their owning parser before extracting refs.
 pub fn semantic_payload_references(payload: &IoValue) -> Result<Vec<String>> {
@@ -115,18 +104,8 @@ pub fn semantic_payload_references(payload: &IoValue) -> Result<Vec<String>> {
     }
 }
 
-fn message_references(payload: &IoValue, content_refs: &[String]) -> Result<Vec<String>> {
+pub(super) fn message_references(payload: &IoValue, content_refs: &[String]) -> Result<Vec<String>> {
     let mut refs: std::collections::BTreeSet<String> = semantic_payload_references(payload)?.into_iter().collect();
     refs.extend(content_refs.iter().cloned());
     Ok(refs.into_iter().collect())
-}
-
-include!("recorded.rs");
-include!("recordedstore.rs");
-
-#[cfg(test)]
-mod recorded_session_tests {
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/remote/parts/dataspace/tests/m001/p000/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/remote/parts/dataspace/tests/m001/p001/body.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/remote/parts/dataspace/tests/m001/p002/body.rs"));
 }

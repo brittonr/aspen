@@ -1,0 +1,179 @@
+use super::*;
+
+pub(super) fn run_shard_run(input: super::command::ShardRunInput) -> Outcome<()> {
+    let topology = super::io::read_preserves_file(&input.topology)?;
+    let node_evidence = read_preserves_files(&input.node_evidence)?;
+    let node_receipts = read_preserves_files(&input.node_receipts)?;
+    let transport_receipts = read_preserves_files(&input.transport_receipts)?;
+    let test_run = super::io::read_preserves_file(&input.test_run)?;
+    let child_artifacts = read_preserves_files(&input.child_artifacts)?;
+    let log_refs = super::io::raw_file_refs(&input.logs)?;
+    let shard = molten::nixos_vm::evaluate_vm_shard_run(&molten::nixos_vm::NixosVmShardRunInput {
+        shard_id: &input.shard_id,
+        topology_value: &topology,
+        node_evidence_values: &node_evidence,
+        node_receipt_values: &node_receipts,
+        transport_values: &transport_receipts,
+        test_run_value: &test_run,
+        child_artifact_values: &child_artifacts,
+        expected_nodes: &input.expected_nodes,
+        diagnostic_log_refs: &log_refs,
+        unavailable: input.unavailable,
+        caveats: &input.caveats,
+    })?;
+    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &shard.value)?;
+    super::io::print_or_log_summary(
+        is_written_to_file,
+        &format!(
+            "nixos-vm shard-run ref={} decision={} scope={} diagnostics={}",
+            shard.shard_ref,
+            shard.decision,
+            shard.evidence_scope,
+            shard.diagnostics.len()
+        ),
+    );
+    if shard.decision == "pass" {
+        Ok(())
+    } else {
+        Err(molten::error::Failure::invalid_harness(format!(
+            "nixos VM shard denied: {}",
+            shard.diagnostics.join(",")
+        )))
+    }
+}
+
+pub(super) fn run_aggregate(input: super::command::AggregateInput) -> Outcome<()> {
+    let shards = read_preserves_files(&input.shards)?;
+    let aggregate = molten::nixos_vm::evaluate_vm_aggregate(&molten::nixos_vm::NixosVmAggregateInput {
+        topology_ref: &input.topology_ref,
+        package_ref: &input.package_ref,
+        manifest_ref: &input.manifest_ref,
+        required_shard_ids: &input.required_shard_ids,
+        shard_values: &shards,
+        caveats: &input.caveats,
+    })?;
+    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &aggregate.value)?;
+    super::io::print_or_log_summary(
+        is_written_to_file,
+        &format!(
+            "nixos-vm aggregate ref={} decision={} diagnostics={}",
+            aggregate.aggregate_ref,
+            aggregate.decision,
+            aggregate.diagnostics.len()
+        ),
+    );
+    if aggregate.decision == "pass" {
+        Ok(())
+    } else {
+        Err(molten::error::Failure::invalid_harness(format!(
+            "nixos VM aggregate denied: {}",
+            aggregate.diagnostics.join(",")
+        )))
+    }
+}
+
+pub(super) fn read_preserves_files(paths: &[FilePath]) -> Outcome<Vec<preserves::IOValue>> {
+    let mut values = Vec::with_capacity(paths.len());
+    for path in paths {
+        values.push(super::io::read_preserves_file(path)?);
+    }
+    Ok(values)
+}
+
+pub(super) fn parse_expected_child_receipts(
+    items: &[String],
+) -> Outcome<Vec<molten::nixos_vm::NixosVmExpectedChildReceipt>> {
+    let mut receipts = Vec::with_capacity(items.len());
+    for item in items {
+        let fields = parse_key_value_fields(item, "expected child receipt")?;
+        receipts.push(molten::nixos_vm::NixosVmExpectedChildReceipt {
+            child_ref: required_key(&fields, "ref", "expected child receipt")?,
+            receipt_class: required_any_key(&fields, &["class", "receipt-class"], "expected child receipt")?,
+            decision: required_key(&fields, "decision", "expected child receipt")?,
+            node_id: optional_key(&fields, "node"),
+            peer_id: optional_key(&fields, "peer"),
+            operation_id: required_any_key_optional(&fields, &["operation", "operation-id"]),
+        });
+    }
+    Ok(receipts)
+}
+
+pub(super) fn parse_required_artifacts(
+    items: &[String],
+) -> Outcome<Vec<molten::nixos_vm::VmEvidenceManifestRequiredArtifact>> {
+    let mut artifacts = Vec::with_capacity(items.len());
+    for item in items {
+        let Some((kind, content_ref)) = item.split_once('=') else {
+            return Err(molten::error::Failure::invalid_harness("required artifact must use kind=ref syntax"));
+        };
+        if kind.trim().is_empty() || content_ref.trim().is_empty() {
+            return Err(molten::error::Failure::invalid_harness("required artifact kind and ref must not be empty"));
+        }
+        artifacts.push(molten::nixos_vm::VmEvidenceManifestRequiredArtifact {
+            kind: kind.to_string(),
+            content_ref: content_ref.to_string(),
+        });
+    }
+    Ok(artifacts)
+}
+
+fn parse_key_value_fields(item: &str, label: &str) -> Outcome<std::collections::BTreeMap<String, String>> {
+    let mut fields = std::collections::BTreeMap::new();
+    for pair in item.split(',') {
+        let Some((key, value)) = pair.split_once('=') else {
+            return Err(molten::error::Failure::invalid_harness(format!(
+                "{label} must use comma-separated key=value fields"
+            )));
+        };
+        if key.trim().is_empty() || value.trim().is_empty() {
+            return Err(molten::error::Failure::invalid_harness(format!("{label} key and value must not be empty")));
+        }
+        if fields.insert(key.to_string(), value.to_string()).is_some() {
+            return Err(molten::error::Failure::invalid_harness(format!("{label} duplicate key {key}")));
+        }
+    }
+    Ok(fields)
+}
+
+fn required_key(fields: &std::collections::BTreeMap<String, String>, key: &str, label: &str) -> Outcome<String> {
+    fields
+        .get(key)
+        .cloned()
+        .ok_or_else(|| molten::error::Failure::invalid_harness(format!("{label} missing required key {key}")))
+}
+
+fn required_any_key(
+    fields: &std::collections::BTreeMap<String, String>,
+    keys: &[&str],
+    label: &str,
+) -> Outcome<String> {
+    required_any_key_optional(fields, keys).ok_or_else(|| {
+        molten::error::Failure::invalid_harness(format!("{label} missing required key {}", keys.join(" or ")))
+    })
+}
+
+fn required_any_key_optional(fields: &std::collections::BTreeMap<String, String>, keys: &[&str]) -> Option<String> {
+    keys.iter().find_map(|key| fields.get(*key).cloned())
+}
+
+fn optional_key(fields: &std::collections::BTreeMap<String, String>, key: &str) -> Option<String> {
+    fields.get(key).cloned()
+}
+
+pub(super) fn manifest_path(root: Option<&FilePath>, path: &std::path::Path) -> String {
+    if let Some(root) = root
+        && let Ok(relative) = path.strip_prefix(root)
+    {
+        return relative.display().to_string();
+    }
+    path.display().to_string()
+}
+
+pub(super) fn run_show(artifact: FilePath) -> Outcome<()> {
+    let value = super::io::read_preserves_file(&artifact)?;
+    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let rendered = molten::preserves_rail::to_text(&value)?;
+    let kind = super::io::kind(&rendered);
+    println!("nixos-vm {kind} ref={reference} path={}", artifact.display());
+    Ok(())
+}

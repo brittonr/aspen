@@ -1,5 +1,9 @@
-pub(super) fn threat_model(command: super::super::Command) -> super::super::Outcome<super::Emission> {
-    let super::super::Command::ThreatModel {
+use super::super::super::command::security;
+use super::super::Outcome;
+use super::Emission;
+
+pub(super) fn threat_model(args: security::ThreatModelArgs) -> Outcome<Emission> {
+    let security::ThreatModelArgs {
         decision,
         model_name,
         threat_entries,
@@ -10,11 +14,8 @@ pub(super) fn threat_model(command: super::super::Command) -> super::super::Outc
         pilot_consequence_refs,
         diagnostics,
         out,
-    } = command
-    else {
-        return Err(super::super::wrong_handler("threat-model"));
-    };
-    Ok(super::Emission {
+    } = args;
+    Ok(Emission {
         value: molten::prod_readiness::threat_model_value(&molten::prod_readiness::ThreatModelInput {
             decision: &decision,
             model_name: &model_name,
@@ -33,8 +34,8 @@ pub(super) fn threat_model(command: super::super::Command) -> super::super::Outc
     })
 }
 
-pub(super) fn drill(command: super::super::Command) -> super::super::Outcome<super::Emission> {
-    let super::super::Command::SecurityDrill {
+pub(super) fn drill(args: security::SecurityDrillArgs) -> Outcome<Emission> {
+    let security::SecurityDrillArgs {
         decision,
         drill_kind,
         scenario,
@@ -43,11 +44,8 @@ pub(super) fn drill(command: super::super::Command) -> super::super::Outcome<sup
         cleanup_refs,
         diagnostics,
         out,
-    } = command
-    else {
-        return Err(super::super::wrong_handler("security-drill"));
-    };
-    Ok(super::Emission {
+    } = args;
+    Ok(Emission {
         value: molten::prod_readiness::security_drill_value(&molten::prod_readiness::SecurityDrillInput {
             decision: &decision,
             drill_kind: &drill_kind,
@@ -64,8 +62,8 @@ pub(super) fn drill(command: super::super::Command) -> super::super::Outcome<sup
     })
 }
 
-pub(super) fn redaction_audit(command: super::super::Command) -> super::super::Outcome<super::Emission> {
-    let super::super::Command::RedactionAudit {
+pub(super) fn redaction_audit(args: security::RedactionAuditArgs) -> Outcome<Emission> {
+    let security::RedactionAuditArgs {
         decision,
         audit_name,
         surface_refs,
@@ -74,11 +72,8 @@ pub(super) fn redaction_audit(command: super::super::Command) -> super::super::O
         plaintext_denial_refs,
         diagnostics,
         out,
-    } = command
-    else {
-        return Err(super::super::wrong_handler("redaction-audit"));
-    };
-    Ok(super::Emission {
+    } = args;
+    Ok(Emission {
         value: molten::prod_readiness::redaction_audit_value(&molten::prod_readiness::RedactionAuditInput {
             decision: &decision,
             audit_name: &audit_name,
@@ -95,8 +90,8 @@ pub(super) fn redaction_audit(command: super::super::Command) -> super::super::O
     })
 }
 
-pub(super) fn supply_chain_review(command: super::super::Command) -> super::super::Outcome<super::Emission> {
-    let super::super::Command::SupplyChainReview {
+pub(super) fn supply_chain_review(args: security::SupplyChainReviewArgs) -> Outcome<Emission> {
+    let security::SupplyChainReviewArgs {
         decision,
         review_name,
         release_refs,
@@ -108,11 +103,8 @@ pub(super) fn supply_chain_review(command: super::super::Command) -> super::supe
         mismatch_denial_refs,
         diagnostics,
         out,
-    } = command
-    else {
-        return Err(super::super::wrong_handler("supply-chain-review"));
-    };
-    Ok(super::Emission {
+    } = args;
+    Ok(Emission {
         value: molten::prod_readiness::supply_chain_review_value(&molten::prod_readiness::SupplyChainReviewInput {
             decision: &decision,
             review_name: &review_name,
@@ -132,8 +124,8 @@ pub(super) fn supply_chain_review(command: super::super::Command) -> super::supe
     })
 }
 
-pub(super) fn boundary_negative_suite(command: super::super::Command) -> super::super::Outcome<super::Emission> {
-    let super::super::Command::BoundaryNegativeSuite {
+pub(super) fn boundary_negative_suite(args: security::BoundaryNegativeSuiteArgs) -> Outcome<Emission> {
+    let security::BoundaryNegativeSuiteArgs {
         decision,
         suite_name,
         preserves_parser_refs,
@@ -146,11 +138,8 @@ pub(super) fn boundary_negative_suite(command: super::super::Command) -> super::
         malformed_denial_refs,
         diagnostics,
         out,
-    } = command
-    else {
-        return Err(super::super::wrong_handler("boundary-negative-suite"));
-    };
-    Ok(super::Emission {
+    } = args;
+    Ok(Emission {
         value: molten::prod_readiness::boundary_negative_suite_value(
             &molten::prod_readiness::BoundaryNegativeSuiteInput {
                 decision: &decision,
@@ -173,8 +162,8 @@ pub(super) fn boundary_negative_suite(command: super::super::Command) -> super::
     })
 }
 
-pub(super) fn incident_response_drill(command: super::super::Command) -> super::super::Outcome<super::Emission> {
-    let super::super::Command::IncidentResponseDrill {
+pub(super) fn incident_response_drill(args: security::IncidentResponseDrillArgs) -> Outcome<Emission> {
+    let security::IncidentResponseDrillArgs {
         decision,
         incident_kind,
         scenario,
@@ -184,11 +173,8 @@ pub(super) fn incident_response_drill(command: super::super::Command) -> super::
         next_step_refs,
         diagnostics,
         out,
-    } = command
-    else {
-        return Err(super::super::wrong_handler("incident-response-drill"));
-    };
-    Ok(super::Emission {
+    } = args;
+    Ok(Emission {
         value: molten::prod_readiness::incident_response_drill_value(
             &molten::prod_readiness::IncidentResponseDrillInput {
                 decision: &decision,
@@ -208,8 +194,8 @@ pub(super) fn incident_response_drill(command: super::super::Command) -> super::
     })
 }
 
-pub(super) fn report(command: super::super::Command) -> super::super::Outcome<super::Emission> {
-    let super::super::Command::SecurityReadinessReport {
+pub(super) fn report(args: security::SecurityReadinessReportArgs) -> Outcome<Emission> {
+    let security::SecurityReadinessReportArgs {
         decision,
         report_name,
         threat_model_refs,
@@ -222,11 +208,8 @@ pub(super) fn report(command: super::super::Command) -> super::super::Outcome<su
         pilot_recommendation,
         diagnostics,
         out,
-    } = command
-    else {
-        return Err(super::super::wrong_handler("security-readiness-report"));
-    };
-    Ok(super::Emission {
+    } = args;
+    Ok(Emission {
         value: molten::prod_readiness::security_readiness_report_value(
             &molten::prod_readiness::SecurityReadinessReportInput {
                 decision: &decision,

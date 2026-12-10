@@ -1,3 +1,5 @@
+use super::*;
+
 // The service-ready subscription the two-peer harness consumer uses.
 //
 // The consumer subscribes to the service-ready record shape, not to one exact
@@ -5,13 +7,10 @@
 
 pub fn service_ready_subscription_pattern() -> RuntimeValue {
     RuntimeValue::new(
-        crate::runtime::RuntimePattern::record(
-            "service-ready",
-            vec![crate::runtime::RecordPatternEntry {
-                position: 0,
-                pattern: Box::new(crate::runtime::RuntimePattern::wildcard("service")),
-            }],
-        )
+        crate::runtime::RuntimePattern::record("service-ready", vec![crate::runtime::RecordPatternEntry {
+            position: 0,
+            pattern: Box::new(crate::runtime::RuntimePattern::wildcard("service")),
+        }])
         .to_value(),
     )
 }

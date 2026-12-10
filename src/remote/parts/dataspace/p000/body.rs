@@ -1,61 +1,61 @@
-type IoValue = preserves::IOValue;
-type Value<T> = preserves::Value<T>;
+pub(super) type IoValue = preserves::IOValue;
+pub(super) type Value<T> = preserves::Value<T>;
 
-type LocalStorePath = crate::local_store::Locator;
-type Path = std::path::Path;
+pub(super) type LocalStorePath = crate::local_store::Locator;
+pub(super) type Path = std::path::Path;
 #[cfg(test)]
-type PathBuf = std::path::PathBuf;
-type MoltenError = crate::error::Failure;
-type Result<T> = crate::error::Result<T>;
-type RuntimeEvent = crate::runtime::RuntimeEvent;
-type RuntimeState = crate::runtime::RuntimeState;
-type RuntimeStep = crate::runtime::RuntimeStep;
-type RuntimeScopeCleanup = crate::runtime::RuntimeScopeCleanup;
-type RuntimeValue = crate::runtime::RuntimeValue;
+pub(super) type PathBuf = std::path::PathBuf;
+pub(super) type MoltenError = crate::error::Failure;
+pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type RuntimeEvent = crate::runtime::RuntimeEvent;
+pub(super) type RuntimeState = crate::runtime::RuntimeState;
+pub(super) type RuntimeStep = crate::runtime::RuntimeStep;
+pub(super) type RuntimeScopeCleanup = crate::runtime::RuntimeScopeCleanup;
+pub(super) type RuntimeValue = crate::runtime::RuntimeValue;
 
-const ADMISSION_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_ADMISSION_RECEIPT_SCHEMA;
-const DELIVERY_LOG_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_DELIVERY_LOG_SCHEMA;
-const ENVELOPE_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_ENVELOPE_SCHEMA;
-const GATE_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_GATE_RECEIPT_SCHEMA;
-const TRANSPORT_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_TRANSPORT_RECEIPT_SCHEMA;
+pub(super) const ADMISSION_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_ADMISSION_RECEIPT_SCHEMA;
+pub(super) const DELIVERY_LOG_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_DELIVERY_LOG_SCHEMA;
+pub(super) const ENVELOPE_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_ENVELOPE_SCHEMA;
+pub(super) const GATE_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_GATE_RECEIPT_SCHEMA;
+pub(super) const TRANSPORT_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_TRANSPORT_RECEIPT_SCHEMA;
 
-fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
+pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
     crate::preserves_rail::canonical_bytes(value)
 }
 
-fn canonical_hash(value: &IoValue) -> Result<String> {
+pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
     crate::preserves_rail::canonical_hash(value)
 }
 
-fn content_ref_from_bytes(bytes: &[u8]) -> String {
+pub(super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
     crate::preserves_rail::content_ref_from_bytes(bytes)
 }
 
-fn content_ref_hex(value: &str) -> Result<&str> {
+pub(super) fn content_ref_hex(value: &str) -> Result<&str> {
     crate::preserves_rail::content_ref_hex(value)
 }
 
-fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
+pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
     crate::preserves_rail::parse_canonical_bytes(bytes)
 }
 
-fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
+pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     crate::preserves_rail::record(label, fields)
 }
 
-fn sequence(values: Vec<IoValue>) -> IoValue {
+pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
     crate::preserves_rail::sequence(values)
 }
 
-fn string(value: impl AsRef<str>) -> IoValue {
+pub(super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::preserves_rail::string(value)
 }
 
-fn validate_content_ref(value: &str) -> Result<()> {
+pub(super) fn validate_content_ref(value: &str) -> Result<()> {
     crate::preserves_rail::validate_content_ref(value)
 }
 
-fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
+pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::preserves_rail::value_to_iovalue(value)
 }
 
@@ -68,7 +68,7 @@ pub fn open_capability_dataspace_root(root: &Path) -> Result<CapabilityDataspace
     crate::local_store::DataspaceStoreRoot::open(root)
 }
 
-const MAX_REPLAY_EVENTS: usize = 4_096;
+pub(super) const MAX_REPLAY_EVENTS: usize = 4_096;
 const _: () = assert!(MAX_REPLAY_EVENTS > 0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,7 +89,7 @@ impl Operation {
         }
     }
 
-    fn parse(value: &str) -> Result<Self> {
+    pub(super) fn parse(value: &str) -> Result<Self> {
         match value {
             "message" => Ok(Self::Message),
             "assert" => Ok(Self::Assert),
@@ -214,11 +214,11 @@ pub struct TransportReceiptInput<'a> {
     pub checks: Vec<(String, String)>,
 }
 
-struct AdmissionReceiptInput<'a> {
-    decision: &'a str,
-    envelope: &'a Envelope,
-    transport_receipt_ref: &'a str,
-    evidence: &'a DeliveryEvidence,
-    turn_context_refs: &'a [String],
-    diagnostics: Vec<String>,
+pub(super) struct AdmissionReceiptInput<'a> {
+    pub(super) decision: &'a str,
+    pub(super) envelope: &'a Envelope,
+    pub(super) transport_receipt_ref: &'a str,
+    pub(super) evidence: &'a DeliveryEvidence,
+    pub(super) turn_context_refs: &'a [String],
+    pub(super) diagnostics: Vec<String>,
 }

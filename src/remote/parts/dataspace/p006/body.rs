@@ -1,13 +1,14 @@
+use super::*;
 
-const MAX_REMOTE_SESSIONS: usize = 1_024;
-const MAX_SESSION_RETRACTIONS: usize = 4_096;
+pub(super) const MAX_REMOTE_SESSIONS: usize = 1_024;
+pub(super) const MAX_SESSION_RETRACTIONS: usize = 4_096;
 const _: () = assert!(MAX_REMOTE_SESSIONS > 0);
 const _: () = assert!(MAX_SESSION_RETRACTIONS > 0);
 
-const SESSION_STATE_OPEN: &str = "open";
-const SESSION_STATE_CLOSED: &str = "closed";
-const SESSION_CLOSE_CAUSE_DISCONNECT: &str = "disconnect";
-const SESSION_CLOSE_CAUSE_STOP: &str = "stop";
+pub(super) const SESSION_STATE_OPEN: &str = "open";
+pub(super) const SESSION_STATE_CLOSED: &str = "closed";
+pub(super) const SESSION_CLOSE_CAUSE_DISCONNECT: &str = "disconnect";
+pub(super) const SESSION_CLOSE_CAUSE_STOP: &str = "stop";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RemoteSessionState {
@@ -85,7 +86,7 @@ impl RemoteSessionRegistry {
         self.sessions.get(session_ref)
     }
 
-    fn mark_closed(&mut self, session_ref: &str) {
+    pub(super) fn mark_closed(&mut self, session_ref: &str) {
         if let Some(session) = self.sessions.get_mut(session_ref)
             && session.state == RemoteSessionState::Open
         {
@@ -107,7 +108,7 @@ pub fn remote_session_owner(receiver_peer: &str, topic: &str, generation: u64) -
     format!("session:{receiver_peer}/{topic}:{generation}")
 }
 
-fn u64_value(value: u64) -> IoValue {
+pub(super) fn u64_value(value: u64) -> IoValue {
     crate::preserves_rail::u64_value(value)
 }
 
@@ -145,7 +146,7 @@ pub fn apply_delivered_envelope_owned_by(
     Ok(state.apply_step(&step))
 }
 
-fn remote_operation_step(envelope: &Envelope, owner: &str, payload: RuntimeValue) -> Result<RuntimeStep> {
+pub(super) fn remote_operation_step(envelope: &Envelope, owner: &str, payload: RuntimeValue) -> Result<RuntimeStep> {
     Ok(match envelope.operation {
         Operation::Assert => RuntimeStep::Assert {
             actor: owner.to_owned(),
@@ -186,9 +187,9 @@ pub fn admit_and_apply_delivered_envelope_for_session(
             diagnostics,
         }));
     }
-    let session = sessions.session(session_ref).ok_or_else(|| {
-        MoltenError::invalid_harness(format!("declared owner session is unknown: {session_ref}"))
-    })?;
+    let session = sessions
+        .session(session_ref)
+        .ok_or_else(|| MoltenError::invalid_harness(format!("declared owner session is unknown: {session_ref}")))?;
     let owner = session.owner.clone();
     let introduced = IntroducedReferences::derive(state, &owner, &session.bootstrap_references);
     let unintroduced = if delivery.envelope.operation == Operation::Message {
@@ -225,13 +226,15 @@ pub fn admit_and_apply_delivered_envelope_for_session(
     });
     let events = apply_delivered_envelope_owned_by(state, &delivery.envelope, &owner)?;
     let applied_assertion_value = (delivery.envelope.operation == Operation::Assert)
-        .then(|| applied_assertion_value(AppliedAssertionInput {
-            owner: &owner,
-            session_ref,
-            session_state: RemoteSessionState::Open,
-            envelope: &delivery.envelope,
-            payload: &delivery.envelope.payload,
-        }))
+        .then(|| {
+            applied_assertion_value(AppliedAssertionInput {
+                owner: &owner,
+                session_ref,
+                session_state: RemoteSessionState::Open,
+                envelope: &delivery.envelope,
+                payload: &delivery.envelope.payload,
+            })
+        })
         .transpose()?;
     Ok(SessionAdmission::Applied(SessionApplied {
         session_ref: session_ref.to_owned(),

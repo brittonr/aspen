@@ -1,8 +1,5 @@
 #[path = "prodsoak/command.rs"]
-mod args;
-mod command {
-    pub(crate) use super::args::*;
-}
+mod command;
 #[path = "prodsoak/io.rs"]
 mod io;
 #[path = "prodsoak/ops.rs"]

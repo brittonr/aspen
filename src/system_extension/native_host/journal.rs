@@ -1,11 +1,16 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::excessive_file_length,
-        reason = "the journal keeps one canonical instance codec beside its memory and durability-port adapters"
-    )
-)]
-
 use super::super::*;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/native_host/parts/journal/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/native_host/parts/journal/p001/body.rs"));
+
+#[path = "parts/journal/decode.rs"]
+mod decode;
+#[path = "parts/journal/store.rs"]
+mod store;
+
+use self::decode::*;
+pub use self::store::CanonicalInstanceRecord;
+pub use self::store::Durable;
+pub use self::store::Error;
+pub use self::store::InMemory;
+pub use self::store::NativeHostJournal;
+pub use self::store::canonical_instance_record;
+pub use self::store::decode_instance_record;
+use self::store::*;

@@ -1,2 +1,23 @@
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/canonical/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/fabric_durability/parts/canonical/p001/body.rs"));
+mod encode;
+mod model;
+
+use self::encode::*;
+use self::model::DURABILITY_PORT_COUNT;
+use self::model::DURABILITY_PROFILE_RECORD;
+pub use self::model::DurableProfile;
+pub use self::model::DurableStatusReadback;
+pub use self::model::ExtensionContext;
+pub use self::model::FABRIC_DURABILITY_PORT_VERSION;
+pub use self::model::FABRIC_DURABLE_LOG_PORT_ID;
+pub use self::model::FABRIC_EFFECT_TRANSACTION_PORT_ID;
+pub use self::model::FABRIC_ORDERED_STORE_PORT_ID;
+pub use self::model::FABRIC_SNAPSHOT_PORT_ID;
+pub use self::model::RecoveryEnvelope;
+pub use self::model::TransitionEnvelope;
+pub use self::model::durable_profile;
+pub use self::model::durable_status_readback;
+pub use self::model::durable_transition;
+pub use self::model::fabric_durability_port_descriptors;
+pub use self::model::recovery_decision;
+use super::*;
+use crate::system_extension::SystemExtensionExecutor;

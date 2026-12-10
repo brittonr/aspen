@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn transport_receipt_value(input: LocalTransportReceiptInput<'_>) -> IoValue {
     transport_receipt_value_for_transport(TransportReceiptInput {
@@ -36,7 +37,7 @@ pub fn transport_receipt_value_for_transport(input: TransportReceiptInput<'_>) -
     ])
 }
 
-fn remote_admission_receipt_value(input: AdmissionReceiptInput<'_>) -> IoValue {
+pub(super) fn remote_admission_receipt_value(input: AdmissionReceiptInput<'_>) -> IoValue {
     record("remote-dataspace-admission-receipt-v1", vec![
         string(ADMISSION_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -62,7 +63,7 @@ fn remote_admission_receipt_value(input: AdmissionReceiptInput<'_>) -> IoValue {
     ])
 }
 
-fn validate_delivery_evidence(envelope: &Envelope, evidence: &DeliveryEvidence) -> Result<()> {
+pub(super) fn validate_delivery_evidence(envelope: &Envelope, evidence: &DeliveryEvidence) -> Result<()> {
     require_non_empty_refs(&evidence.peer_bootstrap_refs, "peer bootstrap ref")?;
     require_non_empty_refs(&evidence.capability_refs, "capability ref")?;
     require_non_empty_refs(&evidence.policy_refs, "policy ref")?;
@@ -99,19 +100,19 @@ fn require_non_empty_refs(refs: &[String], label: &str) -> Result<()> {
     validate_refs(refs, label)
 }
 
-struct EnvelopeOperationRefInput<'a> {
-    from_peer: &'a str,
-    from_actor: &'a str,
-    to_peer: &'a str,
-    topic: &'a str,
-    operation: Operation,
-    payload: &'a IoValue,
-    capability_refs: &'a [String],
-    evidence_refs: &'a [String],
-    sequence: u64,
+pub(super) struct EnvelopeOperationRefInput<'a> {
+    pub(super) from_peer: &'a str,
+    pub(super) from_actor: &'a str,
+    pub(super) to_peer: &'a str,
+    pub(super) topic: &'a str,
+    pub(super) operation: Operation,
+    pub(super) payload: &'a IoValue,
+    pub(super) capability_refs: &'a [String],
+    pub(super) evidence_refs: &'a [String],
+    pub(super) sequence: u64,
 }
 
-fn envelope_operation_ref(input: EnvelopeOperationRefInput<'_>) -> Result<String> {
+pub(super) fn envelope_operation_ref(input: EnvelopeOperationRefInput<'_>) -> Result<String> {
     let scope_ref = crate::delivery_idempotency::remote_topic_scope_ref(input.topic, input.to_peer)?;
     let operation = crate::delivery_idempotency::derive_operation_id(crate::delivery_idempotency::OperationIdInput {
         scope_ref,
@@ -125,7 +126,7 @@ fn envelope_operation_ref(input: EnvelopeOperationRefInput<'_>) -> Result<String
     Ok(operation.operation_ref)
 }
 
-fn envelope_policy_refs(capability_refs: &[String], evidence_refs: &[String]) -> Result<Vec<String>> {
+pub(super) fn envelope_policy_refs(capability_refs: &[String], evidence_refs: &[String]) -> Result<Vec<String>> {
     let total = capability_refs
         .len()
         .checked_add(evidence_refs.len())
@@ -140,14 +141,14 @@ fn envelope_policy_refs(capability_refs: &[String], evidence_refs: &[String]) ->
     Ok(refs)
 }
 
-fn payload_delivery_sequence(payload: &IoValue) -> Result<u64> {
+pub(super) fn payload_delivery_sequence(payload: &IoValue) -> Result<u64> {
     if let Some(fields) = payload.collect_simple_record("protocol-message-v1", Some(11)) {
         return record_u64(&fields[8], "sequence");
     }
     Ok(1)
 }
 
-fn envelope_value(input: &EnvelopeInput) -> Result<IoValue> {
+pub(super) fn envelope_value(input: &EnvelopeInput) -> Result<IoValue> {
     let delivery_sequence = payload_delivery_sequence(&input.payload)?;
     let operation_ref = envelope_operation_ref(EnvelopeOperationRefInput {
         from_peer: &input.from_peer,
@@ -176,7 +177,7 @@ fn envelope_value(input: &EnvelopeInput) -> Result<IoValue> {
     ]))
 }
 
-fn validate_envelope_identity(envelope: &Envelope) -> Result<()> {
+pub(super) fn validate_envelope_identity(envelope: &Envelope) -> Result<()> {
     let actual_ref = canonical_hash(&envelope.value)?;
     if actual_ref != envelope.envelope_ref {
         return Err(MoltenError::invalid_harness(format!(
@@ -187,7 +188,7 @@ fn validate_envelope_identity(envelope: &Envelope) -> Result<()> {
     Ok(())
 }
 
-fn validate_content_refs_available_with_root(root: &CapabilityDataspaceRoot, refs: &[String]) -> Result<()> {
+pub(super) fn validate_content_refs_available_with_root(root: &CapabilityDataspaceRoot, refs: &[String]) -> Result<()> {
     for reference in refs {
         validate_ref(reference, "content ref")?;
         let bytes = root.root().read(&blob_store_path(reference)?)?;
@@ -201,11 +202,11 @@ fn validate_content_refs_available_with_root(root: &CapabilityDataspaceRoot, ref
     Ok(())
 }
 
-fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
+pub(super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> Result<()> {
     crate::bounded::ensure_count_at_most(actual, maximum, label)
 }
 
-fn extend_bounded<T>(
+pub(super) fn extend_bounded<T>(
     values: &mut impl crate::bounded::VecSink<T>,
     incoming: Vec<T>,
     maximum: usize,
@@ -217,14 +218,14 @@ where
     crate::bounded::extend(values, &incoming, maximum, label)
 }
 
-fn validate_refs(refs: &[String], label: &str) -> Result<()> {
+pub(super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
     for reference in refs {
         validate_ref(reference, label)?;
     }
     Ok(())
 }
 
-fn validate_ref(reference: &str, label: &str) -> Result<()> {
+pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
     validate_content_ref(reference).map_err(|error| {
         MoltenError::invalid_harness(format!(
             "unsupported {label} {reference}; expected canonical content ref: {error}"
@@ -232,38 +233,38 @@ fn validate_ref(reference: &str, label: &str) -> Result<()> {
     })
 }
 
-fn validate_name(value: &str, field: &str) -> Result<()> {
+pub(super) fn validate_name(value: &str, field: &str) -> Result<()> {
     if value.trim().is_empty() || value.contains('\0') || value.contains('/') {
         return Err(MoltenError::invalid_harness(format!("invalid remote dataspace {field} {value:?}")));
     }
     Ok(())
 }
 
-fn blob_store_path(reference: &str) -> Result<LocalStorePath> {
+pub(super) fn blob_store_path(reference: &str) -> Result<LocalStorePath> {
     LocalStorePath::parse(&format!("blobs/{}", filename_for_ref(reference)?))
 }
 
-fn envelope_store_path(topic: &str, envelope_ref: &str) -> Result<LocalStorePath> {
+pub(super) fn envelope_store_path(topic: &str, envelope_ref: &str) -> Result<LocalStorePath> {
     topic_store_path(topic)?.join(&filename_for_ref(envelope_ref)?)
 }
 
-fn topic_store_path(topic: &str) -> Result<LocalStorePath> {
+pub(super) fn topic_store_path(topic: &str) -> Result<LocalStorePath> {
     let topic_hash = blake3::hash(topic.as_bytes()).to_hex().to_string();
     LocalStorePath::parse(&format!("gossip/topic_{topic_hash}"))
 }
 
 #[cfg(test)]
-fn blob_path(root: &Path, reference: &str) -> Result<PathBuf> {
+pub(super) fn blob_path(root: &Path, reference: &str) -> Result<PathBuf> {
     Ok(root.join("blobs").join(filename_for_ref(reference)?))
 }
 
 #[cfg(test)]
-fn envelope_path(root: &Path, topic: &str, envelope_ref: &str) -> Result<PathBuf> {
+pub(super) fn envelope_path(root: &Path, topic: &str, envelope_ref: &str) -> Result<PathBuf> {
     Ok(topic_dir(root, topic).join(filename_for_ref(envelope_ref)?))
 }
 
 #[cfg(test)]
-fn topic_dir(root: &Path, topic: &str) -> PathBuf {
+pub(super) fn topic_dir(root: &Path, topic: &str) -> PathBuf {
     let topic_hash = blake3::hash(topic.as_bytes()).to_hex().to_string();
     root.join("gossip").join(format!("topic_{topic_hash}"))
 }

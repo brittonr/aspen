@@ -1,23 +1,24 @@
+use super::*;
 
-const TRAVERSAL_DESCRIPTOR_SCHEMA: &str = "molten.remote-sync.traversal-descriptor.v1";
-const TRAVERSAL_PLAN_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-plan-receipt.v1";
+pub(super) const TRAVERSAL_DESCRIPTOR_SCHEMA: &str = "molten.remote-sync.traversal-descriptor.v1";
+pub(super) const TRAVERSAL_PLAN_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-plan-receipt.v1";
 const TRAVERSAL_RESPONSE_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-response-receipt.v1";
 const EXTERNAL_DIGEST_MAPPING_RECEIPT_SCHEMA: &str = "molten.remote-sync.external-digest-mapping-receipt.v1";
-const TRAVERSAL_ARTIFACT_CLOSURE: &str = "artifact-closure";
-const TRAVERSAL_CHUNK_MANIFEST: &str = "chunk-manifest";
-const TRAVERSAL_JOB_OUTPUTS: &str = "job-dag-outputs";
-const TRAVERSAL_SEQUENCE: &str = "sequence";
-const TRAVERSAL_POLICY_DEFINED: &str = "policy-defined";
-const TRAVERSAL_ORDER_LEXICOGRAPHIC: &str = "lexicographic";
-const INLINE_POLICY_METADATA_ONLY: &str = "metadata-only";
+pub(super) const TRAVERSAL_ARTIFACT_CLOSURE: &str = "artifact-closure";
+pub(super) const TRAVERSAL_CHUNK_MANIFEST: &str = "chunk-manifest";
+pub(super) const TRAVERSAL_JOB_OUTPUTS: &str = "job-dag-outputs";
+pub(super) const TRAVERSAL_SEQUENCE: &str = "sequence";
+pub(super) const TRAVERSAL_POLICY_DEFINED: &str = "policy-defined";
+pub(super) const TRAVERSAL_ORDER_LEXICOGRAPHIC: &str = "lexicographic";
+pub(super) const INLINE_POLICY_METADATA_ONLY: &str = "metadata-only";
 const INLINE_POLICY_NONE: &str = "none";
 const INLINE_POLICY_ALL: &str = "all";
 const INLINE_POLICY_STEM_ONLY: &str = "stem-only";
-const EXTERNAL_DIGEST_CID_SHA2_256: &str = "cid-sha2-256";
-const EXTERNAL_DIGEST_CID_SHA2_512: &str = "cid-sha2-512";
-const EXTERNAL_DIGEST_BLAKE3: &str = "blake3";
+pub(super) const EXTERNAL_DIGEST_CID_SHA2_256: &str = "cid-sha2-256";
+pub(super) const EXTERNAL_DIGEST_CID_SHA2_512: &str = "cid-sha2-512";
+pub(super) const EXTERNAL_DIGEST_BLAKE3: &str = "blake3";
 const TRAVERSAL_DIAGNOSTIC_CAPACITY: usize = 12;
-const MIN_TRAVERSAL_BOUND: u64 = 1;
+pub(super) const MIN_TRAVERSAL_BOUND: u64 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TraversalDescriptor {
@@ -107,16 +108,10 @@ pub fn plan_traversal(descriptor: &TraversalDescriptor, inventory: &LocalInvento
     validate_inventory_summary(inventory)?;
     let selected_refs = selected_traversal_refs(descriptor);
     let present = inventory_ref_set(inventory);
-    let already_present_refs = selected_refs
-        .iter()
-        .filter(|reference| present.contains(*reference))
-        .cloned()
-        .collect::<Vec<_>>();
-    let fetch_refs = selected_refs
-        .iter()
-        .filter(|reference| !present.contains(*reference))
-        .cloned()
-        .collect::<Vec<_>>();
+    let already_present_refs =
+        selected_refs.iter().filter(|reference| present.contains(*reference)).cloned().collect::<Vec<_>>();
+    let fetch_refs =
+        selected_refs.iter().filter(|reference| !present.contains(*reference)).cloned().collect::<Vec<_>>();
     let descriptor_value = traversal_descriptor_value(descriptor).unwrap_or_else(|_| {
         record("remote-sync-traversal-descriptor-invalid-v1", vec![string(TRAVERSAL_DESCRIPTOR_SCHEMA)])
     });
@@ -124,7 +119,16 @@ pub fn plan_traversal(descriptor: &TraversalDescriptor, inventory: &LocalInvento
     let local_inventory_ref = inventory_summary_ref(inventory);
     let is_replayable = diagnostics.is_empty();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = traversal_plan_receipt_value(TraversalPlanReceiptInput { decision, descriptor_ref: &descriptor_ref, local_inventory_ref: &local_inventory_ref, selected_refs: &selected_refs, already_present_refs: &already_present_refs, fetch_refs: &fetch_refs, diagnostics: &diagnostics, replayable: is_replayable });
+    let receipt_value = traversal_plan_receipt_value(TraversalPlanReceiptInput {
+        decision,
+        descriptor_ref: &descriptor_ref,
+        local_inventory_ref: &local_inventory_ref,
+        selected_refs: &selected_refs,
+        already_present_refs: &already_present_refs,
+        fetch_refs: &fetch_refs,
+        diagnostics: &diagnostics,
+        replayable: is_replayable,
+    });
     Ok(TraversalPlan {
         decision: decision.to_string(),
         descriptor_ref,
@@ -180,7 +184,9 @@ pub fn validate_traversal_response(input: &TraversalResponseInput<'_>) -> Result
     })
 }
 
-pub fn validate_external_digest_mapping(input: &ExternalDigestMappingInput<'_>) -> Result<ExternalDigestMappingReceipt> {
+pub fn validate_external_digest_mapping(
+    input: &ExternalDigestMappingInput<'_>,
+) -> Result<ExternalDigestMappingReceipt> {
     validate_external_digest_algorithm(input.algorithm)?;
     crate::preserves_rail::validate_content_ref(input.expected_content_ref)?;
     validate_traversal_refs(input.evidence_refs, "external digest mapping evidence ref")?;
@@ -188,19 +194,17 @@ pub fn validate_external_digest_mapping(input: &ExternalDigestMappingInput<'_>) 
     let actual_external_digest = external_digest_for(input.algorithm, input.bytes);
     let mut diagnostics = Vec::with_capacity(TRAVERSAL_DIAGNOSTIC_CAPACITY);
     if actual_content_ref != input.expected_content_ref {
-        diagnostics.push(format!(
-            "fetched bytes hash to {actual_content_ref}, expected {}",
-            input.expected_content_ref
-        ));
+        diagnostics
+            .push(format!("fetched bytes hash to {actual_content_ref}, expected {}", input.expected_content_ref));
     }
     if actual_external_digest != input.external_digest {
-        diagnostics.push(format!(
-            "external digest {actual_external_digest} does not match claimed {}",
-            input.external_digest
-        ));
+        diagnostics
+            .push(format!("external digest {actual_external_digest} does not match claimed {}", input.external_digest));
     }
     if input.evidence_refs.is_empty() {
-        diagnostics.push("external digest mapping requires evidence refs before compatibility metadata is admitted".to_string());
+        diagnostics.push(
+            "external digest mapping requires evidence refs before compatibility metadata is admitted".to_string(),
+        );
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let receipt_value = record("remote-sync-external-digest-mapping-receipt-v1", vec![

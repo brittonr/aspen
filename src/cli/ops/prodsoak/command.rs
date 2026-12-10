@@ -1,4 +1,34 @@
-include!("parts/command/p000/body.rs");
+#[path = "command/ops.rs"]
+pub(crate) mod ops;
+#[path = "command/security.rs"]
+pub(crate) mod security;
+#[path = "command/soak.rs"]
+pub(crate) mod soak;
+
+#[derive(Debug, clap::Subcommand)]
+pub(crate) enum Command {
+    EvidenceExport(Box<soak::EvidenceExportArgs>),
+    Durability(Box<soak::DurabilityArgs>),
+    FaultCase(Box<soak::FaultCaseArgs>),
+    ResourceEnvelope(Box<soak::ResourceEnvelopeArgs>),
+    FaultMatrix(Box<soak::FaultMatrixArgs>),
+    RunReceipt(Box<soak::RunReceiptArgs>),
+    DeploymentProfile(Box<ops::DeploymentProfileArgs>),
+    BackupRestoreDrill(Box<ops::BackupRestoreDrillArgs>),
+    UpgradeRollbackDrill(Box<ops::UpgradeRollbackDrillArgs>),
+    ObservabilitySlo(Box<ops::ObservabilitySloArgs>),
+    RunbookCheck(Box<ops::RunbookCheckArgs>),
+    ThreatModel(Box<security::ThreatModelArgs>),
+    SecurityDrill(Box<security::SecurityDrillArgs>),
+    RedactionAudit(Box<security::RedactionAuditArgs>),
+    SupplyChainReview(Box<security::SupplyChainReviewArgs>),
+    BoundaryNegativeSuite(Box<security::BoundaryNegativeSuiteArgs>),
+    IncidentResponseDrill(Box<security::IncidentResponseDrillArgs>),
+    SecurityReadinessReport(Box<security::SecurityReadinessReportArgs>),
+    PilotDecision(Box<ops::PilotDecisionArgs>),
+    ReleaseCandidateGate(Box<ops::ReleaseCandidateGateArgs>),
+    Show { artifact: std::path::PathBuf },
+}
 
 pub(super) fn artifact_kind(text: &str) -> &'static str {
     for (needle, kind) in [

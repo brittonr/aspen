@@ -14,5 +14,13 @@
 )]
 
 use std::collections::BTreeMap;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli/runtime/parts/worldmerge/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli/runtime/parts/worldmerge/p001/body.rs"));
+
+#[path = "worldmerge/helpers.rs"]
+mod helpers;
+#[path = "worldmerge/ops.rs"]
+mod ops;
+
+use self::helpers::*;
+pub(crate) use self::ops::WorldMergeCommand;
+pub(crate) use self::ops::run_world_merge_command;
+use self::ops::*;

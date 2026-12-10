@@ -1,5 +1,6 @@
+use super::*;
 
-fn selected_traversal_refs(descriptor: &TraversalDescriptor) -> Vec<String> {
+pub(super) fn selected_traversal_refs(descriptor: &TraversalDescriptor) -> Vec<String> {
     let visited = descriptor.visited_refs.iter().collect::<std::collections::BTreeSet<_>>();
     descriptor
         .root_refs
@@ -11,16 +12,11 @@ fn selected_traversal_refs(descriptor: &TraversalDescriptor) -> Vec<String> {
         .collect()
 }
 
-fn inventory_ref_set(inventory: &LocalInventorySummary) -> std::collections::BTreeSet<String> {
-    inventory
-        .verified_refs
-        .iter()
-        .chain(inventory.chunk_refs.iter())
-        .cloned()
-        .collect()
+pub(super) fn inventory_ref_set(inventory: &LocalInventorySummary) -> std::collections::BTreeSet<String> {
+    inventory.verified_refs.iter().chain(inventory.chunk_refs.iter()).cloned().collect()
 }
 
-fn inventory_summary_ref(inventory: &LocalInventorySummary) -> String {
+pub(super) fn inventory_summary_ref(inventory: &LocalInventorySummary) -> String {
     let value = record("remote-sync-local-inventory-summary-v1", vec![
         record("verified", vec![string_sequence(&inventory.verified_refs)]),
         record("chunks", vec![string_sequence(&inventory.chunk_refs)]),
@@ -28,19 +24,28 @@ fn inventory_summary_ref(inventory: &LocalInventorySummary) -> String {
     canonical_hash(&value).unwrap_or_else(|_| content_ref_from_bytes(b"invalid-local-inventory-summary"))
 }
 
-struct TraversalPlanReceiptInput<'a> {
-    decision: &'a str,
-    descriptor_ref: &'a str,
-    local_inventory_ref: &'a str,
-    selected_refs: &'a [String],
-    already_present_refs: &'a [String],
-    fetch_refs: &'a [String],
-    diagnostics: &'a [String],
-    replayable: bool,
+pub(super) struct TraversalPlanReceiptInput<'a> {
+    pub(super) decision: &'a str,
+    pub(super) descriptor_ref: &'a str,
+    pub(super) local_inventory_ref: &'a str,
+    pub(super) selected_refs: &'a [String],
+    pub(super) already_present_refs: &'a [String],
+    pub(super) fetch_refs: &'a [String],
+    pub(super) diagnostics: &'a [String],
+    pub(super) replayable: bool,
 }
 
-fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>) -> IoValue {
-    let TraversalPlanReceiptInput { decision, descriptor_ref, local_inventory_ref, selected_refs, already_present_refs, fetch_refs, diagnostics, replayable } = input;
+pub(super) fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>) -> IoValue {
+    let TraversalPlanReceiptInput {
+        decision,
+        descriptor_ref,
+        local_inventory_ref,
+        selected_refs,
+        already_present_refs,
+        fetch_refs,
+        diagnostics,
+        replayable,
+    } = input;
     record("remote-sync-traversal-plan-receipt-v1", vec![
         string(TRAVERSAL_PLAN_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
@@ -58,26 +63,28 @@ fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>) -> IoValue
     ])
 }
 
-fn validate_traversal_refs(refs: &[String], label: &str) -> Result<()> {
+pub(super) fn validate_traversal_refs(refs: &[String], label: &str) -> Result<()> {
     for reference in refs {
         crate::preserves_rail::validate_content_ref(reference).map_err(|error| {
-            MoltenError::invalid_harness(format!("expected canonical content ref for {label}, got {reference}: {error}"))
+            MoltenError::invalid_harness(format!(
+                "expected canonical content ref for {label}, got {reference}: {error}"
+            ))
         })?;
     }
     Ok(())
 }
 
-fn validate_external_digest_algorithm(algorithm: &str) -> Result<()> {
+pub(super) fn validate_external_digest_algorithm(algorithm: &str) -> Result<()> {
     match algorithm {
         EXTERNAL_DIGEST_CID_SHA2_256 | EXTERNAL_DIGEST_CID_SHA2_512 | EXTERNAL_DIGEST_BLAKE3 => Ok(()),
         _ => Err(MoltenError::invalid_harness(format!("unsupported external digest algorithm {algorithm}"))),
     }
 }
 
-fn string_sequence(values: &[String]) -> IoValue {
+pub(super) fn string_sequence(values: &[String]) -> IoValue {
     sequence(values.iter().map(string).collect())
 }
 
-fn check_record(name: &str, status: &str) -> IoValue {
+pub(super) fn check_record(name: &str, status: &str) -> IoValue {
     record("check", vec![string(name), string(status)])
 }

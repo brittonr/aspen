@@ -8,5 +8,11 @@
 )]
 
 use std::path::Path;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli/runtime/parts/worldauthority/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli/runtime/parts/worldauthority/p001/body.rs"));
+
+mod ops;
+mod parse;
+
+pub(crate) use self::ops::WorldAuthorityCommand;
+pub(crate) use self::ops::run_world_authority_command;
+use self::ops::*;
+use self::parse::*;

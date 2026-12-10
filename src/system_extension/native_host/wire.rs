@@ -1,11 +1,17 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::excessive_file_length,
-        reason = "the v2 wire codec keeps every canonical value field and strict decoder in one auditable protocol surface"
-    )
-)]
-
 use super::super::*;
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/native_host/parts/wire/p000/body.rs"));
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/system_extension/native_host/parts/wire/p001/body.rs"));
+
+mod codec;
+mod envelope;
+
+use self::codec::*;
+pub use self::envelope::CallbackContext;
+pub use self::envelope::CallbackInputs;
+pub use self::envelope::CanonicalCallbackEnvelope;
+pub use self::envelope::DecodedCallbackEnvelope;
+pub use self::envelope::MaterializedCallbackOutcome;
+pub use self::envelope::MaterializedEffectRequest;
+pub use self::envelope::canonical_callback_envelope;
+pub use self::envelope::decode_callback_envelope;
+pub use self::envelope::decode_callback_outcome;
+pub use self::envelope::encode_callback_outcome;
+use self::envelope::*;

@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn deliver_local_gossip_with_root(
     root: &CapabilityDataspaceRoot,

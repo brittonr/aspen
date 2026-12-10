@@ -1,3 +1,5 @@
+use super::*;
+
 // Live Iroh gossip publication and delivery.
 
 pub async fn publish_live_gossip(

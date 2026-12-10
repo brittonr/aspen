@@ -1,3 +1,4 @@
+use super::*;
 
 pub fn parse_envelope(value: &IoValue) -> Result<Envelope> {
     let (fields, has_operation_ref) =
@@ -135,16 +136,27 @@ fn require_publication(outcome: EnvelopePublication) -> Result<Exchange> {
     match outcome {
         EnvelopePublication::Published(exchange) => Ok(exchange),
         EnvelopePublication::Denied { receipt_value } => Err(MoltenError::invalid_harness(format!(
-            "remote envelope publication denied: {}", crate::preserves_rail::to_text(&receipt_value)?
+            "remote envelope publication denied: {}",
+            crate::preserves_rail::to_text(&receipt_value)?
         ))),
     }
 }
 
-pub fn publish_local_gossip(root: &Path, envelope: &Envelope, node: &str, session: Option<&SenderSessionView<'_>>) -> Result<Exchange> {
+pub fn publish_local_gossip(
+    root: &Path,
+    envelope: &Envelope,
+    node: &str,
+    session: Option<&SenderSessionView<'_>>,
+) -> Result<Exchange> {
     require_publication(publish_local_gossip_with_evidence(root, envelope, node, session)?)
 }
 
-pub fn publish_local_gossip_with_evidence(root: &Path, envelope: &Envelope, node: &str, session: Option<&SenderSessionView<'_>>) -> Result<EnvelopePublication> {
+pub fn publish_local_gossip_with_evidence(
+    root: &Path,
+    envelope: &Envelope,
+    node: &str,
+    session: Option<&SenderSessionView<'_>>,
+) -> Result<EnvelopePublication> {
     validate_name(node, "publisher node")?;
     if let Some(receipt_value) = outbound_envelope_denial(envelope, session)? {
         return Ok(EnvelopePublication::Denied { receipt_value });
@@ -163,7 +175,10 @@ pub fn publish_local_gossip_with_root(
 }
 
 pub fn publish_local_gossip_with_root_and_evidence(
-    root: &CapabilityDataspaceRoot, envelope: &Envelope, node: &str, session: Option<&SenderSessionView<'_>>,
+    root: &CapabilityDataspaceRoot,
+    envelope: &Envelope,
+    node: &str,
+    session: Option<&SenderSessionView<'_>>,
 ) -> Result<EnvelopePublication> {
     validate_name(node, "publisher node")?;
     if let Some(receipt_value) = outbound_envelope_denial(envelope, session)? {
@@ -174,10 +189,8 @@ pub fn publish_local_gossip_with_root_and_evidence(
 
 fn publish_local_gossip_admitted(root: &CapabilityDataspaceRoot, envelope: &Envelope, node: &str) -> Result<Exchange> {
     validate_content_refs_available_with_root(root, &envelope.content_refs)?;
-    root.root().write(
-        &envelope_store_path(&envelope.topic, &envelope.envelope_ref)?,
-        &canonical_bytes(&envelope.value)?,
-    )?;
+    root.root()
+        .write(&envelope_store_path(&envelope.topic, &envelope.envelope_ref)?, &canonical_bytes(&envelope.value)?)?;
     Ok(Exchange {
         envelope_ref: envelope.envelope_ref.clone(),
         receipt_value: transport_receipt_value_for_transport(TransportReceiptInput {
